@@ -1,18 +1,17 @@
 <script>
-import { GlButton, GlLink, GlDropdownItem, GlDisclosureDropdownItem } from '@gitlab/ui';
+import { GlButton, GlLink, GlDisclosureDropdownItem } from '@gitlab/ui';
 import { s__ } from '~/locale';
 import { captureException } from '~/sentry/sentry_browser_wrapper';
 import eventHub from '../event_hub';
 import {
   TRIGGER_ELEMENT_BUTTON,
   TRIGGER_ELEMENT_WITH_EMOJI,
-  TRIGGER_ELEMENT_DROPDOWN_WITH_EMOJI,
   TRIGGER_ELEMENT_DISCLOSURE_DROPDOWN,
 } from '../constants';
 
 export default {
   name: 'InviteMembersTrigger',
-  components: { GlButton, GlLink, GlDropdownItem, GlDisclosureDropdownItem },
+  components: { GlButton, GlLink, GlDisclosureDropdownItem },
   props: {
     displayText: {
       type: String,
@@ -66,9 +65,6 @@ export default {
     isWithEmojiTrigger() {
       return this.triggerElement === TRIGGER_ELEMENT_WITH_EMOJI;
     },
-    isDropdownWithEmojiTrigger() {
-      return this.triggerElement === TRIGGER_ELEMENT_DROPDOWN_WITH_EMOJI;
-    },
     isDisclosureTrigger() {
       return this.triggerElement === TRIGGER_ELEMENT_DISCLOSURE_DROPDOWN;
     },
@@ -108,14 +104,6 @@ export default {
     {{ displayText }}
     <gl-emoji class="gl-mr-1 gl-align-baseline gl-text-size-reset" :data-name="icon" />
   </gl-link>
-  <gl-dropdown-item
-    v-else-if="isDropdownWithEmojiTrigger"
-    v-bind="componentAttributes"
-    @click="openModal"
-  >
-    {{ displayText }}
-    <gl-emoji class="gl-mr-1 gl-align-baseline gl-text-size-reset" :data-name="icon" />
-  </gl-dropdown-item>
   <gl-disclosure-dropdown-item
     v-else-if="isDisclosureTrigger"
     v-bind="componentAttributes"

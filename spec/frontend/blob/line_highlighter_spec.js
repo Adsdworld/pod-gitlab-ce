@@ -357,4 +357,79 @@ describe('LineHighlighter', () => {
       expect(updateHash).toHaveBeenCalledWith('#L5-15');
     });
   });
+
+  describe('__setLocationHash__', () => {
+    beforeEach(() => {
+      jest.spyOn(window.history, 'pushState');
+    });
+
+    describe('without a router', () => {
+      beforeEach(() => {
+        new LineHighlighter().__setLocationHash__('#L5');
+      });
+
+      it('pushes the hash onto the browser history', () => {
+        expect(window.history.pushState).toHaveBeenCalledWith(
+          { url: '#L5' },
+          document.title,
+          '#L5',
+        );
+      });
+    });
+
+    describe('with a router', () => {
+      let router;
+
+      const setLocationHash = () => new LineHighlighter({ router }).__setLocationHash__('#L5');
+
+      beforeEach(() => {
+        router = {
+          currentRoute: { path: '/-/blob/main/README.md', query: { ref_type: 'heads' } },
+          push: jest.fn().mockResolvedValue(),
+        };
+      });
+
+      describe('when the navigation succeeds', () => {
+        beforeEach(() => {
+          setLocationHash();
+        });
+
+        it('navigates to the hash on the current route', () => {
+          expect(router.push).toHaveBeenCalledWith({
+            path: '/-/blob/main/README.md',
+            query: { ref_type: 'heads' },
+            hash: '#L5',
+          });
+        });
+
+        it('does not write its own history state', () => {
+          expect(window.history.pushState).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when the navigation is a duplicate', () => {
+        beforeEach(() => {
+          const error = new Error('Avoided redundant navigation');
+          error.name = 'NavigationDuplicated';
+          router.push.mockRejectedValue(error);
+        });
+
+        it('ignores the rejection', async () => {
+          await expect(setLocationHash()).resolves.toBeUndefined();
+        });
+      });
+
+      describe('when the navigation fails for another reason', () => {
+        const error = new Error('Navigation aborted');
+
+        beforeEach(() => {
+          router.push.mockRejectedValue(error);
+        });
+
+        it('rethrows the error', async () => {
+          await expect(setLocationHash()).rejects.toThrow(error);
+        });
+      });
+    });
+  });
 });

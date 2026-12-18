@@ -38,26 +38,34 @@ describe('v-dynamic-height directive', () => {
   };
 
   describe('inserted hook', () => {
-    it('initializes DynamicHeightManager with default options when no value provided', () => {
-      createComponent();
+    describe('when no value provided', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(mockElement.GL_DYNAMIC_HEIGHT).toBeDefined();
-      expect(mockElement.GL_DYNAMIC_HEIGHT.init).toHaveBeenCalled();
-      expect(mockElement.GL_DYNAMIC_HEIGHT.options).toEqual({});
+      it('initializes DynamicHeightManager with default options', () => {
+        expect(mockElement.GL_DYNAMIC_HEIGHT).toBeDefined();
+        expect(mockElement.GL_DYNAMIC_HEIGHT.init).toHaveBeenCalled();
+        expect(mockElement.GL_DYNAMIC_HEIGHT.options).toEqual({});
+      });
     });
 
-    it('initializes DynamicHeightManager with custom options when object value provided', () => {
+    describe('when object value provided', () => {
       const customOptions = {
         closest: '.custom-wrapper',
         minHeight: 300,
         debounce: 100,
       };
 
-      createComponent(customOptions);
+      beforeEach(() => {
+        createComponent(customOptions);
+      });
 
-      expect(mockElement.GL_DYNAMIC_HEIGHT).toBeDefined();
-      expect(mockElement.GL_DYNAMIC_HEIGHT.init).toHaveBeenCalled();
-      expect(mockElement.GL_DYNAMIC_HEIGHT.options).toEqual(customOptions);
+      it('initializes DynamicHeightManager with custom options', () => {
+        expect(mockElement.GL_DYNAMIC_HEIGHT).toBeDefined();
+        expect(mockElement.GL_DYNAMIC_HEIGHT.init).toHaveBeenCalled();
+        expect(mockElement.GL_DYNAMIC_HEIGHT.options).toEqual(customOptions);
+      });
     });
 
     it('does not reinitialize if manager already exists', () => {
@@ -73,28 +81,36 @@ describe('v-dynamic-height directive', () => {
   });
 
   describe('componentUpdated hook', () => {
-    it('updates options when directive value changes', () => {
-      const initialOptions = { minHeight: 300 };
-      createComponent(initialOptions);
-
-      const manager = mockElement.GL_DYNAMIC_HEIGHT;
+    describe('when directive value changes', () => {
       const newOptions = { minHeight: 400, closest: '.new-wrapper' };
+      let manager;
 
-      // Manually trigger componentUpdated since Vue Test Utils doesn't automatically call directive hooks
-      DynamicHeight.componentUpdated(mockElement, { value: newOptions });
+      beforeEach(() => {
+        createComponent({ minHeight: 300 });
 
-      expect(manager.updateOptions).toHaveBeenCalledWith(newOptions);
+        manager = mockElement.GL_DYNAMIC_HEIGHT;
+
+        // Manually trigger componentUpdated since Vue Test Utils doesn't automatically call directive hooks
+        DynamicHeight.componentUpdated(mockElement, { value: newOptions });
+      });
+
+      it('updates options', () => {
+        expect(manager.updateOptions).toHaveBeenCalledWith(newOptions);
+      });
     });
 
-    it('handles case when manager does not exist', () => {
-      createComponent();
+    describe('when manager does not exist', () => {
+      beforeEach(() => {
+        createComponent();
 
-      // Remove the manager
-      delete mockElement.GL_DYNAMIC_HEIGHT;
+        delete mockElement.GL_DYNAMIC_HEIGHT;
+      });
 
-      expect(() => {
-        DynamicHeight.componentUpdated(mockElement, { value: {} });
-      }).not.toThrow();
+      it('does not throw', () => {
+        expect(() => {
+          DynamicHeight.componentUpdated(mockElement, { value: {} });
+        }).not.toThrow();
+      });
     });
   });
 
@@ -111,15 +127,18 @@ describe('v-dynamic-height directive', () => {
       expect(mockElement.GL_DYNAMIC_HEIGHT).toBeNull();
     });
 
-    it('handles case when manager does not exist', () => {
-      createComponent();
+    describe('when manager does not exist', () => {
+      beforeEach(() => {
+        createComponent();
 
-      // Remove the manager
-      delete mockElement.GL_DYNAMIC_HEIGHT;
+        delete mockElement.GL_DYNAMIC_HEIGHT;
+      });
 
-      expect(() => {
-        DynamicHeight.unbind(mockElement);
-      }).not.toThrow();
+      it('does not throw', () => {
+        expect(() => {
+          DynamicHeight.unbind(mockElement);
+        }).not.toThrow();
+      });
     });
   });
 

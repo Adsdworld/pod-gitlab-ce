@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -23,6 +24,7 @@ import (
 
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/api"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/config"
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/exifstrip"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/helper"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/proxy"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/testhelper"
@@ -528,6 +530,40 @@ func TestUploadHandlerRemovingExif(t *testing.T) {
 	})
 }
 
+func TestUploadHandlerRemovingExifWithGoStripper(t *testing.T) {
+	t.Setenv("WORKHORSE_GO_EXIF_STRIP", "1")
+
+	content, err := os.ReadFile("exif/testdata/sample_exif.jpg")
+	require.NoError(t, err)
+
+	var expected bytes.Buffer
+	require.NoError(t, exifstrip.StripJPEG(bytes.NewReader(content), &expected))
+
+	runUploadTest(t, content, "sample_exif.jpg", 200, func(w http.ResponseWriter, r *http.Request) {
+		err := r.ParseMultipartForm(100000)
+		assert.NoError(t, err)
+
+		output, err := os.ReadFile(r.FormValue("file.path"))
+		assert.NoError(t, err)
+		assert.Equal(t, expected.Bytes(), output, "Expected gitlab-exif-strip output")
+
+		w.WriteHeader(200)
+		fmt.Fprint(w, "RESPONSE")
+	})
+}
+
+func TestUploadHandlerRemovingExifCorruptedFileWithGoStripper(t *testing.T) {
+	t.Setenv("WORKHORSE_GO_EXIF_STRIP", "1")
+
+	content, err := os.ReadFile("exif/testdata/sample_exif_corrupted.jpg")
+	require.NoError(t, err)
+
+	runUploadTest(t, content, "sample_exif_corrupted.jpg", 422, func(_ http.ResponseWriter, r *http.Request) {
+		err := r.ParseMultipartForm(100000)
+		assert.Error(t, err)
+	})
+}
+
 func TestUploadHandlerRemovingExifTiff(t *testing.T) {
 	content, err := os.ReadFile("exif/testdata/sample_exif.tiff")
 	require.NoError(t, err)
@@ -544,6 +580,90 @@ func TestUploadHandlerRemovingExifTiff(t *testing.T) {
 		w.WriteHeader(200)
 		fmt.Fprint(w, "RESPONSE")
 	})
+}
+
+func TestUploadHandlerRemovingExifTiffWithGoStripper(t *testing.T) {
+	t.Setenv("WORKHORSE_GO_EXIF_STRIP", "1")
+
+	content, err := os.ReadFile("exif/testdata/sample_exif.tiff")
+	require.NoError(t, err)
+
+	var expected bytes.Buffer
+	require.NoError(t, exifstrip.StripTIFF(bytes.NewReader(content), int64(len(content)), &expected))
+
+	runUploadTest(t, content, "sample_exif.tiff", 200, func(w http.ResponseWriter, r *http.Request) {
+		err := r.ParseMultipartForm(100000)
+		assert.NoError(t, err)
+
+		output, err := os.ReadFile(r.FormValue("file.path"))
+		assert.NoError(t, err)
+		assert.Equal(t, expected.Bytes(), output, "Expected gitlab-exif-strip output")
+
+		w.WriteHeader(200)
+		fmt.Fprint(w, "RESPONSE")
+	})
+}
+
+// The Go TIFF decoder rejects tags that are out of order, but libtiff and
+// ExifTool read them, so the file must still be stripped.
+func TestUploadHandlerRemovingExifTiffWithGoStripperAndUnsortedTags(t *testing.T) {
+	t.Setenv("WORKHORSE_GO_EXIF_STRIP", "1")
+
+	original, err := os.ReadFile("exif/testdata/sample_exif.tiff")
+	require.NoError(t, err)
+
+	var expected bytes.Buffer
+	require.NoError(t, exifstrip.StripTIFF(bytes.NewReader(original), int64(len(original)), &expected))
+
+	content := bytes.Clone(original)
+	require.Equal(t, "II", string(content[:2]))
+	ifd := binary.LittleEndian.Uint32(content[4:])
+	firstIFDEntry, secondIFDEntry := content[ifd+2:ifd+14], content[ifd+14:ifd+26]
+	copy(firstIFDEntry, original[ifd+14:ifd+26])
+	copy(secondIFDEntry, original[ifd+2:ifd+14])
+	require.False(t, isTIFF(bytes.NewReader(content)))
+
+	runUploadTest(t, content, "sample_exif.tiff", 200, func(w http.ResponseWriter, r *http.Request) {
+		err := r.ParseMultipartForm(100000)
+		assert.NoError(t, err)
+
+		output, err := os.ReadFile(r.FormValue("file.path"))
+		assert.NoError(t, err)
+		assert.Equal(t, expected.Bytes(), output, "Expected gitlab-exif-strip output")
+
+		w.WriteHeader(200)
+		fmt.Fprint(w, "RESPONSE")
+	})
+}
+
+func TestUploadHandlerGoStripperWithUnreadableTIFF(t *testing.T) {
+	t.Setenv("WORKHORSE_GO_EXIF_STRIP", "1")
+
+	tests := []struct {
+		name     string
+		content  string
+		httpCode int
+	}{
+		{name: "BigTIFF", content: "II+\x00\x08\x00\x00\x00\x10\x00\x00\x00\x00\x00\x00\x00", httpCode: 422},
+		{name: "TIFF header only", content: "MM\x00*\x00\x00\x00\x08", httpCode: 422},
+		{name: "not a TIFF", content: "plain text", httpCode: 200},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			runUploadTest(t, []byte(tc.content), "image.tiff", tc.httpCode, func(w http.ResponseWriter, r *http.Request) {
+				err := r.ParseMultipartForm(100000)
+				assert.NoError(t, err)
+
+				output, err := os.ReadFile(r.FormValue("file.path"))
+				assert.NoError(t, err)
+				assert.Equal(t, tc.content, string(output), "Expected the file to be same as before")
+
+				w.WriteHeader(200)
+				fmt.Fprint(w, "RESPONSE")
+			})
+		})
+	}
 }
 
 func TestUploadHandlerRemovingExifInvalidContentType(t *testing.T) {

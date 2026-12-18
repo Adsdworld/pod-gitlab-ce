@@ -64,8 +64,10 @@ describe('User Avatar Image Component', () => {
         'data-src': `${PROVIDED_PROPS.imgSrc}?width=${PROVIDED_PROPS.size * 2}`,
       });
     });
+  });
 
-    it('should use maximum number when size is provided as an object', () => {
+  describe('when size is provided as an object', () => {
+    beforeEach(() => {
       wrapper = shallowMount(UserAvatarImage, {
         propsData: {
           ...PROVIDED_PROPS,
@@ -73,12 +75,17 @@ describe('User Avatar Image Component', () => {
           lazy: true,
         },
       });
-
-      expect(findAvatar().attributes('data-src')).toBe(`${PROVIDED_PROPS.imgSrc}?width=${128}`);
     });
 
-    it('should append width with & when src already has query params', () => {
-      const srcWithQuery = 'myavatarurl.com?v=123';
+    it('should use maximum number', () => {
+      expect(findAvatar().attributes('data-src')).toBe(`${PROVIDED_PROPS.imgSrc}?width=${128}`);
+    });
+  });
+
+  describe('when src already has query params', () => {
+    const srcWithQuery = 'myavatarurl.com?v=123';
+
+    beforeEach(() => {
       wrapper = shallowMount(UserAvatarImage, {
         propsData: {
           ...PROVIDED_PROPS,
@@ -86,14 +93,19 @@ describe('User Avatar Image Component', () => {
           lazy: true,
         },
       });
+    });
 
+    it('should append width with &', () => {
       expect(findAvatar().attributes('data-src')).toBe(
         `${srcWithQuery}&width=${PROVIDED_PROPS.size * 2}`,
       );
     });
+  });
 
-    it('should not append width when src already has a width parameter', () => {
-      const srcWithWidth = 'myavatarurl.com?width=32&v=123';
+  describe('when src already has a width parameter', () => {
+    const srcWithWidth = 'myavatarurl.com?width=32&v=123';
+
+    beforeEach(() => {
       wrapper = shallowMount(UserAvatarImage, {
         propsData: {
           ...PROVIDED_PROPS,
@@ -101,7 +113,9 @@ describe('User Avatar Image Component', () => {
           lazy: true,
         },
       });
+    });
 
+    it('should not append width', () => {
       expect(findAvatar().attributes('data-src')).toBe(srcWithWidth);
     });
   });

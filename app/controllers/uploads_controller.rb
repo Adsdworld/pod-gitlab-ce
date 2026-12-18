@@ -3,6 +3,7 @@
 class UploadsController < ApplicationController
   include UploadsActions
   include WorkhorseRequest
+  extend ::Gitlab::Utils::Override
 
   UnknownUploadModelError = Class.new(StandardError)
 
@@ -21,6 +22,18 @@ class UploadsController < ApplicationController
     nil => PersonalSnippet
   }.freeze
 
+  # Models not listed here keep the class-level `groups_and_projects` category.
+  MODEL_FEATURE_CATEGORIES = {
+    "user" => :user_profile,
+    "achievements/achievement" => :user_profile,
+    "personal_snippet" => :source_code_management,
+    nil => :source_code_management,
+    "abuse_report" => :insider_threat,
+    "alert_management_metric_image" => :incident_management,
+    "appearance" => :navigation,
+    "organizations/organization_detail" => :organization
+  }.freeze
+
   rescue_from UnknownUploadModelError, with: :render_404
 
   skip_before_action :authenticate_user!
@@ -34,6 +47,15 @@ class UploadsController < ApplicationController
 
   def self.model_classes
     MODEL_CLASSES
+  end
+
+  def self.model_feature_categories
+    MODEL_FEATURE_CATEGORIES
+  end
+
+  override :feature_category
+  def feature_category
+    self.class.model_feature_categories.fetch(permitted_params[:model], super).to_s
   end
 
   def uploader_class
@@ -67,7 +89,7 @@ class UploadsController < ApplicationController
     when Projects::Topic
       true
     when ::AlertManagement::MetricImage
-      can?(current_user, :read_alert_management_metric_image, model.alert)
+      can?(current_user, :read_alert_metric_image, model.alert)
     when ::Achievements::Achievement
       true
     when Organizations::OrganizationDetail

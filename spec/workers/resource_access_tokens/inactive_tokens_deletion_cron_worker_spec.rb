@@ -160,6 +160,18 @@ RSpec.describe ResourceAccessTokens::InactiveTokensDeletionCronWorker, feature_c
       end
     end
 
+    it 'spreads the deletions over DELETION_SPREAD by user ID' do
+      stub_const("#{described_class}::DELETION_SPREAD", 10.seconds)
+      bots = create_list(:user, 2, :project_bot)
+
+      bots.each do |bot|
+        expect(ResourceAccessTokens::InactiveBotDeletionWorker)
+          .to receive(:perform_in).with((bot.id % 10).seconds, bot.id)
+      end
+
+      worker.perform
+    end
+
     context 'when inactive_resource_access_tokens_delete_after_days application setting is blank' do
       before do
         stub_application_setting(inactive_resource_access_tokens_delete_after_days: nil)

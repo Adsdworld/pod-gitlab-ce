@@ -38,11 +38,15 @@ module Mutations
                            :label_ids
                          end
 
-        ::MergeRequests::UpdateService.new(
-          project: project,
-          current_user: current_user,
-          params: { attribute_name => label_ids }
-        ).execute(merge_request)
+        begin
+          ::MergeRequests::UpdateService.new(
+            project: project,
+            current_user: current_user,
+            params: { attribute_name => label_ids }
+          ).execute(merge_request)
+        rescue ::Issuable::Callbacks::Base::Error => e
+          merge_request.errors.add(:base, e.message)
+        end
 
         {
           merge_request: merge_request,

@@ -170,7 +170,7 @@ RSpec.describe Sidebars::Projects::Menus::InfrastructureMenu, feature_category: 
           it_behaves_like 'access rights checks'
         end
 
-        context 'when feature flag is enabled for specific project' do
+        context 'when feature flag is enabled for specific user' do
           before do
             stub_feature_flags(cloudseed_aws: user)
           end

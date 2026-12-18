@@ -44,8 +44,9 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
         let(:body) { upload_body(sample_object) }
         let(:response) { request && super() }
 
+        before_all { project.add_developer(user) }
+
         before do
-          authorize_upload
           project.update_attribute(:lfs_enabled, project_lfs_enabled)
         end
 
@@ -139,6 +140,45 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
               expect(response).to have_gitlab_http_status(:ok)
               expect(response.headers[Gitlab::Workhorse::SEND_DATA_HEADER]).to start_with("send-url:")
             end
+
+            context 'when direct download mode is allowed' do
+              before do
+                stub_lfs_object_storage(proxy_download: true, allowed_download_modes: %w[proxy direct])
+              end
+
+              context 'when download_mode=direct is requested' do
+                subject(:request) do
+                  get objects_url(project, sample_oid), params: { download_mode: 'direct' }, headers: headers
+                end
+
+                it 'responds with redirect to object storage' do
+                  expect(response).to have_gitlab_http_status(:found)
+                  expect(response.location).to include(lfs_object.reload.file.path)
+                end
+              end
+
+              context 'when download_mode is omitted' do
+                it 'responds with the workhorse send-url' do
+                  expect(response).to have_gitlab_http_status(:ok)
+                  expect(response.headers[Gitlab::Workhorse::SEND_DATA_HEADER]).to start_with("send-url:")
+                end
+              end
+            end
+
+            context 'when direct download mode is not allowed' do
+              subject(:request) do
+                get objects_url(project, sample_oid), params: { download_mode: 'direct' }, headers: headers
+              end
+
+              before do
+                stub_lfs_object_storage(proxy_download: true, allowed_download_modes: %w[proxy])
+              end
+
+              it 'responds with the workhorse send-url' do
+                expect(response).to have_gitlab_http_status(:ok)
+                expect(response.headers[Gitlab::Workhorse::SEND_DATA_HEADER]).to start_with("send-url:")
+              end
+            end
           end
 
           context 'when proxy download is disabled' do
@@ -154,6 +194,38 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             it 'responds with the file location' do
               expect(response.location).to include(lfs_object.reload.file.path)
             end
+
+            context 'when proxy download mode is allowed' do
+              before do
+                stub_lfs_object_storage(proxy_download: false, allowed_download_modes: %w[proxy direct])
+              end
+
+              context 'when download_mode=proxy is requested' do
+                subject(:request) do
+                  get objects_url(project, sample_oid), params: { download_mode: 'proxy' }, headers: headers
+                end
+
+                it 'responds with the workhorse send-url' do
+                  expect(response).to have_gitlab_http_status(:ok)
+                  expect(response.headers[Gitlab::Workhorse::SEND_DATA_HEADER]).to start_with("send-url:")
+                end
+              end
+            end
+
+            context 'when proxy download mode is not allowed' do
+              subject(:request) do
+                get objects_url(project, sample_oid), params: { download_mode: 'proxy' }, headers: headers
+              end
+
+              before do
+                stub_lfs_object_storage(proxy_download: false, allowed_download_modes: %w[direct])
+              end
+
+              it 'responds with redirect' do
+                expect(response).to have_gitlab_http_status(:found)
+                expect(response.location).to include(lfs_object.reload.file.path)
+              end
+            end
           end
         end
 
@@ -162,9 +234,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
 
           let(:authorization) { authorize_deploy_key }
 
-          before do
-            project.deploy_keys << key
-          end
+          before_all { project.deploy_keys << key }
 
           it_behaves_like 'LFS http 200 blob response'
 
@@ -272,18 +342,14 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
 
           if renew_authorization
             context 'when the authorization comes from a user' do
-              it 'returns a new valid LFS token authorization' do
+              it 'returns a new valid token, one per request', :aggregate_failures do
                 expect(response_authorization).not_to eq(authorization)
-              end
 
-              it 'returns a valid token' do
                 username, token = ::Base64.decode64(response_authorization.split(' ', 2).last).split(':', 2)
 
                 expect(username).to eq(user.username)
                 expect(Gitlab::LfsToken.new(user, project).token_valid?(token)).to be_truthy
-              end
 
-              it 'generates only one new token per each request' do
                 authorizations = lfs_actions.filter_map do |action|
                   authorization_in_action(action)
                 end
@@ -404,9 +470,48 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
                   expect(json_response['objects'].first).to include(sample_object)
                   expect(json_response['objects'].first['actions']['download']['href']).to eq(objects_url(project, sample_oid))
                 end
+
+                context 'when direct download mode is allowed' do
+                  before do
+                    stub_lfs_object_storage(proxy_download: true, allowed_download_modes: %w[proxy direct])
+                  end
+
+                  context 'when download_mode=direct is requested' do
+                    subject(:request) { post_lfs_json "#{batch_url(project)}?download_mode=direct", body, headers }
+
+                    it_behaves_like 'LFS http 200 response'
+
+                    it 'returns direct object storage URL' do
+                      expect(json_response['objects'].first).to include(sample_object)
+                      expect(json_response['objects'].first['actions']['download']['href']).to start_with("https://lfs-objects.s3.amazonaws.com/")
+                    end
+                  end
+
+                  context 'when download_mode is omitted' do
+                    it_behaves_like 'LFS http 200 response'
+
+                    it 'returns proxied address URL' do
+                      expect(json_response['objects'].first['actions']['download']['href']).to eq(objects_url(project, sample_oid))
+                    end
+                  end
+                end
+
+                context 'when direct download mode is not allowed' do
+                  subject(:request) { post_lfs_json "#{batch_url(project)}?download_mode=direct", body, headers }
+
+                  before do
+                    stub_lfs_object_storage(proxy_download: true, allowed_download_modes: %w[proxy])
+                  end
+
+                  it_behaves_like 'LFS http 200 response'
+
+                  it 'returns proxied address URL' do
+                    expect(json_response['objects'].first['actions']['download']['href']).to eq(objects_url(project, sample_oid))
+                  end
+                end
               end
 
-              context 'when "lfs.object_store.proxy_download" is "false"' do
+              context 'when "lfs.object_store.proxy_download" is "false"', :freeze_time do
                 before do
                   stub_lfs_object_storage(proxy_download: false)
                 end
@@ -417,6 +522,38 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
                   expect(json_response['objects'].first).to include(sample_object)
                   expect(json_response['objects'].first['actions']['download']['href']).to start_with("https://lfs-objects.s3.amazonaws.com/")
                   expect(json_response['objects'].first['actions']['download']['href']).to include("X-Amz-Expires=3600&")
+                end
+
+                context 'when proxy download mode is allowed' do
+                  before do
+                    stub_lfs_object_storage(proxy_download: false, allowed_download_modes: %w[proxy direct])
+                  end
+
+                  context 'when download_mode=proxy is requested' do
+                    subject(:request) { post_lfs_json "#{batch_url(project)}?download_mode=proxy", body, headers }
+
+                    it_behaves_like 'LFS http 200 response'
+
+                    it 'returns proxied address URL with download_mode=proxy' do
+                      expect(json_response['objects'].first).to include(sample_object)
+                      expect(json_response['objects'].first['actions']['download']['href'])
+                        .to eq("#{objects_url(project, sample_oid)}?download_mode=proxy")
+                    end
+                  end
+                end
+
+                context 'when proxy download mode is not allowed' do
+                  subject(:request) { post_lfs_json "#{batch_url(project)}?download_mode=proxy", body, headers }
+
+                  before do
+                    stub_lfs_object_storage(proxy_download: false, allowed_download_modes: %w[direct])
+                  end
+
+                  it_behaves_like 'LFS http 200 response'
+
+                  it 'returns direct object storage URL' do
+                    expect(json_response['objects'].first['actions']['download']['href']).to start_with("https://lfs-objects.s3.amazonaws.com/")
+                  end
                 end
               end
             end
@@ -450,22 +587,18 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
           end
 
           context 'when user is authenticated' do
-            before do
-              project.add_role(user, role) if role
-            end
+            context 'when user has download access' do
+              before_all { project.add_reporter(user) }
 
-            it_behaves_like 'an authorized request', renew_authorization: true do
-              let(:role) { :reporter }
+              it_behaves_like 'an authorized request', renew_authorization: true
             end
 
             context 'when user is not a member of the project' do
-              let(:role) { nil }
-
               it_behaves_like 'LFS http 404 response'
             end
 
             context 'when user does not have download access' do
-              let(:role) { :guest }
+              before_all { project.add_guest(user) }
 
               it_behaves_like 'LFS http 404 response'
             end
@@ -473,7 +606,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             context 'when user password is expired' do
               let_it_be(:user) { create(:user, password_expires_at: 1.minute.ago) }
 
-              let(:role) { :reporter }
+              before_all { project.add_reporter(user) }
 
               it_behaves_like 'LFS http 401 response'
             end
@@ -481,7 +614,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             context 'when user is blocked' do
               let_it_be(:user) { create(:user, :blocked) }
 
-              let(:role) { :reporter }
+              before_all { project.add_reporter(user) }
 
               it_behaves_like 'LFS http 401 response'
             end
@@ -510,16 +643,15 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             end
 
             context 'when deploy token is from a parent group of the project and valid' do
-              let(:group) { create(:group) }
-              let(:project) { create(:project, group: group) }
-              let(:deploy_token) { create(:deploy_token, :group, groups: [group]) }
+              let_it_be(:group) { create(:group) }
+              let_it_be(:project) { create(:project, group: group) }
+              let_it_be(:deploy_token) { create(:deploy_token, :group, groups: [group]) }
 
               it_behaves_like 'an authorized request', renew_authorization: false
             end
 
-            # TODO: We should fix this test case that causes flakiness by alternating the result of the above test cases.
             context 'when Deploy Token is valid' do
-              let(:deploy_token) { create(:deploy_token, projects: [project]) }
+              let_it_be(:deploy_token) { create(:deploy_token, projects: [project]) }
 
               it_behaves_like 'an authorized request', renew_authorization: false
 
@@ -544,9 +676,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
 
             let(:authorization) { authorize_deploy_key }
 
-            before do
-              project.deploy_keys << key
-            end
+            before_all { project.deploy_keys << key }
 
             it_behaves_like 'an authorized request', renew_authorization: false
 
@@ -560,9 +690,10 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
           context 'when build is authorized as' do
             let(:authorization) { authorize_ci_project }
 
-            shared_examples 'can download LFS only from own projects' do
+            shared_examples 'can download LFS only from own projects' do |build_user: true|
               context 'for own project' do
-                let(:pipeline) { create(:ci_pipeline, project: project) }
+                let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+                let_it_be(:build) { create(:ci_build, :running, pipeline: pipeline, user: (user if build_user)) }
 
                 before do
                   authorize_download
@@ -597,7 +728,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             context 'does not have user' do
               let(:build) { create(:ci_build, :running, pipeline: pipeline) }
 
-              it_behaves_like 'can download LFS only from own projects'
+              it_behaves_like 'can download LFS only from own projects', build_user: false
             end
           end
 
@@ -660,9 +791,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
 
           describe 'when request is authenticated' do
             describe 'when user has project push access' do
-              before do
-                authorize_upload
-              end
+              before_all { project.add_developer(user) }
 
               context 'when sending objects as a hash' do
                 let(:body) { { 'operation' => 'upload', 'objects' => sample_object } }
@@ -710,8 +839,12 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
                 end
 
                 context 'in source of fork project' do
-                  let(:other_project) { create(:project, :empty_repo) }
-                  let(:project) { fork_project(other_project) }
+                  let_it_be(:forker) { create(:user) }
+                  let_it_be(:fork_group) { create(:group, owners: forker) }
+
+                  let(:project) { fork_project(other_project, forker, namespace: fork_group) }
+
+                  before_all { other_project.add_developer(forker) }
 
                   before do
                     lfs_object.update!(projects: [other_project])
@@ -793,12 +926,13 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
                 end
 
                 context 'tries to push to own project that allows job token pushes' do
-                  let(:project) { create(:project, :public) }
+                  let_it_be_with_reload(:project) { create(:project, :public) }
+
+                  before_all { project.add_developer(user) }
 
                   before do
                     project.ci_push_repository_for_job_token_allowed = true
                     project.save!
-                    project.add_developer(user)
                   end
 
                   it_behaves_like 'pushes new LFS objects', renew_authorization: false
@@ -827,12 +961,11 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             end
 
             context 'when deploy key has project push access' do
-              let(:key) { create(:deploy_key) }
+              let_it_be(:key) { create(:deploy_key) }
+
               let(:authorization) { authorize_deploy_key }
 
-              before do
-                project.deploy_keys_projects.create!(deploy_key: key, can_push: true)
-              end
+              before_all { project.deploy_keys_projects.create!(deploy_key: key, can_push: true) }
 
               it_behaves_like 'pushes new LFS objects', renew_authorization: false
 
@@ -904,11 +1037,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
 
       describe 'when the project organization is in maintenance mode' do
         let_it_be_with_reload(:organization) { create(:organization) }
-        let_it_be_with_reload(:project) { create(:project, :empty_repo, organization: organization) }
-
-        before do
-          project.add_maintainer(user)
-        end
+        let_it_be_with_reload(:project) { create(:project, :empty_repo, organization: organization, maintainers: user) }
 
         context 'with a time-bounded maintenance reason' do
           before do
@@ -1058,9 +1187,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
         describe 'to one project' do
           describe 'when user is authenticated' do
             describe 'when user has push access to the project' do
-              before do
-                project.add_developer(user)
-              end
+              before_all { project.add_developer(user) }
 
               context 'and the request bypassed workhorse' do
                 it 'responds with forbidden', :verify_workhorse_jwt do
@@ -1253,9 +1380,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             end
 
             describe 'and user does not have push access' do
-              before do
-                project.add_reporter(user)
-              end
+              before_all { project.add_reporter(user) }
 
               it_behaves_like 'forbidden'
             end
@@ -1269,10 +1394,11 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
               let(:build) { create(:ci_build, :running, pipeline: pipeline, user: user) }
 
               context 'tries to push to own project' do
+                before_all { project.add_developer(user) }
+
                 before do
                   project.ci_push_repository_for_job_token_allowed = push_repository_for_job_token_allowed
                   project.save!
-                  project.add_developer(user)
                 end
 
                 context 'when project is not allowed to push' do
@@ -1412,8 +1538,9 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
         describe 'to a forked project' do
           let_it_be_with_reload(:upstream_project) { create(:project, :public) }
           let_it_be(:project_owner) { create(:user) }
+          let_it_be(:fork_group) { create(:group, owners: project_owner) }
 
-          let(:project) { fork_project(upstream_project, project_owner) }
+          let(:project) { fork_project(upstream_project, project_owner, namespace: fork_group) }
 
           describe 'when user is authenticated' do
             describe 'when user has push access to the project' do
@@ -1449,9 +1576,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
             end
 
             describe 'when user has push access to upstream project' do
-              before do
-                upstream_project.add_maintainer(user)
-              end
+              before_all { upstream_project.add_maintainer(user) }
 
               context 'an MR exists on target forked project' do
                 let(:allow_collaboration) { true }
@@ -1611,7 +1736,9 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
 
     context 'with personal snippets' do
       it_behaves_like 'LFS http requests' do
-        let(:container) { create(:personal_snippet, :empty_repo) }
+        let_it_be(:snippet_author) { create(:author, :with_namespace) }
+
+        let(:container) { create(:personal_snippet, :empty_repo, author: snippet_author) }
         let(:authorize_upload) { container.update!(author: user) }
       end
     end
@@ -1730,8 +1857,8 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
     let_it_be_with_reload(:enforced_group) { create(:group) }
     let_it_be(:enforced_project) { create(:project, :empty_repo, group: enforced_group) }
     let_it_be(:lfs_object) { create(:lfs_object, :with_file) }
+    let_it_be(:legacy_pat) { create(:personal_access_token, user: user, scopes: %w[read_repository write_repository]) }
 
-    let(:legacy_pat) { create(:personal_access_token, user: user, scopes: %w[read_repository write_repository]) }
     let(:authorization) do
       ActionController::HttpAuthentication::Basic.encode_credentials(user.username, legacy_pat.token)
     end
@@ -1831,7 +1958,9 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
     end
 
     context 'with a legacy OAuth access token' do
-      let(:oauth_token) { create(:oauth_access_token, resource_owner: user, application: application, scopes: %w[api]) }
+      let_it_be(:oauth_token) do
+        create(:oauth_access_token, resource_owner: user, application: application, scopes: %w[api])
+      end
 
       it 'allows LFS download and upload', :aggregate_failures do
         download_batch
@@ -1866,7 +1995,7 @@ RSpec.describe 'Git LFS API and storage', feature_category: :source_code_managem
     end
 
     context 'with a granular OAuth access token' do
-      let(:oauth_token) { create(:oauth_access_token, :granular, resource_owner: user, application: application) }
+      let_it_be(:oauth_token) { create(:oauth_access_token, :granular, resource_owner: user, application: application) }
 
       before do
         scopes = Doorkeeper.configuration.scopes + Doorkeeper::OAuth::Scopes.from_array([Gitlab::Auth::GRANULAR_SCOPE])

@@ -31,18 +31,18 @@ RSpec.describe 'projects/commits/show.html.haml', feature_category: :source_code
   end
 
   it 'renders the Vue commit list mount element' do
-    expect(rendered).to have_selector('#js-commit-list')
+    expect(rendered).to have_css('#js-commit-list')
   end
 
   it 'passes browse files path as data attribute' do
-    expect(rendered).to have_selector("#js-commit-list[data-browse-files-path]")
+    expect(rendered).to have_css("#js-commit-list[data-browse-files-path]")
   end
 
   it 'passes commits feed path as data attribute' do
-    expect(rendered).to have_selector("#js-commit-list[data-commits-feed-path]")
+    expect(rendered).to have_css("#js-commit-list[data-commits-feed-path]")
   end
 
   it 'passes project full path as data attribute' do
-    expect(rendered).to have_selector("#js-commit-list[data-project-full-path='#{project.full_path}']")
+    expect(rendered).to have_css("#js-commit-list[data-project-full-path='#{project.full_path}']")
   end
 end

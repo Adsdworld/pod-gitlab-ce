@@ -145,6 +145,19 @@ describe('Experimental new namespace creation app', () => {
     expect(findLegacyContainer().exists()).toBe(true);
   });
 
+  it('renders the welcome page when the hash changes to the welcome panel', async () => {
+    window.location.hash = `#${DEFAULT_PROPS.panels[0].name}`;
+    createComponent();
+    expect(findWelcomePage().exists()).toBe(false);
+
+    window.location.hash = '#index';
+    window.dispatchEvent(new Event('hashchange'));
+
+    await nextTick();
+    expect(findWelcomePage().exists()).toBe(true);
+    expect(localStorage.getItem(DEFAULT_PROPS.persistenceKey)).toBe(DEFAULT_PROPS.panels[0].name);
+  });
+
   describe('account verification alert', () => {
     describe('when identity verification is not required', () => {
       beforeEach(() => {

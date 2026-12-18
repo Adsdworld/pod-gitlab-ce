@@ -4,7 +4,8 @@ require 'fast_spec_helper'
 
 RSpec.describe Gitlab::Search::Query do
   let(:query) { 'base filter:wow anotherfilter:noway name:maybe other:mmm leftover' }
-  let(:subject) do
+
+  subject do
     described_class.new(query) do
       filter :filter
       filter :name, parser: :upcase.to_proc
@@ -67,7 +68,8 @@ RSpec.describe Gitlab::Search::Query do
 
   context 'with mutliple filename filters' do
     let(:query) { 'something filename:myfile.txt -filename:ANOTHERFILE.yml filename:somethingelse.txt' }
-    let(:subject) do
+
+    subject do
       described_class.new(query) do
         filter :filename
       end
@@ -82,7 +84,8 @@ RSpec.describe Gitlab::Search::Query do
 
     context 'when multiple extension filters are added' do
       let(:query) { 'something filename:myfile.txt -extension:yml -filename:ANOTHERFILE.yml extension:txt' }
-      let(:subject) do
+
+      subject do
         described_class.new(query) do
           filter :filename
           filter :extension

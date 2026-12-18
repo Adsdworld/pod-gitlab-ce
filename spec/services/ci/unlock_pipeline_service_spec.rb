@@ -92,7 +92,7 @@ RSpec.describe Ci::UnlockPipelineService, :unlock_pipelines, :clean_gitlab_redis
           let!(:last_artifact) { pipeline.job_artifacts.order(:id).last }
 
           before do
-            mock_relation = instance_double('Ci::JobArtifact::ActiveRecord_Relation')
+            mock_relation = instance_double(ActiveRecord::Relation)
             allow(Ci::JobArtifact).to receive(:where).and_call_original
             allow(Ci::JobArtifact).to receive(:where)
                                         .with(id: [last_artifact.id], partition_id: last_artifact.partition_id)

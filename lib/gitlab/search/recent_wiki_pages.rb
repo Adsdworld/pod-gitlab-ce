@@ -5,6 +5,10 @@ module Gitlab
     class RecentWikiPages < RecentItems # rubocop:disable Search/NamespacedClass -- Follows existing RecentItems subclass conventions
       private
 
+      def finder_params
+        { organization_id: organization_id }
+      end
+
       def type
         WikiPage::Meta
       end

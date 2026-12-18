@@ -56,7 +56,9 @@ export default {
         return integrationExclusions?.nodes || [];
       },
       error() {
-        this.handleError(this.$options.i18n.errorFetch);
+        this.handleError(
+          s__('Integrations|Failed to fetch the exclusions. Try refreshing the page.'),
+        );
       },
     },
   },
@@ -102,7 +104,7 @@ export default {
       this.isDrawerOpen = false;
 
       if (data?.integrationExclusionCreate?.errors?.length) {
-        this.handleError(this.$options.i18n.errorCreate);
+        this.handleError(s__('Integrations|Failed to add the exclusion. Try adding it again.'));
         return;
       }
 
@@ -156,7 +158,9 @@ export default {
       });
 
       if (data?.integrationExclusionDelete?.errors?.length) {
-        this.handleError(this.$options.i18n.errorDelete);
+        this.handleError(
+          s__('Integrations|Failed to remove the exclusion. Try removing it again.'),
+        );
         return;
       }
 
@@ -168,7 +172,7 @@ export default {
 
       const type = capitalizeFirstCharacter(exclusionToRemove.type);
 
-      globalToast(sprintf(this.$options.i18n.exclusionRemoved, { type }), {
+      globalToast(sprintf(s__('Integrations|%{type} exclusion removed'), { type }), {
         action: {
           text: __('Undo'),
           onClick: (_, toast) => {
@@ -179,17 +183,6 @@ export default {
       });
     },
   },
-  i18n: {
-    errorCreate: s__('Integrations|Failed to add the exclusion. Try adding it again.'),
-    errorDelete: s__('Integrations|Failed to remove the exclusion. Try removing it again.'),
-    errorFetch: s__('Integrations|Failed to fetch the exclusions. Try refreshing the page.'),
-    exclusionRemoved: s__('Integrations|%{type} exclusion removed'),
-    emptyText: s__('Integrations|There are no exclusions'),
-    addExclusions: s__('Integrations|Add exclusions'),
-    helpText: s__(
-      'Integrations|Groups and projects in this list no longer require commits to be signed.',
-    ),
-  },
 };
 </script>
 
@@ -198,13 +191,15 @@ export default {
     <exclusions-tabs />
 
     <div class="gl-border-b gl-flex gl-items-center gl-justify-between gl-bg-subtle gl-p-4 gl-py-5">
-      <span>{{ $options.i18n.helpText }}</span>
+      <span>{{
+        s__('Integrations|Groups and projects in this list no longer require commits to be signed.')
+      }}</span>
       <gl-button variant="confirm" data-testid="add-exclusions-btn" @click="isDrawerOpen = true">{{
-        $options.i18n.addExclusions
+        s__('Integrations|Add exclusions')
       }}</gl-button>
     </div>
 
-    <gl-empty-state v-if="isEmpty" :title="$options.i18n.emptyText" />
+    <gl-empty-state v-if="isEmpty" :title="s__('Integrations|There are no exclusions')" />
 
     <exclusions-list-item
       v-for="(exclusion, index) in formattedExclusions"

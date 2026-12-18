@@ -207,7 +207,7 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
       end
     end
 
-    context 'commit_id is present' do
+    context 'when commit_id is present' do
       let(:commit) { project.commit(sample_commit.id) }
 
       let(:position) do
@@ -224,7 +224,7 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
         create_draft_note(draft_overrides: { commit_id: commit_id, position: position.to_json })
       end
 
-      context 'value is a commit sha' do
+      context 'when value is a commit sha' do
         let(:commit_id) { commit.id }
 
         it 'creates the draft note with commit ID' do
@@ -232,7 +232,7 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
         end
       end
 
-      context 'value is "undefined"' do
+      context 'when value is "undefined"' do
         let(:commit_id) { 'undefined' }
 
         it 'creates the draft note with nil commit ID' do
@@ -392,6 +392,13 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
             .to receive(:throttled?).with(:notes_create, hash_including(cost: 1)).and_call_original
 
           publish_drafts(ids: [draft_notes.first.id])
+        end
+
+        it 'is zero units for an empty ids list' do
+          expect(Gitlab::ApplicationRateLimiter)
+            .to receive(:throttled?).with(:notes_create, hash_including(cost: 0)).and_call_original
+
+          post :publish, params: params.merge(ids: []), as: :json
         end
 
         it 'includes one unit for a summary note' do
@@ -652,6 +659,16 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
       expect(response).to have_gitlab_http_status(:ok)
     end
 
+    it 'publishes no draft notes for an empty ids list' do
+      create_list(:draft_note, 2, merge_request: merge_request, author: user)
+
+      expect { post :publish, params: params.merge(ids: []), as: :json }
+        .to not_change { Note.count }
+        .and not_change { DraftNote.count }
+
+      expect(response).to have_gitlab_http_status(:ok)
+    end
+
     it 'publishes batches of draft notes into one review' do
       draft1, draft2 = create_list(:draft_note, 2, merge_request: merge_request, author: user)
 
@@ -715,7 +732,7 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
       end
     end
 
-    context 'publish with note' do
+    context 'when publishing with note' do
       before do
         allow(Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter)
             .to receive(:track_submit_review_comment)
@@ -735,18 +752,6 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
         summary_note = merge_request.notes.find_by(note: 'Hello world')
         expect(summary_note.review).to eq(merge_request.reviews.sole)
         expect(json_response['summary_note_id']).to eq(summary_note.id)
-      end
-
-      context 'when improved_review_email is disabled' do
-        before do
-          stub_feature_flags(improved_review_email: false)
-        end
-
-        it 'does not add the note to the review' do
-          post :publish, params: params.merge!(note: 'Hello world')
-
-          expect(merge_request.notes.find_by(note: 'Hello world').review).to be_nil
-        end
       end
 
       it 'does not create note when note param is empty' do
@@ -772,9 +777,21 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
       end
     end
 
-    context 'reviewer state' do
+    context 'for reviewer state' do
       before do
         create(:draft_note, merge_request: merge_request, author: user)
+      end
+
+      def published_review_event
+        events = []
+        allow(::Gitlab::EventStore).to receive(:publish).and_wrap_original do |original, event|
+          events << event if event.is_a?(MergeRequests::DraftNotePublishedEvent)
+          original.call(event)
+        end
+
+        yield
+
+        events.sole
       end
 
       it 'updates reviewers state' do
@@ -793,13 +810,9 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
         let(:user) { create(:user, reporter_of: project) }
 
         it 'submits the review as reviewed when requesting changes', :aggregate_failures do
-          expect(DraftNotes::PublishService).to receive(:new).and_wrap_original do |original, *args|
-            expect(args.last[:reviewer_state]).to eq('reviewed')
+          event = published_review_event { post :publish, params: params.merge!(reviewer_state: 'requested_changes') }
 
-            original.call(*args)
-          end
-
-          post :publish, params: params.merge!(reviewer_state: 'requested_changes')
+          expect(event.data[:reviewer_state]).to eq('reviewed')
 
           expect(json_response['reviewer_state_error'])
             .to eq(_('You must be able to approve this merge request to request changes.'))
@@ -807,13 +820,9 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
         end
 
         it 'submits the review as reviewed when approving', :aggregate_failures do
-          expect(DraftNotes::PublishService).to receive(:new).and_wrap_original do |original, *args|
-            expect(args.last[:reviewer_state]).to eq('reviewed')
+          event = published_review_event { post :publish, params: params.merge!(reviewer_state: 'approved') }
 
-            original.call(*args)
-          end
-
-          post :publish, params: params.merge!(reviewer_state: 'approved')
+          expect(event.data[:reviewer_state]).to eq('reviewed')
 
           expect(json_response['reviewer_state_error']).to eq('User is not eligible to approve')
           expect(merge_request.find_reviewer(user)).to be_reviewed
@@ -821,24 +830,30 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
         end
       end
 
-      it 'hands the state to the publish service for the review to-do items' do
-        expect(DraftNotes::PublishService).to receive(:new).and_wrap_original do |original, *args|
-          expect(args.last[:reviewer_state]).to eq('approved')
+      shared_examples 'approving after the review notes are published' do
+        it 'approves once the notes of the review are published, so auto-merge sees its threads' do
+          expect(MergeRequests::ApprovalService).to receive(:new).and_wrap_original do |original, **kwargs|
+            expect(merge_request.notes.user.count).to eq(1)
 
-          original.call(*args)
+            original.call(**kwargs)
+          end
+
+          post :publish, params: params.merge!(reviewer_state: 'approved')
         end
-
-        post :publish, params: params.merge!(reviewer_state: 'approved')
       end
 
-      it 'hands the applied state to the publish service when requesting changes' do
-        expect(DraftNotes::PublishService).to receive(:new).and_wrap_original do |original, *args|
-          expect(args.last[:reviewer_state]).to eq('requested_changes')
+      it_behaves_like 'approving after the review notes are published'
 
-          original.call(*args)
-        end
+      it 'announces the approval for the review to-do items' do
+        event = published_review_event { post :publish, params: params.merge!(reviewer_state: 'approved') }
 
-        post :publish, params: params.merge!(reviewer_state: 'requested_changes')
+        expect(event.data[:reviewer_state]).to eq('approved')
+      end
+
+      it 'announces the change request for the review to-do items' do
+        event = published_review_event { post :publish, params: params.merge!(reviewer_state: 'requested_changes') }
+
+        expect(event.data[:reviewer_state]).to eq('requested_changes')
       end
 
       it 'applies the state before publishing, so the published event sees it' do
@@ -856,14 +871,10 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
           merge_request.mark_as_merged!
         end
 
-        it 'does not hand the state to the publish service' do
-          expect(DraftNotes::PublishService).to receive(:new).and_wrap_original do |original, *args|
-            expect(args.last).not_to have_key(:reviewer_state)
+        it 'announces the review without a reviewer state' do
+          event = published_review_event { post :publish, params: params.merge!(reviewer_state: 'approved') }
 
-            original.call(*args)
-          end
-
-          post :publish, params: params.merge!(reviewer_state: 'approved')
+          expect(event.data).not_to have_key(:reviewer_state)
 
           expect(json_response['reviewer_state_error']).to eq('Merge request is already merged')
         end
@@ -877,21 +888,25 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
           end
         end
 
-        it 'does not hand the state to the publish service' do
-          expect(DraftNotes::PublishService).to receive(:new).and_wrap_original do |original, *args|
-            expect(args.last).not_to have_key(:reviewer_state)
+        it 'announces the review without a reviewer state' do
+          event = published_review_event { post :publish, params: params.merge!(reviewer_state: 'requested_changes') }
 
-            original.call(*args)
-          end
-
-          post :publish, params: params.merge!(reviewer_state: 'requested_changes')
+          expect(event.data).not_to have_key(:reviewer_state)
 
           expect(response).to have_gitlab_http_status(:ok)
         end
       end
+
+      context 'when ordered_review_decisions is disabled' do
+        before do
+          stub_feature_flags(ordered_review_decisions: false)
+        end
+
+        it_behaves_like 'approving after the review notes are published'
+      end
     end
 
-    context 'approve merge request' do
+    context 'when approving merge request' do
       before do
         allow(Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter)
           .to receive(:track_submit_review_approve)
@@ -993,7 +1008,7 @@ RSpec.describe Projects::MergeRequests::DraftsController, feature_category: :cod
       expect(response).to have_gitlab_http_status(:ok)
     end
 
-    context 'without permissions' do
+    context 'without permissions as a non-member' do
       before do
         sign_in(user2)
       end

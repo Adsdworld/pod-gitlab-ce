@@ -3,8 +3,6 @@
 module Packages
   module Protection
     class UpdateRuleService
-      include Gitlab::Allowable
-
       ALLOWED_ATTRIBUTES = %i[
         package_name_pattern
         package_type
@@ -24,7 +22,7 @@ module Packages
       end
 
       def execute
-        unless can?(current_user, :admin_package, package_protection_rule.project)
+        unless Ability.allowed?(current_user, :admin_package, package_protection_rule.project)
           error_message = _('Unauthorized to update a package protection rule')
           return service_response_error(message: error_message)
         end

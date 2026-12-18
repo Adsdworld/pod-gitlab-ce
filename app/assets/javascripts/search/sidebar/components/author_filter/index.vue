@@ -32,15 +32,12 @@ export default {
     };
   },
   i18n: {
-    toggleTooltip: s__('GlobalSearch|Toggle if results have source branch included or excluded'),
     author: s__('GlobalSearch|Author'),
-    search: s__('GlobalSearch|Search'),
-    authorNotIncluded: s__('GlobalSearch|Author not included'),
   },
   computed: {
     ...mapState(['groupInitialJson', 'projectInitialJson', 'query']),
     showDropdownPlaceholderText() {
-      return this.selectedAuthorName ? this.selectedAuthorName : this.$options.i18n.search;
+      return this.selectedAuthorName ? this.selectedAuthorName : s__('GlobalSearch|Search');
     },
   },
   watch: {
@@ -160,8 +157,11 @@ export default {
       class="gl-mb-0 gl-inline-flex gl-w-full gl-grow gl-justify-between gl-pt-4"
       @input="changeCheckboxInput"
     >
-      <span v-gl-tooltip="$options.i18n.toggleTooltip" data-testid="author-filter-tooltip">
-        {{ $options.i18n.authorNotIncluded }}
+      <span
+        v-gl-tooltip="s__('GlobalSearch|Toggle if results have source branch included or excluded')"
+        data-testid="author-filter-tooltip"
+      >
+        {{ s__('GlobalSearch|Author not included') }}
       </span>
     </gl-form-checkbox>
   </div>

@@ -70,6 +70,20 @@ RSpec.describe Projects::AutocompleteSourcesController do
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response).to be_present
         end
+
+        it 'excludes the assign quick action when the work item does not support assignees', :aggregate_failures do
+          sign_in(user)
+
+          allow_next_found_instance_of(WorkItem) do |work_item|
+            allow(work_item).to receive(:supports_assignee?).and_return(false)
+          end
+
+          get :commands, format: :json, params: { namespace_id: group.path, project_id: public_project.path, type: issuable_type, type_id: issuable_iid }
+
+          command_names = json_response.pluck('name')
+          expect(command_names).to include('title')
+          expect(command_names).not_to include('assign')
+        end
       end
 
       context 'with merge request' do

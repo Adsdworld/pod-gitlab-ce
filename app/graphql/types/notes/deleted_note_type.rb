@@ -6,6 +6,8 @@ module Types
     class DeletedNoteType < BaseObject
       graphql_name 'DeletedNote'
 
+      authorize_granular_token parent_authorizes: :read_note
+
       field :id, ::Types::GlobalIDType[::Note],
         null: false,
         description: 'ID of the deleted note.'

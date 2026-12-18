@@ -44,7 +44,9 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
   shared_examples 'excludes files with recipe revisions' do
     context 'when there are files with recipe revisions' do
       let_it_be(:recipe_revision) { create(:conan_recipe_revision, package: package) }
-      let_it_be(:conan_package_file) { create(:conan_package_file, :conan_recipe_file, package: package, conan_recipe_revision: recipe_revision) }
+      let_it_be(:conan_package_file) do
+        create(:conan_package_file, :conan_recipe_file, package: package, conan_recipe_revision: recipe_revision)
+      end
 
       it { is_expected.to eq(expected_result) }
     end
@@ -56,11 +58,13 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
     it_behaves_like 'no existing package'
     it_behaves_like 'conan_file_metadatum is not found'
 
-    context 'existing package' do
+    context 'with an existing package' do
       let(:expected_result) do
         {
-          "conanfile.py" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/export/conanfile.py",
-          "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/export/conanmanifest.txt"
+          "conanfile.py" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+            "#{package.conan_recipe_path}/0/export/conanfile.py",
+          "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+            "#{package.conan_recipe_path}/0/export/conanmanifest.txt"
         }
       end
 
@@ -70,7 +74,12 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
 
       context 'when there are multiple channels for the same package' do
         let(:conan_metadatum) { create(:conan_metadatum, package_channel: 'newest') }
-        let!(:newest_package) { create(:conan_package, name: package.name, version: package.version, project: project, conan_metadatum: conan_metadatum) }
+        let!(:newest_package) do
+          create(
+            :conan_package, name: package.name, version: package.version, project: project,
+            conan_metadatum: conan_metadatum
+          )
+        end
 
         it { is_expected.to eq(expected_result) }
       end
@@ -81,8 +90,10 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
 
         let(:expected_result) do
           {
-            "conanfile.py" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}/packages/conan/v1/files/#{package.conan_recipe_path}/0/export/conanfile.py",
-            "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}/packages/conan/v1/files/#{package.conan_recipe_path}/0/export/conanmanifest.txt"
+            "conanfile.py" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}" \
+              "/packages/conan/v1/files/#{package.conan_recipe_path}/0/export/conanfile.py",
+            "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}" \
+              "/packages/conan/v1/files/#{package.conan_recipe_path}/0/export/conanmanifest.txt"
           }
         end
 
@@ -99,7 +110,7 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
     it_behaves_like 'no existing package'
     it_behaves_like 'conan_file_metadatum is not found'
 
-    context 'existing package' do
+    context 'with an existing package' do
       let(:expected_result) do
         {
           "conanfile.py" => '12345abcde',
@@ -132,12 +143,15 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
     it_behaves_like 'no existing package'
     it_behaves_like 'conan_file_metadatum is not found'
 
-    context 'existing package' do
+    context 'with an existing package' do
       let(:expected_result) do
         {
-          "conaninfo.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conaninfo.txt",
-          "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conanmanifest.txt",
-          "conan_package.tgz" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conan_package.tgz"
+          "conaninfo.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+            "#{package.conan_recipe_path}/0/package/#{reference}/0/conaninfo.txt",
+          "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+            "#{package.conan_recipe_path}/0/package/#{reference}/0/conanmanifest.txt",
+          "conan_package.tgz" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+            "#{package.conan_recipe_path}/0/package/#{reference}/0/conan_package.tgz"
         }
       end
 
@@ -156,26 +170,32 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
 
         let(:expected_result) do
           {
-            "conaninfo.txt" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conaninfo.txt",
-            "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conanmanifest.txt",
-            "conan_package.tgz" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conan_package.tgz"
+            "conaninfo.txt" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}" \
+              "/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conaninfo.txt",
+            "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}" \
+              "/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conanmanifest.txt",
+            "conan_package.tgz" => "#{Settings.build_base_gitlab_url}/api/v4/projects/#{project.id}" \
+              "/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conan_package.tgz"
           }
         end
 
         it { is_expected.to eq(expected_result) }
       end
 
-      context 'multiple packages with different references' do
+      context 'with multiple packages with different references' do
         it { is_expected.to eq(expected_result) }
 
-        context 'requesting the alternative reference' do
+        context 'when requesting the alternative reference' do
           let(:reference) { alternative_reference.reference }
 
           let(:expected_result) do
             {
-              "conaninfo.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conaninfo.txt",
-              "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conanmanifest.txt",
-              "conan_package.tgz" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/#{package.conan_recipe_path}/0/package/#{reference}/0/conan_package.tgz"
+              "conaninfo.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+                "#{package.conan_recipe_path}/0/package/#{reference}/0/conaninfo.txt",
+              "conanmanifest.txt" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+                "#{package.conan_recipe_path}/0/package/#{reference}/0/conanmanifest.txt",
+              "conan_package.tgz" => "#{Settings.build_base_gitlab_url}/api/v4/packages/conan/v1/files/" \
+                "#{package.conan_recipe_path}/0/package/#{reference}/0/conan_package.tgz"
             }
           end
 
@@ -202,7 +222,7 @@ RSpec.describe ::Packages::Conan::PackagePresenter, feature_category: :package_r
     it_behaves_like 'no existing package'
     it_behaves_like 'conan_file_metadatum is not found'
 
-    context 'existing package' do
+    context 'with an existing package' do
       let(:expected_result) do
         {
           "conaninfo.txt" => '12345abcde',

@@ -15,6 +15,6 @@ export const REFERENCE_TYPES = {
   ITERATION: 'iteration',
   STATUS: 'status',
   TYPE: 'type',
-  DUO_CODE_REVIEW_DEPTH: 'duo_code_review_depth',
+  DUO_CODE_REVIEW_LEVEL: 'duo_code_review_level',
   EMOJI: 'emoji',
 };

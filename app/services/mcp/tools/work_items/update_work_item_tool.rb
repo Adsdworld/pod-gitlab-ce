@@ -7,11 +7,14 @@ module Mcp
         include SaveWorkItemCommon
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'workItemUpdate',
           graphql_operation: load_graphql('work_items/update_work_item.mutation.graphql')
         }
 
         CREATE_ONLY_PARAMS = %i[type_name label_ids labels].freeze
+
+        def governed_containers
+          [resolve_work_item_parent]
+        end
 
         def build_variables
           ensure_single_parent_identifier!
@@ -49,6 +52,14 @@ module Mcp
 
           if params.key?(:description) && params.key?(:description_edits)
             raise ArgumentError, 'Provide either description or description_edits, not both'
+          end
+
+          if params[:clear_milestone] && (params.key?(:milestone) || params.key?(:milestone_id))
+            raise ArgumentError, 'clear_milestone cannot be used with milestone or milestone_id'
+          end
+
+          if params[:clear_weight] && params.key?(:weight)
+            raise ArgumentError, 'clear_weight cannot be used with weight'
           end
 
           return unless params.key?(:todo_id) && !params.key?(:todo_action)

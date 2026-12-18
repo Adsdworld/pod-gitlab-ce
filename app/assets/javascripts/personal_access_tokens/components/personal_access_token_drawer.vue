@@ -4,7 +4,7 @@ import { MountingPortal } from 'portal-vue';
 import CrudComponent from '~/vue_shared/components/crud_component.vue';
 import DynamicPanel from '~/vue_shared/components/dynamic_panel.vue';
 import DetailLayout from '~/vue_shared/components/detail_layout.vue';
-import { s__, __, sprintf } from '~/locale';
+import { s__, sprintf } from '~/locale';
 import { timeFormattedAsDate, timeFormattedAsDateFull } from '../utils';
 import PersonalAccessTokenStatusBadge from './personal_access_token_status_badge.vue';
 import PersonalAccessTokenGranularScopes from './personal_access_token_granular_scopes.vue';
@@ -68,7 +68,7 @@ export default {
       return timeFormattedAsDateFull(this.token.createdAt);
     },
     createdOnText() {
-      return sprintf(this.$options.i18n.created, {
+      return sprintf(s__('AccessTokens|Created on %{date}'), {
         date: this.createdDate,
       });
     },
@@ -76,19 +76,19 @@ export default {
       return [
         {
           icon: 'token',
-          label: this.$options.i18n.type,
+          label: s__('AccessTokens|Type'),
           text: this.isTokenGranular
-            ? this.$options.i18n.fineGrainedToken
-            : this.$options.i18n.legacyToken,
+            ? s__('AccessTokens|Fine-grained token')
+            : s__('AccessTokens|Legacy token'),
         },
         {
           icon: 'text-description',
-          label: this.$options.i18n.description,
-          text: this.token.description || this.$options.i18n.noDescription,
+          label: s__('AccessTokens|Description'),
+          text: this.token.description || s__('AccessTokens|No description provided.'),
         },
-        { icon: 'expire', type: 'expiresAt', label: this.$options.i18n.expires, text: '' },
-        { icon: 'history', type: 'lastUsedAt', label: this.$options.i18n.lastUsed, text: '' },
-        { icon: 'earth', type: 'ipUsage', label: this.$options.i18n.ipUsage, text: '' },
+        { icon: 'expire', type: 'expiresAt', label: s__('AccessTokens|Expires'), text: '' },
+        { icon: 'history', type: 'lastUsedAt', label: s__('AccessTokens|Last used'), text: '' },
+        { icon: 'earth', type: 'ipUsage', label: s__('AccessTokens|IP Usage'), text: '' },
       ];
     },
   },
@@ -101,30 +101,18 @@ export default {
     },
   },
   i18n: {
-    panelHeader: s__('AccessTokens|Personal access token detail'),
-    description: s__('AccessTokens|Description'),
-    noDescription: s__('AccessTokens|No description provided.'),
     rotate: s__('AccessTokens|Rotate'),
-    revoke: s__('AccessTokens|Revoke'),
     duplicate: s__('AccessTokens|Duplicate'),
-    expires: s__('AccessTokens|Expires'),
-    lastUsed: s__('AccessTokens|Last used'),
-    ipUsage: s__('AccessTokens|IP Usage'),
-    noIpUsage: s__('AccessTokens|No IP activity recorded yet.'),
-    type: s__('AccessTokens|Type'),
-    legacyToken: s__('AccessTokens|Legacy token'),
-    fineGrainedToken: s__('AccessTokens|Fine-grained token'),
-    created: s__('AccessTokens|Created on %{date}'),
-    scopes: s__('AccessTokens|Scopes'),
-    closePanel: __('Close panel'),
-    sudoBadge: s__('AccessTokens|Sudo'),
   },
 };
 </script>
 
 <template>
   <mounting-portal v-if="Boolean(token)" mount-to="#contextual-panel-portal" append>
-    <dynamic-panel :header="$options.i18n.panelHeader" @close="$emit('close')">
+    <dynamic-panel
+      :header="s__('AccessTokens|Personal access token detail')"
+      @close="$emit('close')"
+    >
       <template #actions>
         <template v-if="isTokenActive">
           <gl-button
@@ -134,7 +122,7 @@ export default {
             data-testid="revoke-token"
             @click="handleRevoke"
           >
-            {{ $options.i18n.revoke }}
+            {{ s__('AccessTokens|Revoke') }}
           </gl-button>
 
           <gl-button
@@ -165,7 +153,7 @@ export default {
         <template #description>
           <personal-access-token-status-badge :token="token" />
           <gl-badge v-if="token.sudo" variant="neutral" data-testid="token-sudo-badge">
-            {{ $options.i18n.sudoBadge }}
+            {{ s__('AccessTokens|Sudo') }}
           </gl-badge>
           <span v-gl-tooltip="createdTimestamp" data-testid="token-created-on">
             {{ createdOnText }}
@@ -193,7 +181,9 @@ export default {
                 </div>
               </template>
               <template v-else>
-                <span class="gl-text-subtle">{{ $options.i18n.noIpUsage }}</span>
+                <span class="gl-text-subtle">{{
+                  s__('AccessTokens|No IP activity recorded yet.')
+                }}</span>
               </template>
             </template>
           </template>
@@ -202,7 +192,7 @@ export default {
         <crud-component class="gl-mt-5">
           <template #title>
             <gl-icon name="token-permissions" />
-            <span>{{ $options.i18n.scopes }}</span>
+            <span>{{ s__('AccessTokens|Scopes') }}</span>
           </template>
 
           <personal-access-token-granular-scopes v-if="isTokenGranular" :scopes="token.scopes" />

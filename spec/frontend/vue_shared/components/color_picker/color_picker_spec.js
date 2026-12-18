@@ -89,11 +89,15 @@ describe('ColorPicker', () => {
       expect(colorTextInputComponent().props('value')).toBe(setColor);
     });
 
-    it('emits input event from component when a color is selected', async () => {
-      createComponent();
-      await colorTextInput().setValue(setColor);
+    describe('when a color is selected', () => {
+      beforeEach(async () => {
+        createComponent();
+        await colorTextInput().setValue(setColor);
+      });
 
-      expect(wrapper.emitted().input[0]).toStrictEqual([setColor]);
+      it('emits input event from component', () => {
+        expect(wrapper.emitted().input[0]).toStrictEqual([setColor]);
+      });
     });
 
     it('trims spaces from submitted colors', async () => {
@@ -104,12 +108,18 @@ describe('ColorPicker', () => {
       expect(colorTextInput().attributes('class')).not.toContain('is-invalid');
     });
 
-    it('shows invalid feedback when the state is marked as invalid', () => {
-      createComponent(mount, { invalidFeedback: invalidText, state: false });
+    describe('when the state is marked as invalid', () => {
+      beforeEach(() => {
+        createComponent(mount, { invalidFeedback: invalidText, state: false });
+      });
 
-      expect(invalidFeedback().text()).toBe(invalidText);
-      expect(colorTextInput().attributes('class')).toContain('is-invalid');
-      expect(colorPreview().attributes('style')).toBe(`border-color: ${BORDER_COLOR_ERROR_MOCK};`);
+      it('shows invalid feedback', () => {
+        expect(invalidFeedback().text()).toBe(invalidText);
+        expect(colorTextInput().attributes('class')).toContain('is-invalid');
+        expect(colorPreview().attributes('style')).toBe(
+          `border-color: ${BORDER_COLOR_ERROR_MOCK};`,
+        );
+      });
     });
   });
 

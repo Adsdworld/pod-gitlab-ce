@@ -74,43 +74,63 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ta
   describe('active tab tracking', () => {
     describe('when `k8sTreeView feature flag is enabled', () => {
       const summaryTab = 'summary';
-      it.each([
+
+      describe.each([
         [k8sResourceType.k8sPods, 1, 2, k8sResourceType.k8sServices],
         [k8sResourceType.k8sServices, 2, 1, k8sResourceType.k8sPods],
         [summaryTab, 0, 2, k8sResourceType.k8sServices],
-      ])(
-        'when activeTab is %s, it activates the right tab and emit the correct tab name when switching',
         // eslint-disable-next-line max-params
-        async (activeTab, tabIndex, newTabIndex, newActiveTab) => {
+      ])('when activeTab is %s', (activeTab, tabIndex, newTabIndex, newActiveTab) => {
+        beforeEach(() => {
           createWrapper({ k8sTreeViewEnabled: true, activeTab });
+        });
+
+        it('activates the right tab', () => {
           const tabsComponent = findTabs();
           expect(tabsComponent.props('value')).toBe(tabIndex);
+        });
 
-          tabsComponent.vm.$emit('input', newTabIndex);
-          await nextTick();
-          expect(wrapper.emitted('input')).toEqual([[newActiveTab]]);
-        },
-      );
+        describe('when switching to another tab', () => {
+          beforeEach(async () => {
+            findTabs().vm.$emit('input', newTabIndex);
+            await nextTick();
+          });
+
+          it('emits the new tab name', () => {
+            expect(wrapper.emitted('input')).toEqual([[newActiveTab]]);
+          });
+        });
+      });
     });
+
     describe('when `k8sTreeView feature flag is disabled', () => {
-      it.each([
+      describe.each([
         [k8sResourceType.k8sPods, 0, 1, k8sResourceType.k8sServices],
         [k8sResourceType.k8sServices, 1, 0, k8sResourceType.k8sPods],
-      ])(
-        'when activeTab is %s, it activates the right tab and emit the correct tab name when switching',
         // eslint-disable-next-line max-params
-        async (activeTab, tabIndex, newTabIndex, newActiveTab) => {
+      ])('when activeTab is %s', (activeTab, tabIndex, newTabIndex, newActiveTab) => {
+        beforeEach(async () => {
           createWrapper({ activeTab });
           await nextTick();
-          const tabsComponent = findTabs();
           await nextTick();
-          expect(tabsComponent.props('value')).toBe(tabIndex);
+        });
 
-          tabsComponent.vm.$emit('input', newTabIndex);
-          await nextTick();
-          expect(wrapper.emitted('input')).toEqual([[newActiveTab]]);
-        },
-      );
+        it('activates the right tab', () => {
+          const tabsComponent = findTabs();
+          expect(tabsComponent.props('value')).toBe(tabIndex);
+        });
+
+        describe('when switching to another tab', () => {
+          beforeEach(async () => {
+            findTabs().vm.$emit('input', newTabIndex);
+            await nextTick();
+          });
+
+          it('emits the new tab name', () => {
+            expect(wrapper.emitted('input')).toEqual([[newActiveTab]]);
+          });
+        });
+      });
     });
   });
 
@@ -119,10 +139,16 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ta
       createWrapper();
     });
 
-    it('emits a cluster error event when gets it from the component', () => {
+    describe('when the services component emits a cluster error', () => {
       const errorMessage = 'Error from the cluster_client API';
-      findKubernetesServices().vm.$emit('cluster-error', errorMessage);
-      expect(wrapper.emitted('cluster-error')).toEqual([[errorMessage]]);
+
+      beforeEach(() => {
+        findKubernetesServices().vm.$emit('cluster-error', errorMessage);
+      });
+
+      it('emits a cluster error event', () => {
+        expect(wrapper.emitted('cluster-error')).toEqual([[errorMessage]]);
+      });
     });
   });
 
@@ -131,31 +157,60 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ta
       createWrapper();
     });
 
-    it('emits cluster state event when gets it from the component', () => {
-      findKubernetesPods().vm.$emit('update-cluster-state', 'needs-attention');
-      expect(wrapper.emitted('update-cluster-state')[0]).toEqual(['needs-attention']);
+    describe('when the pods component emits a cluster state update', () => {
+      beforeEach(() => {
+        findKubernetesPods().vm.$emit('update-cluster-state', 'needs-attention');
+      });
 
-      findKubernetesPods().vm.$emit('update-cluster-state', 'success');
-      expect(wrapper.emitted('update-cluster-state')[1]).toEqual(['success']);
+      it('emits cluster state event', () => {
+        expect(wrapper.emitted('update-cluster-state')[0]).toEqual(['needs-attention']);
+      });
+
+      describe('and then emits another cluster state update', () => {
+        beforeEach(() => {
+          findKubernetesPods().vm.$emit('update-cluster-state', 'success');
+        });
+
+        it('emits the new cluster state event after the first one', () => {
+          expect(wrapper.emitted('update-cluster-state')[1]).toEqual(['success']);
+        });
+      });
     });
 
-    it('emits select-item event when gets it from the component', () => {
-      findKubernetesPods().vm.$emit('select-item', mockPodsTableItems[0]);
+    describe('when the pods component emits select-item', () => {
+      beforeEach(() => {
+        findKubernetesPods().vm.$emit('select-item', mockPodsTableItems[0]);
+      });
 
-      expect(wrapper.emitted('select-item')).toEqual([[mockPodsTableItems[0]]]);
+      it('emits select-item event', () => {
+        expect(wrapper.emitted('select-item')).toEqual([[mockPodsTableItems[0]]]);
+      });
     });
 
-    it('emits a cluster error event when gets it from the component', () => {
+    describe('when the pods component emits a cluster error', () => {
       const errorMessage = 'Error from the cluster_client API';
-      findKubernetesPods().vm.$emit('cluster-error', errorMessage);
-      expect(wrapper.emitted('cluster-error')).toEqual([[errorMessage]]);
+
+      beforeEach(() => {
+        findKubernetesPods().vm.$emit('cluster-error', errorMessage);
+      });
+
+      it('emits a cluster error event', () => {
+        expect(wrapper.emitted('cluster-error')).toEqual([[errorMessage]]);
+      });
     });
 
-    it('emits delete pod event when gets it from the component', () => {
+    it('does not emit delete pod event before the pods component emits it', () => {
       expect(wrapper.emitted('delete-pod')).toBeUndefined();
+    });
 
-      findKubernetesPods().vm.$emit('delete-pod', mockPodsTableItems[0]);
-      expect(wrapper.emitted('delete-pod')).toEqual([[mockPodsTableItems[0]]]);
+    describe('when the pods component emits delete-pod', () => {
+      beforeEach(() => {
+        findKubernetesPods().vm.$emit('delete-pod', mockPodsTableItems[0]);
+      });
+
+      it('emits delete pod event', () => {
+        expect(wrapper.emitted('delete-pod')).toEqual([[mockPodsTableItems[0]]]);
+      });
     });
   });
 });

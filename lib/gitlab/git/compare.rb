@@ -30,9 +30,7 @@ module Gitlab
       def commits(limit: nil)
         return @commits if defined?(@commits) && @commits.empty?
 
-        if limit
-          return Gitlab::Git::Commit.between(@repository, @base.id, @head.id, limit: limit)
-        end
+        return Gitlab::Git::Commit.between(@repository, @base.id, @head.id, limit: limit) if limit
 
         return @commits if defined?(@commits)
 
@@ -40,9 +38,7 @@ module Gitlab
       end
 
       def diffs(options = {})
-        unless @head && @base
-          return Gitlab::Git::DiffCollection.new([])
-        end
+        return Gitlab::Git::DiffCollection.new([]) unless @head && @base
 
         paths = options.delete(:paths) || []
         options[:straight] = @straight

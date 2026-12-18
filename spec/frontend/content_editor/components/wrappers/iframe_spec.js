@@ -19,7 +19,6 @@ describe('content/components/wrappers/iframe', () => {
   beforeEach(() => {
     window.gon = {
       iframe_rendering_providers: iframeProviders(),
-      features: { allowIframesInMarkdown: true },
     };
   });
 

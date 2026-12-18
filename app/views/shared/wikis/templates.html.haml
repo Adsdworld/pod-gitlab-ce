@@ -3,12 +3,22 @@
 - page_title s_("Wiki|Templates"), _("Wiki")
 - add_page_specific_style 'page_bundles/wiki'
 
-= render ::Layouts::PageHeadingComponent.new(s_("Wiki|Wiki templates")) do |c|
-  - c.with_actions do
-    .dropdown.gl-inline-block.wiki-sort-dropdown
-      .btn-group{ role: 'group' }
-        = wiki_sort_controls(@wiki, params[:direction], action: :templates)
+- wiki_vue_pages = Feature.enabled?(:wiki_vue_pages, @wiki.container.root_ancestor)
 
+- if wiki_vue_pages
+  #js-vue-wiki-templates{ data: {
+    container_full_path: @wiki.container.full_path,
+    wiki_base_path: @wiki.wiki_base_path,
+    templates_url: wiki_path(@wiki, action: :templates),
+    new_template_url: wiki_page_path(@wiki, "#{Wiki::TEMPLATES_DIR}/#{SecureRandom.uuid}", view: 'create', random_title: true, back_url: request.fullpath),
+    new_from_template_url: wiki_path(@wiki, action: :new, back_url: request.fullpath),
+    clone_ssh_url: ssh_clone_url_to_repo(@wiki),
+    clone_http_url: http_clone_url_to_repo(@wiki),
+    sort_direction: params[:direction] == 'desc' ? 'desc' : 'asc',
+    can_create: can?(current_user, :create_wiki, @wiki).to_s,
+  } }
+- else
+  - content_for :static_panel_actions do
     #js-vue-wiki-more-actions{ data: {
       clone_ssh_url: ssh_clone_url_to_repo(@wiki),
       clone_http_url: http_clone_url_to_repo(@wiki),
@@ -17,18 +27,24 @@
       templates_url: wiki_page_path(@wiki, Wiki::TEMPLATES_DIR),
     } }
 
-= render ::Layouts::CrudComponent.new(s_("Wiki|Templates"), count: @wiki_entries_count, icon: 'template', body_options: { class: '' }) do |c|
-  - c.with_actions do
-    - if can?(current_user, :create_wiki, @wiki)
-      = render Pajamas::ButtonComponent.new(href: wiki_page_path(@wiki, "#{Wiki::TEMPLATES_DIR}/#{SecureRandom.uuid}", view: 'create', random_title: true), size: :small) do
-        = s_("Wiki|New template")
-  - c.with_body do
-    %ul.wiki-pages-list.content-list.wiki-templates-list.content-list-items-padding
-      - if @templates_list.empty?
-        %li.no-wiki-pages.gl-px-3
-          = s_("Wiki|No templates found")
-      - @wiki_entries.each do |entry|
-        = render partial: entry.to_partial_path, object: entry, locals: { context: 'pages' }
+  = render ::Layouts::PageHeadingComponent.new(s_("Wiki|Wiki templates")) do |c|
+    - c.with_actions do
+      .dropdown.gl-inline-block.wiki-sort-dropdown
+        .btn-group{ role: 'group' }
+          = wiki_sort_controls(@wiki, params[:direction], action: :templates)
 
-.gl-pt-3
-  = paginate @templates_list, theme: 'gitlab'
+  = render ::Layouts::CrudComponent.new(s_("Wiki|Templates"), count: @wiki_entries_count, icon: 'template', body_options: { class: '' }) do |c|
+    - c.with_actions do
+      - if can?(current_user, :create_wiki, @wiki)
+        = render Pajamas::ButtonComponent.new(href: wiki_page_path(@wiki, "#{Wiki::TEMPLATES_DIR}/#{SecureRandom.uuid}", view: 'create', random_title: true, back_url: request.fullpath), size: :small) do
+          = s_("Wiki|New template")
+    - c.with_body do
+      %ul.wiki-pages-list.content-list.wiki-templates-list.content-list-items-padding
+        - if @templates_list.empty?
+          %li.no-wiki-pages.gl-px-3
+            = s_("Wiki|No templates found")
+        - @wiki_entries.each do |entry|
+          = render partial: entry.to_partial_path, object: entry, locals: { context: 'pages' }
+
+  .gl-pt-3
+    = paginate @templates_list, theme: 'gitlab'

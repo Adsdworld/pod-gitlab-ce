@@ -49,7 +49,7 @@ describe('Environments detail header component', () => {
         GlTooltip: createMockDirective('gl-tooltip'),
       },
       propsData: {
-        canAdminEnvironment: false,
+        canCreateEnvironmentTerminal: false,
         canUpdateEnvironment: false,
         canStopEnvironment: false,
         canDestroyEnvironment: false,
@@ -97,7 +97,7 @@ describe('Environments detail header component', () => {
       });
     });
 
-    it('displays a text that describes when the environment is going to be stopped', () => {
+    it('displays the time until the environment is stopped', () => {
       expect(findAutoStopsAt().text()).toBe('Auto stops in 1 day');
     });
 
@@ -132,7 +132,7 @@ describe('Environments detail header component', () => {
       });
     });
 
-    it('does not display a text that describes when the environment is going to be stopped', () => {
+    it('does not display the time until the environment is stopped', () => {
       expect(findAutoStopsAt().exists()).toBe(false);
     });
 
@@ -146,7 +146,7 @@ describe('Environments detail header component', () => {
       createWrapper({
         props: {
           environment: createEnvironment({ hasTerminals: true }),
-          canAdminEnvironment: true,
+          canCreateEnvironmentTerminal: true,
           terminalPath,
         },
       });
@@ -179,7 +179,7 @@ describe('Environments detail header component', () => {
       createWrapper({
         props: {
           environment: createEnvironment(),
-          canAdminEnvironment: true,
+          canCreateEnvironmentTerminal: true,
           canStopEnvironment: true,
           canUpdateEnvironment: true,
           updatePath,
@@ -275,19 +275,23 @@ describe('Environments detail header component', () => {
   });
 
   describe('environment description', () => {
-    it.each`
-      condition           | descriptionHtml          | renderDescription
-      ${"doesn't render"} | ${''}                    | ${false}
-      ${'renders'}        | ${'this is description'} | ${true}
+    describe.each`
+      condition            | descriptionHtml          | renderDescription
+      ${'does not render'} | ${''}                    | ${false}
+      ${'renders'}         | ${'this is description'} | ${true}
     `(
-      '$condition when `descriptionHtml` is "$descriptionHtml"',
-      ({ descriptionHtml, renderDescription }) => {
-        const environment = createEnvironment({ descriptionHtml });
-        createWrapper({
-          props: { environment },
+      'when `descriptionHtml` is "$descriptionHtml"',
+      ({ condition, descriptionHtml, renderDescription }) => {
+        beforeEach(() => {
+          const environment = createEnvironment({ descriptionHtml });
+          createWrapper({
+            props: { environment },
+          });
         });
 
-        expect(findDescription().exists()).toBe(renderDescription);
+        it(`${condition} the description`, () => {
+          expect(findDescription().exists()).toBe(renderDescription);
+        });
       },
     );
   });

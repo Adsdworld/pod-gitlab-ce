@@ -1,6 +1,28 @@
-import { validateTag, validationMessages } from '~/lib/utils/ref_validator';
+import { isExactBranchName, validateTag, validationMessages } from '~/lib/utils/ref_validator';
 
 describe('~/lib/utils/ref_validator', () => {
+  describe('isExactBranchName', () => {
+    it.each(['main', 'team/release', 'team./release', 'release,hotfix', '@', 'refs/tags/release'])(
+      'accepts %s as a branch name',
+      (branchName) => {
+        expect(isExactBranchName(branchName)).toBe(true);
+      },
+    );
+
+    it.each([
+      ['an empty name', ''],
+      ['HEAD', 'HEAD'],
+      ['a fully qualified local branch', 'refs/heads/main'],
+      ['a fully qualified remote branch', 'refs/remotes/origin/main'],
+      ['an empty path component', 'team///release'],
+      ['a hidden path component', 'team/.private'],
+      ['a path component ending in .lock', 'team.lock/release'],
+      ['a control character', 'team\x1f/release'],
+    ])('rejects %s', (_, branchName) => {
+      expect(isExactBranchName(branchName)).toBe(false);
+    });
+  });
+
   describe('validateTag', () => {
     describe.each([
       ['foo'],

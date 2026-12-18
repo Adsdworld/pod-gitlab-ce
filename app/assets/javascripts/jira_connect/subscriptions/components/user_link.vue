@@ -32,13 +32,9 @@ export default {
     },
     signedInText() {
       return this.gitlabUserHandle
-        ? this.$options.i18n.signedInAsUserText
-        : this.$options.i18n.signedInText;
+        ? __('Signed in to GitLab as %{user_link}')
+        : __('Signed in to GitLab');
     },
-  },
-  i18n: {
-    signedInAsUserText: __('Signed in to GitLab as %{user_link}'),
-    signedInText: __('Signed in to GitLab'),
   },
 };
 </script>

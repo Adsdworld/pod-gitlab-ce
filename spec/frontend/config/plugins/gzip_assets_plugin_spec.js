@@ -79,18 +79,25 @@ describe('GzipAssetsPlugin', () => {
     expect(emittedNames(compilation)).toEqual(['main.js.gz']);
   });
 
-  it('compresses every asset when there are more assets than workers', async () => {
-    const assets = Object.fromEntries(
-      Array.from({ length: 25 }, (_, i) => [`chunk-${i}.js`, { content: compressible }]),
-    );
-    const compilation = createCompilation(assets);
+  describe('when there are more assets than workers', () => {
+    let assets;
+    let compilation;
 
-    await runPlugin(compilation, { concurrency: 3 });
+    beforeEach(async () => {
+      assets = Object.fromEntries(
+        Array.from({ length: 25 }, (_, i) => [`chunk-${i}.js`, { content: compressible }]),
+      );
+      compilation = createCompilation(assets);
 
-    expect(emittedNames(compilation).sort()).toEqual(
-      Object.keys(assets)
-        .map((name) => `${name}.gz`)
-        .sort(),
-    );
+      await runPlugin(compilation, { concurrency: 3 });
+    });
+
+    it('compresses every asset', () => {
+      expect(emittedNames(compilation).sort()).toEqual(
+        Object.keys(assets)
+          .map((name) => `${name}.gz`)
+          .sort(),
+      );
+    });
   });
 });

@@ -82,5 +82,46 @@ RSpec.describe WebHooks::UpdateService, feature_category: :webhooks do
         end
       end
     end
+
+    context 'with an integration hook' do
+      let_it_be_with_refind(:integration) { create(:datadog_integration, project: project) }
+
+      let(:hook) { integration.service_hook }
+      let(:hook_params) { { log_successful_deliveries: true } }
+
+      context 'when the user does not have permission' do
+        it 'is an error and does not change the hook', :aggregate_failures do
+          response = service.execute(hook, hook_params)
+
+          expect(response).to have_attributes(message: described_class::DENIED, http_status: 403)
+          expect(hook.reload.log_successful_deliveries).to be(false)
+        end
+      end
+
+      context 'when the user can update the integration' do
+        before_all do
+          project.add_maintainer(user)
+        end
+
+        it 'updates the hook' do
+          response = service.execute(hook, hook_params)
+
+          expect(response).to be_success
+          expect(hook.reload.log_successful_deliveries).to be(true)
+        end
+
+        context 'when update_integration is denied on the integration' do
+          before do
+            stub_ability(user, integration, update_integration: false)
+          end
+
+          it 'is an error' do
+            response = service.execute(hook, hook_params)
+
+            expect(response).to have_attributes(message: described_class::DENIED, http_status: 403)
+          end
+        end
+      end
+    end
   end
 end

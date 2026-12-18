@@ -1,5 +1,5 @@
 import { GlCollapsibleListbox } from '@gitlab/ui';
-import { nextTick } from 'vue';
+import { h, nextTick } from 'vue';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import CellListboxEditor from '~/work_items/table/components/editable_cell/cell_listbox_editor.vue';
 
@@ -25,7 +25,7 @@ describe('CellListboxEditor', () => {
       scopedSlots: {
         toggle(slotProps) {
           toggleProps = slotProps;
-          return this.$createElement('span', 'Toggle');
+          return h('span', 'Toggle');
         },
       },
     });

@@ -11,7 +11,7 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
     context 'when packages are published' do
       let(:json_file) { 'packages/npm/payload.json' }
       let(:params) do
-        Gitlab::Json.parse(fixture_file(json_file)
+        Gitlab::Json::SafeParser.parse(fixture_file(json_file)
                 .gsub('@root/npm-test', package_name)
                 .gsub('1.0.1', version))
                 .with_indifferent_access
@@ -23,7 +23,7 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
       let(:dependency_names) { package.dependency_links.flat_map(&:dependency).map(&:name).sort }
       let(:dependency_link_types) { package.dependency_links.map(&:dependency_type).sort }
 
-      subject { described_class.new(package, dependencies).execute }
+      subject(:execute) { described_class.new(package, dependencies).execute }
 
       it 'creates dependencies and links' do
         expect(Packages::Dependency)
@@ -31,7 +31,7 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
             .once
             .and_call_original
 
-        expect { subject }
+        expect { execute }
           .to change { Packages::Dependency.count }.by(1)
           .and change { Packages::DependencyLink.count }.by(1)
         expect(dependency_names).to match_array(%w[express])
@@ -47,11 +47,13 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
             .exactly(4).times
             .and_call_original
 
-          expect { subject }
+          expect { execute }
             .to change { Packages::Dependency.count }.by(4)
             .and change { Packages::DependencyLink.count }.by(6)
           expect(dependency_names).to match_array(%w[d3 d3 d3 dagre-d3 dagre-d3 express])
-          expect(dependency_link_types).to match_array(%w[bundleDependencies dependencies dependencies devDependencies devDependencies peerDependencies])
+          expect(dependency_link_types).to match_array(
+            %w[bundleDependencies dependencies dependencies devDependencies devDependencies peerDependencies]
+          )
         end
       end
 
@@ -63,14 +65,18 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
           expect(::ApplicationRecord)
             .to receive(:legacy_bulk_insert) do |table, rows, return_ids: false, disable_quote: [], on_conflict: nil|
               call_count = table == Packages::Dependency.table_name ? 2 : 1
-              call_count.times { original_bulk_insert.call(table, rows, return_ids: return_ids, disable_quote: disable_quote, on_conflict: on_conflict) }
+              call_count.times do
+                original_bulk_insert.call(
+                  table, rows, return_ids: return_ids, disable_quote: disable_quote, on_conflict: on_conflict
+                )
+              end
             end.twice
           expect(Packages::Dependency)
             .to receive(:ids_for_package_project_id_names_and_version_patterns)
             .twice
             .and_call_original
 
-          expect { subject }
+          expect { execute }
             .to change { Packages::Dependency.count }.by(1)
             .and change { Packages::DependencyLink.count }.by(1)
           expect(dependency_names).to match_array(%w[express])
@@ -92,7 +98,7 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
 
         shared_examples 'reuses dependencies' do
           it 'links the existing dependency without creating a new one' do
-            expect { subject }
+            expect { execute }
               .to not_change { Packages::Dependency.count }
               .and change { Packages::DependencyLink.count }.by(1)
           end
@@ -109,7 +115,7 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
             let_it_be(:project) { create(:project) }
 
             it 'does not reuse them' do
-              expect { subject }
+              expect { execute }
                 .to change { Packages::Dependency.count }.by(1)
                 .and change { Packages::DependencyLink.count }.by(1)
             end
@@ -120,7 +126,7 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
       context 'with a dependency not described with a hash' do
         let(:invalid_dependencies) { dependencies.tap { |d| d['bundleDependencies'] = false } }
 
-        subject { described_class.new(package, invalid_dependencies).execute }
+        subject(:execute) { described_class.new(package, invalid_dependencies).execute }
 
         it 'creates dependencies and links' do
           expect(Packages::Dependency)
@@ -128,7 +134,7 @@ RSpec.describe Packages::CreateDependencyService, feature_category: :package_reg
               .once
               .and_call_original
 
-          expect { subject }
+          expect { execute }
             .to change { Packages::Dependency.count }.by(1)
             .and change { Packages::DependencyLink.count }.by(1)
           expect(dependency_names).to match_array(%w[express])

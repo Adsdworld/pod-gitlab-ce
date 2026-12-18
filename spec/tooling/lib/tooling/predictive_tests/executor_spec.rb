@@ -232,7 +232,7 @@ RSpec.describe Tooling::PredictiveTests::Executor, feature_category: :tooling do
           stub_env('CI_MERGE_REQUEST_TARGET_BRANCH_SHA', target_branch_sha)
           stub_env('CI_MERGE_REQUEST_DIFF_BASE_SHA', 'diffbase')
           allow(Open3).to receive(:capture2e)
-                            .with("git fetch origin #{expected_base} --depth=1")
+                            .with("git fetch origin #{expected_base} --depth=1 --filter=blob:none")
                             .and_return(['', instance_double(Process::Status, success?: true)])
           allow(Open3).to receive(:capture2e)
                             .with("git diff #{expected_base} HEAD")
@@ -269,7 +269,7 @@ RSpec.describe Tooling::PredictiveTests::Executor, feature_category: :tooling do
 
           before do
             allow(Open3).to receive(:capture2e)
-                              .with("git fetch origin #{expected_base} --depth=1")
+                              .with("git fetch origin #{expected_base} --depth=1 --filter=blob:none")
                               .and_return([
                                 'fatal: no such ref',
                                 instance_double(Process::Status, success?: false, exitstatus: 128)

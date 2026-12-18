@@ -12,7 +12,9 @@ RSpec.describe Gitlab::Email::Smime::Signer do
     it 'signs data appropriately with SMIME' do
       cert = generate_cert(signer_ca: intermediate_ca)
 
-      sign_and_verify('signed content', cert[:cert], cert[:key], root_ca[:cert], ca_certs: intermediate_ca[:cert])
+      expect_signed_and_verified(
+        'signed content', cert[:cert], cert[:key], root_ca[:cert], ca_certs: intermediate_ca[:cert]
+      )
     end
   end
 
@@ -20,11 +22,11 @@ RSpec.describe Gitlab::Email::Smime::Signer do
     it 'signs data appropriately with SMIME' do
       cert = generate_cert(signer_ca: root_ca)
 
-      sign_and_verify('signed content', cert[:cert], cert[:key], root_ca[:cert])
+      expect_signed_and_verified('signed content', cert[:cert], cert[:key], root_ca[:cert])
     end
   end
 
-  def sign_and_verify(data, cert, key, root_ca_cert, ca_certs: nil)
+  def expect_signed_and_verified(data, cert, key, root_ca_cert, ca_certs: nil)
     signed_content = described_class.sign(
       cert: cert,
       key: key,

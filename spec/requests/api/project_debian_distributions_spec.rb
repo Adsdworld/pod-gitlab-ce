@@ -22,12 +22,18 @@ RSpec.describe API::ProjectDebianDistributions, feature_category: :package_regis
       let(:url) { "/projects/#{container.id}/debian_distributions" }
       let(:api_params) { { codename: 'my-codename' } }
 
-      it_behaves_like 'Debian distributions write endpoint', 'POST', :created, /^{.*"codename":"my-codename",.*"components":\["main"\],.*"architectures":\["all","amd64"\]/
+      it_behaves_like 'Debian distributions write endpoint',
+        'POST',
+        :created,
+        /^{.*"codename":"my-codename",.*"components":\["main"\],.*"architectures":\["all","amd64"\]/
 
       context 'with invalid parameters' do
         let(:api_params) { { codename: distribution.codename } }
 
-        it_behaves_like 'Debian distributions write endpoint', 'GET', :bad_request, /^{"message":{"codename":\["has already been taken"\]}}$/
+        it_behaves_like 'Debian distributions write endpoint',
+          'GET',
+          :bad_request,
+          /^{"message":{"codename":\["has already been taken"\]}}$/
       end
 
       context 'with access to package registry for everyone' do
@@ -43,7 +49,9 @@ RSpec.describe API::ProjectDebianDistributions, feature_category: :package_regis
       it_behaves_like 'authorizing granular token permissions', :create_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { post api("/projects/#{boundary_object.id}/debian_distributions"), headers: headers, params: api_params }
+        let(:request) do
+          post api("/projects/#{boundary_object.id}/debian_distributions"), headers: headers, params: api_params
+        end
 
         before do
           private_container.add_developer(user)
@@ -54,7 +62,12 @@ RSpec.describe API::ProjectDebianDistributions, feature_category: :package_regis
     describe 'GET projects/:id/debian_distributions' do
       let(:url) { "/projects/#{container.id}/debian_distributions" }
 
-      it_behaves_like 'Debian distributions read endpoint', 'GET', :success, /^\[{.*"codename":"existing-codename",.*"components":\["existing-component"\],.*"architectures":\["all","existing-arch"\]/
+      it_behaves_like 'Debian distributions read endpoint',
+        'GET',
+        :success,
+        /^\[{.*"codename":"existing-codename",
+          .*"components":\["existing-component"\],
+          .*"architectures":\["all","existing-arch"\]/x
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
 
       it_behaves_like 'authorizing granular token permissions', :read_debian_distribution do
@@ -71,13 +84,20 @@ RSpec.describe API::ProjectDebianDistributions, feature_category: :package_regis
     describe 'GET projects/:id/debian_distributions/:codename' do
       let(:url) { "/projects/#{container.id}/debian_distributions/#{distribution.codename}" }
 
-      it_behaves_like 'Debian distributions read endpoint', 'GET', :success, /^{.*"codename":"existing-codename",.*"components":\["existing-component"\],.*"architectures":\["all","existing-arch"\]/
+      it_behaves_like 'Debian distributions read endpoint',
+        'GET',
+        :success,
+        /^{.*"codename":"existing-codename",
+          .*"components":\["existing-component"\],
+          .*"architectures":\["all","existing-arch"\]/x
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
 
       it_behaves_like 'authorizing granular token permissions', :read_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { get api("/projects/#{private_container.id}/debian_distributions/#{distribution.codename}"), headers: headers }
+        let(:request) do
+          get api("/projects/#{private_container.id}/debian_distributions/#{distribution.codename}"), headers: headers
+        end
 
         before do
           private_container.add_developer(user)
@@ -94,7 +114,10 @@ RSpec.describe API::ProjectDebianDistributions, feature_category: :package_regis
       it_behaves_like 'authorizing granular token permissions', :read_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { get api("/projects/#{boundary_object.id}/debian_distributions/#{distribution.codename}/key.asc"), headers: headers }
+        let(:request) do
+          get api("/projects/#{boundary_object.id}/debian_distributions/#{distribution.codename}/key.asc"),
+            headers: headers
+        end
 
         before do
           private_container.add_developer(user)
@@ -107,12 +130,18 @@ RSpec.describe API::ProjectDebianDistributions, feature_category: :package_regis
       let(:url) { "/projects/#{container.id}/debian_distributions/#{distribution.codename}" }
       let(:api_params) { { suite: 'my-suite' } }
 
-      it_behaves_like 'Debian distributions write endpoint', 'PUT', :success, /^{.*"codename":"existing-codename",.*"suite":"my-suite",/
+      it_behaves_like 'Debian distributions write endpoint',
+        'PUT',
+        :success,
+        /^{.*"codename":"existing-codename",.*"suite":"my-suite",/
 
       context 'with invalid parameters' do
         let(:api_params) { { suite: distribution.codename } }
 
-        it_behaves_like 'Debian distributions write endpoint', 'GET', :bad_request, /^{"message":{"suite":\["has already been taken as Codename"\]}}$/
+        it_behaves_like 'Debian distributions write endpoint',
+          'GET',
+          :bad_request,
+          /^{"message":{"suite":\["has already been taken as Codename"\]}}$/
       end
 
       it_behaves_like 'authorizing granular token permissions', :update_debian_distribution do
@@ -139,22 +168,30 @@ RSpec.describe API::ProjectDebianDistributions, feature_category: :package_regis
       let(:method) { :delete }
       let(:url) { "/projects/#{container.id}/debian_distributions/#{distribution.codename}" }
 
-      it_behaves_like 'Debian distributions maintainer write endpoint', 'DELETE', :success, /^{"message":"202 Accepted"}$/
+      it_behaves_like 'Debian distributions maintainer write endpoint',
+        'DELETE',
+        :success,
+        /^{"message":"202 Accepted"}$/
 
       context 'when destroy fails' do
         before do
           allow_next_found_instance_of(::Packages::Debian::ProjectDistribution) do |distribution|
-            expect(distribution).to receive(:destroy).and_return(false)
+            allow(distribution).to receive(:destroy).and_return(false)
           end
         end
 
-        it_behaves_like 'Debian distributions maintainer write endpoint', 'GET', :bad_request, /^{"message":"Failed to delete distribution"}$/
+        it_behaves_like 'Debian distributions maintainer write endpoint',
+          'GET',
+          :bad_request,
+          /^{"message":"Failed to delete distribution"}$/
       end
 
       it_behaves_like 'authorizing granular token permissions', :delete_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { delete api("/projects/#{boundary_object.id}/debian_distributions/#{distribution.codename}"), headers: headers }
+        let(:request) do
+          delete api("/projects/#{boundary_object.id}/debian_distributions/#{distribution.codename}"), headers: headers
+        end
 
         before do
           private_container.add_maintainer(user)

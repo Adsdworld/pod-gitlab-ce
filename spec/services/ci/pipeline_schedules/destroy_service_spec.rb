@@ -45,6 +45,15 @@ RSpec.describe Ci::PipelineSchedules::DestroyService, feature_category: :continu
         expect(Ci::PipelineScheduleInput.where(pipeline_schedule_id: pipeline_schedule.id)).to be_empty
       end
 
+      it_behaves_like 'a service that removes its handles_removal_of rows' do
+        let(:removal_service) { service }
+        let(:removal_parent) { pipeline_schedule }
+
+        before do
+          create(:ci_pipeline, project: project, pipeline_schedule: pipeline_schedule)
+        end
+      end
+
       context 'when the schedule cannot be destroyed' do
         before do
           allow(pipeline_schedule).to receive(:destroy).and_return(false)

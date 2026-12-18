@@ -69,7 +69,7 @@ RSpec.describe Gitlab::EtagCaching::Router::Graphql do
     end
 
     context 'when the header is missing' do
-      let(:header_value) {}
+      let(:header_value) { nil }
 
       it 'does not raise errors' do
         is_expected.to eq '/api/graphql'

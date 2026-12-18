@@ -133,10 +133,8 @@ describe('DependencyProxyApp', () => {
         });
 
         it('renders a form group with a label', () => {
-          expect(findFormGroup().attributes('label')).toBe(
-            DependencyProxyApp.i18n.proxyImagePrefix,
-          );
-          expect(findFormGroup().attributes('labelfor')).toBe('proxy-url');
+          expect(findFormGroup().props('label')).toBe('Dependency Proxy image prefix');
+          expect(findFormGroup().props('labelFor')).toBe('proxy-url');
         });
 
         it('renders a form input group', () => {
@@ -151,7 +149,7 @@ describe('DependencyProxyApp', () => {
           expect(findClipBoardButton().exists()).toBe(true);
           expect(findClipBoardButton().props()).toMatchObject({
             text: proxyData().dependencyProxyImagePrefix,
-            title: DependencyProxyApp.i18n.copyImagePrefixText,
+            title: 'Copy prefix',
           });
         });
 
@@ -268,8 +266,8 @@ describe('DependencyProxyApp', () => {
                 findManifestList().vm.$emit('next-page');
                 await nextTick();
 
-                expect(findFormGroup().attributes('label')).toEqual(
-                  expect.stringMatching(DependencyProxyApp.i18n.proxyImagePrefix),
+                expect(findFormGroup().props('label')).toEqual(
+                  expect.stringMatching('Dependency Proxy image prefix'),
                 );
               });
             });

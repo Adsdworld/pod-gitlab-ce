@@ -70,7 +70,7 @@ export default {
   mounted() {
     Mousetrap.bind(keysFor(MR_COPY_SOURCE_BRANCH_NAME), this.handleKeyboardCopy);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     Mousetrap.unbind(keysFor(MR_COPY_SOURCE_BRANCH_NAME));
   },
   methods: {

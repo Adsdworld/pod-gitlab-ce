@@ -6,6 +6,7 @@ module Mutations
       class Create < Base
         graphql_name 'TimelineEventCreate'
 
+        authorize :create_timeline_event
         authorize_granular_token permissions: :create_timeline_event,
           boundary_argument: :incident_id, boundary: :project, boundary_type: :project
 

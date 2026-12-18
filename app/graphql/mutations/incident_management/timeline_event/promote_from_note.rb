@@ -8,6 +8,7 @@ module Mutations
 
         include NotesHelper
 
+        authorize :create_timeline_event
         authorize_granular_token permissions: :create_timeline_event,
           boundary_argument: :note_id, boundary: :project, boundary_type: :project
 

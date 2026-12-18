@@ -1,7 +1,7 @@
 %p
   = _('Hi %{username}!') % { username: sanitize_name(@user.name) }
 %p
-  = _('SSH keys with the following fingerprints are scheduled to expire soon. Expired SSH keys can not be used:')
+  = _('SSH keys with the following fingerprints are scheduled to expire soon. Expired SSH keys cannot be used:')
 %table
   %tbody
     - @fingerprints.each do |fingerprint|

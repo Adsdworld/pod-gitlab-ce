@@ -69,15 +69,6 @@ RSpec.shared_examples 'a release write that renders the description before the s
     end
   end
 
-  shared_examples 'a release write that renders the description inside the save transaction' do
-    it 'renders the description inside the save transaction', :aggregate_failures do
-      execute_service
-
-      expect(render_depths).to be_present
-      expect(render_depths).to all(be > outer_depth)
-    end
-  end
-
   it 'renders the description once, outside the save transaction', :aggregate_failures do
     release = execute_service[:release].reload
 
@@ -92,13 +83,5 @@ RSpec.shared_examples 'a release write that renders the description before the s
 
       expect(render_depths).to be_empty
     end
-  end
-
-  context 'when release_description_render_before_save is disabled' do
-    before do
-      stub_feature_flags(release_description_render_before_save: false)
-    end
-
-    it_behaves_like 'a release write that renders the description inside the save transaction'
   end
 end

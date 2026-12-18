@@ -162,27 +162,30 @@ To insert a diagram:
 
 ![A mermaid diagram preview in rich text editor with LR syntax creating a left to right flowchart](img/rich_text_editor_04_v16_2.png)
 
+## Add alt text to images and media
+
+Alt text describes images and media for people who use assistive technology, like a screen reader.
+For guidance on how to make your content accessible, see
+[Markdown and accessibility](markdown.md#markdown-and-accessibility).
+
+To add or edit the alt text of an image, video, or audio file:
+
+1. In the text box, select the image, video, or audio file.
+1. Select {{< ui text="Edit image description" >}}, {{< ui text="Edit video description" >}},
+   or {{< ui text="Edit audio description" >}} ({{< icon name="pencil" >}}).
+1. In {{< ui text="Alt text" >}}, enter a description.
+1. Select {{< ui text="Apply" >}}.
+
 ## Embed external content
-
-{{< details >}}
-
-- Offering: GitLab.com, GitLab Self-Managed
-- Status: Experiment
-
-{{< /details >}}
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/231412) in GitLab 19.0 [with a feature flag](../administration/feature_flags/_index.md) named `allow_iframes_in_markdown`. Disabled by default.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/231412) as an [experiment](../policy/development_stages_support.md#experiment) in GitLab 19.0 [with a feature flag](../administration/feature_flags/_index.md) named `allow_iframes_in_markdown`. Disabled by default.
 - Inserting embedded content from the editor toolbar [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/282443) in GitLab 19.6.
 - Option to turn a link into embedded content [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265667) in GitLab 19.6.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/596742) in GitLab 19.7. Feature flag `allow_iframes_in_markdown` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-> This feature is available for testing, but not ready for production use.
 
 Insert content, like a YouTube video or a Figma design, from an
 [embed provider](markdown.md#embedded-content) that your administrator allows.
@@ -215,7 +218,7 @@ To change the URL or title of embedded content:
 
 1. Select the embedded content.
 1. Select {{< ui text="Edit embed URL and title" >}} ({{< icon name="pencil" >}}).
-1. Edit the {{< ui text="URL" >}} or {{< ui text="Alt text" >}}.
+1. Edit the {{< ui text="URL" >}} or {{< ui text="Title" >}}.
 1. Select {{< ui text="Apply" >}}.
 
 ## Related topics

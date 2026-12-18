@@ -4,6 +4,7 @@ import axios from '~/lib/utils/axios_utils';
 import { HTTP_STATUS_NOT_FOUND } from '~/lib/utils/http_status';
 import { __, s__, sprintf } from '~/locale';
 import { localeDateFormat } from '~/lib/utils/datetime_utility';
+import { isResultOfJob } from '../utils';
 import SchemaResultsContainer from './schema_results_container.vue';
 
 export default {
@@ -24,6 +25,8 @@ export default {
       error: null,
       fetchRetryIds: [],
       retryAttempts: 0,
+      jobId: null,
+      previousJobId: null,
     };
   },
   computed: {
@@ -46,7 +49,7 @@ export default {
   created() {
     this.fetchSchemaDiagnostics();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.clearFetchRetries();
   },
   methods: {
@@ -56,6 +59,14 @@ export default {
 
       try {
         const { data } = await axios.get(this.schemaCheckResultsUrl);
+
+        if (!isResultOfJob(data, this.jobId, this.previousJobId)) {
+          this.retryFetchSchemaDiagnostics();
+          return;
+        }
+
+        this.jobId = null;
+        this.previousJobId = null;
 
         if (data?.error) {
           // The worker caches a { error, message } payload on failure, served with a 200.
@@ -98,9 +109,12 @@ export default {
     async runSchemaDiagnostics() {
       this.isLoading = true;
       this.error = null;
+      this.retryAttempts = 0;
 
       try {
-        await axios.post(this.runSchemaCheckUrl);
+        const { data } = await axios.post(this.runSchemaCheckUrl);
+        this.jobId = data?.job_id ?? null;
+        this.previousJobId = data?.previous_job_id ?? null;
         await this.fetchSchemaDiagnostics({ retry: true });
       } catch (error) {
         this.clearFetchRetries();
@@ -114,6 +128,8 @@ export default {
       this.fetchRetryIds = [];
       this.isLoading = false;
       this.retryAttempts = 0;
+      this.jobId = null;
+      this.previousJobId = null;
     },
   },
 };

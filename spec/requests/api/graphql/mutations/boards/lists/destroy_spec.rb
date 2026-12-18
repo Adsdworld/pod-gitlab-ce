@@ -25,4 +25,31 @@ RSpec.describe Mutations::Boards::Lists::Destroy, feature_category: :planning_vi
     let(:mutation_response) { graphql_mutation_response(:destroy_board_list) }
     let(:klass) { List }
   end
+
+  describe 'granular PAT authorization' do
+    let(:mutation) { graphql_mutation(:destroy_board_list, { list_id: list.to_global_id.to_s }) }
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+
+    context 'for a group board' do
+      it_behaves_like 'authorizing granular token permissions for GraphQL',
+        [:delete_issue_board_list, :read_issue_board_list] do
+        let_it_be(:group) { create(:group, :private) }
+        let_it_be(:list) { create(:list, board: create(:board, group: group)) }
+        let_it_be(:user) { create(:user, maintainer_of: group) }
+
+        let(:boundary_object) { group }
+      end
+    end
+
+    context 'for a project board' do
+      it_behaves_like 'authorizing granular token permissions for GraphQL',
+        [:delete_issue_board_list, :read_issue_board_list] do
+        let_it_be(:project) { create(:project, :private) }
+        let_it_be(:list) { create(:list, board: create(:board, project: project)) }
+        let_it_be(:user) { create(:user, maintainer_of: project) }
+
+        let(:boundary_object) { project }
+      end
+    end
+  end
 end

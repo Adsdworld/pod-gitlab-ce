@@ -1,7 +1,7 @@
 import { GlBadge, GlButton, GlDisclosureDropdownItem, GlModal, GlPopover } from '@gitlab/ui';
 import Vue, { nextTick } from 'vue';
-// eslint-disable-next-line no-restricted-imports
-import Vuex from 'vuex';
+import { createTestingPinia } from '@pinia/testing';
+import { PiniaVuePlugin } from 'pinia';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 
 import { STATUSES } from '~/import_entities/constants';
@@ -10,12 +10,15 @@ import ImportStatus from '~/import_entities/components/import_status.vue';
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
 import HelpPopover from '~/vue_shared/components/help_popover.vue';
 import ProviderRepoTableRow from '~/import_entities/import_projects/components/provider_repo_table_row.vue';
+import { useImportProjects } from '~/import_entities/import_projects/store';
+
+Vue.use(PiniaVuePlugin);
 
 describe('ProviderRepoTableRow', () => {
   let wrapper;
-  const fetchImport = jest.fn();
-  const cancelImport = jest.fn();
-  const setImportTarget = jest.fn();
+  let store;
+  let pinia;
+
   const groupImportTarget = {
     targetNamespace: 'target',
     newName: 'newName',
@@ -31,13 +34,15 @@ describe('ProviderRepoTableRow', () => {
   };
 
   function initStore({ importTarget = groupImportTarget } = {}) {
-    const store = new Vuex.Store({
-      state: {},
-      getters: {
-        getImportTarget: () => () => importTarget,
+    pinia = createTestingPinia();
+    store = useImportProjects();
+    store.defaultTargetNamespace = importTarget.targetNamespace;
+    store.repositories = [
+      {
+        importSource: { id: 'remote-1', sanitizedName: importTarget.newName },
+        importedProject: null,
       },
-      actions: { fetchImport, cancelImport, setImportTarget },
-    });
+    ];
 
     return store;
   }
@@ -68,12 +73,10 @@ describe('ProviderRepoTableRow', () => {
   };
 
   function mountComponent(props, { storeOptions = {}, stubs = {} } = {}) {
-    Vue.use(Vuex);
-
-    const store = initStore(storeOptions);
+    initStore(storeOptions);
 
     wrapper = shallowMountExtended(ProviderRepoTableRow, {
-      store,
+      pinia,
       stubs,
       propsData: { optionalStages: {}, ...props },
       provide: {
@@ -114,7 +117,9 @@ describe('ProviderRepoTableRow', () => {
       beforeEach(() => {
         mountComponent(
           { repo },
-          { storeOptions: { importTarget: { targetNamespace: userNamespace } } },
+          {
+            storeOptions: { importTarget: { targetNamespace: userNamespace, newName: 'newName' } },
+          },
         );
       });
 
@@ -141,7 +146,7 @@ describe('ProviderRepoTableRow', () => {
 
         findGlModal().vm.$emit('primary');
 
-        expect(fetchImport).toHaveBeenCalledWith(expect.anything(), {
+        expect(store.fetchImport).toHaveBeenCalledWith({
           repoId: repo.importSource.id,
           optionalStages: {},
         });
@@ -170,7 +175,7 @@ describe('ProviderRepoTableRow', () => {
 
       await nextTick();
 
-      expect(fetchImport).toHaveBeenCalledWith(expect.anything(), {
+      expect(store.fetchImport).toHaveBeenCalledWith({
         repoId: repo.importSource.id,
         optionalStages: {},
       });
@@ -188,7 +193,7 @@ describe('ProviderRepoTableRow', () => {
 
       await nextTick();
 
-      expect(fetchImport).toHaveBeenCalledWith(expect.anything(), {
+      expect(store.fetchImport).toHaveBeenCalledWith({
         repoId: repo.importSource.id,
         optionalStages: OPTIONAL_STAGES,
       });
@@ -228,7 +233,7 @@ describe('ProviderRepoTableRow', () => {
 
         await nextTick();
 
-        expect(cancelImport).toHaveBeenCalledWith(expect.anything(), {
+        expect(store.cancelImport).toHaveBeenCalledWith({
           repoId: repo.importSource.id,
         });
       });
@@ -356,7 +361,7 @@ describe('ProviderRepoTableRow', () => {
 
       findReimportButton().vm.$emit('click');
 
-      expect(fetchImport).toHaveBeenCalledWith(expect.anything(), {
+      expect(store.fetchImport).toHaveBeenCalledWith({
         repoId: repo.importSource.id,
         optionalStages: {},
       });
@@ -417,6 +422,129 @@ describe('ProviderRepoTableRow', () => {
 
     it('renders badge with error', () => {
       expect(wrapper.findComponent(GlBadge).text()).toBe('Incompatible project');
+    });
+  });
+
+  describe('when continuous sync is offered', () => {
+    const repo = {
+      importSource: {
+        id: 'remote-1',
+        fullName: 'fullName',
+        providerLink: 'providerLink',
+      },
+    };
+
+    it('tells the namespace dropdown that sync is required when it is checked', () => {
+      mountComponent({ repo, optionalStages: { continuous_sync: true } });
+
+      expect(findImportTargetDropdown().props('continuousSyncRequired')).toBe(true);
+    });
+
+    it('does not require sync for a stage that is not offered', () => {
+      mountComponent({ repo, optionalStages: { other_stage: true } });
+
+      expect(findImportTargetDropdown().props('continuousSyncRequired')).toBe(false);
+    });
+
+    it('tells the namespace dropdown that sync is offered, even when unchecked', () => {
+      mountComponent({ repo, optionalStages: { continuous_sync: false } });
+
+      expect(findImportTargetDropdown().props('continuousSyncOffered')).toBe(true);
+    });
+
+    it('does not tell the namespace dropdown that sync is offered for a stage not offered', () => {
+      mountComponent({ repo, optionalStages: { other_stage: true } });
+
+      expect(findImportTargetDropdown().props('continuousSyncOffered')).toBe(false);
+    });
+
+    it('shows the error and disables import when the selected namespace cannot keep updates on', async () => {
+      mountComponent({ repo, optionalStages: { continuous_sync: true } });
+
+      findImportTargetDropdown().vm.$emit('sync-blocked-change', true);
+      await nextTick();
+
+      expect(wrapper.findByTestId('sync-blocked-message').attributes('id')).toBe(
+        'import-sync-blocked-message-remote-1',
+      );
+      expect(findImportButton().attributes('aria-describedby')).toBe(
+        'import-sync-blocked-message-remote-1',
+      );
+      expect(findImportButton().props('disabled')).toBe(true);
+      expect(wrapper.emitted('sync-blocked-change')).toEqual([[true]]);
+    });
+
+    it('announces the blocked message politely through a live region that exists before the message', async () => {
+      mountComponent({ repo, optionalStages: { continuous_sync: true } });
+      const liveRegion = () => wrapper.find('[aria-live="polite"]');
+
+      expect(liveRegion().exists()).toBe(true);
+      expect(liveRegion().text()).toBe('');
+
+      findImportTargetDropdown().vm.$emit('sync-blocked-change', true);
+      await nextTick();
+
+      expect(liveRegion().text()).toBe(
+        'Not available with updates on. Choose a Premium or Ultimate group.',
+      );
+    });
+
+    it('clears the error and re-enables import when the namespace is allowed again', async () => {
+      mountComponent({ repo, optionalStages: { continuous_sync: true } });
+
+      findImportTargetDropdown().vm.$emit('sync-blocked-change', true);
+      await nextTick();
+
+      expect(findImportButton().attributes('aria-describedby')).toBe(
+        'import-sync-blocked-message-remote-1',
+      );
+
+      findImportTargetDropdown().vm.$emit('sync-blocked-change', false);
+      await nextTick();
+
+      expect(wrapper.findByTestId('sync-blocked-message').exists()).toBe(false);
+      expect(findImportButton().props('disabled')).toBe(false);
+      expect(findImportButton().attributes('aria-describedby')).toBeUndefined();
+    });
+
+    it('uses different description IDs for two blocked rows', async () => {
+      const optionalStages = { continuous_sync: true };
+      mountComponent({ repo, optionalStages });
+
+      const otherRepo = {
+        ...repo,
+        importSource: { ...repo.importSource, id: 'remote-2' },
+      };
+      store.repositories.push(otherRepo);
+      const otherRow = shallowMountExtended(ProviderRepoTableRow, {
+        pinia,
+        propsData: { repo: otherRepo, optionalStages },
+        provide: { userNamespace },
+      });
+
+      findImportTargetDropdown().vm.$emit('sync-blocked-change', true);
+      otherRow.findComponent(ImportTargetDropdown).vm.$emit('sync-blocked-change', true);
+      await nextTick();
+
+      expect(wrapper.findByTestId('sync-blocked-message').attributes('id')).toBe(
+        'import-sync-blocked-message-remote-1',
+      );
+      expect(otherRow.findByTestId('sync-blocked-message').attributes('id')).toBe(
+        'import-sync-blocked-message-remote-2',
+      );
+      expect(otherRow.findByTestId('import-button').attributes('aria-describedby')).toBe(
+        'import-sync-blocked-message-remote-2',
+      );
+    });
+
+    it('never shows the error for a provider without the sync stage', async () => {
+      mountComponent({ repo, optionalStages: {} });
+
+      findImportTargetDropdown().vm.$emit('sync-blocked-change', false);
+      await nextTick();
+
+      expect(wrapper.findByTestId('sync-blocked-message').exists()).toBe(false);
+      expect(findImportButton().props('disabled')).toBe(false);
     });
   });
 });

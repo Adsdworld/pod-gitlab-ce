@@ -72,7 +72,8 @@ LAYOUT(CACHE(SIZE_IN_CELLS 5000000));
 CREATE TABLE agent_platform_sessions
 (
     `user_id` UInt64,
-    `namespace_path` String,
+    `traversal_path` String DEFAULT '0/' CODEC(ZSTD(3)),
+    `namespace_path` SimpleAggregateFunction(any, String),
     `project_id` UInt64,
     `session_id` UInt64,
     `flow_type` String,
@@ -87,7 +88,7 @@ CREATE TABLE agent_platform_sessions
 )
 ENGINE = AggregatingMergeTree
 PARTITION BY session_year
-ORDER BY (namespace_path, user_id, session_id, flow_type)
+ORDER BY (traversal_path, user_id, session_id, flow_type, project_id, environment)
 SETTINGS index_granularity = 8192;
 
 CREATE TABLE ai_audit_events
@@ -150,7 +151,8 @@ SETTINGS deduplicate_merge_projection_mode = 'rebuild', index_granularity = 8192
 CREATE TABLE ai_code_suggestions
 (
     `uid` String,
-    `namespace_path` String,
+    `traversal_path` String DEFAULT '0/' CODEC(ZSTD(3)),
+    `namespace_path` SimpleAggregateFunction(any, String),
     `user_id` UInt64,
     `timestamp` DateTime64(6, 'UTC'),
     `shown_at` AggregateFunction(minIf, Nullable(DateTime64(6, 'UTC')), UInt8),
@@ -171,7 +173,7 @@ CREATE TABLE ai_code_suggestions
 )
 ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(timestamp)
-ORDER BY (namespace_path, user_id, uid)
+ORDER BY (traversal_path, user_id, uid, language, branch_name, ide_name, ide_vendor, ide_version, extension_name, extension_version, language_server_version, model_name, model_engine)
 SETTINGS index_granularity = 8192;
 
 CREATE TABLE ai_usage_events
@@ -190,6 +192,7 @@ SETTINGS index_granularity = 8192;
 
 CREATE TABLE ai_usage_events_daily
 (
+    `traversal_path` String DEFAULT '0/' CODEC(ZSTD(3)),
     `namespace_path` String DEFAULT '0/',
     `date` Date32 DEFAULT toDate(now64()),
     `event` UInt16 DEFAULT 0,
@@ -198,7 +201,7 @@ CREATE TABLE ai_usage_events_daily
 )
 ENGINE = SummingMergeTree
 PARTITION BY toYear(date)
-ORDER BY (namespace_path, date, event, user_id)
+ORDER BY (traversal_path, date, event, user_id)
 SETTINGS index_granularity = 8192;
 
 CREATE TABLE ai_usage_events_tmp
@@ -372,13 +375,13 @@ CREATE TABLE ci_finished_pipelines_daily
     `status` LowCardinality(String) DEFAULT '',
     `source` LowCardinality(String) DEFAULT '',
     `ref` String DEFAULT '',
+    `name` String DEFAULT '',
     `started_at_bucket` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC'),
     `count_pipelines` AggregateFunction(count),
-    `duration_quantile` AggregateFunction(quantile, UInt64),
-    `name` String DEFAULT ''
+    `duration_quantile` AggregateFunction(quantile, UInt64)
 )
 ENGINE = AggregatingMergeTree
-ORDER BY (started_at_bucket, path, status, source, ref)
+ORDER BY (started_at_bucket, path, status, source, ref, name)
 SETTINGS index_granularity = 8192;
 
 CREATE TABLE ci_finished_pipelines_hourly
@@ -425,6 +428,7 @@ SETTINGS index_granularity = 8192;
 
 CREATE TABLE code_suggestion_events_daily
 (
+    `traversal_path` String DEFAULT '0/' CODEC(ZSTD(3)),
     `namespace_path` String DEFAULT '0/',
     `user_id` UInt64 DEFAULT 0,
     `date` Date32 DEFAULT toDate(now64()),
@@ -436,7 +440,7 @@ CREATE TABLE code_suggestion_events_daily
 )
 ENGINE = SummingMergeTree
 PARTITION BY toYear(date)
-ORDER BY (namespace_path, date, user_id, event, ide_name, language)
+ORDER BY (traversal_path, date, user_id, event, ide_name, language)
 SETTINGS index_granularity = 64;
 
 CREATE TABLE contributions
@@ -477,7 +481,8 @@ CREATE TABLE duo_workflow_session_enrichments
     `credits_used` Float64 DEFAULT 0 CODEC(ZSTD(1)),
     `model_used` LowCardinality(String) DEFAULT '' CODEC(ZSTD(1)),
     `credits_by_model` Map(LowCardinality(String), Decimal(18, 4)) CODEC(ZSTD(1)),
-    `updated_at` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC') CODEC(Delta(8), ZSTD(1))
+    `updated_at` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC') CODEC(Delta(8), ZSTD(1)),
+    `ingested_at` DateTime64(6, 'UTC') DEFAULT updated_at CODEC(Delta(8), ZSTD(1))
 )
 ENGINE = ReplacingMergeTree(updated_at)
 ORDER BY workflow_id
@@ -1565,6 +1570,7 @@ CREATE TABLE siphon_duo_workflows_workflows
     `source_client_name` LowCardinality(Nullable(String)),
     `source_client_version` Nullable(String),
     `dismissed` Bool DEFAULT false,
+    `billing_subject` Int16 DEFAULT 0,
     INDEX idx_siphon_watermark_minmax _siphon_watermark TYPE minmax GRANULARITY 1,
     PROJECTION pg_pkey_ordered
     (
@@ -1948,6 +1954,7 @@ CREATE TABLE siphon_member_roles
     `_siphon_replicated_at` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC') CODEC(ZSTD(1)),
     `_siphon_deleted` Bool DEFAULT false CODEC(ZSTD(1)),
     `_siphon_watermark` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC') CODEC(ZSTD(1)),
+    `uuid` Nullable(UUID),
     INDEX idx_siphon_watermark_minmax _siphon_watermark TYPE minmax GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(_siphon_replicated_at, _siphon_deleted)
@@ -2751,6 +2758,26 @@ ENGINE = ReplacingMergeTree(_siphon_replicated_at, _siphon_deleted)
 PRIMARY KEY (traversal_path, id)
 ORDER BY (traversal_path, id)
 SETTINGS index_granularity = 2048, deduplicate_merge_projection_mode = 'rebuild';
+
+CREATE TABLE siphon_p_vulnerability_occurrence_identifiers
+(
+    `id` Int64 CODEC(DoubleDelta, ZSTD(1)),
+    `created_at` DateTime64(6, 'UTC') CODEC(Delta(8), ZSTD(1)),
+    `updated_at` DateTime64(6, 'UTC') CODEC(Delta(8), ZSTD(1)),
+    `occurrence_id` Int64,
+    `identifier_id` Int64,
+    `project_id` Int64,
+    `partition_id` Int64 DEFAULT 1 CODEC(DoubleDelta, ZSTD(1)),
+    `traversal_path` String DEFAULT multiIf(coalesce(project_id, 0) != 0, dictGetOrDefault('project_traversal_paths_dict', 'traversal_path', project_id, '0/'), '0/') CODEC(ZSTD(3)),
+    `_siphon_replicated_at` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC') CODEC(ZSTD(1)),
+    `_siphon_deleted` Bool DEFAULT false CODEC(ZSTD(1)),
+    `_siphon_watermark` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC') CODEC(ZSTD(1)),
+    INDEX idx_siphon_watermark_minmax _siphon_watermark TYPE minmax GRANULARITY 1
+)
+ENGINE = ReplacingMergeTree(_siphon_replicated_at, _siphon_deleted)
+PRIMARY KEY (traversal_path, id, partition_id)
+ORDER BY (traversal_path, id, partition_id)
+SETTINGS index_granularity = 2048;
 
 CREATE TABLE siphon_packages_build_infos
 (
@@ -3631,6 +3658,19 @@ PRIMARY KEY (traversal_path, id)
 ORDER BY (traversal_path, id)
 SETTINGS index_granularity = 2048, deduplicate_merge_projection_mode = 'rebuild';
 
+CREATE TABLE siphon_vulnerability_occurrence_identifiers_pg_pkey_ordered
+(
+    `id` Int64 CODEC(DoubleDelta, ZSTD(1)),
+    `partition_id` Int64 CODEC(DoubleDelta, ZSTD(1)),
+    `traversal_path` String DEFAULT '0/' CODEC(ZSTD(3)),
+    `_siphon_replicated_at` DateTime64(6, 'UTC') DEFAULT now64(6, 'UTC') CODEC(ZSTD(1)),
+    `_siphon_deleted` Bool DEFAULT false CODEC(ZSTD(1))
+)
+ENGINE = ReplacingMergeTree(_siphon_replicated_at, _siphon_deleted)
+PRIMARY KEY (id, partition_id, traversal_path)
+ORDER BY (id, partition_id, traversal_path)
+SETTINGS index_granularity = 1024;
+
 CREATE TABLE siphon_vulnerability_occurrences
 (
     `id` Int64 CODEC(DoubleDelta, ZSTD(1)),
@@ -3853,11 +3893,13 @@ SETTINGS index_granularity = 2048, deduplicate_merge_projection_mode = 'rebuild'
 CREATE MATERIALIZED VIEW agent_platform_sessions_mv TO agent_platform_sessions
 (
     `user_id` UInt64,
+    `traversal_path` String,
     `namespace_path` String,
-    `project_id` String,
-    `session_id` String,
+    `project_id` UInt64,
+    `session_id` UInt64,
     `flow_type` String,
     `environment` String,
+    `session_year` UInt16,
     `created_event_at` AggregateFunction(anyIf, Nullable(DateTime64(6, 'UTC')), UInt8),
     `started_event_at` AggregateFunction(anyIf, Nullable(DateTime64(6, 'UTC')), UInt8),
     `finished_event_at` AggregateFunction(anyIf, Nullable(DateTime64(6, 'UTC')), UInt8),
@@ -3866,33 +3908,35 @@ CREATE MATERIALIZED VIEW agent_platform_sessions_mv TO agent_platform_sessions
     `resumed_event_at` AggregateFunction(anyIf, Nullable(DateTime64(6, 'UTC')), UInt8)
 )
 AS SELECT
-    user_id,
-    namespace_path,
-    JSONExtractUInt(extras, 'project_id') AS project_id,
-    JSONExtractUInt(extras, 'session_id') AS session_id,
-    JSONExtractString(extras, 'flow_type') AS flow_type,
-    JSONExtractString(extras, 'environment') AS environment,
-    toYear(timestamp) AS session_year,
-    anyIfState(toNullable(timestamp), event = 8) AS created_event_at,
-    anyIfState(toNullable(timestamp), event = 9) AS started_event_at,
-    anyIfState(toNullable(timestamp), event = 19) AS finished_event_at,
-    anyIfState(toNullable(timestamp), event = 20) AS dropped_event_at,
-    anyIfState(toNullable(timestamp), event = 21) AS stopped_event_at,
-    anyIfState(toNullable(timestamp), event = 22) AS resumed_event_at
-FROM ai_usage_events
-WHERE (event IN (8, 9, 19, 20, 21, 22)) AND (JSONExtractString(extras, 'session_id') != '')
+    e.user_id AS user_id,
+    e.traversal_path AS traversal_path,
+    any(e.namespace_path) AS namespace_path,
+    JSONExtractUInt(e.extras, 'project_id') AS project_id,
+    JSONExtractUInt(e.extras, 'session_id') AS session_id,
+    JSONExtractString(e.extras, 'flow_type') AS flow_type,
+    JSONExtractString(e.extras, 'environment') AS environment,
+    toYear(e.timestamp) AS session_year,
+    anyIfState(toNullable(e.timestamp), e.event = 8) AS created_event_at,
+    anyIfState(toNullable(e.timestamp), e.event = 9) AS started_event_at,
+    anyIfState(toNullable(e.timestamp), e.event = 19) AS finished_event_at,
+    anyIfState(toNullable(e.timestamp), e.event = 20) AS dropped_event_at,
+    anyIfState(toNullable(e.timestamp), e.event = 21) AS stopped_event_at,
+    anyIfState(toNullable(e.timestamp), e.event = 22) AS resumed_event_at
+FROM ai_usage_events AS e
+WHERE (e.event IN (8, 9, 19, 20, 21, 22)) AND (JSONExtractString(e.extras, 'session_id') != '')
 GROUP BY
-    namespace_path,
-    user_id,
+    e.traversal_path,
+    e.user_id,
     session_id,
     flow_type,
     project_id,
     environment,
-    toYear(timestamp);
+    session_year;
 
 CREATE MATERIALIZED VIEW ai_code_suggestions_mv TO ai_code_suggestions
 (
     `uid` String,
+    `traversal_path` String,
     `namespace_path` String,
     `user_id` UInt64,
     `timestamp` DateTime64(6, 'UTC'),
@@ -3912,9 +3956,10 @@ CREATE MATERIALIZED VIEW ai_code_suggestions_mv TO ai_code_suggestions
     `suggestion_size` UInt64
 )
 AS SELECT
-    JSONExtractString(extras, 'unique_tracking_id') AS uid,
-    namespace_path,
-    user_id,
+    JSONExtractString(e.extras, 'unique_tracking_id') AS uid,
+    e.traversal_path AS traversal_path,
+    any(e.namespace_path) AS namespace_path,
+    e.user_id AS user_id,
     min(e.timestamp) AS timestamp,
     minIfState(toNullable(e.timestamp), e.event = 2) AS shown_at,
     maxIfState(toNullable(e.timestamp), e.event = 3) AS accepted_at,
@@ -3934,11 +3979,12 @@ FROM ai_usage_events AS e
 WHERE e.event IN (2, 3, 4)
 GROUP BY
     uid,
-    e.namespace_path,
+    e.traversal_path,
     e.user_id;
 
 CREATE MATERIALIZED VIEW ai_usage_events_daily_mv TO ai_usage_events_daily
 (
+    `traversal_path` String,
     `namespace_path` String,
     `date` Date,
     `event` UInt16,
@@ -3946,10 +3992,11 @@ CREATE MATERIALIZED VIEW ai_usage_events_daily_mv TO ai_usage_events_daily
     `occurrences` UInt8
 )
 AS SELECT
-    namespace_path AS namespace_path,
+    traversal_path,
+    namespace_path,
     toDate(timestamp) AS date,
-    event AS event,
-    user_id AS user_id,
+    event,
+    user_id,
     1 AS occurrences
 FROM ai_usage_events;
 
@@ -4105,6 +4152,7 @@ GROUP BY
 
 CREATE MATERIALIZED VIEW code_suggestion_events_daily_mv TO code_suggestion_events_daily
 (
+    `traversal_path` String,
     `namespace_path` String,
     `user_id` UInt64,
     `date` Date,
@@ -4115,10 +4163,11 @@ CREATE MATERIALIZED VIEW code_suggestion_events_daily_mv TO code_suggestion_even
     `occurrences` UInt8
 )
 AS SELECT
-    namespace_path AS namespace_path,
-    user_id AS user_id,
+    traversal_path,
+    namespace_path,
+    user_id,
     toDate(timestamp) AS date,
-    event AS event,
+    event,
     toLowCardinality(JSONExtractString(extras, 'ide_name')) AS ide_name,
     toLowCardinality(JSONExtractString(extras, 'language')) AS language,
     JSONExtractUInt(extras, 'suggestion_size') AS suggestions_size_sum,
@@ -4250,7 +4299,7 @@ AS WITH
             UNION ALL
             SELECT workflow_id AS id
             FROM duo_workflow_session_enrichments
-            WHERE updated_at >= window_start
+            WHERE ingested_at >= window_start
         )
     ),
     wf AS
@@ -4344,7 +4393,7 @@ AS WITH
             workflow_id,
             argMax(credits_used, updated_at) AS credits_used,
             argMax(model_used, updated_at) AS model_used,
-            max(updated_at) AS credits_version
+            least(max(ingested_at), now64(6, 'UTC')) AS credits_version
         FROM duo_workflow_session_enrichments
         WHERE workflow_id IN (
             SELECT id
@@ -5922,6 +5971,34 @@ AS SELECT
     _siphon_deleted
 FROM siphon_p_ci_stages;
 
+CREATE MATERIALIZED VIEW siphon_p_vulnerability_occurrence_identifiers_mv TO siphon_p_vulnerability_occurrence_identifiers
+(
+    `id` Int64,
+    `created_at` DateTime64(6, 'UTC'),
+    `updated_at` DateTime64(6, 'UTC'),
+    `occurrence_id` Int64,
+    `identifier_id` Int64,
+    `project_id` Int64,
+    `partition_id` Int64,
+    `traversal_path` String,
+    `_siphon_replicated_at` DateTime64(6, 'UTC'),
+    `_siphon_deleted` Bool,
+    `_siphon_watermark` DateTime64(6, 'UTC')
+)
+AS SELECT
+    id,
+    created_at,
+    updated_at,
+    occurrence_id,
+    identifier_id,
+    project_id,
+    coalesce(partition_id, 1) AS partition_id,
+    traversal_path,
+    _siphon_replicated_at,
+    _siphon_deleted,
+    _siphon_watermark
+FROM siphon_vulnerability_occurrence_identifiers;
+
 CREATE MATERIALIZED VIEW siphon_packages_build_infos_pg_pkey_ordered_mv TO siphon_packages_build_infos_pg_pkey_ordered
 (
     `id` Int64,
@@ -6139,6 +6216,22 @@ AS SELECT
     _siphon_replicated_at,
     _siphon_deleted
 FROM siphon_vulnerability_identifiers;
+
+CREATE MATERIALIZED VIEW siphon_vulnerability_occurrence_identifiers_pg_pkey_ordered_mv TO siphon_vulnerability_occurrence_identifiers_pg_pkey_ordered
+(
+    `id` Int64,
+    `partition_id` Int64,
+    `traversal_path` String,
+    `_siphon_replicated_at` DateTime64(6, 'UTC'),
+    `_siphon_deleted` Bool
+)
+AS SELECT
+    id,
+    partition_id,
+    traversal_path,
+    _siphon_replicated_at,
+    _siphon_deleted
+FROM siphon_p_vulnerability_occurrence_identifiers;
 
 CREATE MATERIALIZED VIEW work_items_mv TO work_items
 (

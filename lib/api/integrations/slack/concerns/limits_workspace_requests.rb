@@ -25,8 +25,6 @@ module API
 
                 log_slack_workspace_throttle(key, team_id)
 
-                return false unless ::Feature.enabled?(:slack_app_workspace_rate_limit, :instance)
-
                 header 'RateLimit-Name', key.to_s
 
                 true

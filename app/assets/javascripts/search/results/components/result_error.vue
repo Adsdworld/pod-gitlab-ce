@@ -7,14 +7,6 @@ import { ZOEKT_BACKEND_ERROR_IDENTIFIERS } from '../constants';
 
 export default {
   name: 'GlobalSearchResultsError',
-  i18n: {
-    title: s__('SearchError|A problem has occurred'),
-    description: s__(
-      'SearchError|To resolve the problem, check the query syntax and try again. %{linkStart}What is the supported syntax%{linkEnd}',
-    ),
-    emptyStateDescription: s__('SearchError|No results found'),
-    networkDescription: s__('SearchError|Cannot connect to the Zoekt'),
-  },
   components: {
     GlEmptyState,
     GlSprintf,
@@ -36,13 +28,15 @@ export default {
       return ZOEKT_BACKEND_ERROR_IDENTIFIERS.includes(errorType) ? 'network' : 'default';
     },
     errorTitle() {
-      return this.$options.i18n.title;
+      return s__('SearchError|A problem has occurred');
     },
     errorDescription() {
       if (this.errorType === 'network') {
-        return this.$options.i18n.networkDescription;
+        return s__('SearchError|Cannot connect to the Zoekt');
       }
-      return this.$options.i18n.description;
+      return s__(
+        'SearchError|To resolve the problem, check the query syntax and try again. %{linkStart}What is the supported syntax%{linkEnd}',
+      );
     },
     showSyntaxLink() {
       return this.errorType === 'default';
@@ -56,7 +50,7 @@ export default {
   <gl-empty-state
     :title="errorTitle"
     :svg-path="$options.emptySearchSVG"
-    :description="$options.i18n.emptyStateDescription"
+    :description="s__('SearchError|No results found')"
   >
     <template #description>
       <gl-sprintf v-if="showSyntaxLink" :message="errorDescription">

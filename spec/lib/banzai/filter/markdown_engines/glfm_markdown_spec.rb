@@ -295,4 +295,47 @@ RSpec.describe Banzai::Filter::MarkdownEngines::GlfmMarkdown, feature_category: 
       end
     end
   end
+
+  describe 'grid tables' do
+    let(:engine) { described_class.new({ no_sourcepos: true }) }
+    let(:markdown) do
+      <<~MARKDOWN
+        +-------+-------+
+        | a     | b     |
+        +=======+=======+
+        | - c   | d     |
+        | - e   |       |
+        +-------+-------+
+      MARKDOWN
+    end
+
+    it 'renders a table with block content in its cells' do
+      fragment = Nokogiri::HTML.fragment(engine.render(markdown))
+
+      expect(fragment.css('table thead th').map(&:text)).to eq(%w[a b])
+      expect(fragment.css('table tbody td:first-child ul > li').map(&:text)).to eq(%w[c e])
+    end
+  end
+
+  describe '.escape_plain_text' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:text, :escaped) do
+      'ask @user to help'          | 'ask \@user to help'
+      'see %Backlog, $1 and ^a#1'  | 'see \%Backlog, \$1 and \^a\#1'
+      'My ^flow'                   | 'My \^flow'
+      '50%% off'                   | '50\%\% off'
+      "a \\^ b \\@c"               | "a \\\\\\^ b \\\\\\@c"
+    end
+
+    with_them do
+      it 'escapes Markdown, mentions, and references exactly once' do
+        expect(described_class.escape_plain_text(text)).to eq(escaped)
+      end
+
+      it 'renders back to the original text' do
+        expect(Nokogiri::HTML.fragment(described_class.new({}).render(escaped)).text.strip).to eq(text)
+      end
+    end
+  end
 end

@@ -31,6 +31,7 @@ The Bitbucket Server importer imports a subset of items from Bitbucket Server.
 | Repository description                                                        | {{< yes >}} |
 | Git repository data                                                           | {{< yes >}} |
 | Pull requests, including comments, user mentions, reviewers, and merge events | {{< yes >}} |
+| Pull request approvals[^approvals-from-activity]                              | {{< yes >}} |
 | LFS objects                                                                   | {{< yes >}} |
 | Comments on code[^doesn-allow-comments]                                                  | {{< yes >}} |
 | Threads[^multiple-threading-levels]                                                           | {{< yes >}} |
@@ -38,9 +39,12 @@ The Bitbucket Server importer imports a subset of items from Bitbucket Server.
 | Attachments in Markdown                                                       | {{< no >}} |
 | Task lists                                                                    | {{< no >}} |
 | Emoji reactions                                                               | {{< no >}} |
-| Pull request approvals                                                        | {{< no >}} |
 | Approval rules for pull requests                                              | {{< no >}} |
 
+[^approvals-from-activity]: Approvals are imported with an `approved this merge request` system note,
+    and the approver is added as a reviewer.
+    Approvals that were later removed in Bitbucket Server are still imported.
+    The {{< external-ui text="Needs work" >}} status isn't imported.
 [^doesn-allow-comments]: GitLab doesn't allow comments on arbitrary lines of code. Any out-of-bounds Bitbucket comments are inserted as
     comments in the merge request.
 [^multiple-threading-levels]: Multiple threading levels are collapsed into one thread and quotes are added as part of the original comment.
@@ -89,8 +93,7 @@ However, to help estimate the duration of your import, a project comprised of th
 - You must enable the [Bitbucket Server import source](../../administration/settings/import_and_export_settings.md#configure-allowed-import-sources)
   or ask your GitLab administrator to enable it. Enabled by default on GitLab.com.
 - The Maintainer or Owner role on the destination group to import to.
-- Bitbucket Server authentication token with administrator access. Without administrator access, some data is
-  [not imported](https://gitlab.com/gitlab-org/gitlab/-/issues/446218).
+- Bitbucket Server authentication token with administrator access.
 
 ## Import your Bitbucket Server repositories
 

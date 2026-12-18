@@ -1,4 +1,5 @@
 import { GlLoadingIcon, GlEmptyState, GlAlert, GlIntersectionObserver } from '@gitlab/ui';
+import { cloneDeep } from 'lodash-es';
 import { shallowMount } from '@vue/test-utils';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
@@ -112,7 +113,7 @@ describe('Job table app', () => {
   });
 
   describe('loading state', () => {
-    it('should display skeleton loader when loading', () => {
+    it('should display skeleton loader while loading', () => {
       createComponent();
 
       expect(findSkeletonLoader().exists()).toBe(true);
@@ -120,7 +121,7 @@ describe('Job table app', () => {
       expect(findLoadingSpinner().exists()).toBe(false);
     });
 
-    it('when switching tabs only the skeleton loader should show', () => {
+    it('shows only the skeleton loader while switching tabs', () => {
       createComponent();
 
       findTabs().vm.$emit('fetch-jobs-by-status', null);
@@ -143,6 +144,15 @@ describe('Job table app', () => {
       expect(findLoadingSpinner().exists()).toBe(false);
     });
 
+    it('passes the project `webPath` from the query to the table', async () => {
+      const response = cloneDeep(mockAllJobsResponsePaginated);
+      response.data.jobs.nodes[0].pipeline.project.webPath = '/admin-jobs/demo';
+      createComponent({ handler: jest.fn().mockResolvedValue(response) });
+      await waitForPromises();
+
+      expect(findTable().props('jobs')[0].pipeline.project.webPath).toBe('/admin-jobs/demo');
+    });
+
     it('should refetch jobs query on fetch-jobs-by-status event', async () => {
       expect(successHandler).toHaveBeenCalledTimes(1);
 
@@ -151,7 +161,7 @@ describe('Job table app', () => {
       expect(successHandler).toHaveBeenCalledTimes(2);
     });
 
-    it('avoids refetch jobs query when scope has not changed', async () => {
+    it('avoids refetching the jobs query for an unchanged scope', async () => {
       expect(successHandler).toHaveBeenCalledTimes(1);
 
       await findTabs().vm.$emit('fetch-jobs-by-status', null);
@@ -159,18 +169,15 @@ describe('Job table app', () => {
       expect(successHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('should refetch jobs count query when the amount jobs and count do not match', async () => {
+    it('refetches the jobs query after filtering and switching tabs back to all', async () => {
       expect(countSuccessHandler).toHaveBeenCalledTimes(1);
 
-      // after applying filter a new count is fetched
       findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockFailedSearchToken]);
 
       expect(successHandler).toHaveBeenCalledTimes(2);
 
-      // tab is switched to `finished`, no count
       await findTabs().vm.$emit('fetch-jobs-by-status', ['FAILED', 'SUCCESS', 'CANCELED']);
 
-      // tab is switched back to `all`, the old filter count has to be overwritten with new count
       await findTabs().vm.$emit('fetch-jobs-by-status', null);
 
       expect(successHandler).toHaveBeenCalledTimes(4);
@@ -395,7 +402,7 @@ describe('Job table app', () => {
       });
     });
 
-    it('shows raw text warning when user inputs raw text', async () => {
+    it('shows the raw text warning for raw text input', async () => {
       const expectedWarning = {
         message: RAW_TEXT_WARNING_ADMIN,
         type: 'warning',
@@ -413,15 +420,19 @@ describe('Job table app', () => {
       expect(countSuccessHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('updates URL query string when filtering jobs by status', async () => {
-      createComponent();
+    describe('when filtering jobs by status', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      jest.spyOn(urlUtils, 'updateHistory');
+        jest.spyOn(urlUtils, 'updateHistory');
 
-      await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockFailedSearchToken]);
+        await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockFailedSearchToken]);
+      });
 
-      expect(urlUtils.updateHistory).toHaveBeenCalledWith({
-        url: `${TEST_HOST}/?statuses=FAILED`,
+      it('updates URL query string', () => {
+        expect(urlUtils.updateHistory).toHaveBeenCalledWith({
+          url: `${TEST_HOST}/?statuses=FAILED`,
+        });
       });
     });
 

@@ -18,18 +18,6 @@ const CONTEXT_ALIASES = {
   ),
 };
 
-const INFECTABLE_RE = /\.(js|mjs|vue)$/;
-// A blocklisted module and its whole import tree always build as Vue 2. To share
-// page-wide state between the two copies of a module, use
-// `~/lib/utils/page_singleton` instead.
-const INFECTION_BLOCKLIST = [
-  // Installs the global Vue 2 plugins, such as `Translate`. Vue 2 apps need them also
-  // when `main` runs on Vue 3. The Vue 3 lane gets its own from `vue3compat/vue.js`.
-  'app/assets/javascripts/commons/vue.js',
-];
-
 module.exports = {
   CONTEXT_ALIASES,
-  INFECTABLE_RE,
-  INFECTION_BLOCKLIST,
 };

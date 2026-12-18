@@ -56,7 +56,7 @@ If you use the table format:
 This glossary provides definitions for terms related to FeatureName.
 
 | Term   | Definition              | Additional category |
-|--------|-------------------------|---------------------|
+|:-------|:------------------------|:--------------------|
 | Term A | Term A does this thing. |                     |
 | Term B | Term B does this thing. |                     |
 | Term C | Term C does this thing. |                     |

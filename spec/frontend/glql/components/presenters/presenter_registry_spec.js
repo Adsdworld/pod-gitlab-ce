@@ -158,6 +158,9 @@ describe('presenter_registry', () => {
         ${'flowTypesCount'}           | ${3}             | ${NumberPresenter}
         ${'joinedUsersCount'}         | ${6}             | ${NumberPresenter}
         ${'churnedUsersCount'}        | ${3}             | ${NumberPresenter}
+        ${'sessionsCount'}            | ${14}            | ${NumberPresenter}
+        ${'writeSessionsCount'}       | ${5}             | ${NumberPresenter}
+        ${'readOnlySessionsCount'}    | ${9}             | ${NumberPresenter}
         ${'createdMrCountMin'}        | ${0}             | ${NumberPresenter}
         ${'createdMrCountMax'}        | ${4}             | ${NumberPresenter}
         ${'createdMrCountMean'}       | ${1.5}           | ${NumberPresenter}
@@ -246,6 +249,15 @@ describe('presenter_registry', () => {
         expect(
           presenterFor(
             { __typename: 'DuoWorkflowsAggregationResponseDimensions', user: MOCK_USER },
+            'user',
+          ),
+        ).toBe(UserAvatarPresenter);
+      });
+
+      it('resolves user on Duo tool calls dimensions to UserAvatarPresenter', () => {
+        expect(
+          presenterFor(
+            { __typename: 'DuoToolCallsAggregationResponseDimensions', user: MOCK_USER },
             'user',
           ),
         ).toBe(UserAvatarPresenter);

@@ -42,7 +42,7 @@ module Packages
           }
         end
 
-        ::ApplicationRecord.legacy_bulk_insert(::Packages::Nuget::DependencyLinkMetadatum.table_name, rows.compact) # rubocop:disable Gitlab/BulkInsert
+        ::ApplicationRecord.legacy_bulk_insert(::Packages::Nuget::DependencyLinkMetadatum.table_name, rows.compact) # rubocop:disable Gitlab/BulkInsert -- Packages::Nuget::DependencyLinkMetadatum does not include BulkInsertSafe; rows are inserted raw, skipping model validations
       end
 
       def raw_dependency_for(dependency)

@@ -49,7 +49,7 @@ export default normalizeRender({
       this.disposables.push(() => this.eventHub?.$off(event, handler));
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposables.forEach((dispose) => dispose());
   },
   methods: {

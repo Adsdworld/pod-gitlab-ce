@@ -5,9 +5,13 @@ module API
     module Ci
       module JobRequest
         class Dependency < Grape::Entity
-          expose :id, :name
+          expose :id, documentation: { type: 'Integer', format: 'int64', example: 1, desc: 'ID of the job.' }
+          expose :name, documentation: { type: 'String', example: 'build', desc: 'Name of the job.' }
 
-          expose :token do |job, options|
+          expose :token,
+            documentation: {
+              type: 'String', example: 'glcbt-64_abc', desc: 'Token of the running job, to download the artifacts.'
+            } do |_job, options|
             options[:running_job]&.token
           end
 

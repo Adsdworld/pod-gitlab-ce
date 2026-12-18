@@ -99,16 +99,24 @@ describe('UserAvatar', () => {
       expect(wrapper.findComponent(GlBadge).text()).toBe(badgeText);
     });
 
-    it('renders the "It\'s you" badge when member is current user', () => {
-      createComponent({ isCurrentUser: true });
+    describe('when member is current user', () => {
+      beforeEach(() => {
+        createComponent({ isCurrentUser: true });
+      });
 
-      expect(wrapper.findByText("It's you").exists()).toBe(true);
+      it('renders the "It\'s you" badge', () => {
+        expect(wrapper.findByText("It's you").exists()).toBe(true);
+      });
     });
 
-    it('does not render 2FA badge when `canManageMembers` is `false`', () => {
-      createComponent({ member: member2faEnabled }, { canManageMembers: false });
+    describe('when `canManageMembers` is `false`', () => {
+      beforeEach(() => {
+        createComponent({ member: member2faEnabled }, { canManageMembers: false });
+      });
 
-      expect(wrapper.findByText('2FA').exists()).toBe(false);
+      it('does not render 2FA badge', () => {
+        expect(wrapper.findByText('2FA').exists()).toBe(false);
+      });
     });
   });
 

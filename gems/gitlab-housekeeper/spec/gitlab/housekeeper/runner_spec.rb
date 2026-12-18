@@ -40,8 +40,8 @@ RSpec.describe ::Gitlab::Housekeeper::Runner do
       .and_yield(change3)
 
     allow(fake_keep_instance).to receive(:make_change!)
-    allow(fake_keep_instance).to receive(:should_push_code?).and_return(true)
-    allow(fake_keep_instance).to receive(:recreate_when_closed?).and_return(false)
+    allow(fake_keep_instance).to receive_messages(should_push_code?: true, recreate_when_closed?: false)
+    allow(fake_keep_instance).to receive(:after_merge_request)
   end
 
   describe '#run' do
@@ -75,17 +75,8 @@ RSpec.describe ::Gitlab::Housekeeper::Runner do
       allow(::Gitlab::Housekeeper::GitlabClient).to receive(:new)
         .and_return(gitlab_client)
 
-      allow(gitlab_client).to receive(:get_existing_merge_request)
-        .and_return(nil)
-
-      allow(gitlab_client).to receive(:non_housekeeper_changes)
-        .and_return([])
-
-      allow(gitlab_client).to receive(:closed_merge_request_exists?)
-        .and_return(false)
-
-      allow(gitlab_client).to receive(:create_or_update_merge_request)
-        .and_return({ 'web_url' => 'https://example.com' })
+      allow(gitlab_client).to receive_messages(get_existing_merge_request: nil, non_housekeeper_changes: [],
+        closed_merge_request_exists?: false, create_or_update_merge_request: { 'web_url' => 'https://example.com' })
 
       allow(::Gitlab::Housekeeper::Shell).to receive(:execute)
     end
@@ -136,6 +127,46 @@ RSpec.describe ::Gitlab::Housekeeper::Runner do
       # It sets the keep_class for the change
       expect(change1.keep_class).to eq(fake_keep)
       expect(change2.keep_class).to eq(fake_keep)
+    end
+
+    context 'when the merge request exists after creating it' do
+      let(:merge_request) { { 'iid' => 1234, 'web_url' => 'https://example.com' } }
+
+      before do
+        allow(gitlab_client).to receive(:get_existing_merge_request).and_return(merge_request)
+        allow(::Gitlab::Housekeeper::Substitutor).to receive(:perform)
+      end
+
+      it 'passes the merge request to the keep' do
+        expect(fake_keep_instance).to receive(:after_merge_request).with(change1, merge_request)
+        expect(fake_keep_instance).to receive(:after_merge_request).with(change2, merge_request)
+
+        described_class.new(max_mrs: 2, keeps: [fake_keep]).run
+      end
+
+      it 'logs a failure and carries on with the next change' do
+        allow(fake_keep_instance).to receive(:after_merge_request).with(change1, anything)
+          .and_raise(StandardError, 'roulette is down')
+
+        expect(fake_keep_instance).to receive(:after_merge_request).with(change2, merge_request)
+
+        expect { described_class.new(max_mrs: 2, keeps: [fake_keep]).run }
+          .to output(/after_merge_request failed: StandardError: roulette is down/).to_stdout
+      end
+
+      it 'does not call the keep in a dry run' do
+        expect(fake_keep_instance).not_to receive(:after_merge_request)
+
+        described_class.new(max_mrs: 1, keeps: [fake_keep], dry_run: true).run
+      end
+
+      it 'does not call the keep when the merge request is missing' do
+        allow(gitlab_client).to receive(:get_existing_merge_request).and_return(nil)
+
+        expect(fake_keep_instance).not_to receive(:after_merge_request)
+
+        described_class.new(max_mrs: 1, keeps: [fake_keep]).run
+      end
     end
 
     context 'when given target_branch' do
@@ -218,7 +249,7 @@ RSpec.describe ::Gitlab::Housekeeper::Runner do
       it 'sets has_conflicts on the change' do
         described_class.new(max_mrs: 1, keeps: [fake_keep]).run
 
-        expect(change1.has_conflicts).to eq(true)
+        expect(change1.has_conflicts).to be(true)
       end
     end
 
@@ -231,7 +262,7 @@ RSpec.describe ::Gitlab::Housekeeper::Runner do
       it 'sets has_conflicts to false on the change' do
         described_class.new(max_mrs: 1, keeps: [fake_keep]).run
 
-        expect(change1.has_conflicts).to eq(false)
+        expect(change1.has_conflicts).to be(false)
       end
     end
 
@@ -294,6 +325,7 @@ RSpec.describe ::Gitlab::Housekeeper::Runner do
       allow(fake_keep_with_closed_mr).to receive(:new).and_return(fake_keep_with_closed_mr_instance)
       allow(fake_keep_with_closed_mr_instance).to receive(:each_identified_change).and_yield(closed_mr_change)
       allow(fake_keep_with_closed_mr_instance).to receive(:recreate_when_closed?).and_return(false)
+      allow(fake_keep_with_closed_mr_instance).to receive(:after_merge_request)
 
       allow(::Gitlab::Housekeeper::Git).to receive(:new).and_return(closed_mr_git)
       allow(closed_mr_git).to receive(:diff)
@@ -332,13 +364,12 @@ RSpec.describe ::Gitlab::Housekeeper::Runner do
 
     context 'when the keep recreates MRs even if closed' do
       before do
-        allow(fake_keep_with_closed_mr_instance).to receive(:recreate_when_closed?).and_return(true)
         allow(fake_keep_with_closed_mr_instance).to receive(:make_change!)
-        allow(fake_keep_with_closed_mr_instance).to receive(:should_push_code?).and_return(true)
+        allow(fake_keep_with_closed_mr_instance).to receive_messages(recreate_when_closed?: true,
+          should_push_code?: true)
         allow(::Gitlab::Housekeeper::Substitutor).to receive(:perform)
         allow(::Gitlab::Housekeeper::Shell).to receive(:execute)
-        allow(closed_mr_gitlab_client).to receive(:non_housekeeper_changes).and_return([])
-        allow(closed_mr_gitlab_client).to receive(:get_existing_merge_request).and_return(nil)
+        allow(closed_mr_gitlab_client).to receive_messages(non_housekeeper_changes: [], get_existing_merge_request: nil)
         allow(closed_mr_git).to receive(:push)
       end
 

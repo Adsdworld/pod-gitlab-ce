@@ -427,4 +427,29 @@ describe('SingleDimensionColumnChart', () => {
       expect(findColumnChart().attributes('accessible-title')).toBe('');
     });
   });
+
+  describe('chart height', () => {
+    it.each`
+      case                       | metrics                           | findChart
+      ${'one metric'}            | ${[TOTAL_COUNT]}                  | ${findColumnChart}
+      ${'two metrics'}           | ${[TOTAL_COUNT, ACCEPTANCE_RATE]} | ${findColumnChart}
+      ${'three or more metrics'} | ${[TOTAL_COUNT, SHOWN, ACCEPTED]} | ${findStackedChart}
+    `('fits the tile inside a dashboard panel with $case', ({ metrics, findChart }) => {
+      createComponent({ metrics }, { fitChartToPanel: true });
+
+      expect(findChart().props('height')).toBe('auto');
+    });
+
+    it('fits the tile when stacked', () => {
+      createComponent({ metrics: [TOTAL_COUNT, SHOWN], stacked: true }, { fitChartToPanel: true });
+
+      expect(findStackedChart().props('height')).toBe('auto');
+    });
+
+    it('keeps the default height outside a dashboard panel', () => {
+      createComponent();
+
+      expect(findColumnChart().props('height')).toBeNull();
+    });
+  });
 });

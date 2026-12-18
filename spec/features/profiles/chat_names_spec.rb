@@ -70,7 +70,8 @@ RSpec.describe 'Profile > Chat', feature_category: :integrations do
       it 'second use of link is denied' do
         visit authorize_path
 
-        expect(page).to have_gitlab_http_status(:not_found)
+        expect(page).to have_gitlab_http_status(:gone)
+        expect(page).to have_content(s_('Integrations|This link has expired'))
       end
     end
 
@@ -88,7 +89,8 @@ RSpec.describe 'Profile > Chat', feature_category: :integrations do
       it 'second use of link is denied' do
         visit authorize_path
 
-        expect(page).to have_gitlab_http_status(:not_found)
+        expect(page).to have_gitlab_http_status(:gone)
+        expect(page).to have_content(s_('Integrations|This link has expired'))
       end
     end
   end

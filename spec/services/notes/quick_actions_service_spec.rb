@@ -882,6 +882,19 @@ RSpec.describe Notes::QuickActionsService, feature_category: :text_editors do
         expect(apply_updates.success?).to be false
         expect(apply_updates.message).to include("Title can't be blank")
       end
+
+      context 'when adding labels past the merge request labels limit' do
+        before do
+          stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
+          update_params[:add_label_ids] = create_pair(:label, project: project).map(&:id)
+        end
+
+        it 'returns the limit as a command error without adding the labels' do
+          expect(apply_updates).to be_error
+          expect(apply_updates.message).to contain_exactly('Cannot add more than 1 labels to a merge request.')
+          expect(merge_request.reload.labels).to be_empty
+        end
+      end
     end
 
     context 'with a note on a work item' do

@@ -5,6 +5,8 @@ module QA
     module Project
       module Settings
         class MirroringRepositories < Page::Base
+          include Layout::Flash
+
           view 'app/views/projects/mirrors/_authentication_method.html.haml' do
             element 'authentication-method-field'
             element 'username-field'
@@ -88,14 +90,30 @@ module QA
 
           def mirror_repository
             click_element 'mirror-repository-button'
+
+            # The form submit reloads the page, so wait for it before looking up the new mirror row
+            notice = 'Mirroring settings were successfully updated'
+            raise "Expected flash notice '#{notice}' after saving the mirror" unless has_notice?(notice, wait: 60)
           end
 
           def update_uri(uri)
             row_index = find_repository_row_index(uri)
-            within_element_by_index('mirrored-repository-row-container', row_index) do
+            clicked_link = within_element_by_index('mirrored-repository-row-container', row_index) do
               # When a repository is first mirrored, the update process might
               # already be started, so the button is already "clicked"
-              click_element 'update-now-button' if has_element?('update-now-button', wait: 0)
+              next unless has_element?('update-now-button', wait: 0)
+
+              link = find_element('update-now-button').tag_name == 'a'
+              click_element 'update-now-button'
+              link
+            end
+
+            # Wait for the sync request so a refresh cannot cancel it.
+            if clicked_link
+              # Callers run this inside the settings section, and the flash is outside it
+              within(page.document) { find_element('flash-container', text: 'repository is being updated') }
+            else
+              wait_for_requests
             end
           end
 

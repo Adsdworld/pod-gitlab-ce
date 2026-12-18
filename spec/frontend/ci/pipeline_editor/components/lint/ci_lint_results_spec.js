@@ -1,5 +1,5 @@
 import { GlTableLite, GlLink } from '@gitlab/ui';
-import { shallowMount, mount } from '@vue/test-utils';
+import { shallowMountExtended, mountExtended } from 'helpers/vue_test_utils_helper';
 import { capitalizeFirstCharacter } from '~/lib/utils/text_utility';
 import CiLintResults from '~/ci/pipeline_editor/components/lint/ci_lint_results.vue';
 import { mockJobs, mockErrors, mockWarnings } from '../../mock_data';
@@ -15,7 +15,7 @@ describe('CI Lint Results', () => {
     lintHelpPagePath: '/help',
   };
 
-  const createComponent = (props = {}, mountFn = shallowMount) => {
+  const createComponent = (props = {}, mountFn = shallowMountExtended) => {
     wrapper = mountFn(CiLintResults, {
       propsData: {
         ...defaultProps,
@@ -25,50 +25,55 @@ describe('CI Lint Results', () => {
   };
 
   const findTable = () => wrapper.findComponent(GlTableLite);
-  const findByTestId = (selector) => () => wrapper.find(`[data-testid="ci-lint-${selector}"]`);
-  const findAllByTestId = (selector) => () =>
-    wrapper.findAll(`[data-testid="ci-lint-${selector}"]`);
   const findLinkToDoc = () => wrapper.findComponent(GlLink);
-  const findErrors = findByTestId('errors');
-  const findWarnings = findByTestId('warnings');
-  const findStatus = findByTestId('status');
+  const findErrors = () => wrapper.findByTestId('ci-lint-errors');
+  const findWarnings = () => wrapper.findByTestId('ci-lint-warnings');
+  const findStatus = () => wrapper.findByTestId('ci-lint-status');
   const findStatusComponent = () => wrapper.findComponent('[data-testid="ci-lint-status"]');
-  const findOnlyExcept = findByTestId('only-except');
-  const findLintParameters = findAllByTestId('parameter');
-  const findLintValues = findAllByTestId('value');
-  const findBeforeScripts = findAllByTestId('before-script');
-  const findScripts = findAllByTestId('script');
-  const findAfterScripts = findAllByTestId('after-script');
+  const findOnlyExcept = () => wrapper.findByTestId('ci-lint-only-except');
+  const findLintParameters = () => wrapper.findAllByTestId('ci-lint-parameter');
+  const findLintValues = () => wrapper.findAllByTestId('ci-lint-value');
+  const findBeforeScripts = () => wrapper.findAllByTestId('ci-lint-before-script');
+  const findScripts = () => wrapper.findAllByTestId('ci-lint-script');
+  const findAfterScripts = () => wrapper.findAllByTestId('ci-lint-after-script');
   const filterEmptyScripts = (property) => mockJobs.filter((job) => job[property].length !== 0);
 
   describe('Empty results', () => {
     it('renders with no jobs, errors or warnings defined', () => {
-      createComponent({ jobs: undefined, errors: undefined, warnings: undefined }, mount);
+      createComponent({ jobs: undefined, errors: undefined, warnings: undefined }, mountExtended);
       expect(findTable().exists()).toBe(true);
     });
 
-    it('renders when job has no properties defined', () => {
-      // job with no attributes such as `tagList` or `environment`
-      const job = {
-        stage: 'Stage Name',
-        name: 'test job',
-      };
-      createComponent({ jobs: [job] }, mount);
+    describe('when job has no properties defined', () => {
+      let job;
 
-      const param = findLintParameters().at(0);
-      const value = findLintValues().at(0);
+      beforeEach(() => {
+        job = {
+          stage: 'Stage Name',
+          name: 'test job',
+        };
+        createComponent({ jobs: [job] }, mountExtended);
+      });
 
-      expect(param.text()).toBe(`${job.stage} Job - ${job.name}`);
+      it('renders the job parameter with an empty value', () => {
+        const param = findLintParameters().at(0);
+        const value = findLintValues().at(0);
 
-      // This test should be updated once properties of each job are shown
-      // See https://gitlab.com/gitlab-org/gitlab/-/issues/291031
-      expect(value.text()).toBe('');
+        expect(param.text()).toBe(`${job.stage} Job - ${job.name}`);
+
+        // This test should be updated once properties of each job are shown
+        // See https://gitlab.com/gitlab-org/gitlab/-/issues/291031
+        expect(value.text()).toBe('');
+      });
     });
   });
 
   describe('Invalid results', () => {
     beforeEach(() => {
-      createComponent({ isValid: false, errors: mockErrors, warnings: mockWarnings }, mount);
+      createComponent(
+        { isValid: false, errors: mockErrors, warnings: mockWarnings },
+        mountExtended,
+      );
     });
 
     it('does not display the table', () => {
@@ -101,7 +106,7 @@ describe('CI Lint Results', () => {
 
   describe('Valid results with dry run', () => {
     beforeEach(() => {
-      createComponent({ dryRun: true }, mount);
+      createComponent({ dryRun: true }, mountExtended);
     });
 
     it('displays table', () => {
@@ -113,7 +118,7 @@ describe('CI Lint Results', () => {
       expect(findStatusComponent().props('variant')).toBe(wrapper.vm.$options.correct.variant);
     });
 
-    it('does not display only/expect values with dry run', () => {
+    it('does not display the only/except values', () => {
       expect(findOnlyExcept().exists()).toBe(false);
     });
 
@@ -125,7 +130,7 @@ describe('CI Lint Results', () => {
 
   describe('Lint results', () => {
     beforeEach(() => {
-      createComponent({}, mount);
+      createComponent({}, mountExtended);
     });
 
     it('formats parameter value', () => {
@@ -137,22 +142,22 @@ describe('CI Lint Results', () => {
       });
     });
 
-    it('only shows before scripts when data is present', () => {
+    it('shows before scripts only for jobs that have them', () => {
       expect(findBeforeScripts()).toHaveLength(filterEmptyScripts('beforeScript').length);
     });
 
-    it('only shows script when data is present', () => {
+    it('shows scripts only for jobs that have them', () => {
       expect(findScripts()).toHaveLength(filterEmptyScripts('script').length);
     });
 
-    it('only shows after script when data is present', () => {
+    it('shows after scripts only for jobs that have them', () => {
       expect(findAfterScripts()).toHaveLength(filterEmptyScripts('afterScript').length);
     });
   });
 
   describe('Hide Alert', () => {
     it('hides alert on success if hide-alert prop is true', async () => {
-      await createComponent({ dryRun: true, hideAlert: true }, mount);
+      await createComponent({ dryRun: true, hideAlert: true }, mountExtended);
 
       expect(findStatus().exists()).toBe(false);
     });
@@ -165,7 +170,7 @@ describe('CI Lint Results', () => {
           errors: mockErrors,
           warnings: mockWarnings,
         },
-        mount,
+        mountExtended,
       );
 
       expect(findStatus().exists()).toBe(false);

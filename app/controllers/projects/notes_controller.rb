@@ -12,10 +12,10 @@ class Projects::NotesController < Projects::ApplicationController
 
   before_action :authorize_read_note!
   before_action :authorize_create_note!, only: [:create]
-  before_action :authorize_resolve_note!, only: [:resolve, :unresolve]
+  before_action :check_merge_request_notes_poll_rate_limit!, only: [:index]
 
   feature_category :team_planning, [:index, :create, :update, :destroy, :toggle_award_emoji]
-  feature_category :code_review_workflow, [:resolve, :unresolve, :outdated_line_change]
+  feature_category :code_review_workflow, [:outdated_line_change]
   urgency :low
 
   override :feature_category
@@ -37,22 +37,6 @@ class Projects::NotesController < Projects::ApplicationController
     end
   end
 
-  def resolve
-    return render_404 unless note.resolvable?
-
-    Notes::ResolveService.new(project, current_user).execute(note)
-
-    render_json_with_notes_serializer
-  end
-
-  def unresolve
-    return render_404 unless note.resolvable?
-
-    Notes::UnresolveService.new(project, current_user).execute(note)
-
-    render_json_with_notes_serializer
-  end
-
   def outdated_line_change
     diff_lines = Rails.cache.fetch(['note', note.id, 'oudated_line_change'], expires_in: 7.days) do
       Gitlab::Json.dump(::MergeRequests::OutdatedDiscussionDiffLinesService.new(project: note.noteable.source_project,
@@ -63,12 +47,6 @@ class Projects::NotesController < Projects::ApplicationController
   end
 
   private
-
-  def render_json_with_notes_serializer
-    prepare_notes_for_rendering([note])
-
-    render json: note_serializer.represent(note, render_truncated_diff_lines: true)
-  end
 
   def permitted_params
     params.permit(:id, :target_type)
@@ -91,14 +69,18 @@ class Projects::NotesController < Projects::ApplicationController
     )
   end
 
-  def authorize_resolve_note!
-    access_denied! unless can?(current_user, :resolve_note, note)
-  end
-
   def authorize_create_note!
     return unless noteable.lockable?
 
     access_denied! unless can?(current_user, :create_note, noteable)
+  end
+
+  # The caller picks X-Last-Fetched-At, so every poll can return a full page of notes.
+  def check_merge_request_notes_poll_rate_limit!
+    return if current_user
+    return unless noteable.is_a?(MergeRequest)
+
+    check_rate_limit!(:merge_request_notes_index_unauthenticated, scope: { ip: request.ip })
   end
 
   def disable_query_limiting_index

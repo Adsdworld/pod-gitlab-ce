@@ -46,7 +46,7 @@ export default {
   computed: {
     primaryAction() {
       return {
-        text: this.$options.i18n.restoreText,
+        text: __('Restore'),
         attributes: {
           variant: 'confirm',
           type: 'submit',
@@ -56,7 +56,7 @@ export default {
     },
     cancelAction() {
       return {
-        text: this.$options.i18n.cancelText,
+        text: __('Cancel'),
       };
     },
     csrfToken() {
@@ -84,13 +84,6 @@ export default {
       e.target.submit();
     },
   },
-  i18n: {
-    cancelText: __('Cancel'),
-    restoreText: __('Restore'),
-    restoreModalTitle: s__('Wiki|Restore this version'),
-    commitMessageLabel: s__('Wiki|Commit message'),
-    commitMessagePlaceholder: s__('Wiki|Enter commit message'),
-  },
 };
 </script>
 
@@ -105,7 +98,7 @@ export default {
   >
     <template #modal-title>
       <h3 class="gl-heading-4 !gl-m-0">
-        {{ $options.i18n.restoreModalTitle }}
+        {{ s__('Wiki|Restore this version') }}
       </h3>
     </template>
 
@@ -125,7 +118,7 @@ export default {
       <input type="hidden" name="wiki[format]" :value="pageInfo.format" />
 
       <gl-form-group
-        :label="$options.i18n.commitMessageLabel"
+        :label="s__('Wiki|Commit message')"
         label-for="wiki-restore-version-commit-message"
       >
         <gl-form-input
@@ -134,7 +127,7 @@ export default {
           name="wiki[message]"
           type="text"
           class="form-control"
-          :placeholder="$options.i18n.commitMessagePlaceholder"
+          :placeholder="s__('Wiki|Enter commit message')"
           :required="true"
         />
       </gl-form-group>

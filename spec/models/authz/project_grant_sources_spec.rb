@@ -55,6 +55,43 @@ RSpec.describe Authz::ProjectGrantSources, :request_store, feature_category: :pe
         .to include(namespace_type: 'User', traversal_ids: [personal_project.namespace_id])
     end
 
+    context 'when MAX_PROJECTS_TO_JOIN_NAMESPACES is 1' do
+      let_it_be(:sibling) { create(:project, group: subgroup) }
+
+      before do
+        stub_const("#{described_class}::MAX_PROJECTS_TO_JOIN_NAMESPACES", 1)
+      end
+
+      it 'reads each namespace once for all of its projects, returning the same rows as the join' do
+        joined = described_class.new(cached: false).project_rows(Project.id_in([project.id, sibling.id]))
+
+        recorder = ActiveRecord::QueryRecorder.new do
+          expect(sources.project_rows([project.id, sibling.id])).to eq(joined)
+        end
+        namespace_queries = recorder.log.grep(/FROM "namespaces"/)
+
+        expect(namespace_queries.size).to eq(1)
+        expect(namespace_queries.first).to include(%("namespaces"."id" = #{subgroup.id}))
+      end
+
+      # projects.namespace_id restricts namespace deletes, so this needs the project moved or deleted, and its
+      # namespace deleted, between the two queries.
+      it 'skips projects whose namespace is not found, like the join' do
+        allow(Namespace).to receive(:id_in).and_call_original
+        allow(Namespace).to receive(:id_in).with([subgroup.id]).and_return(Namespace.none)
+
+        expect(sources.project_rows([project.id, sibling.id])).to eq({})
+      end
+
+      it 'keeps the join for exactly MAX_PROJECTS_TO_JOIN_NAMESPACES IDs' do
+        expect { sources.project_rows([project.id]) }.not_to exceed_query_limit(1)
+      end
+
+      it 'keeps the join for relations' do
+        expect { sources.project_rows(Project.id_in([project.id, sibling.id])) }.not_to exceed_query_limit(1)
+      end
+    end
+
     it 'skips projects that are not saved' do
       expect(sources.project_rows([build(:project, group: subgroup), build(:project)])).to eq({})
     end

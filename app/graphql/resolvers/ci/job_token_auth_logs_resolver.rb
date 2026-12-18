@@ -7,6 +7,8 @@ module Resolvers
       include LooksAhead
 
       authorize :admin_project
+      authorize_granular_token permissions: :read_job_token_scope_allowlist, boundary: :itself,
+        boundary_type: :project
       type ::Types::Ci::JobTokenAuthLogType, null: true
 
       extras [:lookahead]

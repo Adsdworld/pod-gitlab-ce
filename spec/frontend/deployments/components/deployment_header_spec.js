@@ -83,7 +83,7 @@ describe('~/deployments/components/deployment_header.vue', () => {
       });
     });
 
-    it('shows when the deployment finished', () => {
+    it('shows the finish time', () => {
       const timeago = wrapper.findComponent(TimeAgoTooltip);
 
       expect(timeago.text()).toBe(`Finished 6 months ago by @${deployment.triggerer.username}`);
@@ -109,7 +109,7 @@ describe('~/deployments/components/deployment_header.vue', () => {
       });
     });
 
-    it('shows when the deployment was created', () => {
+    it('shows the start time', () => {
       const timeago = wrapper.findComponent(TimeAgoTooltip);
 
       expect(timeago.text()).toBe(`Started Jan 1, 2019 by @${deployment.triggerer.username}`);

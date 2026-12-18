@@ -180,13 +180,15 @@ describe('Branch', () => {
       expectToHaveError("Branch name cannot contain '?'");
     });
 
-    it('removes the error message when is a valid name', () => {
-      fillNameWith('foo?bar');
+    describe('when the name becomes valid', () => {
+      it('removes the error message', () => {
+        fillNameWith('foo?bar');
 
-      expect(document.querySelector('.js-branch-name-error').textContent).not.toEqual('');
-      fillNameWith('foobar');
+        expect(document.querySelector('.js-branch-name-error').textContent).not.toEqual('');
+        fillNameWith('foobar');
 
-      expect(document.querySelector('.js-branch-name-error').textContent).toEqual('');
+        expect(document.querySelector('.js-branch-name-error').textContent).toEqual('');
+      });
     });
 
     it("can't be empty", () => {
@@ -237,17 +239,22 @@ describe('Branch', () => {
     });
 
     describe('when submitting', () => {
-      it.each`
+      describe.each`
         name         | error
         ${''}        | ${'Branch name is required'}
         ${'foo bar'} | ${'Branch name cannot contain spaces'}
-      `('blocks submit and focuses the field when name is "$name"', ({ name, error }) => {
-        findName().value = name;
-        const event = submitForm();
+      `('when name is "$name"', ({ name, error }) => {
+        beforeEach(() => {
+          findName().value = name;
+        });
 
-        expect(event.defaultPrevented).toBe(true);
-        expectToHaveError(error);
-        expect(document.activeElement).toBe(findName());
+        it('blocks submit and focuses the field', () => {
+          const event = submitForm();
+
+          expect(event.defaultPrevented).toBe(true);
+          expectToHaveError(error);
+          expect(document.activeElement).toBe(findName());
+        });
       });
 
       it('allows submit with a valid name', () => {

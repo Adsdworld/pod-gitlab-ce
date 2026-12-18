@@ -29,6 +29,12 @@ RSpec.describe RapidDiffs::DiffsStatsEntity, feature_category: :code_review_work
         })
     end
 
+    it 'does not read the highlight cache' do
+      expect(Gitlab::Diff::HighlightCache).not_to receive(:new)
+
+      diffs_stats
+    end
+
     it 'reports no encoded file paths' do
       expect(diffs_stats).to include(has_encoded_file_paths: false)
     end
@@ -126,12 +132,8 @@ RSpec.describe RapidDiffs::DiffsStatsEntity, feature_category: :code_review_work
     end
 
     with_them do
-      let(:diff_files) { instance_double(Gitlab::Git::DiffCollection) }
-
       before do
-        allow(diffs_resource).to receive(:diff_files).and_return(diff_files)
-
-        allow(diff_files).to receive_messages(
+        allow(diffs_resource.raw_diff_files).to receive_messages(
           collapsed_safe_lines?: safe_lines,
           collapsed_safe_files?: safe_files,
           collapsed_safe_bytes?: safe_bytes,

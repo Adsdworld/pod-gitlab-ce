@@ -8,19 +8,18 @@ RSpec.describe ContainerTagEntity, feature_category: :container_registry do
 
   let(:repository) { build_stubbed(:container_repository, name: 'image', project: project) }
   let(:entity) { described_class.new(tag, request: request) }
-  let(:request) { double('request') }
+  let(:request) { EntityRequest.new(project: project, current_user: user) }
   let(:tag) { repository.tag('test') }
 
-  subject { entity.as_json }
+  subject(:serialized_tag) { entity.as_json }
 
   before do
     stub_container_registry_config(enabled: true)
     stub_container_registry_tags(repository: /image/, tags: %w[test], with_manifest: true)
-    allow(request).to receive_messages(project: project, current_user: user)
   end
 
-  it 'exposes required informations'  do
-    expect(subject).to include(:name, :location, :revision, :short_revision, :total_size, :created_at)
+  it 'exposes required informations' do
+    expect(serialized_tag).to include(:name, :location, :revision, :short_revision, :total_size, :created_at)
   end
 
   context 'when user can manage repositories' do
@@ -29,13 +28,13 @@ RSpec.describe ContainerTagEntity, feature_category: :container_registry do
     end
 
     it 'exposes destroy_path' do
-      expect(subject).to include(:destroy_path)
+      expect(serialized_tag).to include(:destroy_path)
     end
   end
 
   context 'when user cannot manage repositories' do
     it 'does not expose destroy_path' do
-      expect(subject).not_to include(:destroy_path)
+      expect(serialized_tag).not_to include(:destroy_path)
     end
   end
 end

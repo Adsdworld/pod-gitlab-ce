@@ -169,13 +169,14 @@ module API
         :read_package
       end
 
+      # @note The name a push gave the file, see {Packages::Nuget::Package#nuget_file_name}.
+      # @param package [Packages::Nuget::Package]
+      # @return [String]
       def format_filename(package)
-        return "#{params[:package_filename]}.#{params[:format]}" if package.version == params[:package_version]
+        requested_version = params[:package_version]
+        file_version = package.same_version_as?(requested_version) ? package.version : requested_version
 
-        lookup_version = ::Packages::Nuget::Metadatum.normalized_lookup_version(params[:package_version])
-        return unless package.normalized_nuget_version == lookup_version
-
-        "#{params[:package_filename].sub(params[:package_version], package.version)}.#{params[:format]}"
+        "#{params[:package_filename].sub(requested_version, file_version)}.#{params[:format]}"
       end
 
       def present_odata_entry
@@ -401,7 +402,7 @@ module API
           end
           route_setting :authorization, permissions: :delete_nuget_package, boundary_type: :project
           delete '*package_name/*package_version', urgency: :low, requirements: ::API::NO_FORMAT_SUFFIX_REQUIREMENT do
-            authorize_destroy_package!(project_or_group)
+            authorize_delete_package!(project_or_group)
 
             destroy_conditionally!(find_package) do |pkg|
               result = ::Packages::MarkPackageForDestructionService

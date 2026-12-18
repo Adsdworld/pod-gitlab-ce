@@ -16,23 +16,15 @@ module IssuableLinks
       # If ALL referenced issues are already assigned to the given epic it renders a conflict status,
       # otherwise create issue links for the issues which
       # are still not assigned and return success message.
-      if render_conflict_error?
-        return error(issuables_already_assigned_message, 409)
-      end
+      return error(issuables_already_assigned_message, 409) if render_conflict_error?
 
-      if render_no_permission_error?
-        return error(issuables_no_permission_error_message, 403)
-      end
+      return error(issuables_no_permission_error_message, 403) if render_no_permission_error?
 
-      if render_not_found_error?
-        return error(issuables_not_found_message, 404)
-      end
+      return error(issuables_not_found_message, 404) if render_not_found_error?
 
       references = create_links
 
-      if @errors.present?
-        return error(@errors.join('. '), 422)
-      end
+      return error(@errors.join('. '), 422) if @errors.present?
 
       track_event
 
@@ -77,10 +69,8 @@ module IssuableLinks
     def link_issuables(target_issuables)
       target_issuables.filter_map do |referenced_object|
         if different_organization?(referenced_object)
-          @errors << (_("%{ref} cannot be added: %{error}") % {
-            ref: referenced_object.to_reference,
-            error: _('it belongs to a different organization')
-          })
+          @errors << format(_("%{ref} cannot be added: %{error}"), ref: referenced_object.to_reference,
+            error: _('it belongs to a different organization'))
 
           next
         end
@@ -88,10 +78,8 @@ module IssuableLinks
         link = relate_issuables(referenced_object)
 
         if link.errors.any?
-          @errors << (_("%{ref} cannot be added: %{error}") % {
-            ref: referenced_object.to_reference,
-            error: link.errors.messages.values.flatten.to_sentence
-          })
+          @errors << format(_("%{ref} cannot be added: %{error}"), ref: referenced_object.to_reference,
+            error: link.errors.messages.values.flatten.to_sentence)
         else
           after_create_for(link)
         end

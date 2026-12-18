@@ -82,8 +82,14 @@ module Gitlab
           worker_class.get_urgency == :high ? URGENT_SLEEP_ATTEMPTS : SLEEP_ATTEMPTS
         end
 
+        # @note A dropped duplicate can be behind the job, for example when it was enqueued
+        #   after reading from a lagging replica, so each database gets the later location.
         def get_wal_locations(job)
-          job['dedup_wal_locations'] || job['wal_locations']
+          job_locations = (job['wal_locations'] || {}).with_indifferent_access
+
+          job_locations.merge(job['dedup_wal_locations'] || {}) do |_database, job_location, dedup_location|
+            [job_location, dedup_location].max_by { |location| Lsn.parse(location)&.value.to_i }
+          end
         end
 
         def load_balancing_available?(worker_class)

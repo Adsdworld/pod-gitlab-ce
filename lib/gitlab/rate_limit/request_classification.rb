@@ -13,10 +13,13 @@ module Gitlab
       FILES_PATH_REGEX = %r{^/api/v\d+/projects/[^/]+/repository/files/.+}
       GROUP_PATH_REGEX = %r{^/api/v\d+/groups/[^/]+/?$}
       RUNNER_JOBS_PATH_REGEX = %r{^/api/v\d+/jobs/}
+      JOB_UPDATE_PATH_REGEX = %r{\A/api/v\d+/jobs/\d+(?:/trace)?\z}
       API_INTERNAL_PATH_REGEX = %r{^/api/v\d+/internal/}
       HEALTH_CHECK_PATH_REGEX = %r{^/-/(health|liveness|readiness|metrics)}
       CONTAINER_REGISTRY_EVENT_PATH_REGEX = %r{^/api/v\d+/container_registry_event/}
       OAUTH_TOKEN_CHECK_PATH_REGEX = %r{\A(?:/o/[^/]+)?/oauth/(?:token/info|userinfo)(?:\.json)?\z}
+      # The mount_path in config/initializers/action_cable.rb.
+      ACTION_CABLE_PATH_REGEX = %r{\A/-/cable\z}
       GRAPHQL_PATH_REGEX = %r{^/api/graphql/?$}
 
       # The widest list, so one resolution covers every caller.
@@ -60,6 +63,11 @@ module Gitlab
         matches?(RUNNER_JOBS_PATH_REGEX)
       end
 
+      # A job-scoped runner token authenticates its runner only on the job update and trace paths
+      def job_scoped_runner_id
+        request_authenticator.job_scoped_runner_token&.runner_id if matches?(JOB_UPDATE_PATH_REGEX)
+      end
+
       def authenticated_identifier(request_formats)
         requester = authenticated_requester(request_formats)
 
@@ -78,8 +86,10 @@ module Gitlab
       # the record, and a second call would re-run token and session auth. That auth
       # is not read-only: a personal access token updates its last-used state here.
       def authenticated_requester(request_formats = REQUESTER_FORMATS)
-        # Not in REQUESTER_FORMATS: this format accepts any token on any path, so only these paths may add it.
+        # Not in REQUESTER_FORMATS: these formats accept any token on any path, so only these paths may add them.
         request_formats += [:oauth_token_check] if oauth_token_check_path?
+        # ApplicationCable::Connection signs in with the same token lookup.
+        request_formats += [:action_cable] if action_cable_path?
 
         strong_memoize_with(:authenticated_requester, request_formats) do
           request_authenticator.find_authenticated_requester(request_formats) || session_user
@@ -96,7 +106,7 @@ module Gitlab
       end
 
       def request_authenticator
-        @request_authenticator ||= Gitlab::Auth::RequestAuthenticator.new(self)
+        @request_authenticator ||= Gitlab::Auth::RequestAuthenticator.new(self, before_routing: true)
       end
 
       def protected_paths
@@ -152,6 +162,10 @@ module Gitlab
 
       def oauth_token_check_path?
         matches?(OAUTH_TOKEN_CHECK_PATH_REGEX)
+      end
+
+      def action_cable_path?
+        matches?(ACTION_CABLE_PATH_REGEX)
       end
 
       def files_api_path?

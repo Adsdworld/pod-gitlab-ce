@@ -18,12 +18,8 @@ RSpec.describe Mcp::Tools::WorkItems::UpdateWorkItemTool, feature_category: :mcp
   end
 
   describe 'versioning' do
-    it 'registers version using VERSIONS constant' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
-    end
-
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('workItemUpdate')
+    it 'registers version 0.1.0' do
+      expect(tool.version).to eq('0.1.0')
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do
@@ -146,10 +142,41 @@ RSpec.describe Mcp::Tools::WorkItems::UpdateWorkItemTool, feature_category: :mcp
         expect(input[:weightWidget]).to eq(weight: nil)
       end
 
-      it 'prefers clear_weight over weight' do
+      it 'rejects clear_weight with weight' do
         params.merge!(weight: 3, clear_weight: true)
 
-        expect(tool.build_variables[:input][:weightWidget]).to eq(weight: nil)
+        expect { tool.build_variables }
+          .to raise_error(ArgumentError, 'clear_weight cannot be used with weight')
+      end
+
+      it 'maps weight when clear_weight is false' do
+        params.merge!(weight: 3, clear_weight: false)
+
+        expect(tool.build_variables[:input][:weightWidget]).to eq(weight: 3)
+      end
+    end
+
+    context 'with milestone params' do
+      it 'sends an explicit nil milestone for clear_milestone', :aggregate_failures do
+        params[:clear_milestone] = true
+
+        input = tool.build_variables[:input]
+
+        expect(input).to have_key(:milestoneWidget)
+        expect(input[:milestoneWidget]).to eq(milestoneId: nil)
+      end
+
+      it 'rejects clear_milestone with milestone or milestone_id' do
+        params.merge!(milestone: 'no-such-milestone', clear_milestone: true)
+
+        expect { tool.build_variables }
+          .to raise_error(ArgumentError, 'clear_milestone cannot be used with milestone or milestone_id')
+      end
+
+      it 'does not send a milestone widget when clear_milestone is false' do
+        params[:clear_milestone] = false
+
+        expect(tool.build_variables[:input]).not_to have_key(:milestoneWidget)
       end
     end
 

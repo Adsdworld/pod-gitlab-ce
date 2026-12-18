@@ -88,6 +88,39 @@ RSpec.describe Authn::TokenField::PrefixHelper, feature_category: :system_access
     end
   end
 
+  describe '.matched_prefix' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:instance_prefix, :token, :match) do
+      'acme'   | 'glcbt-abc'             | 'glcbt-'
+      'acme'   | 'acme-glcbt-abc'        | 'acme-glcbt-'
+      'acme'   | 'beta-glcbt-abc'        | 'beta-glcbt-'
+      'acme'   | 'my-org-glcbt-abc'      | nil
+      'acme'   | 'glpat-abc'             | nil
+      ''       | 'acme-glcbt-abc'        | 'acme-glcbt-'
+      'my-org' | 'my-org-glcbt-abc'      | 'my-org-glcbt-'
+      'my-org' | 'acme-glcbt-abc'        | 'acme-glcbt-'
+    end
+
+    with_them do
+      before do
+        stub_application_setting(instance_token_prefix: instance_prefix)
+      end
+
+      it { expect(described_class.matched_prefix(token, 'glcbt-')).to eq(match) }
+    end
+
+    context 'with feature flag custom_prefix_for_all_token_types disabled' do
+      before do
+        stub_feature_flags(custom_prefix_for_all_token_types: false)
+      end
+
+      it 'matches a token created with an instance prefix' do
+        expect(described_class.matched_prefix('acme-glcbt-abc', 'glcbt-')).to eq('acme-glcbt-')
+      end
+    end
+  end
+
   describe '.optional_instance_prefix_pattern' do
     using RSpec::Parameterized::TableSyntax
 

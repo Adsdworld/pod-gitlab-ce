@@ -20,7 +20,7 @@ describe('getSeverity utility function', () => {
     expect(getSeverity(findingCodeQualityInfo)).toEqual(findingCodeQualityInfoEnhanced);
   });
 
-  it('should use codeQuality scale when scale is unknown', () => {
+  it('should use codeQuality scale for an unknown scale', () => {
     expect(getSeverity(findingUnknownInfo)).toEqual(findingUnknownInfoEnhanced);
   });
 

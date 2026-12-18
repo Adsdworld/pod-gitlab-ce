@@ -295,7 +295,7 @@ RSpec.describe DesignManagement::Version do
       version = create(:design_version, :committed, author: author)
       author.destroy!
       version.reload
-      commit = version.issue.project.design_repository.commit(version.sha)
+      commit = DesignManagement.repository_for(version.issue.project).commit(version.sha)
       commit_user = create(:user, email: commit.author_email, name: commit.author_name)
 
       expect(version.author_id).to be_nil
@@ -307,7 +307,7 @@ RSpec.describe DesignManagement::Version do
     let(:project) { issue.project }
 
     before do
-      expect(project.design_repository).to receive(:commit)
+      expect(DesignManagement.repository_for(project)).to receive(:commit)
         .once
         .with(sha)
         .and_return(commit)
@@ -322,7 +322,9 @@ RSpec.describe DesignManagement::Version do
       it { is_expected.to have_attributes(diff_refs: commit.diff_refs) }
 
       it 'memoizes calls to #diff_refs' do
-        expect(subject.diff_refs).to eq(subject.diff_refs)
+        diff_refs = subject.diff_refs
+
+        expect(subject.diff_refs).to be(diff_refs)
       end
     end
 

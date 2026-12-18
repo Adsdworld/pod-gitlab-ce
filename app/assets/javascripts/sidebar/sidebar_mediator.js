@@ -93,9 +93,9 @@ export default class SidebarMediator {
     }
   }
 
-  requestReview({ userId, callback, depth }) {
+  requestReview({ userId, callback, level }) {
     return this.service
-      .requestReview(userId, depth)
+      .requestReview(userId, level)
       .then((e) => {
         const errorMessage = e.data.mergeRequestReviewerRereview.errors?.[0];
 

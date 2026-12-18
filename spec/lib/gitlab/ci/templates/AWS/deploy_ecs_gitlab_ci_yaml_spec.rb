@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Deploy-ECS.gitlab-ci.yml' do
+RSpec.describe 'Deploy-ECS.gitlab-ci.yml', feature_category: :continuous_delivery do
   subject(:template) { Gitlab::Template::GitlabCiYmlTemplate.find('AWS/Deploy-ECS') }
 
   describe 'the created pipeline' do

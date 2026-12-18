@@ -26,14 +26,14 @@ module ContentTypeWhitelist
     # Here we override and extend CarrierWave's method that does not parse the
     # magic headers.
     def check_content_type_whitelist!(new_file)
-      if content_type_whitelist
-        content_type = mime_magic_content_type(new_file.path)
+      return unless content_type_whitelist
 
-        unless whitelisted_content_type?(content_type)
-          message = I18n.t(:"errors.messages.content_type_whitelist_error", allowed_types: Array(content_type_whitelist).join(", "))
-          raise CarrierWave::IntegrityError, message
-        end
-      end
+      content_type = mime_magic_content_type(new_file.path)
+
+      return if whitelisted_content_type?(content_type)
+
+      message = I18n.t(:"errors.messages.content_type_whitelist_error", allowed_types: Array(content_type_whitelist).join(", "))
+      raise CarrierWave::IntegrityError, message
     end
 
     def whitelisted_content_type?(content_type)

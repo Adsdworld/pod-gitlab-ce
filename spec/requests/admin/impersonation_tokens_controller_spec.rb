@@ -78,31 +78,44 @@ RSpec.describe Admin::ImpersonationTokensController, :enable_admin_mode, feature
   end
 
   describe '#index', :with_current_organization do
-    let(:dependency_proxy_enabled) { true }
-
-    before do
-      stub_config(dependency_proxy: { enabled: dependency_proxy_enabled })
-
+    it 'renders the shared app without loading the legacy token data', :aggregate_failures do
       get admin_user_impersonation_tokens_path(user_id: user.username)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(response.body).to include('js-shared-access-token-app')
+      expect(assigns(:impersonation_token)).to be_nil
+      expect(assigns(:active_impersonation_tokens)).to be_nil
+      expect(assigns(:scopes)).to be_nil
     end
 
-    it 'sets available scopes' do
-      expect(assigns(:scopes)).to include(::Gitlab::Auth::API_SCOPE)
-    end
+    context 'when migrate_impersonation_tokens is disabled' do
+      let(:dependency_proxy_enabled) { true }
 
-    it 'includes the virtual registry scopes' do
-      expect(assigns(:scopes)).to include(
-        ::Gitlab::Auth::READ_VIRTUAL_REGISTRY_SCOPE,
-        ::Gitlab::Auth::WRITE_VIRTUAL_REGISTRY_SCOPE
-      )
-    end
+      before do
+        stub_feature_flags(migrate_impersonation_tokens: false)
+        stub_config(dependency_proxy: { enabled: dependency_proxy_enabled })
 
-    context 'with dependency proxy disabled' do
-      let(:dependency_proxy_enabled) { false }
+        get admin_user_impersonation_tokens_path(user_id: user.username)
+      end
 
-      it 'does not include the virtual registry scopes' do
-        expect(assigns(:scopes)).not_to include(Gitlab::Auth::READ_VIRTUAL_REGISTRY_SCOPE)
-        expect(assigns(:scopes)).not_to include(Gitlab::Auth::WRITE_VIRTUAL_REGISTRY_SCOPE)
+      it 'sets available scopes' do
+        expect(assigns(:scopes)).to include(::Gitlab::Auth::API_SCOPE)
+      end
+
+      it 'includes the virtual registry scopes' do
+        expect(assigns(:scopes)).to include(
+          ::Gitlab::Auth::READ_VIRTUAL_REGISTRY_SCOPE,
+          ::Gitlab::Auth::WRITE_VIRTUAL_REGISTRY_SCOPE
+        )
+      end
+
+      context 'with dependency proxy disabled' do
+        let(:dependency_proxy_enabled) { false }
+
+        it 'does not include the virtual registry scopes' do
+          expect(assigns(:scopes)).not_to include(Gitlab::Auth::READ_VIRTUAL_REGISTRY_SCOPE)
+          expect(assigns(:scopes)).not_to include(Gitlab::Auth::WRITE_VIRTUAL_REGISTRY_SCOPE)
+        end
       end
     end
   end

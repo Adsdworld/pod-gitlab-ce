@@ -8,13 +8,24 @@ RSpec.describe API::HelmPackages, feature_category: :package_registry do
   using RSpec::Parameterized::TableSyntax
 
   let_it_be_with_reload(:project) { create(:project, :public) }
-  let_it_be(:deploy_token) { create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project]) }
+  let_it_be(:deploy_token) do
+    create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project])
+  end
+
   let_it_be(:package) { create(:helm_package, project: project, without_package_files: true) }
   let_it_be(:package_file1) { create(:helm_package_file, package: package) }
   let_it_be(:package_file2) { create(:helm_package_file, package: package) }
   let_it_be(:package2) { create(:helm_package, project: project, without_package_files: true) }
-  let_it_be(:package2_file1) { create(:helm_package_file, package: package2, file_sha256: 'file2', file_name: 'filename2.tgz', description: 'hello from stable channel') }
-  let_it_be(:package2_file2) { create(:helm_package_file, package: package2, file_sha256: 'file2', file_name: 'filename2.tgz', channel: 'test', description: 'hello from test channel') }
+  let_it_be(:package2_file1) do
+    create(:helm_package_file, package: package2, file_sha256: 'file2', file_name: 'filename2.tgz',
+      description: 'hello from stable channel')
+  end
+
+  let_it_be(:package2_file2) do
+    create(:helm_package_file, package: package2, file_sha256: 'file2', file_name: 'filename2.tgz',
+      channel: 'test', description: 'hello from test channel')
+  end
+
   let_it_be(:other_package) { create(:npm_package, project: project) }
   let(:expect_metadatum) { package2_file1.helm_file_metadatum }
 
@@ -267,7 +278,10 @@ RSpec.describe API::HelmPackages, feature_category: :package_registry do
       end
 
       with_them do
-        let(:user_headers) { user_role == :anonymous ? {} : basic_auth_header(user.username, personal_access_token.token) }
+        let(:user_headers) do
+          user_role == :anonymous ? {} : basic_auth_header(user.username, personal_access_token.token)
+        end
+
         let(:headers) { user_headers.merge(workhorse_headers) }
         let(:snowplow_gitlab_standard_context) { snowplow_context(user_role: user_role) }
 
@@ -310,7 +324,10 @@ RSpec.describe API::HelmPackages, feature_category: :package_registry do
     let(:file_key) { :chart }
     let(:send_rewritten_field) { true }
     let(:extract_service) do
-      instance_double(::Packages::Helm::ExtractFileMetadataService, execute: { 'name' => 'rook-ceph', 'version' => 'v1.5.8' })
+      instance_double(
+        ::Packages::Helm::ExtractFileMetadataService,
+        execute: { 'name' => 'rook-ceph', 'version' => 'v1.5.8' }
+      )
     end
 
     before do
@@ -359,7 +376,10 @@ RSpec.describe API::HelmPackages, feature_category: :package_registry do
       end
 
       with_them do
-        let(:user_headers) { user_role == :anonymous ? {} : basic_auth_header(user.username, personal_access_token.token) }
+        let(:user_headers) do
+          user_role == :anonymous ? {} : basic_auth_header(user.username, personal_access_token.token)
+        end
+
         let(:headers) { user_headers.merge(workhorse_headers) }
         let(:snowplow_gitlab_standard_context) { snowplow_context(user_role: user_role) }
 
@@ -447,7 +467,7 @@ RSpec.describe API::HelmPackages, feature_category: :package_registry do
 
     it_behaves_like 'rejects helm access with unknown project id'
 
-    context 'file size above maximum limit' do
+    context 'with file size above maximum limit' do
       let(:headers) { basic_auth_header(deploy_token.username, deploy_token.token).merge(workhorse_headers) }
 
       before do

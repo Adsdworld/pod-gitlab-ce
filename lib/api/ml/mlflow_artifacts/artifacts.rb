@@ -19,6 +19,12 @@ module API
 
         desc 'MLflow artifact API' do
           detail 'MLflow artifacts mapping to GitLab artifacts'
+          success Entities::Ml::MlflowArtifacts::ArtifactsList
+          failure [
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['mlops']
         end
 
@@ -47,6 +53,12 @@ module API
 
         desc 'Get MLflow artifact file' do
           detail 'Retrieves an MLflow artifact file'
+          success code: 200
+          failure [
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['mlops']
         end
         params do

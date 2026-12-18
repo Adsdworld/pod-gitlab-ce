@@ -20,10 +20,19 @@ jest.mock('@gitlab/ui/src/directives/tooltip/tooltip.js', () => ({
     bind() {},
     unbind() {},
   },
+  showGlTooltip: jest.fn(),
+  hideGlTooltip: jest.fn(),
 }));
 
 jest.mock('@gitlab/ui/src/components/base/tooltip/tooltip.vue', () => ({
-  props: ['target', 'id', 'triggers', 'placement', 'container', 'boundary', 'disabled', 'show'],
+  props: ['target', 'id', 'triggers', 'placement', 'disabled', 'show', 'customClass', 'noFade'],
+  // The tooltip manager calls these
+  methods: {
+    open() {},
+    close() {},
+    enable() {},
+    disable() {},
+  },
   render(h) {
     return h(
       'div',

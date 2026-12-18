@@ -47,6 +47,11 @@ module Types
         null: true,
         description: 'Noteable ID which the note belongs to.'
 
+      field :review_id, ::Types::GlobalIDType[::Review],
+        null: true,
+        experiment: { milestone: '19.7' },
+        description: 'Global ID of the review the note was published in, if any.'
+
       field :system, GraphQL::Types::Boolean,
         null: false,
         description: 'Indicates whether the note was created by the system or by a user.'

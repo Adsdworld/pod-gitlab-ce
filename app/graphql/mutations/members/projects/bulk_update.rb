@@ -8,7 +8,7 @@ module Mutations
         description 'Updates multiple members of a project. ' \
           'To use this mutation, you must have at least the Maintainer role.'
 
-        authorize :admin_project_member
+        authorize :update_project_member
         authorize_granular_token permissions: :update_member, boundary_argument: :project_id, boundary_type: :project
 
         field :project_members,

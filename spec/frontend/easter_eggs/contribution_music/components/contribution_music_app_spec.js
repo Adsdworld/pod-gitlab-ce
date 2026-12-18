@@ -68,31 +68,45 @@ describe('PlayerLogo', () => {
     expect(drawLogo).toHaveBeenCalledWith(wrapper.element, 20);
   });
 
-  it('redraws the logo when trackpad zoom changes the visual viewport', () => {
-    const viewportResizeListener = visualViewport.addEventListener.mock.calls[0][1];
-    drawLogo.mockClear();
+  describe('when trackpad zoom changes the visual viewport', () => {
+    beforeEach(() => {
+      const viewportResizeListener = visualViewport.addEventListener.mock.calls[0][1];
+      drawLogo.mockClear();
 
-    viewportResizeListener();
-    jest.runOnlyPendingTimers();
+      viewportResizeListener();
+      jest.runOnlyPendingTimers();
+    });
 
-    expect(drawLogo).toHaveBeenCalledWith(wrapper.element, 20);
+    it('redraws the logo', () => {
+      expect(drawLogo).toHaveBeenCalledWith(wrapper.element, 20);
+    });
   });
 
-  it('redraws the logo when browser zoom changes the device pixel ratio', () => {
-    const nextMediaQuery = createMediaQuery();
-    const pixelRatioChangeListener = mediaQuery.addEventListener.mock.calls[0][1];
-    window.matchMedia.mockReturnValue(nextMediaQuery);
-    drawLogo.mockClear();
+  describe('when browser zoom changes the device pixel ratio', () => {
+    let nextMediaQuery;
+    let pixelRatioChangeListener;
 
-    pixelRatioChangeListener();
-    jest.runOnlyPendingTimers();
+    beforeEach(() => {
+      nextMediaQuery = createMediaQuery();
+      [[, pixelRatioChangeListener]] = mediaQuery.addEventListener.mock.calls;
+      window.matchMedia.mockReturnValue(nextMediaQuery);
+      drawLogo.mockClear();
 
-    expect(drawLogo).toHaveBeenCalledWith(wrapper.element, 20);
-    expect(mediaQuery.removeEventListener).toHaveBeenCalledWith('change', pixelRatioChangeListener);
-    expect(nextMediaQuery.addEventListener).toHaveBeenCalledWith(
-      'change',
-      pixelRatioChangeListener,
-    );
+      pixelRatioChangeListener();
+      jest.runOnlyPendingTimers();
+    });
+
+    it('redraws the logo', () => {
+      expect(drawLogo).toHaveBeenCalledWith(wrapper.element, 20);
+      expect(mediaQuery.removeEventListener).toHaveBeenCalledWith(
+        'change',
+        pixelRatioChangeListener,
+      );
+      expect(nextMediaQuery.addEventListener).toHaveBeenCalledWith(
+        'change',
+        pixelRatioChangeListener,
+      );
+    });
   });
 
   it('coalesces window and visual viewport resize events into one redraw per frame', () => {

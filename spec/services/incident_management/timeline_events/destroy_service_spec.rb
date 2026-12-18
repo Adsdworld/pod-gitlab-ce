@@ -37,6 +37,15 @@ RSpec.describe IncidentManagement::TimelineEvents::DestroyService, feature_categ
       it_behaves_like 'error response', 'You have insufficient permissions to manage timeline events for this incident'
     end
 
+    context 'when delete_timeline_event is denied' do
+      before do
+        allow(Ability).to receive(:allowed?).and_call_original
+        allow(Ability).to receive(:allowed?).with(current_user, :delete_timeline_event, incident).and_return(false)
+      end
+
+      it_behaves_like 'error response', 'You have insufficient permissions to manage timeline events for this incident'
+    end
+
     context 'when an error occurs during removal' do
       before do
         allow(timeline_event).to receive(:destroy).and_return(false)

@@ -106,7 +106,7 @@ RSpec.describe Ci::PipelineCreation::PushOptions, feature_category: :pipeline_co
       end
 
       it 'returns an empty string for the only valid format `KEY=`' do
-        variable = ["key" => "ABC", "value" => "", "variable_type" => "env_var"]
+        variable = [{ "key" => "ABC", "value" => "", "variable_type" => "env_var" }]
         expect(push_options.variables).to match_array(variable)
       end
     end

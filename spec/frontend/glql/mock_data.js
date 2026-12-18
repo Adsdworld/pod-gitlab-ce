@@ -131,6 +131,7 @@ export const MOCK_STATUS = {
 };
 
 export const MOCK_ISSUES = {
+  pageInfo: { endCursor: 'cursor-1', hasNextPage: true },
   nodes: [
     {
       __typename: 'Issue',
@@ -160,6 +161,7 @@ export const MOCK_ISSUES = {
 };
 
 export const MOCK_ISSUES_PAGE_2 = {
+  pageInfo: { endCursor: 'cursor-2', hasNextPage: false },
   nodes: [
     {
       __typename: 'Issue',

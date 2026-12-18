@@ -38,7 +38,7 @@ RSpec.describe Profiles::NotificationsController, feature_category: :team_planni
 
           create_list(:project, 2, namespace: user.namespace)
 
-          # +2: resolve_project_access_from_memberships loads shares and memberships for the new projects
+          # +2: resolving project access loads shares and memberships for the new projects
           # in one batch each, while the control reuses the request cache (!263762).
           expect do
             get :show
@@ -133,7 +133,7 @@ RSpec.describe Profiles::NotificationsController, feature_category: :team_planni
         end
       end
 
-      context 'when project is public' do
+      context 'when project is private' do
         let(:project) { create(:project, :private) }
 
         it 'shows notification setting for project' do

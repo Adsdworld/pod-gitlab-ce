@@ -128,7 +128,7 @@ describe('SidebarDropdown component', () => {
                   __typename: 'Milestone',
                   id,
                   title,
-                  webUrl: `/milestones/${id}`,
+                  webPath: `/milestones/${id}`,
                   dueDate: null,
                   expired: false,
                   state: 'active',

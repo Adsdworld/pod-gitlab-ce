@@ -30,8 +30,6 @@ import {
   I18N_DOWNLOAD,
   I18N_BROWSE,
   I18N_DELETE,
-  I18N_EXPIRED,
-  I18N_DESTROY_ERROR,
   I18N_FETCH_ERROR,
   I18N_ARTIFACTS,
   I18N_JOB,
@@ -197,7 +195,7 @@ export default {
     this.updateQueryParamsFromUrl();
     window.addEventListener('popstate', this.updateQueryParamsFromUrl);
   },
-  destroyed() {
+  unmounted() {
     window.removeEventListener('popstate', this.updateQueryParamsFromUrl);
   },
   methods: {
@@ -410,13 +408,6 @@ export default {
     download: I18N_DOWNLOAD,
     browse: I18N_BROWSE,
     delete: I18N_DELETE,
-    expired: I18N_EXPIRED,
-    destroyArtifactError: I18N_DESTROY_ERROR,
-    fetchArtifactsError: I18N_FETCH_ERROR,
-    artifactsLabel: I18N_ARTIFACTS,
-    jobLabel: I18N_JOB,
-    sizeLabel: I18N_SIZE,
-    createdLabel: I18N_CREATED,
     artifactsCount: I18N_ARTIFACTS_COUNT,
   },
   TBODY_TR_ATTR: {

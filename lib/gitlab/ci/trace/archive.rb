@@ -63,10 +63,10 @@ module Gitlab
 
           trace_metadata.remote_checksum = remote_checksum
 
-          unless trace_metadata.remote_checksum_valid?
-            metrics.increment_error_counter(error_reason: :archive_invalid_checksum)
-            trace_metadata.save!
-          end
+          return if trace_metadata.remote_checksum_valid?
+
+          metrics.increment_error_counter(error_reason: :archive_invalid_checksum)
+          trace_metadata.save!
         end
 
         def remote_checksum

@@ -62,7 +62,7 @@ export default {
     );
     Mousetrap.bind(keysFor(ISSUE_NEXT_DESIGN), () => this.navigateToDesign(this.nextDesign));
   },
-  beforeDestroy() {
+  beforeUnmount() {
     Mousetrap.unbind(keysFor(ISSUE_PREVIOUS_DESIGN));
     Mousetrap.unbind(keysFor(ISSUE_NEXT_DESIGN));
   },

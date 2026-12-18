@@ -160,3 +160,47 @@ RSpec.shared_examples 'PATCH #update updates variables' do
     end
   end
 end
+
+# Only for containers whose variables include Ci::SizeLimitedVariable. Instance
+# variables use their own fixed character limits and have no plan limit owner.
+RSpec.shared_examples 'PATCH #update enforces the value size limit' do
+  let(:variables_scope) { owner.variables }
+
+  before do
+    owner.actual_limits.update!(ci_variable_value_size: 10)
+  end
+
+  context 'when a new variable is over the limit' do
+    let(:variables_attributes) do
+      [{ key: 'new_key', value: 'a' * 11, protected: 'false', raw: 'true' }]
+    end
+
+    it 'does not create the new variable' do
+      expect { subject }.not_to change { variables_scope.count }
+    end
+
+    it 'returns a bad request response' do
+      subject
+
+      expect(response).to have_gitlab_http_status(:bad_request)
+    end
+  end
+
+  context 'when the existing oversized variable is resubmitted with the same value' do
+    # Reloaded because a sibling example may leave the in-memory value out of
+    # step with the row.
+    let(:stored) { variable.reload }
+
+    let(:variables_attributes) do
+      [{ id: stored.id, key: stored.key, value: stored.value, protected: stored.protected?.to_s }]
+    end
+
+    it 'returns a successful response' do
+      expect(stored.value.bytesize).to be > owner.actual_limits.ci_variable_value_size
+
+      subject
+
+      expect(response).to have_gitlab_http_status(:ok)
+    end
+  end
+end

@@ -261,6 +261,10 @@ RSpec.describe API::Ml::Mlflow::ModelVersions, feature_category: :mlops do
       end
     end
 
+    it_behaves_like 'MLflow|an endpoint that validates tags' do
+      let(:created_tags) { model.versions.order(:id).last.metadata.pluck(:name, :value) }
+    end
+
     describe 'tags limit' do
       let(:params) { { name: model_name, tags: Array.new(tags_count) { |i| { key: "tag#{i}", value: 'v' } } } }
       let(:request) { post api(route), params: params, headers: headers, as: :json }

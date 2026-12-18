@@ -92,7 +92,7 @@ export default normalizeRender({
       });
     }
   },
-  destroyed() {
+  unmounted() {
     /**
      * Clean up all event listeners to prevent memory leaks.
      * Each disposable function removes its corresponding event listener.

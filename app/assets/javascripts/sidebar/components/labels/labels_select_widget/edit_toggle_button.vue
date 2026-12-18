@@ -43,7 +43,7 @@ export default {
 
 <template>
   <gl-button
-    v-gl-tooltip.viewport.html
+    v-gl-tooltip.html
     v-bind="accessibilityAttributes"
     class="shortcut-sidebar-dropdown-toggle"
     category="tertiary"

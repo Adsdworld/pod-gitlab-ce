@@ -37,12 +37,23 @@ module Gitlab
         pending = false
 
         ::Gitlab::Database::EachDatabase.each_connection(include_shared: false) do |connection|
-          pending = connection.pool.migration_context.needs_migration?
+          pending = pending_regular_migrations?(connection.pool.migration_context)
 
           break if pending
         end
 
         !pending
+      end
+
+      # @note Excludes post-deployment migrations: the running application does not depend on them, and on
+      #   GitLab.com they are often held for days, which would block maintenance indefinitely.
+      def pending_regular_migrations?(migration_context)
+        applied_versions = migration_context.get_all_versions.to_set
+
+        migration_context.migrations.any? do |migration|
+          applied_versions.exclude?(migration.version) &&
+            !::Gitlab::Database::Migrations.post_deployment?(migration.filename)
+        end
       end
 
       def no_active_ci_jobs?

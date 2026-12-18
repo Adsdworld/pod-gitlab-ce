@@ -46,6 +46,7 @@ is determined by the directory it is in:
 | Subdirectory  | Selectable in UI | Template type |
 |----------------|------------------|---------------|
 | `/*` (root)    | Yes              | General templates. |
+| `/Artifact-Central/*` | No        | Templates related to Artifact Central. |
 | `/AWS/*`       | No               | Templates related to Cloud Deployment (AWS). |
 | `/Jobs/*`      | No               | Templates related to Auto DevOps. |
 | `/Pages/*`     | Yes              | Sample templates for using Static site generators with GitLab Pages. |

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Gitlab::ContainerRepository::Tags::Cache, :clean_gitlab_redis_cache do
+RSpec.describe ::Gitlab::ContainerRepository::Tags::Cache, :clean_gitlab_redis_cache, feature_category: :container_registry do
   let_it_be(:dummy_tag_class) { Struct.new(:name, :created_at) }
   let_it_be(:repository) { create(:container_repository) }
 
@@ -18,13 +18,13 @@ RSpec.describe ::Gitlab::ContainerRepository::Tags::Cache, :clean_gitlab_redis_c
   end
 
   describe '#populate' do
-    subject { service.populate(tags) }
+    subject(:result) { service.populate(tags) }
 
     context 'with tags' do
       it 'gets values from redis' do
         expect(::Gitlab::Redis::Cache).to receive(:with).and_call_original
 
-        expect(subject).to eq(0)
+        expect(result).to eq(0)
 
         tags.each { |t| expect(t.created_at).to be_nil }
       end
@@ -43,7 +43,7 @@ RSpec.describe ::Gitlab::ContainerRepository::Tags::Cache, :clean_gitlab_redis_c
         it 'gets values from redis' do
           expect(::Gitlab::Redis::Cache).to receive(:with).and_call_original
 
-          expect(subject).to eq(2)
+          expect(result).to eq(2)
 
           cached_tags.each { |t| expect(t.created_at).not_to be_nil }
           (tags - cached_tags).each { |t| expect(t.created_at).to be_nil }
@@ -61,7 +61,7 @@ RSpec.describe ::Gitlab::ContainerRepository::Tags::Cache, :clean_gitlab_redis_c
   describe '#insert' do
     let(:max_ttl) { 90.days }
 
-    subject { service.insert(tags, max_ttl) }
+    subject(:result) { service.insert(tags, max_ttl) }
 
     context 'with tags' do
       let(:tag) { tags.first }
@@ -89,7 +89,7 @@ RSpec.describe ::Gitlab::ContainerRepository::Tags::Cache, :clean_gitlab_redis_c
           end
         end
 
-        subject
+        result
       end
 
       context 'with some of them already cached' do

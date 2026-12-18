@@ -40,10 +40,9 @@ bin/rspec
 
 ```
 
-Controller, request, feature, mailer, and view specs need the application CSS to
-have been built once in your checkout, because with Vite off (the default) rendering
-HTML resolves a stylesheet through Sprockets. Build it with `yarn build:css`. Without
-it, RSpec stops at startup with a message naming this command.
+Mailer specs need the email CSS to have been built once in your checkout, because
+emails inline their stylesheets from the asset pipeline. Build it with `yarn build:css`.
+Without it, RSpec stops at startup with a message naming this command.
 
 Use [Guard](https://github.com/guard/guard) to continuously monitor for changes and only run matching tests:
 
@@ -187,6 +186,25 @@ and fast tests. Here you can find some information about tools and techniques
 available to you to achieve that.
 
 [Consult the Unhealthy tests page for more information about processes that are in place to avoid slow tests](unhealthy_tests.md#slow-tests).
+
+#### Keep a speed-up safe
+
+A faster spec must still test the same behavior:
+
+- Keep every assertion. Remove an example only when another spec makes the same assertions.
+  A faster spec that tests less is not a fix.
+- Do not weaken an assertion to make a spec faster.
+  Changing `expect(result).to eq(expected_list)` to `eq(true)` or `be_present` still passes when the behavior is wrong.
+  Keep the matcher as specific as it was and check the same value.
+- Do not skip or delete examples to save time.
+  `skip`, `xit`, a commented-out example, and a deleted spec file all test less.
+  The one exception is the rule above: another spec already makes the same assertions.
+- Do not invent RSpec metadata tags to mark examples.
+  Only the keys in `spec/support/known_rspec_metadata_keys.yml` are allowed, and an unknown tag fails the spec.
+  To mark contexts inside one file, use a `let` instead, such as `let(:isolated_repository) { true }`.
+- Shared setup, such as `let_it_be`, can make one example depend on another that ran before it.
+  Before you push, run the file a few times with `RSPEC_ORDER=random bin/rspec <your_slow_spec>`.
+  Files listed in `rspec_order_todo.yml` otherwise run in a fixed order. For more information, see [Test order](#test-order).
 
 #### Don't request capabilities you don't need
 
@@ -1521,14 +1539,15 @@ dependencies. `fast_spec_helper` also loads all ActiveSupport extensions,
 including core extensions that are commonly used in the Rails environment.
 
 Note that in some cases, you might still have to load some dependencies using
-`require_dependency` when a code is using gems or a dependency is not located
-in `lib/`.
+`require` when a code is using gems or a dependency is not located in `lib/`.
+Do not use `require_dependency`: it is obsolete with Zeitwerk and deprecated
+by Rails.
 
 For example, if you want to test your code that is calling the
 `Gitlab::UntrustedRegexp` class, which under the hood uses `re2` library, you
 should either:
 
-- Add `require_dependency 're2'` to files in your library that need `re2` gem,
+- Add `require 're2'` to files in your library that need `re2` gem,
   to make this requirement explicit. This approach is preferred.
 - Add it to the spec itself.
 
@@ -2042,7 +2061,7 @@ And if you need more specific control, the DNS blocking is implemented in
 may be triggered in feature specs that use the `:js` trait. In most cases, triggering rate
 limiting can be avoided by marking the spec with the `:clean_gitlab_redis_rate_limiting`
 trait. This trait clears the rate limiting data stored in Redis cache between specs. If
-a single test triggers the rate limit, the `:disable_rate_limit` can be used instead.
+a single test triggers the rate limit, the `:disable_rate_limiter` can be used instead.
 
 #### Stubbing File methods
 
@@ -2168,9 +2187,12 @@ GitLab.com runs on Elasticsearch 9. The `rspec-ee * es9` jobs run only the specs
 - `:elastic_helpers`
 - `:elasticsearch_adapter`
 
-A spec without one of these tags runs against Elasticsearch 7 only, in the regular `rspec-ee` jobs.
+The regular `rspec-ee` jobs skip specs with these tags and do not start an Elasticsearch service.
+A spec that needs a running cluster must have one of these tags, or it fails in the regular jobs.
 `ee/spec/support/elastic.rb` sets `:es_service` on any spec with one of these tags, and the `es9` jobs select on `:es_service`.
-If you add a new Elasticsearch metadata tag, add it to `ES_SERVICE_TAGS` in `ee/spec/support/elastic.rb`.
+The [predictive pipeline](../pipelines/_index.md#rspec-predictive-jobs) adds an `es9` job for a test level only when a selected spec file at that level contains one of these tags.
+If a spec gets these tags only from shared examples, add `:elastic_helpers` to its top-level `describe`, or the predictive pipeline can skip it.
+If you add a new Elasticsearch metadata tag, add it to `Quality::EsServiceTags::ALL` in `tooling/quality/es_service_tags.rb`.
 
 Most tests for Elasticsearch logic relate to:
 
@@ -2281,7 +2303,7 @@ you can use the `have_tracking` matcher method to assert if expected data attrib
 
 For example, if we need to test the below Haml,
 
-```ruby
+```haml
 %div{ data: { testid: '_testid_', track_action: 'render', track_label: '_tracking_label_' } }
 ```
 
@@ -2411,6 +2433,21 @@ The matcher also accepts a `Capybara::Session` in a feature spec and checks its
 ```ruby
 expect(page).to have_gitlab_http_status(:not_found)
 ```
+
+#### `exist_in_database`
+
+Use `exist_in_database` to check if the row of a persisted record is still in the database.
+The matcher reads the row from the database,
+so the result does not depend on the attributes of the record in memory.
+
+```ruby
+expect(project).to exist_in_database
+expect(deleted_member).not_to exist_in_database
+```
+
+The matcher checks only that the row exists.
+For models that soft delete records, such as models with a `deleted_at` column,
+reload the record and check the state of the model instead.
 
 #### `match_schema` and `match_response_schema`
 
@@ -2805,6 +2842,14 @@ GitLab uses [`factory_bot`](https://github.com/thoughtbot/factory_bot) as a test
   Otherwise, each call creates an unrelated project or namespace with its own owner.
   For example, use `dependency { association(:packages_dependency, project: package.project) }`.
   To forward a value only when the caller passed it, use `@overrides.slice(:project).compact`.
+  The same rule applies to traits:
+
+  ```ruby
+  trait :build_failed do
+    target { project ? association(:merge_request, source_project: project) : association(:merge_request) }
+  end
+  ```
+
 - When you change how a factory sets up associations, check each supported build strategy and explicit overrides.
   Existing specs might exercise only `create` or the default associations.
   Verify that:

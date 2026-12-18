@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Types::LimitedCountableConnectionType do
+RSpec.describe Types::LimitedCountableConnectionType, feature_category: :api do
   it 'has the expected fields' do
     expected_fields = %i[count page_info]
 

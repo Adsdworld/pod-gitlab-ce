@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 RSpec.shared_examples 'Self-managed Core resource access tokens' do
+  let(:permissions) { %i[create_resource_access_token read_resource_access_token delete_resource_access_token] }
+
   before do
     allow(::Gitlab).to receive(:com?).and_return(false)
   end
@@ -8,9 +10,9 @@ RSpec.shared_examples 'Self-managed Core resource access tokens' do
   context 'with owner access' do
     let(:current_user) { owner }
 
-    context 'create resource access tokens' do
-      it { is_expected.to be_allowed(:create_resource_access_tokens) }
+    it { expect_allowed(*permissions) }
 
+    context 'create resource access tokens' do
       context 'when resource access token creation is not allowed' do
         let(:group) { create(:group) }
         let(:project) { create(:project, group: group) }
@@ -19,7 +21,7 @@ RSpec.shared_examples 'Self-managed Core resource access tokens' do
           group.namespace_settings.update_column(:resource_access_token_creation_allowed, false)
         end
 
-        it { is_expected.not_to be_allowed(:create_resource_access_tokens) }
+        it { expect_disallowed(:create_resource_access_token) }
       end
 
       context 'when parent group has project access token creation disabled' do
@@ -31,7 +33,7 @@ RSpec.shared_examples 'Self-managed Core resource access tokens' do
           parent.namespace_settings.update_column(:resource_access_token_creation_allowed, false)
         end
 
-        it { is_expected.not_to be_allowed(:create_resource_access_tokens) }
+        it { expect_disallowed(:create_resource_access_token) }
       end
 
       context 'with a personal namespace project' do
@@ -42,32 +44,14 @@ RSpec.shared_examples 'Self-managed Core resource access tokens' do
           project.add_maintainer(current_user)
         end
 
-        it { is_expected.to be_allowed(:create_resource_access_tokens) }
+        it { expect_allowed(:create_resource_access_token) }
       end
-    end
-
-    context 'read resource access tokens' do
-      it { is_expected.to be_allowed(:read_resource_access_tokens) }
-    end
-
-    context 'destroy resource access tokens' do
-      it { is_expected.to be_allowed(:destroy_resource_access_tokens) }
     end
   end
 
   context 'with developer access' do
     let(:current_user) { developer }
 
-    context 'create resource access tokens' do
-      it { is_expected.not_to be_allowed(:create_resource_access_tokens) }
-    end
-
-    context 'read resource access tokens' do
-      it { is_expected.not_to be_allowed(:read_resource_access_tokens) }
-    end
-
-    context 'destroy resource access tokens' do
-      it { is_expected.not_to be_allowed(:destroy_resource_access_tokens) }
-    end
+    it { expect_disallowed(*permissions) }
   end
 end

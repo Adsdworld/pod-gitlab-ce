@@ -54,6 +54,23 @@ RSpec.describe ClickHouse::Migration, :click_house, feature_category: :database 
     end
   end
 
+  describe '#allow_dimensions_outside_sorting_key' do
+    using RSpec::Parameterized::TableSyntax
+
+    let(:connection) { instance_double(ClickHouse::Connection, version: version) }
+    let(:migration) { described_class.new(connection) }
+
+    where(:version, :expected) do
+      '26.6.8.7'   | ''
+      '26.7.38.18' | 'SETTINGS allow_dimensions_outside_sorting_key = 1'
+      '26.10.1.1'  | 'SETTINGS allow_dimensions_outside_sorting_key = 1'
+    end
+
+    with_them do
+      it { expect(migration.allow_dimensions_outside_sorting_key).to eq(expected) }
+    end
+  end
+
   describe '#create_dictionary' do
     let(:connection) { ClickHouse::Connection.new(:main) }
     let(:migration) { described_class.new(connection) }
@@ -148,6 +165,35 @@ RSpec.describe ClickHouse::Migration, :click_house, feature_category: :database 
 
         expect { migration.safe_table_swap('table_a', 'nonexistent', '_temp') }
           .to raise_error(ClickHouse::MigrationSupport::Errors::Base, /Table nonexistent does not exist/)
+      end
+
+      context 'with a materialized view reading from a swapped table' do
+        before do
+          connection.execute('ALTER TABLE table_a ADD COLUMN value UInt64')
+          connection.execute('ALTER TABLE table_b ADD COLUMN value UInt64')
+          connection.execute('CREATE TABLE IF NOT EXISTS table_mv_target (id UInt64) ENGINE = MergeTree() ORDER BY id')
+          connection.execute(
+            'CREATE MATERIALIZED VIEW IF NOT EXISTS table_a_mv TO table_mv_target AS SELECT id FROM table_a'
+          )
+        end
+
+        after do
+          connection.execute('DROP VIEW IF EXISTS table_a_mv')
+          connection.execute('DROP TABLE IF EXISTS table_mv_target')
+        end
+
+        it 'keeps the view firing for the swapped-in table and leaves no stale dependency' do
+          migration.safe_table_swap('table_a', 'table_b', '_temp')
+
+          connection.execute('INSERT INTO table_a (id) VALUES (1)')
+          connection.execute('INSERT INTO table_b (id) VALUES (2)')
+
+          expect(connection.select('SELECT id FROM table_mv_target')).to eq([{ 'id' => 1 }])
+
+          connection.execute('DROP VIEW table_a_mv')
+
+          expect { connection.execute('ALTER TABLE table_b DROP COLUMN value') }.not_to raise_error
+        end
       end
 
       it 'validates temporary table does not exist' do

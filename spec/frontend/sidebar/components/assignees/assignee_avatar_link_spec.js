@@ -25,10 +25,10 @@ describe('AssigneeAvatarLink component', () => {
 
   const findUserLink = () => wrapper.findComponent(GlLink);
 
-  it('has the root url present in the assigneeUrl method', () => {
-    createComponent();
+  it('links to the assignee `webPath`', () => {
+    createComponent({ user: { ...userDataMock(), webPath: '/root' } });
 
-    expect(wrapper.attributes().href).toEqual(userDataMock().web_url);
+    expect(findUserLink().attributes('href')).toBe('/root');
   });
 
   it('renders assignee avatar', () => {

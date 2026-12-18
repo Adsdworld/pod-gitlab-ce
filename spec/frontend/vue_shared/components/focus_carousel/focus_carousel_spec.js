@@ -142,24 +142,34 @@ describe('FocusCarousel', () => {
       expect(wrapper.findByTestId('focus-carousel-summary').text()).toBe('Summary for item 1');
     });
 
-    it('omits the optional fields when they are absent', () => {
-      createComponent({
-        props: { items: [buildItem(1, { meta: undefined, summary: null, status: null })] },
+    describe('when the optional fields are absent', () => {
+      beforeEach(() => {
+        createComponent({
+          props: { items: [buildItem(1, { meta: undefined, summary: null, status: null })] },
+        });
       });
 
-      expect(findMetaEntries()).toHaveLength(0);
-      expect(findStatusBadge().exists()).toBe(false);
-      expect(wrapper.findByTestId('focus-carousel-summary').exists()).toBe(false);
+      it('omits the optional fields', () => {
+        expect(findMetaEntries()).toHaveLength(0);
+        expect(findStatusBadge().exists()).toBe(false);
+        expect(wrapper.findByTestId('focus-carousel-summary').exists()).toBe(false);
+      });
     });
 
-    it('separates the meta line without doubled dots when the timestamp is absent', () => {
-      createComponent({
-        props: { items: [buildItem(1, { timestamp: null, meta: ['Only meta'] })] },
+    describe('when the timestamp is absent', () => {
+      let line;
+
+      beforeEach(() => {
+        createComponent({
+          props: { items: [buildItem(1, { timestamp: null, meta: ['Only meta'] })] },
+        });
+
+        line = findFocusCard().find('.gl-mt-3').text().replace(/\s+/g, ' ');
       });
 
-      const line = findFocusCard().find('.gl-mt-3').text().replace(/\s+/g, ' ');
-
-      expect(line).toBe('Running · Only meta');
+      it('separates the meta line without doubled dots', () => {
+        expect(line).toBe('Running · Only meta');
+      });
     });
   });
 
@@ -212,11 +222,15 @@ describe('FocusCarousel', () => {
       expect(findCounter().text()).toBe('1 of 4');
     });
 
-    it('announces without a status clause when the item has no status', async () => {
-      createComponent({ props: { items: [buildItem(1), buildItem(2, { status: null })] } });
-      await pressKey('ArrowDown');
+    describe('when the item has no status', () => {
+      beforeEach(async () => {
+        createComponent({ props: { items: [buildItem(1), buildItem(2, { status: null })] } });
+        await pressKey('ArrowDown');
+      });
 
-      expect(findAnnouncement().text()).toBe('Item 2 of 2: Item 2');
+      it('announces without a status clause', () => {
+        expect(findAnnouncement().text()).toBe('Item 2 of 2: Item 2');
+      });
     });
 
     it('announces titles with apostrophes and angle brackets as written, not as entities', async () => {
@@ -254,14 +268,15 @@ describe('FocusCarousel', () => {
       expect(wrapper.emitted('change')).toEqual([[items[1]]]);
     });
 
-    it('does not re-announce when a refresh reshuffles the list without navigation', async () => {
-      await pressKey('ArrowDown');
+    describe('when a refresh reshuffles the list without navigation', () => {
+      beforeEach(async () => {
+        await pressKey('ArrowDown');
+        await wrapper.setProps({ items: items.slice(1) });
+      });
 
-      expect(findAnnouncement().text()).toBe('Item 2 of 4: Item 2, Running');
-
-      await wrapper.setProps({ items: items.slice(1) });
-
-      expect(findAnnouncement().text()).toBe('Item 2 of 4: Item 2, Running');
+      it('does not re-announce', () => {
+        expect(findAnnouncement().text()).toBe('Item 2 of 4: Item 2, Running');
+      });
     });
   });
 
@@ -287,15 +302,25 @@ describe('FocusCarousel', () => {
       expect(wrapper.emitted('open')).toEqual([[item]]);
     });
 
-    it('leaves Enter alone when the focused item has no action', async () => {
-      createComponent({ props: { items: [buildItem(1, { href: null }), buildItem(2)] } });
+    describe('when the focused item has no action', () => {
+      let event;
 
-      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-      findRoot().element.dispatchEvent(event);
-      await nextTick();
+      beforeEach(async () => {
+        createComponent({ props: { items: [buildItem(1, { href: null }), buildItem(2)] } });
 
-      expect(event.defaultPrevented).toBe(false);
-      expect(wrapper.emitted('open')).toBeUndefined();
+        event = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        });
+        findRoot().element.dispatchEvent(event);
+        await nextTick();
+      });
+
+      it('leaves Enter alone', () => {
+        expect(event.defaultPrevented).toBe(false);
+        expect(wrapper.emitted('open')).toBeUndefined();
+      });
     });
 
     it('returns focus to the group on Escape from an interior stop', async () => {
@@ -437,14 +462,18 @@ describe('FocusCarousel', () => {
       expect(findFocusTitle().text()).toBe('Item 2');
     });
 
-    it('steps when a new push rises out of a dying tail', async () => {
-      await wheelAt(0, 120);
-      await wheelAt(60, 50);
-      await wheelAt(120, 30);
-      await wheelAt(180, 15);
-      await wheelAt(240, 110);
+    describe('when a new push rises out of a dying tail', () => {
+      beforeEach(async () => {
+        await wheelAt(0, 120);
+        await wheelAt(60, 50);
+        await wheelAt(120, 30);
+        await wheelAt(180, 15);
+        await wheelAt(240, 110);
+      });
 
-      expect(findFocusTitle().text()).toBe('Item 3');
+      it('steps to the next item', () => {
+        expect(findFocusTitle().text()).toBe('Item 3');
+      });
     });
 
     it('steps on a direction flip without waiting out a gap', async () => {
@@ -544,15 +573,19 @@ describe('FocusCarousel', () => {
       expect(findFocusTitle().text()).toBe('Item 1');
     });
 
-    it('does not double-step when tail jitter rebounds above sub-threshold dregs', async () => {
-      await wheelAt(0, 120);
-      await wheelAt(60, 50);
-      await wheelAt(120, 30);
-      await wheelAt(180, 9);
-      await wheelAt(240, 7);
-      await wheelAt(300, 10);
+    describe('when tail jitter rebounds above sub-threshold dregs', () => {
+      beforeEach(async () => {
+        await wheelAt(0, 120);
+        await wheelAt(60, 50);
+        await wheelAt(120, 30);
+        await wheelAt(180, 9);
+        await wheelAt(240, 7);
+        await wheelAt(300, 10);
+      });
 
-      expect(findFocusTitle().text()).toBe('Item 2');
+      it('does not double-step', () => {
+        expect(findFocusTitle().text()).toBe('Item 2');
+      });
     });
   });
 
@@ -564,16 +597,20 @@ describe('FocusCarousel', () => {
     // handler still runs regardless.
     const swallowNavigation = (event) => event.preventDefault();
 
-    it('renders a real link and leaves navigation to it when the item has an href', async () => {
-      createComponent();
+    describe('when the item has an href', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findOpenButton().element.tagName).toBe('A');
-      expect(findOpenButton().attributes('href')).toBe('https://gitlab.example.com/items/1');
+      it('renders a real link and leaves navigation to it', async () => {
+        expect(findOpenButton().element.tagName).toBe('A');
+        expect(findOpenButton().attributes('href')).toBe('https://gitlab.example.com/items/1');
 
-      findOpenButton().element.addEventListener('click', swallowNavigation);
-      await findOpenButton().trigger('click');
+        findOpenButton().element.addEventListener('click', swallowNavigation);
+        await findOpenButton().trigger('click');
 
-      expect(wrapper.emitted('open')).toBeUndefined();
+        expect(wrapper.emitted('open')).toBeUndefined();
+      });
     });
 
     it('renders a button that emits open for an actionable item without an href', async () => {
@@ -619,17 +656,22 @@ describe('FocusCarousel', () => {
   });
 
   describe('when the focus index is past the end of a shortened list', () => {
-    it('keeps the top item focused when a refresh prepends rows before any navigation', async () => {
+    beforeEach(() => {
       createComponent();
-
-      await wrapper.setProps({ items: [buildItem(0), ...items] });
-
-      expect(findFocusTitle().text()).toBe('Item 1');
-      expect(findCounter().text()).toBe('2 of 5');
     });
 
-    it('clears the last announcement when the focused item leaves the list', async () => {
-      createComponent();
+    describe('when a refresh prepends rows before any navigation', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ items: [buildItem(0), ...items] });
+      });
+
+      it('keeps the top item focused', () => {
+        expect(findFocusTitle().text()).toBe('Item 1');
+        expect(findCounter().text()).toBe('2 of 5');
+      });
+    });
+
+    it('clears the last announcement after the focused item leaves the list', async () => {
       await pressKey('ArrowDown');
 
       expect(findAnnouncement().text()).not.toBe('');
@@ -639,8 +681,7 @@ describe('FocusCarousel', () => {
       expect(findAnnouncement().text()).toBe('');
     });
 
-    it('falls back to the first item when the focused item leaves the list', async () => {
-      createComponent();
+    it('falls back to the first item after the focused item leaves the list', async () => {
       await pressKey('End');
 
       await wrapper.setProps({ items: items.slice(0, 2) });
@@ -649,16 +690,19 @@ describe('FocusCarousel', () => {
       expect(findCounter().text()).toBe('1 of 2');
     });
 
-    it('keeps the focused item when other items leave the list', async () => {
-      createComponent();
-      await pressKey('ArrowDown');
+    describe('when other items leave the list', () => {
+      beforeEach(async () => {
+        await pressKey('ArrowDown');
 
-      // Item 1 leaves (actioned elsewhere); Item 2 stays focused even though
-      // its index changed.
-      await wrapper.setProps({ items: items.slice(1) });
+        // Item 1 leaves (actioned elsewhere); Item 2 stays focused even though
+        // its index changed.
+        await wrapper.setProps({ items: items.slice(1) });
+      });
 
-      expect(findFocusTitle().text()).toBe('Item 2');
-      expect(findCounter().text()).toBe('1 of 3');
+      it('keeps the focused item', () => {
+        expect(findFocusTitle().text()).toBe('Item 2');
+        expect(findCounter().text()).toBe('1 of 3');
+      });
     });
   });
 
@@ -702,27 +746,35 @@ describe('FocusCarousel', () => {
   });
 
   describe('focus management', () => {
-    it('restores focus to the group when the focused rail row is promoted away', async () => {
-      createComponent({ attachTo: document.body });
-      const row = findNextItems().at(0);
-      row.element.focus();
+    describe('when the focused rail row is promoted away', () => {
+      beforeEach(async () => {
+        createComponent({ attachTo: document.body });
+        const row = findNextItems().at(0);
+        row.element.focus();
 
-      await row.trigger('click');
-      await nextTick();
+        await row.trigger('click');
+        await nextTick();
+      });
 
-      expect(document.activeElement).toBe(findRoot().element);
+      it('restores focus to the group', () => {
+        expect(document.activeElement).toBe(findRoot().element);
+      });
     });
 
-    it('parks focus on the group when a refresh removes the focused item under it', async () => {
-      createComponent({ attachTo: document.body });
-      findOpenButton().element.focus();
+    describe('when a refresh removes the focused item while it holds focus', () => {
+      beforeEach(async () => {
+        createComponent({ attachTo: document.body });
+        findOpenButton().element.focus();
 
-      // Item 1 leaves the list (actioned elsewhere) while its card holds
-      // DOM focus; without repair, focus would fall to <body>.
-      await wrapper.setProps({ items: items.slice(1) });
-      await nextTick();
+        // Item 1 leaves the list (actioned elsewhere) while its card holds
+        // DOM focus; without repair, focus would fall to <body>.
+        await wrapper.setProps({ items: items.slice(1) });
+        await nextTick();
+      });
 
-      expect(document.activeElement).toBe(findRoot().element);
+      it('parks focus on the group', () => {
+        expect(document.activeElement).toBe(findRoot().element);
+      });
     });
 
     it('does not steal focus on a wheel over an unfocused carousel', async () => {
@@ -740,9 +792,11 @@ describe('FocusCarousel', () => {
   });
 
   describe('when there is a single item', () => {
-    it('renders the focus card with no navigation chrome and leaves the tab order', () => {
+    beforeEach(() => {
       createComponent({ props: { items: [buildItem(1)] } });
+    });
 
+    it('renders the focus card with no navigation chrome and leaves the tab order', () => {
       expect(findFocusCard().exists()).toBe(true);
       expect(findPrevItem().exists()).toBe(false);
       expect(findCounter().exists()).toBe(false);

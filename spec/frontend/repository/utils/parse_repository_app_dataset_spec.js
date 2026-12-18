@@ -10,11 +10,15 @@ describe('parseRepositoryAppDataset', () => {
     ref: 'feature/#123',
     escapedRef: 'feature/%23123',
     refType: 'heads',
+    ambiguousRef: 'false',
     suggestedTargetBranch: 'user-main-patch-1',
     historyLink: '/group/project/-/commits/feature/%23123',
     canDownloadCode: 'true',
     hasRevsFile: 'false',
     explainCodeAvailable: 'true',
+    codeOwnersAvailable: 'true',
+    canViewBranchRules: 'true',
+    branchRulesPath: '/group/project/-/settings/repository#branch-rules',
     breadcrumbsCanCollaborate: 'true',
   };
 
@@ -45,9 +49,16 @@ describe('parseRepositoryAppDataset', () => {
       projectId: '1',
       currentRef: 'feature/#123',
       refType: 'heads',
+      ambiguousRef: false,
       historyLink: '/group/project/-/commits/feature/%23123',
       forkInfo: null,
     });
+  });
+
+  it('parses the ambiguous ref flag', () => {
+    expect(parseRepositoryAppDataset({ ...baseDataset, ambiguousRef: 'true' }).props).toMatchObject(
+      { ambiguousRef: true },
+    );
   });
 
   it('merges the header area provide with the repository app keys', () => {
@@ -60,6 +71,21 @@ describe('parseRepositoryAppDataset', () => {
       selectedBranch: 'user-main-patch-1',
       canCollaborate: true,
       isReadmeView: false,
+      codeOwnersAvailable: true,
+      canViewBranchRules: true,
+      branchRulesPath: '/group/project/-/settings/repository#branch-rules',
+    });
+  });
+
+  describe('when codeOwnersAvailable is absent (CE)', () => {
+    const { codeOwnersAvailable, ...ceDataset } = baseDataset;
+
+    it('defaults codeOwnersAvailable to false', () => {
+      expect(parseRepositoryAppDataset(ceDataset).provide).toMatchObject({
+        codeOwnersAvailable: false,
+        canViewBranchRules: true,
+        branchRulesPath: '/group/project/-/settings/repository#branch-rules',
+      });
     });
   });
 

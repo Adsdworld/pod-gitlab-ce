@@ -13,11 +13,11 @@ RSpec.describe Packages::Nuget::Symbols::ExtractSignatureAndChecksumService, fea
   end
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:extraction_result) { service.execute }
 
     context 'with a valid symbol file' do
       it 'returns the signature and checksum' do
-        payload = subject.payload
+        payload = extraction_result.payload
 
         expect(payload[:signature]).to eq('b91a152048fc4b3883bf3cf73fbc03f1FFFFFFFF')
         expect(payload[:checksum]).to eq('20151ab9fc48384b83bf3cf73fbc03f1d49166cc356139845f290d1d315256c0')
@@ -28,7 +28,7 @@ RSpec.describe Packages::Nuget::Symbols::ExtractSignatureAndChecksumService, fea
         expect(symbol_file).to receive(:read).with(described_class::SHA_CHUNK_SIZE, instance_of(String))
           .at_least(:once).and_call_original
 
-        subject
+        extraction_result
       end
     end
 
@@ -38,8 +38,8 @@ RSpec.describe Packages::Nuget::Symbols::ExtractSignatureAndChecksumService, fea
       end
 
       it 'returns an error' do
-        expect(subject).to be_error
-        expect(subject.message).to eq('Could not find the signature in the symbol file')
+        expect(extraction_result).to be_error
+        expect(extraction_result.message).to eq('Could not find the signature in the symbol file')
       end
     end
   end

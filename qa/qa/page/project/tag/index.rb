@@ -12,6 +12,12 @@ module QA
           def click_new_tag_button
             click_element('new-tag-button')
           end
+
+          def wait_for_new_tag_button
+            wait_until(sleep_interval: 1, message: 'Wait for the New tag button') do
+              has_element?('new-tag-button', wait: 1)
+            end
+          end
         end
       end
     end

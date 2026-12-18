@@ -18,7 +18,7 @@ describe('NoteSignedOutWidget component', () => {
     pinia = createTestingPinia({ plugins: [globalAccessorPlugin], stubActions: false });
     useLegacyDiffs();
     useNotes().setNotesData(notesDataMock);
-    wrapper = shallowMount(NoteSignedOutWidget, { pinia });
+    wrapper = shallowMount(NoteSignedOutWidget, { global: { plugins: [pinia] } });
   });
 
   it('renders sign in link provided in the store', () => {

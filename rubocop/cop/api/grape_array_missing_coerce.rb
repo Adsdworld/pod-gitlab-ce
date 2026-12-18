@@ -75,14 +75,10 @@ module RuboCop
           match.each_pair do |first, second|
             has_coerce_method ||= grape_coerce_with?(first)
 
-            if grape_type_def?(first) && grape_array_type?(second)
-              is_array_type = true
-            end
+            is_array_type = true if grape_type_def?(first) && grape_array_type?(second)
           end
 
-          if is_array_type && !has_coerce_method
-            add_offense(node)
-          end
+          add_offense(node) if is_array_type && !has_coerce_method
         end
       end
     end

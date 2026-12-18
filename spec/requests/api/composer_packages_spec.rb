@@ -9,9 +9,18 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
   let_it_be_with_reload(:group) { create(:group, :public) }
   let_it_be(:personal_access_token) { create(:personal_access_token, user: user) }
   let_it_be(:package_name) { 'package-name' }
-  let_it_be_with_reload(:project) { create(:project, :custom_repo, files: { 'composer.json' => { name: package_name }.to_json }, group: group) }
-  let_it_be(:deploy_token_for_project) { create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project]) }
-  let_it_be(:deploy_token_for_group) { create(:deploy_token, :group, read_package_registry: true, write_package_registry: true, groups: [group]) }
+  let_it_be_with_reload(:project) do
+    create(:project, :custom_repo, files: { 'composer.json' => { name: package_name }.to_json }, group: group)
+  end
+
+  let_it_be(:deploy_token_for_project) do
+    create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project])
+  end
+
+  let_it_be(:deploy_token_for_group) do
+    create(:deploy_token, :group, read_package_registry: true, write_package_registry: true, groups: [group])
+  end
+
   let_it_be(:job) { create(:ci_build, :running, user: user, project: project) }
 
   let(:snowplow_gitlab_standard_context) do
@@ -69,14 +78,19 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
           end
 
           with_them do
-            include_context 'Composer api project access', auth_method: :basic, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-              it_behaves_like 'Composer package index', member_role: params[:member_role], expected_status: :success, package_returned: params[:package_returned]
+            include_context 'Composer api project access', auth_method: :basic,
+              project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+              valid_token: params[:valid_token] do
+              it_behaves_like 'Composer package index', member_role: params[:member_role], expected_status: :success,
+                package_returned: params[:package_returned]
             end
           end
         end
 
         context 'with token auth' do
-          where(:project_visibility_level, :member_role, :token_type, :valid_token, :expected_status, :package_returned) do
+          where(
+            :project_visibility_level, :member_role, :token_type, :valid_token, :expected_status, :package_returned
+          ) do
             :PUBLIC  | :developer | :user | true  | :success      | true
             :PUBLIC  | :developer | :user | false | :unauthorized | false
             :PUBLIC  | :developer | :job  | true  | :success      | true # Anonymous User - fallback
@@ -99,8 +113,11 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
           end
 
           with_them do
-            include_context 'Composer api project access', auth_method: :token, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-              it_behaves_like 'Composer package index', member_role: params[:member_role], expected_status: params[:expected_status], package_returned: params[:package_returned]
+            include_context 'Composer api project access', auth_method: :token,
+              project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+              valid_token: params[:valid_token] do
+              it_behaves_like 'Composer package index', member_role: params[:member_role],
+                expected_status: params[:expected_status], package_returned: params[:package_returned]
             end
           end
         end
@@ -128,8 +145,10 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
           end
 
           with_them do
-            include_context 'Composer api project access', auth_method: :basic, project_visibility_level: :PRIVATE, token_type: params[:token_type], valid_token: params[:valid_token] do
-              it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status], package_returned: params[:package_returned]
+            include_context 'Composer api project access', auth_method: :basic, project_visibility_level: :PRIVATE,
+              token_type: params[:token_type], valid_token: params[:valid_token] do
+              it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+                expected_status: params[:expected_status], package_returned: params[:package_returned]
             end
           end
         end
@@ -149,8 +168,10 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
           end
 
           with_them do
-            include_context 'Composer api project access', auth_method: :token, project_visibility_level: :PRIVATE, token_type: params[:token_type], valid_token: params[:valid_token] do
-              it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status], package_returned: params[:package_returned]
+            include_context 'Composer api project access', auth_method: :token, project_visibility_level: :PRIVATE,
+              token_type: params[:token_type], valid_token: params[:valid_token] do
+              it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+                expected_status: params[:expected_status], package_returned: params[:package_returned]
             end
           end
         end
@@ -182,15 +203,20 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
 
     context 'with valid project' do
       context 'with basic auth' do
-        where(:project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status) do
+        where(
+          :project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status
+        ) do
           'PUBLIC'  | :developer | :user | true  | 'Composer provider index'       | :success
-          'PUBLIC'  | :developer | :user | false | 'Composer provider index'       | :success # Anonymous User - fallback
+          # Anonymous User - fallback
+          'PUBLIC'  | :developer | :user | false | 'Composer provider index'       | :success
           'PUBLIC'  | :developer | :job  | true  | 'Composer provider index'       | :success
           'PUBLIC'  | :guest     | :user | true  | 'Composer provider index'       | :success
-          'PUBLIC'  | :guest     | :user | false | 'Composer provider index'       | :success # Anonymous User - fallback
+          # Anonymous User - fallback
+          'PUBLIC'  | :guest     | :user | false | 'Composer provider index'       | :success
           'PUBLIC'  | :guest     | :job  | true  | 'Composer provider index'       | :success
           'PUBLIC'  | nil        | :user | true  | 'Composer provider index'       | :success
-          'PUBLIC'  | nil        | :user | false | 'Composer provider index'       | :success # Anonymous User - fallback
+          # Anonymous User - fallback
+          'PUBLIC'  | nil        | :user | false | 'Composer provider index'       | :success
           'PUBLIC'  | nil        | :job  | true  | 'Composer provider index'       | :success
           'PUBLIC'  | nil        | nil   | nil   | 'Composer provider index'       | :success # Anonymous User
           'PRIVATE' | :developer | :user | true  | 'Composer provider index'       | :success
@@ -206,23 +232,31 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         end
 
         with_them do
-          include_context 'Composer api group access', auth_method: :basic, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-            it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status]
+          include_context 'Composer api group access', auth_method: :basic,
+            project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+            valid_token: params[:valid_token] do
+            it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+              expected_status: params[:expected_status]
           end
         end
       end
 
       context 'with token auth' do
-        where(:project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status) do
+        where(
+          :project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status
+        ) do
           'PUBLIC'  | :developer | :user | true  | 'Composer provider index'       | :success
           'PUBLIC'  | :developer | :user | false | 'process Composer api request'  | :unauthorized
-          'PUBLIC'  | :developer | :job  | true  | 'Composer provider index'       | :success # Anonymous User - fallback
+          # Anonymous User - fallback
+          'PUBLIC'  | :developer | :job  | true  | 'Composer provider index'       | :success
           'PUBLIC'  | :guest     | :user | true  | 'Composer provider index'       | :success
           'PUBLIC'  | :guest     | :user | false | 'process Composer api request'  | :unauthorized
-          'PUBLIC'  | :guest     | :job  | true  | 'Composer provider index'       | :success # Anonymous User - fallback
+          # Anonymous User - fallback
+          'PUBLIC'  | :guest     | :job  | true  | 'Composer provider index'       | :success
           'PUBLIC'  | nil        | :user | true  | 'Composer provider index'       | :success
           'PUBLIC'  | nil        | :user | false | 'process Composer api request'  | :unauthorized
-          'PUBLIC'  | nil        | :job  | true  | 'Composer provider index'       | :success # Anonymous User - fallback
+          # Anonymous User - fallback
+          'PUBLIC'  | nil        | :job  | true  | 'Composer provider index'       | :success
           'PUBLIC'  | nil        | nil   | nil   | 'Composer provider index'       | :success # Anonymous User
           'PRIVATE' | :developer | :user | true  | 'Composer provider index'       | :success
           'PRIVATE' | :developer | :user | false | 'process Composer api request'  | :unauthorized
@@ -237,8 +271,11 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         end
 
         with_them do
-          include_context 'Composer api group access', auth_method: :token, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-            it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status]
+          include_context 'Composer api group access', auth_method: :token,
+            project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+            valid_token: params[:valid_token] do
+            it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+              expected_status: params[:expected_status]
           end
         end
       end
@@ -279,7 +316,9 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
       end
 
       context 'with basic auth' do
-        where(:project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status) do
+        where(
+          :project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status
+        ) do
           'PUBLIC'  | :developer | :user | true  | 'Composer package api request' | :success
           'PUBLIC'  | :developer | :user | false | 'Composer package api request' | :success # Anonymous User - fallback
           'PUBLIC'  | :developer | :job  | true  | 'Composer package api request' | :success
@@ -303,14 +342,19 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         end
 
         with_them do
-          include_context 'Composer api group access', auth_method: :basic, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-            it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status]
+          include_context 'Composer api group access', auth_method: :basic,
+            project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+            valid_token: params[:valid_token] do
+            it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+              expected_status: params[:expected_status]
           end
         end
       end
 
       context 'with token auth' do
-        where(:project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status) do
+        where(
+          :project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status
+        ) do
           'PUBLIC'  | :developer | :user | true  | 'Composer package api request' | :success
           'PUBLIC'  | :developer | :user | false | 'process Composer api request' | :unauthorized
           'PUBLIC'  | :developer | :job  | true  | 'Composer package api request' | :success # Anonymous User - fallback
@@ -334,8 +378,11 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         end
 
         with_them do
-          include_context 'Composer api group access', auth_method: :token, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-            it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status]
+          include_context 'Composer api group access', auth_method: :token,
+            project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+            valid_token: params[:valid_token] do
+            it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+              expected_status: params[:expected_status]
           end
         end
       end
@@ -343,7 +390,8 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
       context 'without a sha' do
         let(:sha) { '' }
 
-        include_context 'Composer api group access', project_visibility_level: 'PRIVATE', token_type: :user, auth_method: :token do
+        include_context 'Composer api group access', project_visibility_level: 'PRIVATE', token_type: :user,
+          auth_method: :token do
           it_behaves_like 'process Composer api request', member_role: :developer, expected_status: :not_found
         end
       end
@@ -383,7 +431,9 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
       end
 
       context 'with basic auth' do
-        where(:project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status) do
+        where(
+          :project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status
+        ) do
           'PUBLIC'  | :developer | :user | true  | 'Composer package api request' | :success
           'PUBLIC'  | :developer | :user | false | 'Composer package api request' | :success # Anonymous User - fallback
           'PUBLIC'  | :developer | :job  | true  | 'Composer package api request' | :success
@@ -407,14 +457,19 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         end
 
         with_them do
-          include_context 'Composer api group access', auth_method: :basic, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-            it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status]
+          include_context 'Composer api group access', auth_method: :basic,
+            project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+            valid_token: params[:valid_token] do
+            it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+              expected_status: params[:expected_status]
           end
         end
       end
 
       context 'with token auth' do
-        where(:project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status) do
+        where(
+          :project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status
+        ) do
           'PUBLIC'  | :developer | :user | true  | 'Composer package api request' | :success
           'PUBLIC'  | :developer | :user | false | 'process Composer api request' | :unauthorized
           'PUBLIC'  | :developer | :job  | true  | 'Composer package api request' | :success # Anonymous User - fallback
@@ -438,8 +493,11 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         end
 
         with_them do
-          include_context 'Composer api group access', auth_method: :token, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-            it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status]
+          include_context 'Composer api group access', auth_method: :token,
+            project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+            valid_token: params[:valid_token] do
+            it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+              expected_status: params[:expected_status]
           end
         end
       end
@@ -482,7 +540,9 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
     end
 
     shared_examples 'composer package publish' do
-      where(:project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status) do
+      where(
+        :project_visibility_level, :member_role, :token_type, :valid_token, :shared_examples_name, :expected_status
+      ) do
         'PUBLIC'  | :developer | :user | true  | 'Composer package creation'    | :created
         'PUBLIC'  | :developer | :user | false | 'process Composer api request' | :unauthorized
         'PUBLIC'  | :developer | :job  | true  | 'Composer package creation'    | :created
@@ -506,8 +566,11 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
       end
 
       with_them do
-        include_context 'Composer api project access', auth_method: :token, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-          it_behaves_like params[:shared_examples_name], member_role: params[:member_role], expected_status: params[:expected_status]
+        include_context 'Composer api project access', auth_method: :token,
+          project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+          valid_token: params[:valid_token] do
+          it_behaves_like params[:shared_examples_name], member_role: params[:member_role],
+            expected_status: params[:expected_status]
         end
       end
 
@@ -516,9 +579,12 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
     end
 
     context 'with existing package' do
-      include_context 'Composer api project access', auth_method: :token, project_visibility_level: 'PRIVATE', token_type: :user
+      include_context 'Composer api project access', auth_method: :token, project_visibility_level: 'PRIVATE',
+        token_type: :user
 
-      let_it_be_with_reload(:existing_package) { create(:composer_package_sti, :with_metadatum, name: package_name, version: '1.2.99', project: project) }
+      let_it_be_with_reload(:existing_package) do
+        create(:composer_package_sti, :with_metadatum, name: package_name, version: '1.2.99', project: project)
+      end
 
       let(:params) { { tag: 'v1.2.99' } }
 
@@ -527,16 +593,16 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
       end
 
       it 'does not create a new package' do
-        expect { subject }
+        expect { request }
           .not_to change { ::Packages::Composer::Sti::Package.for_projects(project).count }
 
         expect(response).to have_gitlab_http_status(:created)
       end
 
-      context 'marked as pending_destruction' do
+      context 'when marked as pending_destruction' do
         it 'does create a new package' do
           existing_package.pending_destruction!
-          expect { subject }
+          expect { request }
             .to change { ::Packages::Composer::Sti::Package.for_projects(project).count }.by(1)
 
           expect(response).to have_gitlab_http_status(:created)
@@ -635,7 +701,7 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         let(:sha) { '123' }
         let(:headers) { basic_auth_header(user.username, personal_access_token.token) }
 
-        context 'anonymous' do
+        context 'when anonymous' do
           let(:headers) { {} }
 
           it_behaves_like 'process Composer api request', expected_status: :unauthorized
@@ -649,7 +715,7 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
         let(:sha) { branch.target }
         let(:url) { "/projects/#{project.id}/packages/composer/archives/unexisting-package-name.zip" }
 
-        context 'anonymous' do
+        context 'when anonymous' do
           let(:headers) { {} }
 
           it_behaves_like 'process Composer api request', expected_status: :unauthorized
@@ -705,12 +771,17 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
           end
 
           with_them do
-            include_context 'Composer api project access', auth_method: :basic, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-              it_behaves_like 'process Composer api request', member_role: params[:member_role], expected_status: params[:expected_status] do
+            include_context 'Composer api project access', auth_method: :basic,
+              project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+              valid_token: params[:valid_token] do
+              it_behaves_like 'process Composer api request', member_role: params[:member_role],
+                expected_status: params[:expected_status] do
                 if params[:expected_status] == :success
                   let(:snowplow_gitlab_standard_context) do
                     if valid_token && (member_role || project_visibility_level == 'PUBLIC')
-                      { project: project, namespace: project.namespace, property: 'i_package_composer_user', user: user }
+                      {
+                        project: project, namespace: project.namespace, property: 'i_package_composer_user', user: user
+                      }
                     else
                       { project: project, namespace: project.namespace, property: 'i_package_composer_user' }
                     end
@@ -732,7 +803,8 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
                   add_inbound_accessible_linkage(project_two, project)
                 end
 
-                it_behaves_like 'process Composer api request', member_role: params[:member_role], expected_status: params[:expected_status]
+                it_behaves_like 'process Composer api request', member_role: params[:member_role],
+                  expected_status: params[:expected_status]
               end
             end
           end
@@ -763,13 +835,18 @@ RSpec.describe API::ComposerPackages, feature_category: :package_registry do
           end
 
           with_them do
-            include_context 'Composer api project access', auth_method: :token, project_visibility_level: params[:project_visibility_level], token_type: params[:token_type], valid_token: params[:valid_token] do
-              it_behaves_like 'process Composer api request', member_role: params[:member_role], expected_status: params[:expected_status] do
+            include_context 'Composer api project access', auth_method: :token,
+              project_visibility_level: params[:project_visibility_level], token_type: params[:token_type],
+              valid_token: params[:valid_token] do
+              it_behaves_like 'process Composer api request', member_role: params[:member_role],
+                expected_status: params[:expected_status] do
                 if params[:expected_status] == :success
                   let(:snowplow_gitlab_standard_context) do
                     # Job tokens sent over token auth means current_user is nil
                     if valid_token && token_type != :job && (member_role || project_visibility_level == 'PUBLIC')
-                      { project: project, namespace: project.namespace, property: 'i_package_composer_user', user: user }
+                      {
+                        project: project, namespace: project.namespace, property: 'i_package_composer_user', user: user
+                      }
                     else
                       { project: project, namespace: project.namespace, property: 'i_package_composer_user' }
                     end

@@ -30,7 +30,7 @@ RSpec.describe Packages::Conan::FileMetadatum, feature_category: :package_regist
     describe '#package_reference' do
       let_it_be(:package_reference) { build(:conan_package_reference) }
 
-      context 'recipe file' do
+      context 'with a recipe file' do
         let(:conan_file_metadatum) { build(:conan_file_metadatum, :recipe_file, package_file: package_file) }
 
         it 'is valid when package_reference is absent' do
@@ -46,7 +46,7 @@ RSpec.describe Packages::Conan::FileMetadatum, feature_category: :package_regist
         end
       end
 
-      context 'package file' do
+      context 'with a package file' do
         let(:conan_file_metadatum) { build(:conan_file_metadatum, :package_file, package_file: package_file) }
 
         it 'is valid when package_reference is present' do
@@ -62,7 +62,7 @@ RSpec.describe Packages::Conan::FileMetadatum, feature_category: :package_regist
     end
 
     describe '#package_revision' do
-      context 'recipe file' do
+      context 'with a recipe file' do
         let(:conan_file_metadatum) do
           build(:conan_file_metadatum, :recipe_file, package_file: package_file,
             package_revision: build(:conan_package_revision))
@@ -144,7 +144,7 @@ RSpec.describe Packages::Conan::FileMetadatum, feature_category: :package_regist
   end
 
   describe '#package_revision_value' do
-    context 'recipe file' do
+    context 'with a recipe file' do
       let(:conan_file_metadatum) { build(:conan_file_metadatum, :recipe_file, package_file: package_file) }
 
       it 'returns nil' do
@@ -152,7 +152,7 @@ RSpec.describe Packages::Conan::FileMetadatum, feature_category: :package_regist
       end
     end
 
-    context 'package file' do
+    context 'with a package file' do
       let(:conan_file_metadatum) { build(:conan_file_metadatum, :package_file, package_file: package_file) }
       let(:package_revision) { build(:conan_package_revision) }
 

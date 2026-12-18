@@ -27,13 +27,7 @@ module API
 
           # Same service as the GraphQL development widget, so REST tracks it rather than
           # reimplementing. Group-level work items have no project to search.
-          branches = if project
-                       ::Issues::RelatedBranchesService
-                         .new(container: project, current_user: current_user)
-                         .execute(parent_work_item)
-                     else
-                       []
-                     end
+          branches = project ? related_branches_in(project, parent_work_item) : []
 
           # Pagination bounds the response, not the work: cost scales with the total matching branch
           # count, not per_page. Sorting by name keeps pages deterministic.
@@ -41,11 +35,36 @@ module API
             with: ::API::Entities::WorkItems::Features::RelatedBranch,
             current_user: current_user
         end
+
+        # @note The route takes read_work_item, but a fine-grained token reads a pipeline status with
+        #   read_pipeline on the project, as on the pipelines endpoints. When only the public access
+        #   rule grants it, the status is built for an anonymous user, as GraphQL does.
+        def related_branches_in(project, work_item)
+          pipeline_access = ::Authz::Tokens::AuthorizeGranularScopesService.new(
+            boundaries: ::Authz::Boundary.for(project), permissions: :read_pipeline,
+            token: access_token, allow_public_access: true
+          ).execute
+          public_access = pipeline_access.success? && pipeline_access.payload[:public_access]
+
+          branches = ::Issues::RelatedBranchesService
+            .new(container: project, current_user: current_user)
+            .execute(work_item, with_pipeline_status: pipeline_access.success? && !public_access)
+          return branches unless public_access
+
+          branches.each { |branch| branch[:pipeline_status] = anonymous_pipeline_status(project, branch) }
+        end
+
+        def anonymous_pipeline_status(project, branch)
+          pipeline = project.latest_pipeline(branch[:name], branch[:target])
+          return unless pipeline && Ability.allowed?(nil, :read_pipeline, pipeline)
+
+          pipeline.detailed_status(nil)
+        end
       end
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -54,7 +73,6 @@ module API
               'Get a paginated list of branches that reference a work item in a namespace. ' \
               'Project and group namespaces are supported. Group-level work items have no ' \
               'repository to search, so they always return an empty list.'
-            hidden true
             success ::API::Entities::WorkItems::Features::RelatedBranch
             failure FAILURE_RESPONSES
             is_array true
@@ -64,7 +82,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -84,7 +102,6 @@ module API
           desc 'List related branches of a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a paginated list of branches that reference a work item in a project.'
-            hidden true
             success ::API::Entities::WorkItems::Features::RelatedBranch
             failure FAILURE_RESPONSES
             is_array true
@@ -94,7 +111,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -114,7 +131,6 @@ module API
           desc 'List related branches of a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a paginated list of branches that reference a work item in a group.'
-            hidden true
             success ::API::Entities::WorkItems::Features::RelatedBranch
             failure FAILURE_RESPONSES
             is_array true
@@ -124,7 +140,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,

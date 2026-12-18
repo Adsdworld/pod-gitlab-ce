@@ -45,7 +45,7 @@ module Namespaces
     end
 
     def preconditions_checks
-      return UnauthorizedError unless can?(current_user, remove_permission, resource)
+      return UnauthorizedError unless Ability.allowed?(current_user, remove_permission, resource)
       return deletion_in_progress_error if resource.self_deletion_in_progress?
       return already_marked_error if resource.self_deletion_scheduled?
       return ancestor_already_marked_error if resource.ancestor_scheduled_for_deletion?

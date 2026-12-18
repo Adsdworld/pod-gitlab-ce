@@ -19,15 +19,23 @@ describe('ml/model_registry/apps/new_ml_model.vue', () => {
 
   const findModelCreate = () => wrapper.findComponent(ModelCreate);
 
-  it('when user has no permission does not render the model create component', () => {
-    mountComponent(false);
+  describe('when user has no permission', () => {
+    beforeEach(() => {
+      mountComponent(false);
+    });
 
-    expect(findModelCreate().exists()).toBe(false);
+    it('does not render the model create component', () => {
+      expect(findModelCreate().exists()).toBe(false);
+    });
   });
 
-  it('when user has permission renders the model create component', () => {
-    mountComponent(true);
+  describe('when user has permission', () => {
+    beforeEach(() => {
+      mountComponent(true);
+    });
 
-    expect(findModelCreate().exists()).toBe(true);
+    it('renders the model create component', () => {
+      expect(findModelCreate().exists()).toBe(true);
+    });
   });
 });

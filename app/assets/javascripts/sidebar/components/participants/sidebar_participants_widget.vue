@@ -5,9 +5,6 @@ import SidebarParticipants from './sidebar_participants.vue';
 
 export default {
   name: 'SidebarParticipantsWidget',
-  i18n: {
-    fetchingError: __('An error occurred while fetching participants'),
-  },
   components: {
     SidebarParticipants,
   },
@@ -54,7 +51,7 @@ export default {
       },
       error(error) {
         this.$emit('fetch-error', {
-          message: this.$options.i18n.fetchingError,
+          message: __('An error occurred while fetching participants'),
           error,
         });
       },
@@ -81,7 +78,7 @@ export default {
     :number-of-less-participants="8"
     :participant-count="participantCount"
     :lazy="false"
-    class="block participants"
+    class="block gl-detail-layout-sidebar-item participants"
     @toggle-sidebar="$emit('toggle-sidebar')"
   />
 </template>

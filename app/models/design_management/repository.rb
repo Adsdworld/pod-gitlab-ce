@@ -4,6 +4,7 @@ module DesignManagement
   class Repository < ApplicationRecord
     include ::Gitlab::Utils::StrongMemoize
     include HasRepository
+    include ::Repositories::HasUuid
 
     belongs_to :project, inverse_of: :design_management_repository
     belongs_to :namespace

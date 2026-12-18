@@ -6,13 +6,14 @@ module Packages
       extend ActiveSupport::Concern
 
       included do
-        belongs_to :distribution, class_name: "Packages::Debian::#{container_type.capitalize}Distribution", inverse_of: :architectures
+        belongs_to :distribution, class_name: "Packages::Debian::#{container_type.capitalize}Distribution",
+          inverse_of: :architectures
         # files must be destroyed by ruby code in order to properly remove carrierwave uploads
         has_many :files,
           class_name: "Packages::Debian::#{container_type.capitalize}ComponentFile",
           foreign_key: :architecture_id,
           inverse_of: :architecture,
-          dependent: :destroy # rubocop:disable Cop/ActiveRecordDependent
+          dependent: :destroy # rubocop:disable Cop/ActiveRecordDependent -- Files must be destroyed by Ruby code to remove carrierwave uploads
 
         validates :distribution,
           presence: true

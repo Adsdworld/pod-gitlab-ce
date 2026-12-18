@@ -41,7 +41,7 @@
           = commit.short_id
         - if commit.description? && collapsible
           = render Pajamas::ButtonComponent.new(icon: 'ellipsis_h',
-            button_options: { class: 'button-ellipsis-horizontal js-toggle-button', data: { toggle: 'tooltip', container: 'body', collapse_title: toggle_commit_message, expand_title: toggle_commit_message }, title: toggle_commit_message, aria: { label: toggle_commit_message }})
+            button_options: { class: 'button-ellipsis-horizontal js-toggle-button', data: { toggle: 'tooltip', collapse_title: toggle_commit_message, expand_title: toggle_commit_message }, title: toggle_commit_message, aria: { label: toggle_commit_message }})
         = render partial: 'projects/commits/committer', locals: { commit: commit }
         = render_if_exists 'projects/commits/project_namespace', show_project_name: show_project_name, project: project
 
@@ -51,9 +51,6 @@
 
     .commit-actions.gl-flex.gl-items-center.gl-gap-3
       %div{ class: is_blob_page ? "gl-hidden @sm/panel:gl-flex gl-items-center gl-gap-3 gl-my-2": "gl-flex gl-items-center gl-gap-3 gl-my-2" }
-        - if commit.respond_to?(:has_agent_session?) && commit.has_agent_session?
-          %span.gl-inline-flex.gl-items-center.has-tooltip{ class: '!gl-text-subtle', role: 'img', title: s_('DuoAgentPlatform|Commit authored in a GitLab Duo Agent session'), aria: { label: s_('DuoAgentPlatform|GitLab Duo Agent session') }, data: { testid: 'commit-agent-session-badge' } }
-            = sprite_icon('session-ai')
         - if tags.present?
           - if tags.size > 1
             = gl_badge_tag(variant: :neutral, icon: 'tag', class: 'gl-font-monospace has-tooltip',  title: tags.join(', '),  href: project_commit_path(project, commit.id)) do
@@ -76,14 +73,14 @@
         - if commit_status
           .js-commit-pipeline-status{ data: { endpoint: pipelines_project_commit_path(project, commit.id, ref: ref) } }
         .btn-group.gl-hidden{ class: '@sm/panel:gl-flex' }
-          = render Pajamas::ButtonComponent.new(label: true, button_text_classes: 'gl-font-monospace', button_options: { class: 'dark:!gl-bg-neutral-800' }) do
+          = render Pajamas::ButtonComponent.new(href: link, button_text_classes: 'gl-font-monospace', button_options: { aria: { label: _('View commit %{commit_id}') % { commit_id: commit.short_id } }, data: link_data_attrs }) do
             = commit.short_id
           = clipboard_button(text: commit.id, category: :primary, size: :medium, title: _("Copy commit SHA"), aria_label: _("Copy commit SHA %{sha}") % { sha: commit.short_id })
           = link_to_browse_code(project, commit)
 
       - if is_blob_page
         .gl-block{ class: '@sm/panel:gl-hidden' }
-          = render Pajamas::ButtonComponent.new(icon: 'ellipsis_h', button_options: { class: 'button-ellipsis-horizontal text-expander js-toggle-button', data: { toggle: 'tooltip', container: 'body', collapse_title: toggle_commit_message, expand_title: toggle_commit_message }, title: toggle_commit_message, aria: { label: toggle_commit_message }})
+          = render Pajamas::ButtonComponent.new(icon: 'ellipsis_h', button_options: { class: 'button-ellipsis-horizontal text-expander js-toggle-button', data: { toggle: 'tooltip', collapse_title: toggle_commit_message, expand_title: toggle_commit_message }, title: toggle_commit_message, aria: { label: toggle_commit_message }})
         #js-commit-history-link{ data: { history_link: project_commits_path(@project, @id, ref_type: @ref_type), event_tracking: 'click_history_control_on_blob_page' } }
 
   - if is_blob_page

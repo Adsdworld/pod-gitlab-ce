@@ -105,9 +105,6 @@ export default {
       this.requestPackagesList({ isGroupPage: this.isGroupPage, resourceId: this.resourceId });
     },
   },
-  i18n: {
-    widenFilters: s__('PackageRegistry|To widen your search, change or remove the filters above.'),
-  },
   terraformRegistryHelpUrl: helpPagePath('user/packages/terraform_module_registry/_index'),
 };
 </script>
@@ -125,7 +122,12 @@ export default {
       <template #empty-state>
         <gl-empty-state :title="emptyStateTitle" :svg-path="emptyListIllustration">
           <template #description>
-            <gl-sprintf v-if="!emptySearch" :message="$options.i18n.widenFilters" />
+            <gl-sprintf
+              v-if="!emptySearch"
+              :message="
+                s__('PackageRegistry|To widen your search, change or remove the filters above.')
+              "
+            />
             <gl-sprintf v-else :message="noResultsText">
               <template #noPackagesLink="{ content }">
                 <gl-link :href="$options.terraformRegistryHelpUrl" target="_blank">{{

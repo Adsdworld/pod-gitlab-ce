@@ -28,7 +28,7 @@ module Environments
     end
 
     def validate
-      return if can?(current_user, :destroy_environment, project)
+      return if Ability.allowed?(current_user, :delete_environment, project)
 
       Result.new(error_message: "You do not have permission to destroy environments in this project", status: :unauthorized)
     end
@@ -49,7 +49,7 @@ module Environments
                             .stopped_review_apps(params[:before], params[:limit])
 
       # Check if the actor has write permission to a potentially-protected environment.
-      deletable, failed = *environments.partition { |env| Ability.allowed?(current_user, :destroy_environment, env) }
+      deletable, failed = *environments.partition { |env| Ability.allowed?(current_user, :delete_environment, env) }
 
       if deletable.any? && failed.empty?
         mark_for_deletion(deletable) unless dry_run?

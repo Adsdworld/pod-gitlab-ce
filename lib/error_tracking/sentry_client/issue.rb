@@ -106,7 +106,7 @@ module ErrorTracking
       end
 
       def map_to_errors(issues)
-        issues.map { map_to_error(_1) }
+        issues.map { |issue| map_to_error(issue) }
       end
 
       def map_to_error(issue)

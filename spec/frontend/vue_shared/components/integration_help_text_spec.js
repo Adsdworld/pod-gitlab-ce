@@ -44,9 +44,13 @@ describe('IntegrationHelpText component', () => {
     expect(wrapper.findComponent(GlLink).exists()).toBe(false);
   });
 
-  it('should not render the link when start and end is not provided', () => {
-    wrapper = createComponent({ message: 'Click nowhere!' });
+  describe('when start and end are not provided', () => {
+    beforeEach(() => {
+      wrapper = createComponent({ message: 'Click nowhere!' });
+    });
 
-    expect(wrapper.element).toMatchSnapshot();
+    it('should not render the link', () => {
+      expect(wrapper.element).toMatchSnapshot();
+    });
   });
 });

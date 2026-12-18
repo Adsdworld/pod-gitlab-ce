@@ -6,10 +6,12 @@ module Types
     class ProjectVariableConnectionType < GraphQL::Types::Relay::BaseConnection
       field :limit, GraphQL::Types::Int,
         null: false,
-        description: 'Maximum amount of project CI/CD variables.'
+        description: 'Maximum number of CI/CD variables the project can have, or 0 for no limit. ' \
+          'Includes the variable count limit when the `ci_project_variable_limits` feature flag is enabled ' \
+          'and the `ci_variable_count_limit_override` feature flag is disabled.'
 
       def limit
-        ::GitlabSubscriptions::SystemDefined::Plan.default.actual_limits.project_ci_variables
+        ::Ci::Variable.max_variable_count_for(object.parent)
       end
     end
     # rubocop: enable Graphql/AuthorizeTypes

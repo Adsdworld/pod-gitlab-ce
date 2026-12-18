@@ -24,8 +24,6 @@ module Projects
       # StuckExportJobsWorker's next hourly run finally fails it.
       QUEUED_JOBS_EXPIRATION = RE_ENQUEUE_DELAY * 6
 
-      GITLAB_COM_CONCURRENT_RELATION_EXPORT_LIMIT = 250
-
       def perform(user_id, project_id, after_export_strategy = {}, params = {})
         project = Project.find_by_id(project_id)
         return unless project
@@ -79,13 +77,9 @@ module Projects
         ProjectExportJob.find_or_create_for(project, user_id, jid: jid, exported_by_admin: exported_by_admin)
       end
 
-      # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- overrides the stored setting on GitLab.com only
       def concurrent_relation_export_limit
-        return GITLAB_COM_CONCURRENT_RELATION_EXPORT_LIMIT if ::Gitlab.com?
-
         ::Gitlab::CurrentSettings.concurrent_relation_export_limit
       end
-      # rubocop:enable Gitlab/AvoidGitlabInstanceChecks
 
       def next_in_queue?(project_export_job)
         project_export_job.next_in_queue?(

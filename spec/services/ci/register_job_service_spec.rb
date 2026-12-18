@@ -33,10 +33,92 @@ module Ci
           expect(response['job_info']['pipeline_id']).to eq(pipeline.id)
         end
 
+        it 'logs the effective git settings' do
+          project.update!(ci_default_git_depth: 20, build_allow_git_fetch: true)
+
+          execute
+
+          expect(Gitlab::ApplicationContext.current).to include(
+            'meta.git_depth' => 20,
+            'meta.git_depth_source' => 'project_setting',
+            'meta.git_strategy' => 'fetch'
+          )
+        end
+
         it 'does not schedule an organization isolation status check' do
           expect(::Organizations::CheckOrganizationIsolationStatusWorker).not_to receive(:perform_async)
 
           expect(execute.build).to eq(pending_job)
+        end
+      end
+
+      context 'when the runner is issued a job-scoped runner token', :clean_gitlab_redis_shared_state do
+        let_it_be(:runner) { create(:ci_runner, :project, projects: [project]) }
+        let(:runner_manager) { create(:ci_runner_manager, runner: runner) }
+
+        subject(:execute) { service.execute(info: { features: { job_scoped_runner_token: true } }) }
+
+        it 'marks the token required for the job', :aggregate_failures do
+          expect(Gitlab::Json.parse(execute.build_json)).to have_key('job_scoped_runner_token')
+          expect(job_scoped_runner_token_marked_required?).to be(true)
+        end
+
+        context 'when ci_job_scoped_runner_token is disabled' do
+          before do
+            stub_feature_flags(ci_job_scoped_runner_token: false)
+          end
+
+          it 'does not mark the token required' do
+            execute
+
+            expect(job_scoped_runner_token_marked_required?).to be(false)
+          end
+        end
+
+        context 'when Redis fails to mark the token required' do
+          where(:error) { [::Redis::CannotConnectError, ::ConnectionPool::TimeoutError] }
+
+          with_them do
+            before do
+              allow(::Ci::JobScopedRunnerToken).to receive(:mark_required).and_raise(error)
+              allow(Gitlab::ErrorTracking).to receive(:track_exception)
+            end
+
+            it 'presents the job with a token', :aggregate_failures do
+              expect(execute.build).to eq(pending_job)
+              expect(Gitlab::Json.parse(execute.build_json)).to have_key('job_scoped_runner_token')
+              expect(Gitlab::ErrorTracking).to have_received(:track_exception)
+                .with(an_instance_of(error), hash_including(build_id: pending_job.id))
+            end
+          end
+        end
+
+        context 'when presenting the job fails' do
+          before do
+            allow(::API::Entities::Ci::JobRequest::Response).to receive(:new).and_raise(GRPC::DeadlineExceeded)
+            allow(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+          end
+
+          it 'does not log a token as issued' do
+            expect(execute.build).to be_nil
+            expect(Gitlab::ApplicationContext.current).not_to have_key('meta.job_scoped_runner_token_issued')
+          end
+        end
+      end
+
+      context 'when the runner does not support job-scoped runner tokens', :clean_gitlab_redis_shared_state do
+        let_it_be(:runner) { create(:ci_runner, :project, projects: [project]) }
+
+        it 'does not mark the token required' do
+          execute
+
+          expect(job_scoped_runner_token_marked_required?).to be(false)
+        end
+      end
+
+      def job_scoped_runner_token_marked_required?
+        Gitlab::Redis::SharedState.with do |redis|
+          redis.exists?("ci:job:#{pending_job.id}:job_scoped_runner_token_required")
         end
       end
 
@@ -254,7 +336,7 @@ module Ci
               end
 
               context 'with runner manager specified' do
-                let_it_be(:project_runner_manager) { create(:ci_runner_machine, runner: project_runner) }
+                let_it_be(:project_runner_manager) { create(:ci_runner_manager, runner: project_runner) }
 
                 it 'picks build and assigns runner manager' do
                   expect(build).to eq(pending_job)
@@ -362,7 +444,7 @@ module Ci
             end
 
             context 'with runner manager specified' do
-              let_it_be(:project_runner_manager) { create(:ci_runner_machine, runner: project_runner) }
+              let_it_be(:project_runner_manager) { create(:ci_runner_manager, runner: project_runner) }
 
               it 'does not pick a build' do
                 expect(build).to be_nil
@@ -398,7 +480,7 @@ module Ci
             end
 
             context 'with runner manager specified' do
-              let_it_be(:runner_manager) { create(:ci_runner_machine, runner: runner) }
+              let_it_be(:runner_manager) { create(:ci_runner_manager, runner: runner) }
 
               it 'does not pick the build and does not create join record' do
                 expect(build_on(shared_runner, runner_manager: runner_manager)).to be_falsey
@@ -1276,6 +1358,15 @@ module Ci
           end
         end
 
+        context 'when the pipeline could be auto-canceled by a newer pipeline', :clean_gitlab_redis_shared_state do
+          it 'protects the pipeline in the cache' do
+            expect(build_on(project_runner)).to eq(pending_job)
+
+            cache = Gitlab::Ci::RedundantPipelines::CandidateCache.for(project_id: project.id, ref: pipeline.ref)
+            expect(cache).to be_protected(Gitlab::Ci::RedundantPipelines::PipelineKey.of(pipeline))
+          end
+        end
+
         context 'when an exception is raised during a persistent ref creation' do
           before do
             allow_next_instance_of(Ci::PersistentRef) do |instance|
@@ -1423,6 +1514,37 @@ module Ci
             expect(result).to be_valid
             expect(result.build).to eq(pending_job)
             expect(result.build_json).to be_present
+            expect(pending_job.reload).to be_running
+          end
+        end
+      end
+
+      context 'when an ID token sets target_audience' do
+        let!(:runner) { create(:ci_runner, :project, projects: [project]) }
+        let!(:pending_job) { create(:ci_build, :pending, :queued, pipeline: pipeline, id_tokens: id_tokens) }
+
+        before do
+          pending_job.create_queuing_entry!
+        end
+
+        context 'and aud is not the token exchange URL' do
+          let(:id_tokens) { { 'ID_TOKEN' => { 'aud' => 'https://example.com', 'target_audience' => 'registry' } } }
+
+          it 'drops the build with id_token_target_audience_not_allowed failure reason' do
+            expect(build_on(runner)).to be_nil
+
+            expect(pending_job.reload).to be_failed
+            expect(pending_job).to be_id_token_target_audience_not_allowed
+          end
+        end
+
+        context 'and aud is the token exchange URL' do
+          let(:id_tokens) do
+            { 'ID_TOKEN' => { 'aud' => '$CI_SERVER_URL/api/v4/token_exchange', 'target_audience' => 'registry' } }
+          end
+
+          it 'picks the build' do
+            expect(build_on(runner)).to eq(pending_job)
             expect(pending_job.reload).to be_running
           end
         end
@@ -1930,8 +2052,8 @@ module Ci
       let_it_be(:resume_project) { create(:project, shared_runners_enabled: false) }
       let_it_be(:resume_pipeline) { create(:ci_pipeline, project: resume_project) }
       let_it_be(:project_runner) { create(:ci_runner, :project, projects: [resume_project]) }
-      let_it_be(:runner_manager) { create(:ci_runner_machine, runner: project_runner) }
-      let_it_be(:other_runner_manager) { create(:ci_runner_machine, runner: project_runner) }
+      let_it_be(:runner_manager) { create(:ci_runner_manager, runner: project_runner) }
+      let_it_be(:other_runner_manager) { create(:ci_runner_manager, runner: project_runner) }
 
       let(:routed_machine_id) { nil }
       let(:pending_job) do

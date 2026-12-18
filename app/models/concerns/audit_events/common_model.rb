@@ -113,7 +113,7 @@ module AuditEvents
     end
 
     def as_json(options = {})
-      super(options).tap do |json|
+      super.tap do |json|
         json['ip_address'] = ip_address.to_s
         json['entity_id'] = entity_id if entity_id.present?
         json['entity_type'] = entity_type if entity_type.present?

@@ -39,7 +39,7 @@ class FeatureFlagEntity < Grape::Entity
   end
 
   def can_destroy?(feature_flag)
-    can?(current_user, :destroy_feature_flag, feature_flag)
+    can?(current_user, :delete_feature_flag, feature_flag)
   end
 
   def current_user

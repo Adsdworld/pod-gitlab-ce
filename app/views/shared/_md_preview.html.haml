@@ -18,7 +18,7 @@
           .gl-border-l.gl-ml-2.gl-pl-3
         = render 'shared/blob/markdown_buttons', supports_quick_actions: supports_quick_actions
       .full-screen.gl-py-3
-        = render Pajamas::ButtonComponent.new(icon: 'maximize', category: :tertiary, size: :small, button_options: { 'tabindex': -1, 'title': _("Go full screen"), 'aria-label': _("Go full screen"), class: 'has-tooltip js-zen-enter', data: { container: 'body' } })
+        = render Pajamas::ButtonComponent.new(icon: 'maximize', category: :tertiary, size: :small, button_options: { 'tabindex': -1, 'title': _("Go full screen"), 'aria-label': _("Go full screen"), class: 'has-tooltip js-zen-enter' })
 
   .md-write-holder
     = yield

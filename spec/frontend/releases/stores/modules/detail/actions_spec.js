@@ -5,7 +5,6 @@ import { useLocalStorageSpy } from 'helpers/local_storage_helper';
 import { getTag } from '~/api/tags_api';
 import { createAlert } from '~/alert';
 import { HTTP_STATUS_NOT_FOUND } from '~/lib/utils/http_status';
-import { visitUrl } from '~/lib/utils/url_utility';
 import AccessorUtilities from '~/lib/utils/accessor';
 import { ASSET_LINK_TYPE } from '~/releases/constants';
 import createReleaseAssetLinkMutation from '~/releases/graphql/mutations/create_release_link.mutation.graphql';
@@ -16,18 +15,12 @@ import * as actions from '~/releases/stores/modules/edit_new/actions';
 import * as types from '~/releases/stores/modules/edit_new/mutation_types';
 import createState from '~/releases/stores/modules/edit_new/state';
 import { gqClient, convertOneReleaseGraphQLResponse } from '~/releases/util';
-import { deleteReleaseSessionKey } from '~/releases/release_notification_service';
 
 jest.mock('~/api/tags_api');
 
 jest.mock('~/alert');
 
 jest.mock('~/lib/utils/accessor');
-jest.mock('~/lib/utils/url_utility', () => ({
-  visitUrl: jest.fn(),
-  joinPaths: jest.requireActual('~/lib/utils/url_utility').joinPaths,
-}));
-
 jest.mock('~/releases/util', () => ({
   ...jest.requireActual('~/releases/util'),
   gqClient: {
@@ -339,13 +332,15 @@ describe('Release edit/new actions', () => {
           expectedActions: draftActions,
         });
       });
-      it('does not save drafts when editing', () => {
-        const newTag = 'updated-tag-name';
-        return testAction({
-          action: actions.updateReleaseTagName,
-          payload: newTag,
-          state: { ...state, isExistingRelease: true },
-          expectedMutations: [{ type: types.UPDATE_RELEASE_TAG_NAME, payload: newTag }],
+      describe('when editing', () => {
+        it('does not save drafts', () => {
+          const newTag = 'updated-tag-name';
+          return testAction({
+            action: actions.updateReleaseTagName,
+            payload: newTag,
+            state: { ...state, isExistingRelease: true },
+            expectedMutations: [{ type: types.UPDATE_RELEASE_TAG_NAME, payload: newTag }],
+          });
         });
       });
     });
@@ -536,21 +531,10 @@ describe('Release edit/new actions', () => {
       it(`commits ${types.RECEIVE_SAVE_RELEASE_SUCCESS} and dispatches clearDraftRelease`, () =>
         testAction({
           action: actions.receiveSaveReleaseSuccess,
-          payload: releaseResponse,
           state,
           expectedMutations: [{ type: types.RECEIVE_SAVE_RELEASE_SUCCESS }],
           expectedActions: [{ type: 'clearDraftRelease' }],
         }));
-
-      it("redirects to the release's dedicated page", () => {
-        const { selfUrl } = releaseResponse.data.project.release.links;
-        actions.receiveSaveReleaseSuccess(
-          { commit: jest.fn(), state, dispatch: jest.fn() },
-          selfUrl,
-        );
-        expect(visitUrl).toHaveBeenCalledTimes(1);
-        expect(visitUrl).toHaveBeenCalledWith(selfUrl);
-      });
     });
 
     describe('createRelease', () => {
@@ -587,30 +571,22 @@ describe('Release edit/new actions', () => {
           });
         });
 
-        it(`dispatches "receiveSaveReleaseSuccess" with the converted release object`, () => {
+        it(`dispatches "receiveSaveReleaseSuccess"`, () => {
           return testAction({
             action: actions.createRelease,
             state,
-            expectedActions: [
-              {
-                type: 'receiveSaveReleaseSuccess',
-                payload: selfUrl,
-              },
-            ],
+            expectedActions: [{ type: 'receiveSaveReleaseSuccess' }],
           });
         });
 
-        it('does not store warnings for the release page', async () => {
-          await actions.createRelease({
+        it('resolves with the release URL and no warnings', async () => {
+          const result = await actions.createRelease({
             commit: jest.fn(),
             dispatch: jest.fn(),
-            state,
             getters: {},
           });
 
-          expect(window.sessionStorage.getItem(`createReleaseWarnings:${state.projectPath}`)).toBe(
-            null,
-          );
+          expect(result).toEqual({ url: selfUrl, warnings: [] });
         });
       });
 
@@ -629,21 +605,14 @@ describe('Release edit/new actions', () => {
           });
         });
 
-        afterEach(() => {
-          window.sessionStorage.clear();
-        });
-
-        it('stores the warnings for the release page', async () => {
-          await actions.createRelease({
+        it('resolves with the release URL and the warnings', async () => {
+          const result = await actions.createRelease({
             commit: jest.fn(),
             dispatch: jest.fn(),
-            state,
             getters: {},
           });
 
-          expect(window.sessionStorage.getItem(`createReleaseWarnings:${state.projectPath}`)).toBe(
-            JSON.stringify(warnings),
-          );
+          expect(result).toEqual({ url: 'url/to/self', warnings });
         });
       });
 
@@ -674,6 +643,16 @@ describe('Release edit/new actions', () => {
                 message: 'Yikes!',
               });
             });
+        });
+
+        it('resolves with null', async () => {
+          const result = await actions.createRelease({
+            commit: jest.fn(),
+            dispatch: jest.fn(),
+            getters: {},
+          });
+
+          expect(result).toBe(null);
         });
       });
 
@@ -752,7 +731,12 @@ describe('Release edit/new actions', () => {
       describe('when the network request to the Release API is successful', () => {
         it('dispatches receiveSaveReleaseSuccess', async () => {
           await actions.updateRelease({ commit, dispatch, state, getters });
-          expect(dispatch.mock.calls).toEqual([['receiveSaveReleaseSuccess', release._links.self]]);
+          expect(dispatch.mock.calls).toEqual([['receiveSaveReleaseSuccess']]);
+        });
+
+        it('resolves with the release URL', async () => {
+          const result = await actions.updateRelease({ commit, dispatch, state, getters });
+          expect(result).toEqual({ url: release._links.self });
         });
 
         it('updates the Release, then deletes all existing links, and then recreates new links', async () => {
@@ -854,6 +838,12 @@ describe('Release edit/new actions', () => {
             expect(createAlert).toHaveBeenCalledWith({
               message: 'Something went wrong while saving the release details.',
             });
+          });
+
+          it('resolves with null', async () => {
+            const result = await actions.updateRelease({ commit, dispatch, state, getters });
+
+            expect(result).toBe(null);
           });
         };
 
@@ -960,15 +950,14 @@ describe('Release edit/new actions', () => {
     });
 
     describe('when the delete is successful', () => {
-      beforeEach(() => {
-        window.sessionStorage.clear();
-      });
-
       it('dispatches receiveSaveReleaseSuccess', async () => {
         await actions.deleteRelease({ commit, dispatch, state, getters });
-        expect(dispatch.mock.calls).toEqual([
-          ['receiveSaveReleaseSuccess', state.releasesPagePath],
-        ]);
+        expect(dispatch.mock.calls).toEqual([['receiveSaveReleaseSuccess']]);
+      });
+
+      it('resolves with the releases page URL', async () => {
+        const result = await actions.deleteRelease({ commit, dispatch, state, getters });
+        expect(result).toEqual({ url: state.releasesPagePath });
       });
 
       it('deletes the release', async () => {
@@ -980,18 +969,17 @@ describe('Release edit/new actions', () => {
           },
         ]);
       });
-
-      it('stores the name for toasting', async () => {
-        await actions.deleteRelease({ commit, dispatch, state, getters });
-        expect(window.sessionStorage.getItem(deleteReleaseSessionKey(state.projectPath))).toBe(
-          state.release.name,
-        );
-      });
     });
 
     describe('when the delete request fails', () => {
       beforeEach(() => {
         gqClient.mutate.mockRejectedValue(error);
+      });
+
+      it('resolves with null', async () => {
+        const result = await actions.deleteRelease({ commit, dispatch, state, getters });
+
+        expect(result).toBe(null);
       });
 
       it('dispatches requestDeleteRelease and receiveSaveReleaseError with an error object', async () => {

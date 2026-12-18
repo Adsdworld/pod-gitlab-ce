@@ -41,7 +41,6 @@ module Gitlab
 
       FALLBACK = -1
       HISTOGRAM_FALLBACK = { '-1' => -1 }.freeze
-      DISTRIBUTED_HLL_FALLBACK = -2
       MAX_BUCKET_SIZE = 100
 
       def with_metadata

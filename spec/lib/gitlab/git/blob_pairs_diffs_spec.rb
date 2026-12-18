@@ -170,5 +170,132 @@ RSpec.describe Gitlab::Git::BlobPairsDiffs, feature_category: :source_code_manag
         expect(submodule_diffs.first.diff.diff).to eq "- Subproject commit sub_old"
       end
     end
+
+    context 'when a changed path keeps the same blob' do
+      let(:old_blob_id) { '93e123ac8a3e6a0b600953d7598af629dec7b735' }
+      let(:new_blob_id) { '50b27c6518be44c42c4d87966ae2481ce895624c' }
+
+      let(:same_blob_paths) do
+        [
+          Gitlab::Git::ChangedPath.new(
+            status: :RENAMED, path: 'renamed.rb', old_path: 'original.rb', old_mode: '100644', new_mode: '100644',
+            old_blob_id: old_blob_id, new_blob_id: old_blob_id
+          ),
+          Gitlab::Git::ChangedPath.new(
+            status: :MODIFIED, path: 'script.sh', old_path: 'script.sh', old_mode: '100644', new_mode: '100755',
+            old_blob_id: old_blob_id, new_blob_id: old_blob_id
+          )
+        ]
+      end
+
+      let(:modified_path) do
+        Gitlab::Git::ChangedPath.new(
+          status: :MODIFIED, path: 'modified.rb', old_path: 'modified.rb', old_mode: '100644', new_mode: '100644',
+          old_blob_id: old_blob_id, new_blob_id: new_blob_id
+        )
+      end
+
+      let(:changed_paths) { same_blob_paths + [modified_path] }
+      let(:diff_blobs) do
+        [instance_double(::Gitlab::GitalyClient::DiffBlob, patch: 'diff1', over_patch_bytes_limit: false)]
+      end
+
+      it 'requests diffs only for paths whose blob changed', :aggregate_failures do
+        expect(git_repository).to receive(:diff_blobs).with(
+          [Gitaly::DiffBlobsRequest::BlobPair.new(left_blob: old_blob_id, right_blob: new_blob_id)],
+          patch_bytes_limit: Gitlab::Git::Diff.patch_hard_limit_bytes
+        ).and_return(diff_blobs)
+
+        diff_files = []
+        blob_pairs_service.diffs_by_changed_paths(diff_refs) { |batch| diff_files.concat(batch) }
+
+        expect(diff_files.to_h { |diff_file| [diff_file.new_path, diff_file.diff.diff] })
+          .to eq('renamed.rb' => '', 'script.sh' => '', 'modified.rb' => 'diff1')
+      end
+
+      context 'when no path in the batch changed its blob' do
+        let(:changed_paths) { same_blob_paths }
+
+        it 'returns empty diffs without calling DiffBlobs', :aggregate_failures do
+          expect(git_repository).not_to receive(:diff_blobs)
+
+          diff_files = []
+          blob_pairs_service.diffs_by_changed_paths(diff_refs) { |batch| diff_files.concat(batch) }
+
+          expect(diff_files.to_h { |diff_file| [diff_file.new_path, diff_file.diff.diff] })
+            .to eq('renamed.rb' => '', 'script.sh' => '')
+        end
+      end
+    end
+
+    context 'with a Gitaly repository' do
+      let_it_be(:project) do
+        create(:project, :custom_repo,
+          files: { 'original.txt' => "a\n", 'script.sh' => "echo\n", 'modified.rb' => "puts 1\n" })
+      end
+
+      let_it_be(:base_sha) { project.repository.commit.sha }
+      let_it_be(:mixed_sha) do
+        project.repository.commit_files(
+          project.creator,
+          branch_name: project.default_branch,
+          message: 'Rename, chmod and modify',
+          actions: [
+            { action: :move, previous_path: 'original.txt', file_path: 'renamed.txt', infer_content: true },
+            { action: :chmod, file_path: 'script.sh', execute_filemode: true },
+            { action: :update, file_path: 'modified.rb', content: "puts 2\n" }
+          ]
+        )
+      end
+
+      let_it_be(:rename_only_sha) do
+        project.repository.commit_files(
+          project.creator,
+          branch_name: project.default_branch,
+          message: 'Rename only',
+          actions: [{ action: :move, previous_path: 'renamed.txt', file_path: 'moved.txt', infer_content: true }]
+        )
+      end
+
+      def diff_files_between(base, head)
+        diff_refs = Gitlab::Diff::DiffRefs.new(base_sha: base, head_sha: head)
+        diff_files = []
+
+        described_class.new(project.repository).diffs_by_changed_paths(diff_refs) do |batch|
+          diff_files.concat(batch)
+        end
+
+        diff_files.index_by(&:new_path)
+      end
+
+      it 'returns renames and mode changes alongside content changes', :aggregate_failures do
+        diff_files = diff_files_between(base_sha, mixed_sha)
+
+        expect(diff_files.keys).to match_array(%w[renamed.txt script.sh modified.rb])
+        expect(diff_files['renamed.txt']).to have_attributes(renamed_file?: true, old_path: 'original.txt')
+        expect(diff_files['renamed.txt'].diff.diff).to eq('')
+        expect(diff_files['script.sh'].b_mode).to eq('100755')
+        expect(diff_files['script.sh'].diff.diff).to eq('')
+        expect(diff_files['modified.rb'].diff.diff).to include('+puts 2')
+      end
+
+      it 'returns the files of a root commit', :aggregate_failures do
+        root_commit = project.repository.commits(base_sha, limit: 10).find { |commit| commit.parent_ids.empty? }
+        root_diff_refs = root_commit.diff_refs
+        diff_files = diff_files_between(root_diff_refs.base_sha, root_diff_refs.head_sha)
+
+        expect(Gitlab::Git.blank_ref?(root_diff_refs.base_sha)).to be(true)
+        expect(diff_files.keys).to eq(root_commit.raw_diffs.map(&:new_path))
+        expect(diff_files.keys).not_to be_empty
+      end
+
+      it 'returns a batch that only contains a rename', :aggregate_failures do
+        diff_files = diff_files_between(mixed_sha, rename_only_sha)
+
+        expect(diff_files.keys).to eq(%w[moved.txt])
+        expect(diff_files['moved.txt']).to have_attributes(renamed_file?: true, old_path: 'renamed.txt')
+        expect(diff_files['moved.txt'].diff.diff).to eq('')
+      end
+    end
   end
 end

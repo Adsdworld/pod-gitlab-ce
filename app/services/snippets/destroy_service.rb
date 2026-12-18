@@ -2,8 +2,6 @@
 
 module Snippets
   class DestroyService
-    include Gitlab::Allowable
-
     FAILED_TO_DELETE_ERROR = :failed_to_delete_error
     SNIPPET_NOT_FOUND_ERROR = :snippet_not_found_error
     SNIPPET_ACCESS_ERROR = :snippet_access_error
@@ -18,9 +16,7 @@ module Snippets
     end
 
     def execute
-      if snippet.nil?
-        return service_response_error('No snippet found.', SNIPPET_NOT_FOUND_ERROR)
-      end
+      return service_response_error('No snippet found.', SNIPPET_NOT_FOUND_ERROR) if snippet.nil?
 
       unless user_can_delete_snippet?
         return service_response_error(
@@ -49,7 +45,7 @@ module Snippets
     end
 
     def user_can_delete_snippet?
-      can?(current_user, :delete_snippet, snippet)
+      Ability.allowed?(current_user, :delete_snippet, snippet)
     end
 
     def service_response_error(message, reason)

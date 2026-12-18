@@ -421,6 +421,14 @@ provides helper methods to track exceptions:
 It is advised to only use `Gitlab::ErrorTracking.track_and_raise_exception`
 and `Gitlab::ErrorTracking.track_exception` as presented on below examples.
 
+If you must add exception details to a log line, use the
+`Labkit::Fields::ERROR_TYPE` and `Labkit::Fields::ERROR_MESSAGE` keys.
+Do not put a string or an exception object in the `exception` key.
+Elasticsearch maps `exception` as an object, and drops log lines that have a
+string in that key.
+A logger writes an exception object as its message string.
+The `Gitlab/LogExceptionKey` RuboCop cop checks for this.
+
 Consider adding additional extra parameters to provide more context
 for each tracked exception.
 

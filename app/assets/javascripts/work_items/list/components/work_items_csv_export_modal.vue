@@ -11,10 +11,6 @@ export default {
   },
   i18n: {
     workItemExportTitle: s__('WorkItem|Export work items'),
-    workItemErrorMessage: s__('WorkItem|An error occurred while exporting work items.'),
-    exportText: s__(
-      'WorkItem|The CSV export will be created in the background. Once finished, it will be sent to %{email} in an attachment.',
-    ),
   },
   components: {
     GlModal,
@@ -29,7 +25,8 @@ export default {
   props: {
     workItemCount: {
       type: Number,
-      required: true,
+      required: false,
+      default: null,
     },
     modalId: {
       type: String,
@@ -93,7 +90,7 @@ export default {
         }
       } catch (error) {
         createAlert({
-          message: this.$options.i18n.workItemErrorMessage,
+          message: s__('WorkItem|An error occurred while exporting work items.'),
         });
       } finally {
         this.isExporting = false;
@@ -115,13 +112,20 @@ export default {
     @primary="exportWorkItems"
   >
     <div
+      v-if="workItemCount !== null"
       class="gl-items-center gl-justify-start gl-border-1 gl-border-subtle gl-p-4 gl-border-b-solid"
     >
       <gl-icon name="check" class="gl-color-green-400" />
       <strong class="gl-m-3">{{ workItemCountText }}</strong>
     </div>
     <div class="modal-text gl-px-4 gl-py-5">
-      <gl-sprintf :message="$options.i18n.exportText">
+      <gl-sprintf
+        :message="
+          s__(
+            'WorkItem|The CSV export will be created in the background. Once finished, it will be sent to %{email} in an attachment.',
+          )
+        "
+      >
         <template #email>
           <strong>{{ userExportEmail }}</strong>
         </template>

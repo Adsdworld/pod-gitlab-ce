@@ -135,14 +135,6 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Command, feature_category: :pipeline
 
           it { is_expected.to be(false) }
         end
-
-        context 'when skip_reference_existence_check_for_child_pipelines is disabled' do
-          before do
-            stub_feature_flags(skip_reference_existence_check_for_child_pipelines: false)
-          end
-
-          it { is_expected.to be(false) }
-        end
       end
 
       context 'when creating a multi-project pipeline' do
@@ -331,6 +323,65 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Command, feature_category: :pipeline
 
       it 'returns SHA for given ref using resolved_ref' do
         is_expected.to eq(project.commit.id)
+      end
+    end
+
+    context 'when neither a ref nor a SHA is specified' do
+      let(:command) { described_class.new(project: project) }
+
+      it 'returns the default branch SHA' do
+        is_expected.to eq(project.commit.id)
+      end
+    end
+
+    context 'when the SHA is not a valid revision' do
+      let(:command) { described_class.new(project: project, checkout_sha: '-invalid') }
+
+      it 'returns nil without calling Gitaly' do
+        expect(Gitlab::Git::Commit).not_to receive(:find_commit)
+
+        is_expected.to be_nil
+      end
+    end
+
+    context 'when the commit lookup fails' do
+      let_it_be(:commit_sha) { project.commit.id }
+
+      let(:command) { described_class.new(project: project, checkout_sha: commit_sha) }
+
+      before do
+        allow(Gitlab::GitalyClient).to receive(:call).and_call_original
+        allow(Gitlab::GitalyClient).to receive(:call)
+          .with(anything, :commit_service, :find_commit, any_args)
+          .and_raise(error)
+      end
+
+      context 'when Gitaly is unavailable' do
+        let(:error) { GRPC::Unavailable.new('connections to all backends failing') }
+
+        it 'raises the error' do
+          expect { command.sha }.to raise_error(Gitlab::Git::CommandError, /connections to all backends failing/)
+        end
+
+        context 'when ci_pipeline_commit_lookup_raises_gitaly_errors is disabled' do
+          before do
+            stub_feature_flags(ci_pipeline_commit_lookup_raises_gitaly_errors: false)
+          end
+
+          it { is_expected.to be_nil }
+        end
+      end
+
+      context 'when Gitaly rejects the revision' do
+        let(:error) { GRPC::InvalidArgument.new }
+
+        it { is_expected.to be_nil }
+      end
+
+      context 'when the repository does not exist' do
+        let(:error) { GRPC::NotFound.new }
+
+        it { is_expected.to be_nil }
       end
     end
   end
@@ -560,7 +611,7 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Command, feature_category: :pipeline
     before do
       allow(::Gitlab::Ci::Pipeline::Metrics).to receive(:active_jobs_histogram)
         .and_return(histogram)
-      allow(project.all_pipelines).to receive(:jobs_count_in_alive_pipelines)
+      allow(::Ci::Pipeline).to receive(:jobs_count_in_alive_pipelines)
         .and_return(jobs_count)
       allow(command).to receive(:pipeline_seed).and_return(pipeline_seed)
     end

@@ -61,6 +61,14 @@ export default {
     toggleAriaLabel() {
       return this.isMasked ? s__('Webhooks|Show token') : s__('Webhooks|Hide token');
     },
+    tokenWarning() {
+      if (this.isRegeneration) {
+        return s__(
+          "Webhooks|Save this token now because you can only access it once. After you save this form, any apps that rely on the previous token won't work until you replace it with this token.",
+        );
+      }
+      return s__('Webhooks|Save this token now because you can only access it once.');
+    },
   },
   methods: {
     generateToken() {
@@ -83,29 +91,21 @@ export default {
   },
   TOKEN_MASK: '\u2022'.repeat(30),
   i18n: {
-    title: s__('Webhooks|Signing token'),
-    description: s__(
-      'Webhooks|Used to validate requests from GitLab. Sent in the %{codeStart}webhook-signature%{codeEnd} HTTP header. %{linkStart}How to use a signing token?%{linkEnd}',
-    ),
-    generateButton: s__('Webhooks|Generate signing token'),
-    warningNew: s__('Webhooks|Save this token now because you can only access it once.'),
-    warningRegenerated: s__(
-      "Webhooks|Save this token now because you can only access it once. After you save this form, any apps that rely on the previous token won't work until you replace it with this token.",
-    ),
-    cannotAccess: s__('Webhooks|You cannot access the token unless you regenerate it.'),
-    copy: s__('Webhooks|Copy token'),
     regenerate: s__('Webhooks|Regenerate token'),
-    formatHint: s__(
-      'Webhooks|Must start with %{codeStart}whsec_%{codeEnd} followed by a base64-encoded 32-byte key.',
-    ),
   },
 };
 </script>
 
 <template>
-  <gl-form-group :label="$options.i18n.title" label-for="webhook-signing-token">
+  <gl-form-group :label="s__('Webhooks|Signing token')" label-for="webhook-signing-token">
     <p class="gl-mb-3">
-      <gl-sprintf :message="$options.i18n.description">
+      <gl-sprintf
+        :message="
+          s__(
+            'Webhooks|Used to validate requests from GitLab. Sent in the %{codeStart}webhook-signature%{codeEnd} HTTP header. %{linkStart}How to use a signing token?%{linkEnd}',
+          )
+        "
+      >
         <template #code="{ content }">
           <code>{{ content }}</code>
         </template>
@@ -122,7 +122,7 @@ export default {
       data-testid="generate-signing-token-button"
       @click="handleGenerate"
     >
-      {{ $options.i18n.generateButton }}
+      {{ s__('Webhooks|Generate signing token') }}
     </gl-button>
 
     <!-- token_revealed: orange warning alert with input and action buttons -->
@@ -134,7 +134,7 @@ export default {
       data-testid="signing-token-revealed"
     >
       <p class="gl-mb-3">
-        {{ isRegeneration ? $options.i18n.warningRegenerated : $options.i18n.warningNew }}
+        {{ tokenWarning }}
       </p>
       <div class="gl-flex gl-flex-wrap gl-items-center gl-gap-2">
         <gl-form-input
@@ -156,7 +156,7 @@ export default {
         />
         <clipboard-button
           :text="tokenValue"
-          :title="$options.i18n.copy"
+          :title="s__('Webhooks|Copy token')"
           category="tertiary"
           data-testid="clipboard-button"
         />
@@ -170,7 +170,13 @@ export default {
         />
       </div>
       <p class="gl-mt-2 gl-text-subtle" data-testid="signing-token-format-hint">
-        <gl-sprintf :message="$options.i18n.formatHint">
+        <gl-sprintf
+          :message="
+            s__(
+              'Webhooks|Must start with %{codeStart}whsec_%{codeEnd} followed by a base64-encoded 32-byte key.',
+            )
+          "
+        >
           <template #code="{ content }"
             ><code>{{ content }}</code></template
           >
@@ -193,7 +199,9 @@ export default {
           @click="handleRegenerate"
         />
       </div>
-      <p class="gl-mt-2 gl-text-subtle">{{ $options.i18n.cannotAccess }}</p>
+      <p class="gl-mt-2 gl-text-subtle">
+        {{ s__('Webhooks|You cannot access the token unless you regenerate it.') }}
+      </p>
     </div>
   </gl-form-group>
 </template>

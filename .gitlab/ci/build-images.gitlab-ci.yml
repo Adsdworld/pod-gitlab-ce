@@ -6,6 +6,7 @@
 # Build steps are shared via `.build-qa-image-base` (global.gitlab-ci.yml).
 # See https://docs.gitlab.com/development/testing_guide/end_to_end/#testing-code-in-merge-requests for more details.
 build-qa-image:
+  description: "Builds the QA image so a broken Dockerfile or script fails here, not in CE e2e or release environments"
   extends:
     - .build-qa-image-base
     - .build-images:rules:build-qa-image

@@ -482,6 +482,8 @@ RSpec.describe AddressableUrlValidator do
     let(:validator) { described_class.new(attributes: [:link_url], dns_rebind_protection: dns_value) }
 
     before do
+      # CI may set proxy env vars, which make UrlBlocker skip DNS resolution.
+      stub_env(Gitlab::HTTP_V2::UrlBlocker::HTTP_PROXY_ENV_VARS.index_with(nil))
       badge.link_url = not_resolvable_url
 
       subject

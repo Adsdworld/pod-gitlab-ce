@@ -84,13 +84,17 @@ describe('MergeRequestListItem', () => {
       expect(avatarsInline.props('maxVisible')).toBe(3);
     });
 
-    it('falls back to author when no assignees are present', () => {
-      const mrWithNoAssignees = createMergeRequestMock({ assignees: { nodes: [] } });
-      createComponent({ mergeRequest: mrWithNoAssignees });
+    describe('when no assignees are present', () => {
+      beforeEach(() => {
+        const mrWithNoAssignees = createMergeRequestMock({ assignees: { nodes: [] } });
+        createComponent({ mergeRequest: mrWithNoAssignees });
+      });
 
-      const avatarsInline = findAvatarsInline();
-      expect(avatarsInline.exists()).toBe(true);
-      expect(avatarsInline.props('avatars')).toEqual([mockAuthor]);
+      it('falls back to the author', () => {
+        const avatarsInline = findAvatarsInline();
+        expect(avatarsInline.exists()).toBe(true);
+        expect(avatarsInline.props('avatars')).toEqual([mockAuthor]);
+      });
     });
   });
 });

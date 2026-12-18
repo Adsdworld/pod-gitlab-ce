@@ -5,6 +5,7 @@ require 'spec_helper'
 RSpec.describe 'Updating a Snippet', feature_category: :source_code_management do
   include GraphqlHelpers
   include SessionHelpers
+  include WorkhorseHelpers
 
   let_it_be(:original_content) { 'Initial content' }
   let_it_be(:original_description) { 'Initial description' }
@@ -18,6 +19,7 @@ RSpec.describe 'Updating a Snippet', feature_category: :source_code_management d
   let(:updated_file) { 'CHANGELOG' }
   let(:deleted_file) { 'README' }
   let(:snippet_gid) { GitlabSchema.id_from_object(snippet).to_s }
+  let(:content_file) { fixture_file_upload('spec/fixtures/doc_sample.txt', 'text/plain') }
   let(:category) { ::Mutations::Snippets::Update }
   let(:mutation_vars) do
     {
@@ -108,6 +110,52 @@ RSpec.describe 'Updating a Snippet', feature_category: :source_code_management d
             expect(mutation_response['snippet']['title']).to eq(original_title)
             expect(mutation_response['snippet']['description']).to eq(original_description)
             expect(mutation_response['snippet']['visibilityLevel']).to eq('private')
+          end
+        end
+      end
+
+      context 'with content file argument' do
+        let(:mutation_vars) do
+          {
+            id: snippet_gid,
+            description: updated_description,
+            visibility_level: 'public',
+            title: updated_title,
+            blob_actions: [
+              { action: :update, filePath: updated_file, contentFile: content_file },
+              { action: :delete, filePath: deleted_file }
+            ]
+          }
+        end
+
+        it 'updates the snippet with the uploaded file content', :aggregate_failures do
+          post_graphql_mutation_with_uploads(mutation, current_user: current_user)
+
+          blob_to_update = blob_at(updated_file)
+          blob_to_delete = blob_at(deleted_file)
+
+          expect(blob_to_update.data).to eq(File.read('spec/fixtures/doc_sample.txt'))
+          expect(blob_to_delete).to be_nil
+          expect(mutation_response['snippet']['title']).to eq(updated_title)
+          expect(mutation_response['errors']).to be_empty
+        end
+
+        context 'when the uploaded content exceeds the snippet size limit' do
+          let(:max_size) { original_content.bytesize + 1 }
+
+          before do
+            allow(Gitlab::CurrentSettings).to receive(:snippet_size_limit).and_return(max_size)
+          end
+
+          it 'returns an error in the response and does not update the snippet', :aggregate_failures do
+            expect do
+              post_graphql_mutation_with_uploads(mutation, current_user: current_user)
+            end.not_to change { blob_at(updated_file).data }
+
+            expect(graphql_errors.first['message']).to match(
+              /content is too long \(.+\)\. The maximum size is .+\./
+            )
+            expect(mutation_response).to be_nil
           end
         end
       end

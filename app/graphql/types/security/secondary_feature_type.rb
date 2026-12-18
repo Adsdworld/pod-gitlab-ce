@@ -6,6 +6,8 @@ module Types
       graphql_name 'SecondarySecurityFeature'
       description 'Secondary security feature information.'
 
+      authorize_granular_token parent_authorizes: :read_security_setting
+
       field :configuration_text,
         GraphQL::Types::String,
         null: false,

@@ -34,7 +34,7 @@ RSpec.describe 'Updating the dependency proxy group settings', feature_category:
 
   shared_examples 'returning no response' do
     it 'returns no response', :aggregate_failures do
-      subject
+      result
 
       expect(response).to have_gitlab_http_status(:success)
       expect(mutation_response).to be_nil
@@ -42,7 +42,7 @@ RSpec.describe 'Updating the dependency proxy group settings', feature_category:
   end
 
   describe 'post graphql mutation' do
-    subject { post_graphql_mutation(mutation, current_user: user) }
+    subject(:result) { post_graphql_mutation(mutation, current_user: user) }
 
     let_it_be_with_reload(:group) { create(:group) }
     let_it_be_with_reload(:group_settings) { create(:dependency_proxy_group_setting, group: group) }
@@ -58,7 +58,7 @@ RSpec.describe 'Updating the dependency proxy group settings', feature_category:
         end
 
         it 'returns the updated dependency proxy settings', :aggregate_failures do
-          subject
+          result
 
           expect(response).to have_gitlab_http_status(:success)
           expect(mutation_response['errors']).to be_empty
@@ -73,6 +73,16 @@ RSpec.describe 'Updating the dependency proxy group settings', feature_category:
           end
 
           let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+        end
+
+        it 'returns the settings to a granular token that can update the dependency proxy', :aggregate_failures do
+          pat = create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(group),
+            permissions: %w[update_dependency_proxy])
+
+          post_graphql_mutation(mutation, token: { personal_access_token: pat })
+
+          expect_graphql_errors_to_be_empty
+          expect(mutation_response['dependencyProxySetting']).to eq('enabled' => false)
         end
       end
 

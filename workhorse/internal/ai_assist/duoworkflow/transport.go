@@ -22,6 +22,10 @@ const (
 	// WebSocket with a normal code, e.g. WORKHORSE_WEBSOCKET_CLOSE_1000.
 	reasonClosePrefix = "WORKHORSE_WEBSOCKET_CLOSE_"
 
+	// reasonCloseNoStatus is reported when the client sends an empty close frame
+	// (1005). Its teardown reason is kept apart from the normal closes.
+	reasonCloseNoStatus = reasonClosePrefix + "1005"
+
 	// reasonServerShutdown is reported when this workhorse instance is draining.
 	reasonServerShutdown = "WORKHORSE_SERVER_SHUTDOWN"
 
@@ -30,8 +34,8 @@ const (
 	// workflow stopped as if the user had stopped it.
 	reasonRunLimit = "WORKHORSE_RUN_LIMIT"
 
-	// reasonStopRequested is reported when Rails signals that a server-side
-	// run's workflow was stopped. Duo Workflow Service must not list it in
+	// reasonStopRequested is reported when Rails signals that the run's
+	// workflow was stopped. Duo Workflow Service must not list it in
 	// INFRA_STOP_REASONS, so that it stops the workflow for good.
 	reasonStopRequested = "WORKHORSE_STOP_REQUESTED"
 )

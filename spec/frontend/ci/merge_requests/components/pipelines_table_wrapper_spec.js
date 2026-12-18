@@ -15,6 +15,7 @@ import PipelinesEmptyState from '~/ci/common/empty_state/pipelines_empty_state.v
 import PipelinesErrorState from '~/ci/common/empty_state/pipelines_error_state.vue';
 import ForkPipelineWarningModal from '~/ci/merge_requests/components/fork_pipeline_warning_modal.vue';
 import PipelinesTableWrapper from '~/ci/merge_requests/components/pipelines_table_wrapper.vue';
+import PipelinesList from '~/ci/common/pipelines_list/pipelines_list.vue';
 import RunPipelineButton from '~/ci/common/run_pipeline_button.vue';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
 import {
@@ -153,7 +154,10 @@ const createComponent = ({ mountFn = shallowMountExtended, props = {}, stubs = {
     mocks: {
       $toast,
     },
-    stubs,
+    stubs: {
+      PipelinesList,
+      ...stubs,
+    },
   });
 
   return waitForPromises();
@@ -412,14 +416,18 @@ describe('PipelinesTableWrapper component', () => {
         expect(postSpy).toHaveBeenCalledTimes(1);
       });
 
-      it('resets loading state when the POST rejects with a non-HTTP error', async () => {
-        jest.spyOn(Api, 'postMergeRequestPipeline').mockRejectedValue(new Error('network down'));
-        await createComponent();
+      describe('when the POST rejects with a non-HTTP error', () => {
+        beforeEach(async () => {
+          jest.spyOn(Api, 'postMergeRequestPipeline').mockRejectedValue(new Error('network down'));
+          await createComponent();
 
-        await findRunPipelineBtn().vm.$emit('run-pipeline');
-        await waitForPromises();
+          await findRunPipelineBtn().vm.$emit('run-pipeline');
+          await waitForPromises();
+        });
 
-        expect(findRunPipelineBtn().props('isLoading')).toBe(false);
+        it('resets loading state', () => {
+          expect(findRunPipelineBtn().props('isLoading')).toBe(false);
+        });
       });
     });
 
@@ -777,45 +785,53 @@ describe('PipelinesTableWrapper component', () => {
     });
 
     describe('next page', () => {
-      it('updates query variables with correct pagination params when clicking next', async () => {
-        await createComponent();
+      describe('when clicking next', () => {
+        beforeEach(async () => {
+          await createComponent();
 
-        findPagination().vm.$emit('next');
+          findPagination().vm.$emit('next');
 
-        await waitForPromises();
+          await waitForPromises();
+        });
 
-        expect(mergeRequestPipelinesRequest).toHaveBeenCalledWith({
-          first: 15,
-          last: null,
-          after: 'eyJpZCI6IjY3NSJ9',
-          before: '',
-          fullPath: '/group/project',
-          mergeRequestIid: '1',
+        it('updates query variables with correct pagination params', () => {
+          expect(mergeRequestPipelinesRequest).toHaveBeenCalledWith({
+            first: 15,
+            last: null,
+            after: 'eyJpZCI6IjY3NSJ9',
+            before: '',
+            fullPath: '/group/project',
+            mergeRequestIid: '1',
+          });
         });
       });
     });
 
     describe('previous page', () => {
-      it('updates query variables with correct pagination params when clicking prev', async () => {
-        const responseWithPreviousPage = createResponseWithPageInfo({
-          hasNextPage: false,
-          hasPreviousPage: true,
+      describe('when clicking prev', () => {
+        beforeEach(async () => {
+          const responseWithPreviousPage = createResponseWithPageInfo({
+            hasNextPage: false,
+            hasPreviousPage: true,
+          });
+          mergeRequestPipelinesRequest.mockResolvedValue(responseWithPreviousPage);
+
+          await createComponent();
+
+          findPagination().vm.$emit('prev');
+
+          await waitForPromises();
         });
-        mergeRequestPipelinesRequest.mockResolvedValue(responseWithPreviousPage);
 
-        await createComponent();
-
-        findPagination().vm.$emit('prev');
-
-        await waitForPromises();
-
-        expect(mergeRequestPipelinesRequest).toHaveBeenCalledWith({
-          first: null,
-          last: 15,
-          after: '',
-          before: 'eyJpZCI6IjcwMSJ9',
-          fullPath: '/group/project',
-          mergeRequestIid: '1',
+        it('updates query variables with correct pagination params', () => {
+          expect(mergeRequestPipelinesRequest).toHaveBeenCalledWith({
+            first: null,
+            last: 15,
+            after: '',
+            before: 'eyJpZCI6IjcwMSJ9',
+            fullPath: '/group/project',
+            mergeRequestIid: '1',
+          });
         });
       });
     });
@@ -843,24 +859,28 @@ describe('PipelinesTableWrapper component', () => {
         expect(subscriptionHandler).not.toHaveBeenCalled();
       });
 
-      it('subscribes only to running pipelines when mixed statuses exist', async () => {
-        const response = generateMRPipelinesResponse({ count: 0 });
-        response.data.project.mergeRequest.pipelines.nodes = [
-          generateMockPipeline({ id: '1', status: 'RUNNING' }),
-          generateMockPipeline({ id: '2', status: 'SUCCESS' }),
-          generateMockPipeline({ id: '3', status: 'PENDING' }),
-          generateMockPipeline({ id: '4', status: 'FAILED' }),
-        ];
-        mergeRequestPipelinesRequest.mockResolvedValue(response);
-        subscriptionHandler.mockResolvedValue(mockPipelineUpdateResponse);
-        await createComponent();
-
-        expect(subscriptionHandler).toHaveBeenCalledTimes(2);
-        expect(subscriptionHandler).toHaveBeenNthCalledWith(1, {
-          pipelineId: 'gid://gitlab/Ci::Pipeline/1',
+      describe('when mixed statuses exist', () => {
+        beforeEach(async () => {
+          const response = generateMRPipelinesResponse({ count: 0 });
+          response.data.project.mergeRequest.pipelines.nodes = [
+            generateMockPipeline({ id: '1', status: 'RUNNING' }),
+            generateMockPipeline({ id: '2', status: 'SUCCESS' }),
+            generateMockPipeline({ id: '3', status: 'PENDING' }),
+            generateMockPipeline({ id: '4', status: 'FAILED' }),
+          ];
+          mergeRequestPipelinesRequest.mockResolvedValue(response);
+          subscriptionHandler.mockResolvedValue(mockPipelineUpdateResponse);
+          await createComponent();
         });
-        expect(subscriptionHandler).toHaveBeenNthCalledWith(2, {
-          pipelineId: 'gid://gitlab/Ci::Pipeline/3',
+
+        it('subscribes only to running pipelines', () => {
+          expect(subscriptionHandler).toHaveBeenCalledTimes(2);
+          expect(subscriptionHandler).toHaveBeenNthCalledWith(1, {
+            pipelineId: 'gid://gitlab/Ci::Pipeline/1',
+          });
+          expect(subscriptionHandler).toHaveBeenNthCalledWith(2, {
+            pipelineId: 'gid://gitlab/Ci::Pipeline/3',
+          });
         });
       });
 
@@ -934,12 +954,16 @@ describe('PipelinesTableWrapper component', () => {
         ]);
       });
 
-      it('skips subscription when there are no pipelines', async () => {
-        mergeRequestPipelinesRequest.mockResolvedValue(generateMRPipelinesResponse({ count: 0 }));
-        subscriptionHandler.mockResolvedValue(mockPipelineUpdateResponse);
-        await createComponent();
+      describe('when there are no pipelines', () => {
+        beforeEach(async () => {
+          mergeRequestPipelinesRequest.mockResolvedValue(generateMRPipelinesResponse({ count: 0 }));
+          subscriptionHandler.mockResolvedValue(mockPipelineUpdateResponse);
+          await createComponent();
+        });
 
-        expect(subscriptionHandler).not.toHaveBeenCalled();
+        it('skips subscription', () => {
+          expect(subscriptionHandler).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -1067,41 +1091,58 @@ describe('PipelinesTableWrapper component', () => {
         expect(downstreamSubscriptionHandler).not.toHaveBeenCalled();
       });
 
-      it('subscribes only to alive downstream pipelines when mixed statuses exist', async () => {
-        await createWithDownstream([
-          generateMockDownstreamPipeline({ id: '100', status: 'RUNNING' }),
-          generateMockDownstreamPipeline({ id: '101', status: 'SUCCESS' }),
-          generateMockDownstreamPipeline({ id: '102', status: 'PENDING' }),
-        ]);
-
-        expect(downstreamSubscriptionHandler).toHaveBeenCalledTimes(2);
-        expect(downstreamSubscriptionHandler).toHaveBeenNthCalledWith(1, {
-          pipelineId: 'gid://gitlab/Ci::Pipeline/100',
+      describe('when mixed statuses exist', () => {
+        beforeEach(async () => {
+          await createWithDownstream([
+            generateMockDownstreamPipeline({ id: '100', status: 'RUNNING' }),
+            generateMockDownstreamPipeline({ id: '101', status: 'SUCCESS' }),
+            generateMockDownstreamPipeline({ id: '102', status: 'PENDING' }),
+          ]);
         });
-        expect(downstreamSubscriptionHandler).toHaveBeenNthCalledWith(2, {
-          pipelineId: 'gid://gitlab/Ci::Pipeline/102',
-        });
-      });
 
-      it('subscribes to alive downstream pipelines even when parent is completed', async () => {
-        const downstream = generateMockDownstreamPipeline({ id: '100', status: 'RUNNING' });
-        await createWithDownstream([downstream], { parentStatus: 'SUCCESS' });
-
-        expect(downstreamSubscriptionHandler).toHaveBeenCalledWith({
-          pipelineId: 'gid://gitlab/Ci::Pipeline/100',
+        it('subscribes only to alive downstream pipelines', () => {
+          expect(downstreamSubscriptionHandler).toHaveBeenCalledTimes(2);
+          expect(downstreamSubscriptionHandler).toHaveBeenNthCalledWith(1, {
+            pipelineId: 'gid://gitlab/Ci::Pipeline/100',
+          });
+          expect(downstreamSubscriptionHandler).toHaveBeenNthCalledWith(2, {
+            pipelineId: 'gid://gitlab/Ci::Pipeline/102',
+          });
         });
       });
 
-      it('updates downstream pipeline status when subscription receives data', async () => {
+      describe('when the parent pipeline is completed', () => {
+        beforeEach(async () => {
+          const downstream = generateMockDownstreamPipeline({ id: '100', status: 'RUNNING' });
+          await createWithDownstream([downstream], { parentStatus: 'SUCCESS' });
+        });
+
+        it('subscribes to alive downstream pipelines', () => {
+          expect(downstreamSubscriptionHandler).toHaveBeenCalledWith({
+            pipelineId: 'gid://gitlab/Ci::Pipeline/100',
+          });
+        });
+      });
+
+      it('renders the running downstream pipeline status', async () => {
         const downstream = generateMockDownstreamPipeline({ id: '100', status: 'RUNNING' });
         await createWithDownstream([downstream]);
 
         expect(displayedPipelines()[0].downstream.nodes[0].detailedStatus.name).toBe('RUNNING');
+      });
 
-        mockDownstreamSubscription.next(mockDownstreamPipelineUpdateResponse);
-        await waitForPromises();
+      describe('when subscription receives data', () => {
+        beforeEach(async () => {
+          const downstream = generateMockDownstreamPipeline({ id: '100', status: 'RUNNING' });
+          await createWithDownstream([downstream]);
 
-        expect(displayedPipelines()[0].downstream.nodes[0].detailedStatus.name).toBe('SUCCESS');
+          mockDownstreamSubscription.next(mockDownstreamPipelineUpdateResponse);
+          await waitForPromises();
+        });
+
+        it('updates downstream pipeline status', () => {
+          expect(displayedPipelines()[0].downstream.nodes[0].detailedStatus.name).toBe('SUCCESS');
+        });
       });
     });
   });
@@ -1173,21 +1214,25 @@ describe('PipelinesTableWrapper component', () => {
         });
       });
 
-      it('skips when mergeRequestGid is not available', async () => {
-        pipelineCreationRequestsHandler.mockResolvedValue({
-          data: {
-            project: {
-              __typename: 'Project',
-              id: 'gid://gitlab/Project/1',
-              fullPath: 'root/project-1',
-              mergeRequest: null,
+      describe('when mergeRequestGid is not available', () => {
+        beforeEach(async () => {
+          pipelineCreationRequestsHandler.mockResolvedValue({
+            data: {
+              project: {
+                __typename: 'Project',
+                id: 'gid://gitlab/Project/1',
+                fullPath: 'root/project-1',
+                mergeRequest: null,
+              },
             },
-          },
+          });
+
+          await createComponent();
         });
 
-        await createComponent();
-
-        expect(pipelineCreationSubscriptionHandler).not.toHaveBeenCalled();
+        it('does not subscribe to pipeline creation requests', () => {
+          expect(pipelineCreationSubscriptionHandler).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -1341,27 +1386,27 @@ describe('PipelinesTableWrapper component', () => {
 
     describe('initial state from query', () => {
       describe('failed alert', () => {
-        it('shows alert when pipeline creation fails', async () => {
-          setupPipelineCreationRequestsResponse([failedRequest]);
+        describe('when pipeline creation fails', () => {
+          beforeEach(async () => {
+            setupPipelineCreationRequestsResponse([failedRequest]);
 
-          await createComponent();
+            await createComponent();
+          });
 
-          expect(findCreationFailedAlert().text()).toBe(
-            'Pipeline creation failed. Please try again.',
-          );
-          expect(findCreationFailedAlert().props('variant')).toBe('danger');
-        });
+          it('shows alert', () => {
+            expect(findCreationFailedAlert().text()).toBe(
+              'Pipeline creation failed. Please try again.',
+            );
+            expect(findCreationFailedAlert().props('variant')).toBe('danger');
+          });
 
-        it('hides alert when dismissed', async () => {
-          setupPipelineCreationRequestsResponse([failedRequest]);
+          it('hides alert after it is dismissed', async () => {
+            expect(findCreationFailedAlert().exists()).toBe(true);
 
-          await createComponent();
+            await findCreationFailedAlert().vm.$emit('dismiss');
 
-          expect(findCreationFailedAlert().exists()).toBe(true);
-
-          await findCreationFailedAlert().vm.$emit('dismiss');
-
-          expect(findCreationFailedAlert().exists()).toBe(false);
+            expect(findCreationFailedAlert().exists()).toBe(false);
+          });
         });
 
         it('does not show alert for an automatic failed request', async () => {
@@ -1384,13 +1429,20 @@ describe('PipelinesTableWrapper component', () => {
           );
         });
 
-        it('does not show alert when the failed request was already dismissed', async () => {
-          localStorage.setItem(dismissedAlertsStorageKey, JSON.stringify(['failed-request-uuid']));
-          setupPipelineCreationRequestsResponse([failedRequest]);
+        describe('when the failed request was already dismissed', () => {
+          beforeEach(async () => {
+            localStorage.setItem(
+              dismissedAlertsStorageKey,
+              JSON.stringify(['failed-request-uuid']),
+            );
+            setupPipelineCreationRequestsResponse([failedRequest]);
 
-          await createComponent({ stubs: { LocalStorageSync } });
+            await createComponent({ stubs: { LocalStorageSync } });
+          });
 
-          expect(findCreationFailedAlert().exists()).toBe(false);
+          it('does not show alert', () => {
+            expect(findCreationFailedAlert().exists()).toBe(false);
+          });
         });
 
         it('shows alert for a failed request without an id but does not persist its dismissal', async () => {
@@ -1420,23 +1472,31 @@ describe('PipelinesTableWrapper component', () => {
           setupDetachedPipelineResponse();
         });
 
-        it('shows loading state when IN_PROGRESS requests exist', async () => {
-          setupPipelineCreationRequestsResponse([inProgressRequest]);
+        describe('when IN_PROGRESS requests exist', () => {
+          beforeEach(async () => {
+            setupPipelineCreationRequestsResponse([inProgressRequest]);
 
-          await createComponent();
+            await createComponent();
+          });
 
-          expect(findRunPipelineBtn().props('isLoading')).toBe(true);
+          it('shows loading state', () => {
+            expect(findRunPipelineBtn().props('isLoading')).toBe(true);
+          });
         });
 
-        it('does not show toast when running pipeline', async () => {
-          jest.spyOn(Api, 'postMergeRequestPipeline').mockResolvedValue();
+        describe('when running pipeline', () => {
+          beforeEach(async () => {
+            jest.spyOn(Api, 'postMergeRequestPipeline').mockResolvedValue();
 
-          await createComponent();
+            await createComponent();
 
-          await findRunPipelineBtn().vm.$emit('run-pipeline');
-          await waitForPromises();
+            await findRunPipelineBtn().vm.$emit('run-pipeline');
+            await waitForPromises();
+          });
 
-          expect($toast.show).not.toHaveBeenCalled();
+          it('does not show toast', () => {
+            expect($toast.show).not.toHaveBeenCalled();
+          });
         });
       });
     });
@@ -1537,25 +1597,29 @@ describe('PipelinesTableWrapper component', () => {
         expect(findCreationFailedAlert().exists()).toBe(false);
       });
 
-      it('shows alert again when a new request fails after dismissal', async () => {
-        setupPipelineCreationRequestsResponse([failedRequest]);
+      describe('when the failed request is dismissed', () => {
+        beforeEach(async () => {
+          setupPipelineCreationRequestsResponse([failedRequest]);
 
-        await createComponent();
-        await findCreationFailedAlert().vm.$emit('dismiss');
-
-        expect(findCreationFailedAlert().exists()).toBe(false);
-
-        const newFailedRequest = generatePipelineCreationRequest({
-          id: 'new-failed-request-uuid',
-          status: 'FAILED',
-          pipelineId: null,
-          pipeline: null,
-          error: 'Creation failed',
+          await createComponent();
+          await findCreationFailedAlert().vm.$emit('dismiss');
         });
-        emitSubscriptionUpdate([failedRequest, newFailedRequest]);
-        await waitForPromises();
 
-        expect(findCreationFailedAlert().exists()).toBe(true);
+        it('shows alert again after a new request fails', async () => {
+          expect(findCreationFailedAlert().exists()).toBe(false);
+
+          const newFailedRequest = generatePipelineCreationRequest({
+            id: 'new-failed-request-uuid',
+            status: 'FAILED',
+            pipelineId: null,
+            pipeline: null,
+            error: 'Creation failed',
+          });
+          emitSubscriptionUpdate([failedRequest, newFailedRequest]);
+          await waitForPromises();
+
+          expect(findCreationFailedAlert().exists()).toBe(true);
+        });
       });
 
       it('does not re-show alert for an already dismissed request', async () => {

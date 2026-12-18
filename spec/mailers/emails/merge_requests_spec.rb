@@ -318,6 +318,14 @@ RSpec.describe Emails::MergeRequests do
       is_expected.to have_html_part_content('determine_layout returned template mailer')
     end
 
+    it 'uses absolute avatar URLs when Gravatar is disabled' do
+      stub_application_setting(gravatar_enabled: false)
+
+      avatar_srcs = Nokogiri::HTML(subject.html_part.body.decoded).css('img.avatar').pluck('src')
+
+      expect(avatar_srcs).to all(start_with(Gitlab.config.gitlab.url))
+    end
+
     it_behaves_like 'a mailer layout notification footer', :unapproved_merge_request_email
   end
 

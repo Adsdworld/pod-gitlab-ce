@@ -2,7 +2,7 @@
 import { GlButton, GlTooltipDirective, GlSprintf, GlSkeletonLoader } from '@gitlab/ui';
 import ProtectedBadge from '~/vue_shared/components/badges/protected_badge.vue';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
-import { n__, s__ } from '~/locale';
+import { n__ } from '~/locale';
 import Tracking from '~/tracking';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import ListItem from '~/vue_shared/components/registry/list_item.vue';
@@ -63,9 +63,6 @@ export default {
     ROW_SCHEDULED_FOR_DELETION,
     COPY_IMAGE_PATH_TITLE,
     IMAGE_FULL_PATH_LABEL,
-    badgeProtectedTooltipText: s__(
-      'ContainerRegistry|A protection rule exists for this container repository.',
-    ),
   },
   data() {
     return {
@@ -115,7 +112,7 @@ export default {
       return this.config.isGroupPage ? this.item.project?.name : '';
     },
     projectUrl() {
-      return this.config.isGroupPage ? this.item.project?.webUrl : '';
+      return this.config.isGroupPage ? this.item.project?.webPath : '';
     },
     showBadgeProtected() {
       return Boolean(this.item.protectionRuleExists);
@@ -188,7 +185,9 @@ export default {
 
           <protected-badge
             v-if="showBadgeProtected"
-            :tooltip-text="$options.i18n.badgeProtectedTooltipText"
+            :tooltip-text="
+              s__('ContainerRegistry|A protection rule exists for this container repository.')
+            "
           />
         </template>
       </template>

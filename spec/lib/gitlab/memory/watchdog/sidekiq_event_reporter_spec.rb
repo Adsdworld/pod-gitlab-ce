@@ -50,7 +50,7 @@ RSpec.describe Gitlab::Memory::Watchdog::SidekiqEventReporter, feature_category:
          :monitor_name,
          {
            message: 'dummy_text',
-           running_jobs: [jid: jid, worker_class: 'DummyWorker']
+           running_jobs: [{ jid: jid, worker_class: 'DummyWorker' }]
          }
        )
     end

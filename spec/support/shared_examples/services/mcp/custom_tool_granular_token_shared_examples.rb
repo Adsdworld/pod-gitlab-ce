@@ -27,4 +27,17 @@ RSpec.shared_examples 'an MCP custom tool authorizing granular tokens' do |permi
 
     expect(boundary_types.map(&:to_s)).to include(::Authz::Boundary.for(boundary_resource).type_label)
   end
+
+  it 'checks the token on a container that tool rules govern' do
+    skip 'the boundary is not a project or group' unless boundary_resource.is_a?(::Project) ||
+      boundary_resource.is_a?(::Group)
+
+    service.set_cred(current_user: current_user, access_token: token)
+    containers = service.governed_containers(tool_params[:arguments].to_h.with_indifferent_access).containers
+
+    expect(containers).to include(boundary_resource),
+      "The token is checked on #{boundary_resource.class} #{boundary_resource.full_path}, but tool rules do not " \
+        "resolve it from the arguments (resolved: #{containers.map(&:full_path)}). Make `container_arguments` " \
+        "and `granular_boundary` name the same project or group."
+  end
 end

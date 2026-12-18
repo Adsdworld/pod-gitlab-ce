@@ -21,21 +21,29 @@ describe('ml/model_registry/apps/edit_ml_model.vue', () => {
 
   const findModelEdit = () => wrapper.findComponent(ModelEdit);
 
-  it('when user has no permission does not render the model edit component', () => {
-    mountComponent(false);
+  describe('when user has no permission', () => {
+    beforeEach(() => {
+      mountComponent(false);
+    });
 
-    expect(findModelEdit().exists()).toBe(false);
+    it('does not render the model edit component', () => {
+      expect(findModelEdit().exists()).toBe(false);
+    });
   });
 
-  it('when user has permission renders the model edit component', () => {
-    mountComponent(true);
+  describe('when user has permission', () => {
+    beforeEach(() => {
+      mountComponent(true);
+    });
 
-    expect(findModelEdit().props()).toEqual({
-      projectPath: 'project/path',
-      disableAttachments: false,
-      model: { id: 1, name: 'GPT0', description: 'No desc' },
-      modelPath: 'model/path',
-      markdownPreviewPath: 'markdown/preview/path',
+    it('renders the model edit component', () => {
+      expect(findModelEdit().props()).toEqual({
+        projectPath: 'project/path',
+        disableAttachments: false,
+        model: { id: 1, name: 'GPT0', description: 'No desc' },
+        modelPath: 'model/path',
+        markdownPreviewPath: 'markdown/preview/path',
+      });
     });
   });
 });

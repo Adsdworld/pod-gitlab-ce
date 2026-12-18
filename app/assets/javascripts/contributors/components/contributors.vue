@@ -20,7 +20,6 @@ export default {
   name: 'ContributorsChart',
   MASTER_CHART_HEIGHT,
   i18n: {
-    history: __('History'),
     refSelectorTranslations: {
       dropdownHeader: __('Switch branch/tag'),
       searchPlaceholder: __('Search branches and tags'),
@@ -209,9 +208,7 @@ export default {
             @input="visitBranch"
           />
         </div>
-        <gl-button :href="commitsPath" data-testid="history-button"
-          >{{ $options.i18n.history }}
-        </gl-button>
+        <gl-button :href="commitsPath" data-testid="history-button">{{ __('History') }}</gl-button>
       </div>
 
       <h4 class="gl-mb-2 gl-mt-5">

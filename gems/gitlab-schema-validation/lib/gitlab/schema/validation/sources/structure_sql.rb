@@ -108,8 +108,8 @@ module Gitlab
           attr_reader :structure_file_path, :schema_name, :table_map, :index_map, :trigger_map, :foreign_key_map
 
           def to_map(array)
-            array.each_with_object({}) do |entry, hash| # rubocop:disable Rails/IndexBy -- This gem does not depend on ActiveSupport.
-              hash[entry.name] = entry
+            array.to_h do |entry|
+              [entry.name, entry]
             end
           end
 

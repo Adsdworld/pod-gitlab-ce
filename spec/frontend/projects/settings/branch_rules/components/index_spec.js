@@ -94,7 +94,7 @@ describe('View branch rules', () => {
   const { bindInternalEventDocument } = useMockInternalEventsTracking();
 
   const createComponent = async ({
-    canAdminProtectedBranches = true,
+    canUpdateProtectedBranches = true,
     canDeleteCustomBranchRule = true,
     canReadProtectedBranches = true,
     squashOptionsFeatureAvailable = true,
@@ -123,7 +123,7 @@ describe('View branch rules', () => {
         projectPath,
         protectedBranchesPath,
         branchRulesPath,
-        canAdminProtectedBranches,
+        canUpdateProtectedBranches,
         canDeleteCustomBranchRule,
         canReadProtectedBranches,
         squashOptionsFeatureAvailable,
@@ -553,9 +553,9 @@ describe('View branch rules', () => {
   });
 
   describe('Editing branch rule', () => {
-    describe('when canAdminProtectedBranches is false', () => {
+    describe('when canUpdateProtectedBranches is false', () => {
       it('does not render edit rule button', () => {
-        createComponent({ canAdminProtectedBranches: false });
+        createComponent({ canUpdateProtectedBranches: false });
         expect(findEditRuleNameButton().exists()).toBe(false);
       });
     });
@@ -669,9 +669,9 @@ describe('View branch rules', () => {
   });
 
   describe('Deleting branch rule', () => {
-    describe('when canAdminProtectedBranches is false', () => {
+    describe('when canUpdateProtectedBranches is false', () => {
       it('does not render delete rule button', () => {
-        createComponent({ canAdminProtectedBranches: false });
+        createComponent({ canUpdateProtectedBranches: false });
         expect(findDeleteRuleButton().exists()).toBe(false);
       });
     });
@@ -695,17 +695,17 @@ describe('View branch rules', () => {
 
     describe('when target is All protected branches', () => {
       describe.each`
-        canAdminProtectedBranches | canDeleteCustomBranchRule | buttonExists
-        ${true}                   | ${false}                  | ${false}
-        ${false}                  | ${true}                   | ${true}
-        ${true}                   | ${true}                   | ${true}
+        canUpdateProtectedBranches | canDeleteCustomBranchRule | buttonExists
+        ${true}                    | ${false}                  | ${false}
+        ${false}                   | ${true}                   | ${true}
+        ${true}                    | ${true}                   | ${true}
       `(
-        'when canAdminProtectedBranches is $canAdminProtectedBranches and canDeleteCustomBranchRule is $canDeleteCustomBranchRule',
-        ({ canAdminProtectedBranches, canDeleteCustomBranchRule, buttonExists }) => {
+        'when canUpdateProtectedBranches is $canUpdateProtectedBranches and canDeleteCustomBranchRule is $canDeleteCustomBranchRule',
+        ({ canUpdateProtectedBranches, canDeleteCustomBranchRule, buttonExists }) => {
           beforeEach(async () => {
             jest.spyOn(util, 'getParameterByName').mockReturnValueOnce('All protected branches');
             await createComponent({
-              canAdminProtectedBranches,
+              canUpdateProtectedBranches,
               canDeleteCustomBranchRule,
               branchRulesQueryHandler: predefinedBranchRulesMockRequestHandler,
             });

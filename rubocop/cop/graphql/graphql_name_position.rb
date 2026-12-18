@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Graphql
-      # This cop ensures that if a class uses `graphql_name`, then
+      # Ensures that if a class uses `graphql_name`, then
       # it's the first line of the class
       #
       # @example

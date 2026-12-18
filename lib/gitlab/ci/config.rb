@@ -64,7 +64,9 @@ module Gitlab
           end
 
           @root = self.logger.instrument(:config_root, once: true) do
-            Entry::Root.new(@config, project: project, user: user, logger: self.logger)
+            Entry::Root.new(@config, project: project, user: user, logger: self.logger,
+              ci_config_skip_unneeded_composed_validation: Feature.enabled?(
+                :ci_config_skip_unneeded_composed_validation, project, type: :gitlab_com_derisk))
           end
 
           self.logger.instrument(:config_root_compose, once: true) do
@@ -154,10 +156,15 @@ module Gitlab
         @normalized_jobs ||= Gitlab::Ci::Config::FeatureFlags.with_actor(@project) do
           normalizer.normalize_jobs
         end
+      rescue External::Context::TimeoutError => e
+        Gitlab::ErrorTracking.track_exception(e)
+        raise TimeoutError, e.message
       end
 
       def normalizer_errors
-        normalizer.errors
+        Gitlab::Ci::Config::FeatureFlags.with_actor(@project) do
+          normalizer.errors
+        end
       end
 
       # Returns a mapping of original job names to their normalized (expanded) names
@@ -249,9 +256,7 @@ module Gitlab
       def find_sha(project)
         branches = project&.repository&.branches || []
 
-        unless branches.empty?
-          project.repository.root_ref_sha
-        end
+        project.repository.root_ref_sha unless branches.empty?
       end
 
       def build_context(
@@ -286,7 +291,13 @@ module Gitlab
       end
 
       def normalizer
-        @normalizer ||= Ci::Config::Normalizer.new(jobs)
+        @normalizer ||= Ci::Config::Normalizer.new(jobs, **normalizer_limits)
+      end
+
+      def normalizer_limits
+        return {} unless Gitlab::Ci::Config::FeatureFlags.enabled?(:ci_check_limits_during_job_normalization)
+
+        { context: @context, needs_size_limit: @project&.actual_limits&.ci_needs_size_limit }
       end
 
       def fetch_timeout(project)

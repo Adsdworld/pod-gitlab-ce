@@ -72,12 +72,10 @@ class PrepareIndexesForIssuesBigintConversionBatchTwo < Gitlab::Database::Migrat
   def up
     return if skip_migration?
 
-    # rubocop:disable Migration/PreventIndexCreation -- Bigint migration
     INDEXES.each do |index|
       options = index[:options] || {}
       prepare_async_index(TABLE_NAME, index[:columns], name: bigint_index_name(index[:name]), **options)
     end
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

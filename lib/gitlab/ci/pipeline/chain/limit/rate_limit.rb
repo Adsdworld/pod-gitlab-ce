@@ -29,8 +29,7 @@ module Gitlab
             ].freeze
 
             def perform!
-              # Child pipelines count toward the per-user limit behind ci_rate_limit_child_pipelines_per_user
-              # and skip both limits without it. Execution policy pipelines are excluded because
+              # Execution policy pipelines are excluded because
               # they would otherwise hit the rate limit due to having the same scope (project, user, sha).
               # We also exclude specific duo workflow definitions (e.g., sast_fp_detection/v1)
               # to prevent rate limiting when processing multiple vulnerabilities concurrently.
@@ -39,10 +38,10 @@ module Gitlab
 
               throttled_keys = find_throttled_keys
 
-              if throttled_keys.any?
-                create_log_entry(throttled_keys)
-                error(throttle_message) if enforce_throttle?
-              end
+              return if throttled_keys.empty?
+
+              create_log_entry(throttled_keys)
+              error(throttle_message) if enforce_throttle?
             end
 
             def break?
@@ -52,14 +51,9 @@ module Gitlab
             private
 
             def excluded_from_rate_limit?
-              excluded_child_pipeline? ||
-                creating_policy_pipeline? ||
+              creating_policy_pipeline? ||
                 excluded_duo_workflow? ||
                 command.linting?
-            end
-
-            def excluded_child_pipeline?
-              pipeline.parent_pipeline? && Feature.disabled?(:ci_rate_limit_child_pipelines_per_user, project)
             end
 
             def creating_policy_pipeline?

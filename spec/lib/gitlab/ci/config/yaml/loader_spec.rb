@@ -216,6 +216,23 @@ RSpec.describe ::Gitlab::Ci::Config::Yaml::Loader, feature_category: :pipeline_c
       expect(result.content).to eq(expected_content)
     end
 
+    context 'when the yaml starts with a YAML 1.1 directive' do
+      let(:yaml) do
+        <<~YAML
+        %YAML 1.1
+        ---
+        test_job:
+          script:
+            - echo
+        YAML
+      end
+
+      it 'returns the config' do
+        expect(result).to be_valid
+        expect(result.content).to eq({ test_job: { script: ['echo'] } })
+      end
+    end
+
     context 'when there is a format error in the yaml' do
       let(:yaml) { 'invalid: yaml: all the time' }
 

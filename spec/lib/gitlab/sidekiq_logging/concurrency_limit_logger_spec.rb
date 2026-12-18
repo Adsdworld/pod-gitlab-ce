@@ -27,6 +27,36 @@ RSpec.describe Gitlab::SidekiqLogging::ConcurrencyLimitLogger, feature_category:
       expect { described_class.instance.deferred_log(job) }
         .not_to change { job }
     end
+
+    context 'with a deferral from the pickup check' do
+      let(:deferral) do
+        Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService::Deferral.new(
+          reason: :scope, limit: 10, scope_limit: 3)
+      end
+
+      it 'logs the check that failed and the numbers it used' do
+        expect(Sidekiq.logger).to receive(:info).with(a_hash_including(
+          'job_status' => 'concurrency_limit',
+          'concurrency_limit_deferral_reason' => 'scope',
+          'concurrency_limit_deferral_limit' => 10,
+          'concurrency_limit_scope_limit' => 3
+        )).and_call_original
+
+        described_class.instance.deferred_log(job, deferral)
+      end
+
+      it 'leaves out the scope limit when the job has no scope' do
+        limit_deferral = deferral.with(reason: :limit, scope_limit: nil)
+
+        expect(Sidekiq.logger).to receive(:info) do |payload|
+          expect(payload).to include('concurrency_limit_deferral_reason' => 'limit',
+            'concurrency_limit_deferral_limit' => 10)
+          expect(payload).not_to have_key('concurrency_limit_scope_limit')
+        end
+
+        described_class.instance.deferred_log(job, limit_deferral)
+      end
+    end
   end
 
   describe '#resumed_log' do

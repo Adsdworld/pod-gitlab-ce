@@ -103,3 +103,8 @@
     width: 100%;
   }
 }
+
+// stylelint-disable-next-line gitlab/no-gl-class -- the widgets are wrapped once for the incident tabs
+.gl-detail-layout-widgets > div:first-child > :first-child {
+  margin-top: 0 !important;
+}

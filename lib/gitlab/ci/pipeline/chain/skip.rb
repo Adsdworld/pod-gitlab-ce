@@ -13,14 +13,14 @@ module Gitlab
             return unless skipped?
             return unless config_exists? || skipped_pipeline_allows_merge?
 
-            if @command.save_incompleted && !@pipeline.readonly?
-              # Project iid must be called outside a transaction, so we ensure it is set here
-              # otherwise it may be set within the state transition transaction of the skip call
-              # which it will lock the InternalId row for the whole transaction
-              @pipeline.ensure_project_iid!
+            return unless @command.save_incompleted && !@pipeline.readonly?
 
-              @pipeline.skip
-            end
+            # Project iid must be called outside a transaction, so we ensure it is set here
+            # otherwise it may be set within the state transition transaction of the skip call
+            # which it will lock the InternalId row for the whole transaction
+            @pipeline.ensure_project_iid!
+
+            @pipeline.skip
           end
 
           def break?
@@ -37,7 +37,7 @@ module Gitlab
           def commit_message_skips_ci?
             return false unless @pipeline.git_commit_message
             # The merge ref message copies the MR title, which can be stale. The title check covers it.
-            return false if merge_ref_pipeline? && Feature.enabled?(:ci_skip_pipeline_from_mr_title, project)
+            return false if merge_ref_pipeline?
 
             strong_memoize(:commit_message_skips_ci) do
               !!(@pipeline.git_commit_message =~ SKIP_PATTERN)
@@ -46,7 +46,6 @@ module Gitlab
 
           def merge_request_title_skips_ci?
             return false unless @command.merge_request
-            return false unless Feature.enabled?(:ci_skip_pipeline_from_mr_title, project)
 
             !!(@command.merge_request.title =~ SKIP_PATTERN)
           end

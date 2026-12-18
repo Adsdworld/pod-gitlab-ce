@@ -11,8 +11,8 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
   describe 'associations' do
     before do
-      create(:ci_build, stage_id: stage.id)
-      create(:commit_status, stage_id: stage.id)
+      create(:ci_build, pipeline: pipeline, stage_id: stage.id)
+      create(:commit_status, pipeline: pipeline, stage_id: stage.id)
     end
 
     describe '#statuses' do
@@ -30,9 +30,9 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
   describe '.by_position' do
     it 'finds stages by position' do
-      a = create(:ci_stage, position: 1)
-      b = create(:ci_stage, position: 2)
-      c = create(:ci_stage, position: 3)
+      a = create(:ci_stage, pipeline: pipeline, name: 'a', position: 1)
+      b = create(:ci_stage, pipeline: pipeline, name: 'b', position: 2)
+      c = create(:ci_stage, pipeline: pipeline, name: 'c', position: 3)
 
       expect(described_class.by_position(1)).to contain_exactly(a)
       expect(described_class.by_position(2)).to contain_exactly(b)
@@ -42,9 +42,9 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
   describe '.by_name' do
     it 'finds stages by name' do
-      a = create(:ci_stage, name: 'a')
-      b = create(:ci_stage, name: 'b')
-      c = create(:ci_stage, name: 'c')
+      a = create(:ci_stage, pipeline: pipeline, name: 'a')
+      b = create(:ci_stage, pipeline: pipeline, name: 'b')
+      c = create(:ci_stage, pipeline: pipeline, name: 'c')
 
       expect(described_class.by_name('a')).to contain_exactly(a)
       expect(described_class.by_name('b')).to contain_exactly(b)
@@ -121,8 +121,8 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
   describe '#start_cancel' do
     it 'transitions to canceling' do
       stage = create(:ci_stage, pipeline: pipeline, project: pipeline.project, status: 'running')
-      create(:ci_build, :success, stage_id: stage.id)
-      create(:ci_build, :running, stage_id: stage.id)
+      create(:ci_build, :success, pipeline: pipeline, stage_id: stage.id)
+      create(:ci_build, :running, pipeline: pipeline, stage_id: stage.id)
 
       expect { stage.start_cancel }.to change { stage.status }.from('running').to('canceling')
     end
@@ -155,10 +155,15 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
     describe '#ordered_latest_statuses' do
       context 'with expected job order' do
-        let_it_be(:bridge_job) { create(:ci_bridge, :success, ci_stage: stage, name: 'bridge_job') }
-        let_it_be(:another_job) { create(:ci_build, ci_stage: stage, status: :manual, name: 'another_job') }
-        let_it_be(:job) { create(:ci_build, :success, ci_stage: stage, name: 'job') }
-        let_it_be(:another_job_2) { create(:ci_build, ci_stage: stage, status: :skipped, name: 'another_job_2') }
+        let_it_be(:bridge_job) { create(:ci_bridge, :success, pipeline: pipeline, ci_stage: stage, name: 'bridge_job') }
+        let_it_be(:another_job) do
+          create(:ci_build, pipeline: pipeline, ci_stage: stage, status: :manual, name: 'another_job')
+        end
+
+        let_it_be(:job) { create(:ci_build, :success, pipeline: pipeline, ci_stage: stage, name: 'job') }
+        let_it_be(:another_job_2) do
+          create(:ci_build, pipeline: pipeline, ci_stage: stage, status: :skipped, name: 'another_job_2')
+        end
 
         it 'returns the stage with jobs in the correct order' do
           job_names = stage.ordered_latest_statuses
@@ -169,10 +174,10 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
       end
 
       context 'with parallel jobs' do
-        let_it_be(:job_10) { create(:ci_build, :success, ci_stage: stage, name: 'test 10/10') }
-        let_it_be(:job_2) { create(:ci_build, :success, ci_stage: stage, name: 'test 2/10') }
-        let_it_be(:job_1) { create(:ci_build, :success, ci_stage: stage, name: 'test 1/10') }
-        let_it_be(:job_20) { create(:ci_build, :success, ci_stage: stage, name: 'test 20/20') }
+        let_it_be(:job_10) { create(:ci_build, :success, pipeline: pipeline, ci_stage: stage, name: 'test 10/10') }
+        let_it_be(:job_2) { create(:ci_build, :success, pipeline: pipeline, ci_stage: stage, name: 'test 2/10') }
+        let_it_be(:job_1) { create(:ci_build, :success, pipeline: pipeline, ci_stage: stage, name: 'test 1/10') }
+        let_it_be(:job_20) { create(:ci_build, :success, pipeline: pipeline, ci_stage: stage, name: 'test 20/20') }
 
         it 'sorts parallel jobs numerically, not alphabetically' do
           job_names = stage.ordered_latest_statuses
@@ -184,20 +189,23 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
     describe '#ordered_retried_statuses' do
       let_it_be(:retried_job_1) do
-        create(:ci_build, :retried, ci_stage: stage, status: :success, name: 'retried_job_1')
+        create(:ci_build, :retried, pipeline: pipeline, ci_stage: stage, status: :success, name: 'retried_job_1')
       end
 
-      let_it_be(:retried_job_2) { create(:ci_build, :retried, ci_stage: stage, status: :failed, name: 'retried_job_2') }
+      let_it_be(:retried_job_2) do
+        create(:ci_build, :retried, pipeline: pipeline, ci_stage: stage, status: :failed, name: 'retried_job_2')
+      end
+
       let_it_be(:retried_job_3) do
-        create(:ci_build, :retried, ci_stage: stage, status: :canceled, name: 'retried_job_3')
+        create(:ci_build, :retried, pipeline: pipeline, ci_stage: stage, status: :canceled, name: 'retried_job_3')
       end
 
       let_it_be(:retried_job_4) do
-        create(:ci_build, :retried, ci_stage: stage, status: :running, name: 'retried_job_4')
+        create(:ci_build, :retried, pipeline: pipeline, ci_stage: stage, status: :running, name: 'retried_job_4')
       end
 
       let_it_be(:retried_job_5) do
-        create(:ci_build, :retried, ci_stage: stage, status: :pending, name: 'retried_job_5')
+        create(:ci_build, :retried, pipeline: pipeline, ci_stage: stage, status: :pending, name: 'retried_job_5')
       end
 
       it 'returns retried statuses in the correct order based on ORDERED_STATUSES' do
@@ -214,8 +222,8 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
   describe '#update_status' do
     context 'when stage objects needs to be updated' do
       before do
-        create(:ci_build, :success, stage_id: stage.id)
-        create(:ci_build, :running, stage_id: stage.id)
+        create(:ci_build, :success, pipeline: pipeline, stage_id: stage.id)
+        create(:ci_build, :running, pipeline: pipeline, stage_id: stage.id)
       end
 
       it 'updates stage status correctly' do
@@ -226,10 +234,10 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
     end
 
     context 'when stage has only created builds' do
-      let(:stage) { create(:ci_stage, status: :created) }
+      let(:stage) { create(:ci_stage, pipeline: pipeline, status: :created) }
 
       before do
-        create(:ci_build, :created, stage_id: stage.id)
+        create(:ci_build, :created, pipeline: pipeline, stage_id: stage.id)
       end
 
       it 'updates status to skipped' do
@@ -239,7 +247,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
     context 'when stage is skipped because of skipped builds' do
       before do
-        create(:ci_build, :skipped, stage_id: stage.id)
+        create(:ci_build, :skipped, pipeline: pipeline, stage_id: stage.id)
       end
 
       it 'updates status to skipped' do
@@ -251,7 +259,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
     context 'when stage is scheduled because of scheduled builds' do
       before do
-        create(:ci_build, :scheduled, stage_id: stage.id)
+        create(:ci_build, :scheduled, pipeline: pipeline, stage_id: stage.id)
       end
 
       it 'updates status to scheduled' do
@@ -263,7 +271,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
     context 'when build is waiting for resource' do
       before do
-        create(:ci_build, :waiting_for_resource, stage_id: stage.id)
+        create(:ci_build, :waiting_for_resource, pipeline: pipeline, stage_id: stage.id)
       end
 
       it 'updates status to waiting for resource' do
@@ -275,7 +283,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
     context 'when build is waiting for callback' do
       before do
-        create(:ci_build, :waiting_for_callback, stage_id: stage.id)
+        create(:ci_build, :waiting_for_callback, pipeline: pipeline, stage_id: stage.id)
       end
 
       it 'updates status to waiting for callback' do
@@ -295,7 +303,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
     context 'when stage object is locked' do
       before do
-        create(:ci_build, :failed, stage_id: stage.id)
+        create(:ci_build, :failed, pipeline: pipeline, stage_id: stage.id)
       end
 
       it 'retries a lock to update a stage status' do
@@ -319,7 +327,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
     using RSpec::Parameterized::TableSyntax
 
     let(:user) { create(:user) }
-    let(:stage) { create(:ci_stage, status: :created) }
+    let(:stage) { create(:ci_stage, pipeline: pipeline, status: :created) }
 
     subject { stage.detailed_status(user) }
 
@@ -375,8 +383,8 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
   describe '#groups' do
     before do
-      create(:ci_build, stage_id: stage.id, name: 'rspec 0 1')
-      create(:ci_build, stage_id: stage.id, name: 'rspec 0 2')
+      create(:ci_build, pipeline: pipeline, stage_id: stage.id, name: 'rspec 0 1')
+      create(:ci_build, pipeline: pipeline, stage_id: stage.id, name: 'rspec 0 2')
     end
 
     it 'groups stage builds by name' do
@@ -388,7 +396,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
   describe '#delay' do
     subject { stage.delay }
 
-    let(:stage) { create(:ci_stage, status: :created) }
+    let(:stage) { create(:ci_stage, pipeline: pipeline, status: :created) }
 
     it 'updates stage status' do
       subject
@@ -405,7 +413,7 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
       context 'when stage has statuses' do
         before do
-          create(:ci_build, :running, stage_id: stage.id, stage_idx: 10)
+          create(:ci_build, :running, pipeline: pipeline, stage_id: stage.id, stage_idx: 10)
         end
 
         it 'recalculates index before updating status' do
@@ -419,9 +427,9 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
       context 'when stage has statuses with nil idx' do
         before do
-          create(:ci_build, :running, stage_id: stage.id, stage_idx: nil)
-          create(:ci_build, :running, stage_id: stage.id, stage_idx: 10)
-          create(:ci_build, :running, stage_id: stage.id, stage_idx: nil)
+          create(:ci_build, :running, pipeline: pipeline, stage_id: stage.id, stage_idx: nil)
+          create(:ci_build, :running, pipeline: pipeline, stage_id: stage.id, stage_idx: 10)
+          create(:ci_build, :running, pipeline: pipeline, stage_id: stage.id, stage_idx: nil)
         end
 
         it 'sets index to a non-empty value' do
@@ -443,8 +451,8 @@ RSpec.describe Ci::Stage, :models, feature_category: :continuous_integration do
 
   context 'when stage has warnings' do
     before do
-      create(:ci_build, :failed, :allowed_to_fail, stage_id: stage.id)
-      create(:ci_bridge, :failed, :allowed_to_fail, stage_id: stage.id)
+      create(:ci_build, :failed, :allowed_to_fail, pipeline: pipeline, stage_id: stage.id)
+      create(:ci_bridge, :failed, :allowed_to_fail, pipeline: pipeline, stage_id: stage.id)
     end
 
     describe '#has_warnings?' do

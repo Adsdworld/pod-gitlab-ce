@@ -101,6 +101,7 @@ module Ci
           .runner_projects
           .select('"ci_runner_projects"."project_id"::bigint')
       end
+      # rubocop:enable CodeReuse/ActiveRecord
     end
   end
 end

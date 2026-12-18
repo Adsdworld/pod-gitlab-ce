@@ -4,7 +4,6 @@ require 'resolv'
 
 class InstanceConfiguration
   SSH_ALGORITHMS = %w[DSA ECDSA ED25519 RSA].freeze
-  SSH_ALGORITHMS_PATH = '/etc/ssh/'
   CACHE_KEY = 'instance_configuration'
   EXPIRATION_TIME = 24.hours
 
@@ -59,7 +58,8 @@ class InstanceConfiguration
       max_pages_size: application_settings[:max_pages_size] > 0 ? application_settings[:max_pages_size].megabytes : nil,
       snippet_size_limit: application_settings[:snippet_size_limit]&.bytes,
       max_import_remote_file_size: application_settings[:max_import_remote_file_size] > 0 ? application_settings[:max_import_remote_file_size].megabytes : 0,
-      bulk_import_max_download_file_size: application_settings[:bulk_import_max_download_file_size] > 0 ? application_settings[:bulk_import_max_download_file_size].megabytes : 0
+      bulk_import_max_download_file_size: application_settings[:bulk_import_max_download_file_size] > 0 ? application_settings[:bulk_import_max_download_file_size].megabytes : 0,
+      max_import_record_size: application_settings.max_import_record_size > 0 ? application_settings.max_import_record_size.megabytes : 0
     }
   end
 
@@ -125,6 +125,8 @@ class InstanceConfiguration
       project_export_download: application_setting_limit_per_minute(:project_download_export_limit),
       project_import: application_setting_limit_per_minute(:project_import_limit),
       github_gists_import: application_setting_limit_per_minute(:github_gists_import_limit),
+      bitbucket_server_import: application_setting_limit_per_minute(:bitbucket_server_import_limit),
+      gitea_import: application_setting_limit_per_minute(:gitea_import_limit),
       group_export: application_setting_limit_per_minute(:group_export_limit),
       group_export_download: application_setting_limit_per_minute(:group_download_export_limit),
       project_relations_export: application_setting_limit_per_minute(:project_relations_export_limit),
@@ -190,6 +192,7 @@ class InstanceConfiguration
   def plan_ci_cd_limits(plan)
     plan.actual_limits.slice(
       :ci_pipeline_size,
+      :ci_pipeline_inputs_count,
       :ci_pipeline_variables_count,
       :ci_variable_value_size,
       :ci_variable_file_value_size,
@@ -198,13 +201,16 @@ class InstanceConfiguration
       :ci_pipeline_schedules,
       :ci_needs_size_limit,
       :ci_job_variables_count,
+      :ci_project_variables_count,
+      :ci_group_variables_count,
+      :ci_pipeline_schedule_variables_count,
       :ci_registered_group_runners,
       :ci_registered_project_runners
     )
   end
 
   def ssh_algorithm_file(algorithm)
-    File.join(SSH_ALGORITHMS_PATH, "ssh_host_#{algorithm.downcase}_key.pub")
+    File.join(Gitlab.config.gitlab_shell.ssh_host_keys_dir.to_s, "ssh_host_#{algorithm.downcase}_key.pub")
   end
 
   def ssh_algorithm_hashes(algorithm)
@@ -221,6 +227,9 @@ class InstanceConfiguration
     return unless File.exist?(file)
 
     File.read(file)
+  rescue SystemCallError
+    Gitlab::AppLogger.warn(message: 'Unable to read SSH host key', file: file)
+    nil
   end
 
   def ssh_algorithm_md5(ssh_file_content)

@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Schema::Validation::Validators::MissingIndexes, feature_category: :database do
-  missing_indexes = %w[
+  it_behaves_like 'index validators', described_class, %w[
     missing_index
     renamed_index
     index_namespaces_public_groups_name_id
@@ -14,23 +14,21 @@ RSpec.describe Gitlab::Schema::Validation::Validators::MissingIndexes, feature_c
     relocated_partition_index
     invalid_index
     redefined_invalid_index
-  ]
+  ] do
+    describe 'hints' do
+      let(:hints) { result.to_h { |inconsistency| [inconsistency.object_name, inconsistency.details[:hint]] } }
 
-  include_examples 'index validators', described_class, missing_indexes
+      it 'hints at REINDEX for an invalid index with the structure.sql definition' do
+        expect(hints['invalid_index']).to include('REINDEX INDEX CONCURRENTLY public.invalid_index')
+      end
 
-  describe 'hints' do
-    let(:hints) { result.to_h { |inconsistency| [inconsistency.object_name, inconsistency.details[:hint]] } }
+      it 'hints at dropping an invalid index with a different definition' do
+        expect(hints['redefined_invalid_index']).to include('DROP INDEX CONCURRENTLY public.redefined_invalid_index')
+      end
 
-    it 'hints at REINDEX for an invalid index with the structure.sql definition' do
-      expect(hints['invalid_index']).to include('REINDEX INDEX CONCURRENTLY public.invalid_index')
-    end
-
-    it 'hints at dropping an invalid index with a different definition' do
-      expect(hints['redefined_invalid_index']).to include('DROP INDEX CONCURRENTLY public.redefined_invalid_index')
-    end
-
-    it 'gives no hint for an absent index' do
-      expect(hints['missing_index']).to be_nil
+      it 'gives no hint for an absent index' do
+        expect(hints['missing_index']).to be_nil
+      end
     end
   end
 end

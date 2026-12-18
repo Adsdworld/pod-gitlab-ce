@@ -84,7 +84,7 @@ export default {
   mounted() {
     PanelBreakpointInstance.addResizeListener(this.handleWindowResize);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     PanelBreakpointInstance.removeResizeListener(this.handleWindowResize);
   },
   methods: {

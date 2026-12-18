@@ -114,6 +114,15 @@ RSpec.describe API::Projects, :with_current_organization, :without_current_organ
     it_behaves_like 'a maintenance mode organization blocked request'
   end
 
+  describe 'package API lookup from another organization' do
+    let(:request) do
+      get api("/projects/#{project.id}/packages/pypi/simple"),
+        headers: { Gitlab::Current::Organization::HTTP_HEADER => active_organization.id.to_s }
+    end
+
+    it_behaves_like 'a maintenance mode organization blocked request'
+  end
+
   context 'when the organization is in maintenance mode for an indefinite reason' do
     let_it_be_with_reload(:indefinite_organization) { create(:organization) }
     let_it_be(:indefinite_user) { create(:user, organization: indefinite_organization) }

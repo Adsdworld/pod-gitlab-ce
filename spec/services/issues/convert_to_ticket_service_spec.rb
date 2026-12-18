@@ -119,6 +119,34 @@ RSpec.describe Issues::ConvertToTicketService, feature_category: :service_desk d
           it 'does not create a duplicate participant' do
             expect { service.execute }.not_to change { work_item.issue_email_participants.count }
           end
+
+          it 'does not count the email against the daily limit for new email participants' do
+            expect(::ServiceDesk::ExternalParticipantLimiter).not_to receive(:new)
+
+            service.execute
+          end
+        end
+
+        context 'when the namespace reached its daily limit for new email participants' do
+          let(:error_message) do
+            s_("ServiceDesk|Cannot convert issue to ticket because the namespace reached its daily limit " \
+              "for new email participants. Try again later.")
+          end
+
+          before do
+            allow_next_instance_of(::ServiceDesk::ExternalParticipantLimiter) do |limiter|
+              allow(limiter).to receive(:allow?).with(email).and_return(false)
+            end
+          end
+
+          it_behaves_like 'a failed service execution'
+
+          it 'leaves the issue unchanged', :aggregate_failures do
+            expect { service.execute }.not_to change { work_item.issue_email_participants.count }
+
+            expect(work_item.reset.work_item_type.base_type).to eq('issue')
+            expect(work_item.notes).to be_empty
+          end
         end
 
         context 'when email participant exists with different casing' do

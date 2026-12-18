@@ -2,6 +2,7 @@ import { GlCollapsibleListbox } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import DateRangeFilter from '~/ci/analytics/components/date_range_filter.vue';
+import { useTimeZoneWestOfUtc } from '../time_zone_helper';
 
 describe('DateRangeFilter', () => {
   let wrapper;
@@ -54,7 +55,19 @@ describe('DateRangeFilter', () => {
     });
 
     it('display range', () => {
-      expect(wrapper.text()).toEqual('Apr 7 – Jul 6, 2020');
+      expect(wrapper.text()).toEqual('Apr 7 – Jul 5, 2020');
+    });
+  });
+
+  describe('when the viewer is in a time zone west of UTC', () => {
+    useTimeZoneWestOfUtc();
+
+    beforeEach(() => {
+      createComponent();
+    });
+
+    it('displays the range in UTC days', () => {
+      expect(wrapper.text()).toBe('Jun 29 – Jul 5, 2020');
     });
   });
 });

@@ -51,7 +51,7 @@ RSpec.describe BulkImports::Projects::Pipelines::ProjectPipeline, feature_catego
         .to change { Project.count }.by(1)
         .and change { entity.reload.organization }.to(nil)
 
-      project_path = 'my-destination-project'
+      project_path = 'My-Destination-Project'
       imported_project = Project.find_by_path(project_path)
 
       expect(entity.project).to eq(imported_project)

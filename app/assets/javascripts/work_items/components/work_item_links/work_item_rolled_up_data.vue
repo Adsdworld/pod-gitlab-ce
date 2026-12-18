@@ -1,7 +1,6 @@
 <script>
 import { defineAsyncComponent } from 'vue';
 import { GlIcon, GlTooltip, GlPopover } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import workItemByIidQuery from '~/work_items/graphql/work_item_by_iid.query.graphql';
 import { i18n } from '../../constants';
 import { findHealthStatusWidget, findWeightWidget } from '../../utils';
@@ -16,9 +15,6 @@ export default {
       () =>
         import('ee_component/work_items/components/work_item_links/work_item_rolled_up_health_status.vue'),
     ),
-  },
-  i18n: {
-    progressLabel: s__('WorkItem|Progress'),
   },
   props: {
     fullPath: {
@@ -45,7 +41,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -123,7 +118,7 @@ export default {
       >
 
       <gl-popover triggers="hover focus" :target="() => $refs.progressBadge">
-        <template #title>{{ $options.i18n.progressLabel }}</template>
+        <template #title>{{ s__('WorkItem|Progress') }}</template>
         <span class="gl-font-bold">{{ rolledUpCompletedWeight }}/{{ rolledUpWeight }}</span>
         <span data-testid="weight-completed-label">{{ s__('WorkItem|weight completed') }}</span>
       </gl-popover>

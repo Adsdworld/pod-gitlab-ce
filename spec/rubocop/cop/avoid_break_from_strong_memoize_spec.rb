@@ -4,6 +4,17 @@ require 'rubocop_spec_helper'
 require_relative '../../../rubocop/cop/avoid_break_from_strong_memoize'
 
 RSpec.describe RuboCop::Cop::AvoidBreakFromStrongMemoize, feature_category: :tooling do
+  context 'with Ruby 3.4 syntax' do
+    include_context 'ruby 3.4'
+
+    it 'flags break inside strong_memoize using it block syntax' do
+      expect_offense(<<~RUBY)
+        strong_memoize(:result) { break if it }
+                                  ^^^^^ Do not use break inside strong_memoize, use next instead.
+      RUBY
+    end
+  end
+
   it 'flags violation for break inside strong_memoize' do
     expect_offense(<<~RUBY)
       strong_memoize(:result) do

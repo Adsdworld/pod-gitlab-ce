@@ -16,14 +16,14 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
 
   shared_examples 'raising an' do |error_class, with_message:|
     it "raises an #{error_class}" do
-      expect { subject }.to raise_error(error_class, with_message)
+      expect { execute }.to raise_error(error_class, with_message)
     end
   end
 
   describe '#execute' do
     using RSpec::Parameterized::TableSyntax
 
-    subject { service.execute }
+    subject(:execute) { service.execute }
 
     shared_examples 'taking the lease' do
       before do
@@ -33,7 +33,7 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
       it 'takes the lease' do
         expect(service).to receive(:try_obtain_lease).and_call_original
 
-        subject
+        execute
 
         expect(service.exclusive_lease.exists?).to be_truthy
       end
@@ -42,7 +42,15 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
     shared_examples 'not updating the package if the lease is taken' do
       context 'without obtaining the exclusive lease' do
         let(:lease_key) { "packages:nuget:update_package_from_metadata_service:package:#{package_id}" }
-        let(:metadata) { { package_name: package_name, package_version: package_version, authors: 'author1, author2', description: 'test description' } }
+        let(:metadata) do
+          {
+            package_name: package_name,
+            package_version: package_version,
+            authors: 'author1, author2',
+            description: 'test description'
+          }
+        end
+
         let(:package_from_package_file) { package_file.package }
 
         before do
@@ -56,7 +64,7 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
         it 'does not update the package', :aggregate_failures do
           expect(service).to receive(:try_obtain_lease).and_call_original
 
-          expect { subject }
+          expect { execute }
             .to not_change { ::Packages::Package.count }
             .and not_change { Packages::DependencyLink.count }
           expect(package_file.reload.file_name).not_to eq(package_file_name)
@@ -71,7 +79,7 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
       let(:package_id) { package.id }
 
       it 'updates package and package file and creates metadatum', :aggregate_failures do
-        expect { subject }
+        expect { execute }
           .to not_change { ::Packages::Package.count }
           .and change { Packages::Dependency.count }.by(1)
           .and change { Packages::DependencyLink.count }.by(1)
@@ -91,13 +99,16 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
     end
 
     context 'with existing package' do
-      let!(:existing_package) { create(:nuget_package, project: package.project, name: package_name, version: package_version) }
+      let!(:existing_package) do
+        create(:nuget_package, project: package.project, name: package_name, version: package_version)
+      end
+
       let(:package_id) { existing_package.id }
 
       it 'link existing package and updates package file', :aggregate_failures do
         expect(service).to receive(:try_obtain_lease).and_call_original
 
-        expect { subject }
+        expect { execute }
           .to change { ::Packages::Package.count }.by(-1)
           .and not_change { Packages::Dependency.count }
           .and not_change { Packages::DependencyLink.count }
@@ -112,13 +123,13 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
 
       it_behaves_like 'not updating the package if the lease is taken'
 
-      context 'marked as pending_destruction' do
+      context 'when marked as pending_destruction' do
         before do
           existing_package.pending_destruction!
         end
 
         it 'reuses the processing package', :aggregate_failures do
-          expect { subject }
+          expect { execute }
             .to not_change { ::Packages::Package.count }
             .and change { Packages::Dependency.count }.by(1)
             .and change { Packages::DependencyLink.count }.by(1)
@@ -131,7 +142,8 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
           allow(::Namespace::PackageSetting).to receive(:duplicates_allowed?).and_return(false)
         end
 
-        it_behaves_like 'raising an', described_class::DuplicatePackageError, with_message: "A package 'DummyProject.DummyPackage' with version '1.0.0' already exists"
+        it_behaves_like 'raising an', described_class::DuplicatePackageError,
+          with_message: "A package 'DummyProject.DummyPackage' with version '1.0.0' already exists"
       end
     end
 
@@ -158,7 +170,7 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
         let(:duplicates_allowed) { true }
 
         it 'links the existing package and names the package file after its version', :aggregate_failures do
-          expect { subject }.to change { ::Packages::Package.count }.by(-1)
+          expect { execute }.to change { ::Packages::Package.count }.by(-1)
           expect(package_file.reload.package).to eq(existing_package)
           expect(package_file.file_name).to eq('dummyproject.dummypackage.1.0.0.nupkg')
         end
@@ -172,10 +184,32 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
           let(:metadata) { super().merge(package_version: '1.0-rc.1') }
 
           it 'names the package file after the pushed version', :aggregate_failures do
-            subject
+            execute
 
             expect(package_file.reload.package).to eq(existing_package)
             expect(package_file.file_name).to eq('dummyproject.dummypackage.1.0-rc.1.nupkg')
+          end
+        end
+
+        context 'with a prerelease version that adds or drops build metadata' do
+          where(:existing_version, :pushed_version) do
+            '2.0.0-alpha'   | '2.0.0-alpha+build'
+            '2.0.0-alpha+b' | '2.0.0-alpha'
+          end
+
+          with_them do
+            let!(:existing_package) do
+              create(:nuget_package, :with_metadatum, project: package.project, name: package_name,
+                version: existing_version)
+            end
+
+            let(:metadata) { super().merge(package_version: pushed_version) }
+
+            it 'links the existing package and names the package file after its version', :aggregate_failures do
+              expect { execute }.to change { ::Packages::Package.count }.by(-1)
+              expect(package_file.reload.package).to eq(existing_package)
+              expect(package_file.file_name).to eq("dummyproject.dummypackage.#{existing_version}.nupkg")
+            end
           end
         end
       end
@@ -185,6 +219,20 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
 
         it_behaves_like 'raising an', described_class::DuplicatePackageError,
           with_message: "A package 'DummyProject.DummyPackage' with version '1.0.0.0' already exists"
+
+        context 'with a prerelease version that adds build metadata' do
+          let!(:existing_package) do
+            create(
+              :nuget_package, :with_metadatum,
+              project: package.project, name: package_name, version: '2.0.0-alpha'
+            )
+          end
+
+          let(:metadata) { super().merge(package_version: '2.0.0-alpha+build') }
+
+          it_behaves_like 'raising an', described_class::DuplicatePackageError,
+            with_message: "A package 'DummyProject.DummyPackage' with version '2.0.0-alpha+build' already exists"
+        end
       end
     end
 
@@ -201,25 +249,28 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
 
       it 'creates tags' do
         expect(service).to receive(:try_obtain_lease).and_call_original
-        expect { subject }.to change { ::Packages::Tag.count }.by(8)
+        expect { execute }.to change { ::Packages::Tag.count }.by(8)
         expect(package.reload.tags.map(&:name)).to match_array(expected_tags)
       end
 
       context 'with existing package and tags' do
-        let!(:existing_package) { create(:nuget_package, project: package.project, name: 'DummyProject.WithMetadata', version: '1.2.3') }
+        let!(:existing_package) do
+          create(:nuget_package, project: package.project, name: 'DummyProject.WithMetadata', version: '1.2.3')
+        end
+
         let!(:tag1) { create(:packages_tag, package: existing_package, name: 'tag1') }
         let!(:tag2) { create(:packages_tag, package: existing_package, name: 'tag2') }
         let!(:tag3) { create(:packages_tag, package: existing_package, name: 'tag_not_in_metadata') }
 
         it 'creates tags and deletes those not in metadata' do
           expect(service).to receive(:try_obtain_lease).and_call_original
-          expect { subject }.to change { ::Packages::Tag.count }.by(5)
+          expect { execute }.to change { ::Packages::Tag.count }.by(5)
           expect(existing_package.tags.map(&:name)).to match_array(expected_tags)
         end
       end
 
       it 'creates nuget metadatum', :aggregate_failures do
-        expect { subject }
+        expect { execute }
           .to not_change { ::Packages::Package.count }
           .and change { ::Packages::Nuget::Metadatum.count }.by(1)
 
@@ -234,13 +285,22 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
       context 'with too long url' do
         let_it_be(:too_long_url) { "http://localhost/#{'bananas' * 50}" }
 
-        let(:metadata) { { package_name: package_name, package_version: package_version, authors: 'Author Test', description: 'Description Test', license_url: too_long_url } }
+        let(:metadata) do
+          {
+            package_name: package_name,
+            package_version: package_version,
+            authors: 'Author Test',
+            description: 'Description Test',
+            license_url: too_long_url
+          }
+        end
 
         before do
           allow(service).to receive(:metadata).and_return(metadata)
         end
 
-        it_behaves_like 'raising an', described_class::InvalidMetadataError, with_message: /Validation failed: License url is too long/
+        it_behaves_like 'raising an', described_class::InvalidMetadataError,
+          with_message: /Validation failed: License url is too long/
       end
 
       context 'without authors or description' do
@@ -252,7 +312,8 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
               allow(service).to receive(:metadata).and_return(metadata)
             end
 
-            it_behaves_like 'raising an', described_class::InvalidMetadataError, with_message: described_class::INVALID_METADATA_ERROR_MESSAGE
+            it_behaves_like 'raising an', described_class::InvalidMetadataError,
+              with_message: described_class::INVALID_METADATA_ERROR_MESSAGE
           end
         end
       end
@@ -272,7 +333,7 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
       end
 
       it 'updates package and package file', :aggregate_failures do
-        expect { subject }
+        expect { execute }
           .to not_change { ::Packages::Package.count }
           .and change { Packages::Dependency.count }.by(4)
           .and change { Packages::DependencyLink.count }.by(4)
@@ -294,7 +355,8 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
         end
       end
 
-      it_behaves_like 'raising an', ::Packages::Nuget::ExtractMetadataFileService::ExtractionError, with_message: 'nuspec file not found'
+      it_behaves_like 'raising an', ::Packages::Nuget::ExtractMetadataFileService::ExtractionError,
+        with_message: 'nuspec file not found'
     end
 
     context 'with a symbol package' do
@@ -305,12 +367,16 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
       context 'with no existing package' do
         let(:package_id) { package.id }
 
-        it_behaves_like 'raising an', described_class::InvalidMetadataError, with_message: described_class::MISSING_MATCHING_PACKAGE_ERROR_MESSAGE
+        it_behaves_like 'raising an', described_class::InvalidMetadataError,
+          with_message: described_class::MISSING_MATCHING_PACKAGE_ERROR_MESSAGE
       end
 
       context 'with existing package' do
         let!(:existing_package) do
-          create(:nuget_package, :with_symbol_package, project: package.project, name: package_name, version: package_version, without_package_files: true)
+          create(
+            :nuget_package, :with_symbol_package,
+            project: package.project, name: package_name, version: package_version, without_package_files: true
+          )
         end
 
         let(:package_id) { existing_package.id }
@@ -325,11 +391,13 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
           expect(service).to receive(:try_obtain_lease).and_call_original
           expect(::Packages::Nuget::SyncMetadatumService).not_to receive(:new)
           expect(::Packages::UpdateTagsService).not_to receive(:new)
-          expect_next_instance_of(Packages::Nuget::Symbols::CreateSymbolFilesService, existing_package, package_zip_file) do |service|
+          expect_next_instance_of(
+            Packages::Nuget::Symbols::CreateSymbolFilesService, existing_package, package_zip_file
+          ) do |service|
             expect(service).to receive(:execute).and_call_original
           end
 
-          expect { subject }
+          expect { execute }
             .to change { ::Packages::Package.count }.by(-1)
             .and not_change { Packages::Dependency.count }
             .and not_change { Packages::DependencyLink.count }
@@ -343,6 +411,40 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
         it_behaves_like 'taking the lease'
 
         it_behaves_like 'not updating the package if the lease is taken'
+
+        context 'with a prerelease version that adds build metadata' do
+          let!(:existing_package) do
+            create(:nuget_package, :with_symbol_package, :with_metadatum, project: package.project, name: package_name,
+              version: '2.0.0-alpha', without_package_files: true)
+          end
+
+          let(:metadata) do
+            {
+              package_name: package_name,
+              package_version: '2.0.0-alpha+build',
+              description: 'test description',
+              package_types: [described_class::SYMBOL_PACKAGE_IDENTIFIER]
+            }
+          end
+
+          before do
+            allow(service).to receive(:metadata).and_return(metadata)
+          end
+
+          it 'links the existing package and creates its symbol files', :aggregate_failures do
+            expect_next_instance_of(
+              Packages::Nuget::Symbols::CreateSymbolFilesService, existing_package, package_zip_file
+            ) do |service|
+              expect(service).to receive(:execute).and_call_original
+            end
+
+            expect { execute }
+              .to change { ::Packages::Package.count }.by(-1)
+              .and change { existing_package.nuget_symbols.count }.by(1)
+            expect(package_file.reload.package).to eq(existing_package)
+            expect(package_file.file_name).to eq('dummyproject.dummypackage.2.0.0-alpha.snupkg')
+          end
+        end
       end
     end
 
@@ -421,7 +523,7 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
 
       shared_examples 'updates package and package file and creates metadatum' do
         it 'updates package and package file and creates metadatum', :aggregate_failures do
-          expect { subject }
+          expect { execute }
             .to not_change { ::Packages::Package.count }
             .and change { Packages::Dependency.count }.by(1)
             .and change { Packages::DependencyLink.count }.by(1)
@@ -437,9 +539,11 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
       end
 
       shared_examples 'protected package' do
-        it_behaves_like 'raising an', described_class::ProtectedPackageError, with_message: "Package 'DummyProject.DummyPackage' with version '1.0.0' is protected"
+        it_behaves_like 'raising an', described_class::ProtectedPackageError,
+          with_message: "Package 'DummyProject.DummyPackage' with version '1.0.0' is protected"
       end
 
+      # rubocop:disable Layout/LineLength -- keep table aligned
       where(:package_name_pattern, :minimum_access_level_for_push, :package_creator, :package_publishing_actor, :shared_examples_name) do
         ref(:package_name)               | :maintainer | ref(:project_developer)  | ref(:project_developer)    | 'protected package'
         ref(:package_name)               | :maintainer | ref(:project_maintainer) | ref(:project_maintainer)   | 'updates package and package file and creates metadatum'
@@ -465,6 +569,7 @@ RSpec.describe Packages::Nuget::UpdatePackageFromMetadataService, :clean_gitlab_
         lazy { "Other.#{package_name}" } | :maintainer | nil                      | ref(:project_deploy_token) | 'updates package and package file and creates metadatum'
         lazy { "Other.#{package_name}" } | :maintainer | ref(:project_owner)      | ref(:project_owner)        | 'updates package and package file and creates metadatum'
       end
+      # rubocop:enable Layout/LineLength
 
       with_them do
         it_behaves_like params[:shared_examples_name]

@@ -51,8 +51,9 @@ Les politiques résident dans un [projet de politique de sécurité](../policies
 1. Sélectionnez **Sécurisation** > **Politiques**.
 1. Sélectionnez **Nouvelle politique**.
 1. Dans **Politique de pare-feu de dépendances**, sélectionnez **Sélectionner la politique**.
-   <!-- markdownlint-disable-next-line MD044 -->
+   <!-- vale gitlab_docs.Capitalization = NO -->
 1. L'éditeur s'ouvre en mode règle, sous forme de formulaire. Pour coller la politique à la place, sélectionnez **Mode .yaml**.
+   <!-- vale gitlab_docs.Capitalization = YES -->
 1. Remplacez le contenu de l'éditeur par la politique suivante :
 
    ```yaml
@@ -125,8 +126,9 @@ Lorsque les avertissements correspondent à ce que vous souhaitez bloquer, modif
 
 1. Sélectionnez **Sécurisation** > **Politiques**.
 1. Dans la ligne de la politique, sélectionnez **Modifier**.
-   <!-- markdownlint-disable-next-line MD044 -->
+   <!-- vale gitlab_docs.Capitalization = NO -->
 1. Pour **Mode d'application**, sélectionnez **Imposer**. En **Mode .yaml**, définissez `enforcement_type` sur `enforced`.
+   <!-- vale gitlab_docs.Capitalization = YES -->
 1. Sélectionnez **Configurer avec une requête de fusion**, puis révisez-la et fusionnez-la.
 
 Les paquets correspondants sont désormais refusés. Le gestionnaire de paquets reçoit une réponse `403 Forbidden` et l'installation échoue, ce qui empêche le paquet d'atteindre la machine ou le pipeline.

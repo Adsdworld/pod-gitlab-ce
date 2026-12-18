@@ -299,7 +299,7 @@ To add an example to the regression dataset, follow [this section](https://gitla
 
 For more information, see [the guideline of the regression evaluator](https://gitlab.com/gitlab-org/modelops/ai-model-validation-and-research/ai-evaluation/prompt-library/-/blob/main/doc/eli5/duo_chat/regression_evaluator.md#guideline).
 
-## GitLab Duo Chat Self-managed End-to-End Tests
+## GitLab Duo Chat End-to-End Tests for GitLab Self-Managed
 
 In MRs, the end-to-end tests exercise the GitLab Duo Chat functionality of GitLab Self-Managed instances by using an instance of the GitLab Linux package
 integrated with the `latest` version of AI Gateway. The instance of AI Gateway is configured to return [mock responses](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist#mocking-ai-model-responses).

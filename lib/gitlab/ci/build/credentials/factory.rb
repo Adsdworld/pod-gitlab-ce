@@ -20,7 +20,7 @@ module Gitlab
           end
 
           def providers
-            [Registry::GitlabRegistry, Registry::DependencyProxy]
+            [Registry::GitlabRegistry, Registry::DependencyProxy, Registry::DependencyProxyWithoutPort]
           end
         end
       end

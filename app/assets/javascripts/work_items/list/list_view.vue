@@ -3,7 +3,6 @@ import { defineAsyncComponent } from 'vue';
 import {
   GlButton,
   GlKeysetPagination,
-  GlLoadingIcon,
   GlIcon,
   GlTooltipDirective,
   GlSkeletonLoader,
@@ -27,6 +26,7 @@ import { scrollUp } from '~/lib/utils/scroll_utils';
 import { __, s__ } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import IssuableBulkEditSidebar from '~/vue_shared/issuable/list/components/issuable_bulk_edit_sidebar.vue';
+import BaseLayoutSkeleton from '~/vue_shared/components/base_layout_skeleton.vue';
 import ResourceListsLoadingStateList from '~/vue_shared/components/resource_lists/loading_state_list.vue';
 import IssuableItem from '~/vue_shared/issuable/list/components/issuable_item.vue';
 import {
@@ -34,13 +34,14 @@ import {
   PAGE_SIZE_STORAGE_KEY,
   DEFAULT_PAGE_SIZE,
 } from '~/vue_shared/issuable/list/constants';
-import glFeatureFlagMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import UserCalloutDismisser from '~/vue_shared/components/user_callout_dismisser.vue';
+import glFeatureFlagMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import workItemsReorderMutation from '~/work_items/graphql/work_items_reorder.mutation.graphql';
 import { getParameterByName, removeParams, updateHistory } from '~/lib/utils/url_utility';
-import WorkItemTicketModal from '../components/work_item_ticket_modal.vue';
+import WorkItemTestCaseModal from '../components/work_item_test_case_modal.vue';
 import {
   STATE_CLOSED,
+  WORK_ITEM_TYPE_NAME_TEST_CASE,
   WORK_ITEM_TYPE_NAME_TICKET,
   METADATA_KEYS,
   DETAIL_VIEW_QUERY_PARAM_NAME,
@@ -55,19 +56,21 @@ import {
 
 import HealthStatus from './components/health_status.vue';
 
-const VueDraggable = () => import('~/lib/utils/vue3compat/draggable_compat.vue');
+const VueDraggable = defineAsyncComponent(
+  () => import('~/lib/utils/vue3compat/draggable_compat.vue'),
+);
 
 export default {
   name: 'ListView',
   importModalId: 'work-item-import-modal',
   components: {
-    GlLoadingIcon,
     GlButton,
     GlKeysetPagination,
     IssuableBulkEditSidebar,
     IssuableItem,
     LocalStorageSync,
     PageSizeSelector,
+    BaseLayoutSkeleton,
     ResourceListsLoadingStateList,
     IssueCardStatistics,
     IssueCardTimeInfo,
@@ -79,12 +82,12 @@ export default {
     GlSkeletonLoader,
     GlAlert,
     UserCalloutDismisser,
-    WorkItemTicketModal,
+    WorkItemTestCaseModal,
   },
   directives: {
     GlTooltip: GlTooltipDirective,
   },
-  mixins: [glFeatureFlagMixin(), GlToastMixin],
+  mixins: [GlToastMixin, glFeatureFlagMixin()],
   inject: ['isGroup', 'workItemType'],
   apollo: {
     workItemsFull() {
@@ -146,6 +149,11 @@ export default {
       type: String,
       required: true,
     },
+    isViewModeKnown: {
+      type: Boolean,
+      required: false,
+      default: true,
+    },
     isSortKeyInitialized: {
       type: Boolean,
       required: true,
@@ -186,7 +194,7 @@ export default {
   },
   computed: {
     useRestApi() {
-      return this.glFeatures.workItemRestApiFrontendUsers;
+      return true;
     },
     issuablesWrapper() {
       return this.isManualOrdering ? VueDraggable : 'ul';
@@ -234,8 +242,11 @@ export default {
     shouldLoad() {
       return !this.isInitialLoadComplete || (!this.isSortKeyInitialized && !this.error);
     },
-    showTicketModal() {
-      return this.glFeatures.workItemTicketMigration && this.isServiceDeskList;
+    showTestCaseModal() {
+      return (
+        this.glFeatures.workItemTestCaseMigration &&
+        this.workItemType === WORK_ITEM_TYPE_NAME_TEST_CASE
+      );
     },
   },
   watch: {
@@ -482,16 +493,19 @@ export default {
 </script>
 
 <template>
-  <gl-loading-icon v-if="shouldLoad" class="gl-mt-5" size="lg" />
+  <div v-if="shouldLoad" role="status">
+    <span class="gl-sr-only">{{ __('Loading') }}</span>
+    <base-layout-skeleton v-if="isViewModeKnown" :rows="pageSize" />
+  </div>
 
   <div
     v-else
     :class="{ 'work-item-list-container': !isServiceDeskList }"
     class="issuable-list-container"
   >
-    <user-callout-dismisser v-if="showTicketModal" feature-name="work_item_ticket_migration">
+    <user-callout-dismisser v-if="showTestCaseModal" feature-name="work_item_test_case_migration">
       <template #default="{ dismiss, shouldShowCallout }">
-        <work-item-ticket-modal v-if="shouldShowCallout" @hide="dismiss" />
+        <work-item-test-case-modal v-if="shouldShowCallout" @hide="dismiss" />
       </template>
     </user-callout-dismisser>
 
@@ -591,7 +605,7 @@ export default {
               v-if="!hiddenMetadataKeys.includes($options.constants.METADATA_KEYS.STATUS)"
               name="custom-status"
               :issuable="workItem"
-            ></slot>
+            />
           </template>
 
           <template v-if="parentId" #title-icons>
@@ -615,7 +629,7 @@ export default {
         </issuable-item>
       </component>
       <template v-if="!error && workItems.length === 0">
-        <slot name="list-empty-state"></slot>
+        <slot name="list-empty-state" />
       </template>
     </template>
 

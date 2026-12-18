@@ -45,7 +45,7 @@ module WorkItems
       end
 
       def can_admin_work_item_link?(work_item)
-        can?(current_user, :admin_work_item_link, work_item)
+        Ability.allowed?(current_user, :admin_work_item_link, work_item)
       end
 
       def create_notes(_issuable_link)

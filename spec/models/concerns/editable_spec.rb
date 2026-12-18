@@ -2,10 +2,10 @@
 
 require 'spec_helper'
 
-RSpec.describe Editable do
+RSpec.describe Editable, feature_category: :team_planning do
   describe '#edited?' do
-    let(:issue) { create(:issue, last_edited_at: nil) }
-    let(:edited_issue) { create(:issue, created_at: 3.days.ago, last_edited_at: 2.days.ago) }
+    let(:issue) { build_stubbed(:issue, last_edited_at: nil) }
+    let(:edited_issue) { build_stubbed(:issue, created_at: 3.days.ago, last_edited_at: 2.days.ago) }
 
     it { expect(issue.edited?).to be(false) }
     it { expect(edited_issue.edited?).to be(true) }

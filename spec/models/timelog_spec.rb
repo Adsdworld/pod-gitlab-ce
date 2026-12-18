@@ -6,7 +6,7 @@ RSpec.describe Timelog, feature_category: :team_planning do
   subject { create(:timelog) }
 
   let_it_be(:issue, freeze: false) { create(:issue) }
-  let_it_be(:merge_request) { create(:merge_request) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation) }
 
   it { is_expected.to belong_to(:project) }
   it { is_expected.to belong_to(:issue).touch(true) }
@@ -114,12 +114,16 @@ RSpec.describe Timelog, feature_category: :team_planning do
     let_it_be(:group) { create(:group) }
     let_it_be(:group_project) { create(:project, :empty_repo, group: group) }
     let_it_be(:group_issue, freeze: false) { create(:issue, project: group_project) }
-    let_it_be(:group_merge_request, freeze: false) { create(:merge_request, source_project: group_project) }
+    let_it_be(:group_merge_request, freeze: false) do
+      create(:merge_request, :skip_diff_creation, source_project: group_project)
+    end
 
     let_it_be(:subgroup) { create(:group, parent: group) }
     let_it_be(:subgroup_project) { create(:project, :empty_repo, group: subgroup) }
     let_it_be(:subgroup_issue, freeze: false) { create(:issue, project: subgroup_project) }
-    let_it_be(:subgroup_merge_request, freeze: false) { create(:merge_request, source_project: subgroup_project) }
+    let_it_be(:subgroup_merge_request, freeze: false) do
+      create(:merge_request, :skip_diff_creation, source_project: subgroup_project)
+    end
 
     let_it_be(:short_time_ago) { 5.days.ago }
     let_it_be(:medium_time_ago, freeze: false) { 15.days.ago }
@@ -152,7 +156,10 @@ RSpec.describe Timelog, feature_category: :team_planning do
         create(:issue_timelog)
         create(:merge_request_timelog)
         timelog1 = create(:issue_timelog, issue: create(:issue, project: project))
-        timelog2 = create(:merge_request_timelog, merge_request: create(:merge_request, source_project: project))
+        timelog2 = create(
+          :merge_request_timelog,
+          merge_request: create(:merge_request, :skip_diff_creation, source_project: project)
+        )
 
         expect(described_class.in_project(project.id)).to contain_exactly(timelog1, timelog2)
       end
@@ -310,7 +317,7 @@ RSpec.describe Timelog, feature_category: :team_planning do
     end
 
     context 'when timelog belongs to a merge request' do
-      let(:merge_request) { create(:merge_request, source_project: project) }
+      let(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
       let(:timelog) { described_class.new(merge_request: merge_request) }
 
       it 'sets the namespace id from the merge request project namespace id' do

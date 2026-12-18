@@ -3,9 +3,9 @@ import {
   GlIcon,
   GlLink,
   GlDisclosureDropdown,
+  GlDisclosureDropdownGroup,
   GlDisclosureDropdownItem,
   GlTooltipDirective,
-  GlDropdownDivider,
 } from '@gitlab/ui';
 import { __ } from '~/locale';
 import TooltipOnTruncate from '~/vue_shared/directives/tooltip_on_truncate';
@@ -19,8 +19,8 @@ export default {
     GlIcon,
     GlLink,
     GlDisclosureDropdown,
+    GlDisclosureDropdownGroup,
     GlDisclosureDropdownItem,
-    GlDropdownDivider,
   },
   directives: {
     GlTooltip: GlTooltipDirective,
@@ -108,14 +108,14 @@ export default {
       no-caret
       placement="bottom-end"
     >
-      <gl-disclosure-dropdown-item
-        v-if="canCreateMergeRequest"
-        data-testid="branch-create-merge-request"
-        @action="createMergeRequest"
-      >
-        <template #list-item>{{ __('Create merge request') }}</template>
-      </gl-disclosure-dropdown-item>
-      <gl-dropdown-divider v-if="canCreateMergeRequest" />
+      <gl-disclosure-dropdown-group v-if="canCreateMergeRequest" bordered border-position="bottom">
+        <gl-disclosure-dropdown-item
+          data-testid="branch-create-merge-request"
+          @action="createMergeRequest"
+        >
+          <template #list-item>{{ __('Create merge request') }}</template>
+        </gl-disclosure-dropdown-item>
+      </gl-disclosure-dropdown-group>
       <gl-disclosure-dropdown-item
         data-testid="branch-copy-name"
         :data-clipboard-text="branchName"

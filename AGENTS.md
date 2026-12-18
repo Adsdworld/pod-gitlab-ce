@@ -5,7 +5,7 @@ For customization options, see .ai/README.md.
 
 ## Local Overrides
 
-Read @CLAUDE.local.md
+Read @AGENTS.local.md
 
 ## Context Loading
 
@@ -25,7 +25,7 @@ These apply to every task without needing a trigger:
 - **Security fixes** — treat an issue as requiring a special security fix when the issue is confidential, has the `~security` label, and does NOT have the `~security-fix-in-public` label. When all three hold, DO NOT push to `gitlab-org/gitlab` (or any canonical repo); follow .ai/security-fixes.md
 - **Comment discipline** — cap comments at 1-3 lines and only add one when the why is non-obvious, like an invariant, a gotcha, or a tradeoff; delete comments that just restate the code, by default, not only when asked to trim
 - **Prose clarity** — write human-facing prose (comments, MR/issue text, docs) directly in the current session. Use concise, plain language and check facts before presenting it.
-- **Skip CI when agent pushes draft commits** — open Draft MRs with `[skip ci]` in the MR title to skip unnecessary MR pipelines. A full MR pipeline costs roughly 600 jobs across 6 pipelines. When ready for CI, remove `[skip ci]` from the title, then start a pipeline. Editing the title alone starts no pipeline.
+- **Skip CI while work is in progress** — when you open an MR for commits you expect to keep changing before review, open it as a Draft with `[skip ci]` in the title. A full MR pipeline costs roughly 600 jobs across 6 pipelines. When the commits are ready for review, open the MR as ready, without `[skip ci]`. To move a Draft to ready, remove `[skip ci]` from the title, then start a pipeline. Editing the title alone starts no pipeline.
 
 ## AI-authored GitLab comments
 
@@ -37,6 +37,7 @@ These apply to every task without needing a trigger:
 - GitLab has extensive CI/CD pipelines; be patient with pipeline results
 - Danger bot will comment on MRs with warnings; these are often non-blocking
 - This repository is very large; use targeted searches and glob patterns
+- When looking for `Gitlab::*` constants or shared RSpec helpers, include `gems/` in your search. For example, `Gitlab::Json` is in `gems/gitlab-utils/lib/`, and `expect_next_found_instance_of` is in `gems/gitlab-rspec/lib/`.
 
 ## Fix Pipeline
 

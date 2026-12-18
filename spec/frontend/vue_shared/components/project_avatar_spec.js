@@ -51,27 +51,39 @@ describe('ProjectAvatar', () => {
       expect(validatorFunc('1')).toBe(false);
     });
 
-    it('renders GlAvatar with `entityId` 0 when `projectId` is not informed', () => {
-      createComponent({ props: { projectId: undefined } });
+    describe('when `projectId` is not informed', () => {
+      beforeEach(() => {
+        createComponent({ props: { projectId: undefined } });
+      });
 
-      const avatar = findGlAvatar();
-      expect(avatar.props('entityId')).toBe(0);
+      it('renders GlAvatar with `entityId` 0', () => {
+        const avatar = findGlAvatar();
+        expect(avatar.props('entityId')).toBe(0);
+      });
     });
 
-    it('renders GlAvatar with specified `entityId` when `projectId` is a Number', () => {
+    describe('when `projectId` is a Number', () => {
       const mockProjectId = 1;
-      createComponent({ props: { projectId: mockProjectId } });
 
-      const avatar = findGlAvatar();
-      expect(avatar.props('entityId')).toBe(mockProjectId);
+      beforeEach(() => {
+        createComponent({ props: { projectId: mockProjectId } });
+      });
+
+      it('renders GlAvatar with specified `entityId`', () => {
+        const avatar = findGlAvatar();
+        expect(avatar.props('entityId')).toBe(mockProjectId);
+      });
     });
 
-    it('renders GlAvatar with specified `entityId` when `projectId` is a gid String', () => {
-      const mockProjectId = 'gid://gitlab/Project/1';
-      createComponent({ props: { projectId: mockProjectId } });
+    describe('when `projectId` is a gid String', () => {
+      beforeEach(() => {
+        createComponent({ props: { projectId: 'gid://gitlab/Project/1' } });
+      });
 
-      const avatar = findGlAvatar();
-      expect(avatar.props('entityId')).toBe(1);
+      it('renders GlAvatar with specified `entityId`', () => {
+        const avatar = findGlAvatar();
+        expect(avatar.props('entityId')).toBe(1);
+      });
     });
   });
 
@@ -90,9 +102,11 @@ describe('ProjectAvatar', () => {
     ${''}
     ${'custom-alt'}
   `('when `alt` prop is "$alt"', ({ alt }) => {
-    it('renders GlAvatar with specified `alt` attribute', () => {
+    beforeEach(() => {
       createComponent({ props: { alt } });
+    });
 
+    it('renders GlAvatar with specified `alt` attribute', () => {
       const avatar = findGlAvatar();
       expect(avatar.props('alt')).toBe(alt);
     });

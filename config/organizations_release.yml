@@ -37,7 +37,7 @@
 flags:
   - name: org_admin_area
     description: Organization admin area for organization owners.
-    stage: la_100
+    stage: ga
   - name: org_switcher
     description: The organization switcher dropdown component.
     stage: experimental
@@ -55,7 +55,13 @@ flags:
     stage: experimental
   - name: your_work_sidebar_org_menu_item
     description: Shows `Organizations` menu item in the `Your work` sidebar.
-    stage: la_100
+    stage: ga
   - name: org_pages
     description: Organization pages that extend `Organizations::ApplicationController`.
+    stage: ga
+  - name: org_linked_group
+    description: Link a top-level group from the default organization so its members become users of the organization.
     stage: la_100
+  - name: create_linked_org_from_group_settings
+    description: Create an organization linked to a top-level group in the default organization from the group settings.
+    stage: beta

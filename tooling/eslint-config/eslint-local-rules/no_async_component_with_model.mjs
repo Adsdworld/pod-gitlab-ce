@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'eslint-plugin-import-x/utils';
-import { babelParse, parse } from '@vue/compiler-sfc';
+import { babelParse, parse } from 'vue/compiler-sfc';
 import { findOption, getComponentOptions } from './utils/component_options.mjs';
 
 // Not cached: an editor's long-running ESLint server must see edits to the child.
@@ -60,7 +60,7 @@ export const noAsyncComponentWithModel = {
         const source = getStaticSource(node.source);
         if (typeof source !== 'string' || !source.endsWith('.vue')) return;
 
-        // Uses the `import-x/resolver` setting, so aliases come from the webpack config.
+        // Uses the `import-x/resolver-next` setting, so aliases come from the rspack config.
         const file = resolve(source, context);
         if (file && declaresModel(file)) {
           context.report({ node, messageId: 'asyncModel', data: { source } });

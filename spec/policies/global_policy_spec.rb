@@ -20,7 +20,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
 
   describe "reading the list of users" do
     context "for a logged in user" do
-      it { is_expected.to be_allowed(:read_users_list) }
+      it { expect_allowed(:read_users_list) }
     end
 
     context "for an anonymous user" do
@@ -31,7 +31,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           stub_application_setting(restricted_visibility_levels: [Gitlab::VisibilityLevel::PUBLIC])
         end
 
-        it { is_expected.to be_disallowed(:read_users_list) }
+        it { expect_disallowed(:read_users_list) }
       end
 
       context "when the public level is not restricted" do
@@ -39,7 +39,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           stub_application_setting(restricted_visibility_levels: [])
         end
 
-        it { is_expected.to be_allowed(:read_users_list) }
+        it { expect_allowed(:read_users_list) }
       end
     end
 
@@ -51,7 +51,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           stub_application_setting(restricted_visibility_levels: [Gitlab::VisibilityLevel::PUBLIC])
         end
 
-        it { is_expected.to be_allowed(:read_users_list) }
+        it { expect_allowed(:read_users_list) }
       end
 
       context "when the public level is not restricted" do
@@ -59,7 +59,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           stub_application_setting(restricted_visibility_levels: [])
         end
 
-        it { is_expected.to be_allowed(:read_users_list) }
+        it { expect_allowed(:read_users_list) }
       end
     end
   end
@@ -68,14 +68,14 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
     context 'when user has the ability to create group' do
       let(:current_user) { create(:user, can_create_group: true) }
 
-      it { is_expected.to be_allowed(:create_group) }
+      it { expect_allowed(:create_group) }
 
       context 'when can_create_group_and_projects returns true' do
         before do
           allow(current_user).to receive(:allow_user_to_create_group_and_project?).and_return(true)
         end
 
-        it { is_expected.to be_allowed(:create_group) }
+        it { expect_allowed(:create_group) }
       end
 
       context 'when can_create_group_and_projects returns false' do
@@ -83,14 +83,14 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           allow(current_user).to receive(:allow_user_to_create_group_and_project?).and_return(false)
         end
 
-        it { is_expected.to be_disallowed(:create_group) }
+        it { expect_disallowed(:create_group) }
       end
     end
 
     context 'when user does not have the ability to create group' do
       let(:current_user) { create(:user, can_create_group: false) }
 
-      it { is_expected.to be_disallowed(:create_group) }
+      it { expect_disallowed(:create_group) }
     end
   end
 
@@ -98,13 +98,13 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
     context 'when user has the ability to create group' do
       let(:current_user) { create(:user, can_create_group: true) }
 
-      it { is_expected.to be_allowed(:create_group_with_default_branch_protection) }
+      it { expect_allowed(:create_group_with_default_branch_protection) }
     end
 
     context 'when user does not have the ability to create group' do
       let(:current_user) { create(:user, can_create_group: false) }
 
-      it { is_expected.to be_disallowed(:create_group_with_default_branch_protection) }
+      it { expect_disallowed(:create_group_with_default_branch_protection) }
     end
   end
 
@@ -118,81 +118,99 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
     context 'when user is nil' do
       subject { described_class.new(nil, nil) }
 
-      it { is_expected.to be_disallowed(:create_group) }
+      it { expect_disallowed(:create_group) }
     end
   end
 
   describe 'custom attributes' do
     context 'regular user' do
-      it { is_expected.to be_disallowed(:read_custom_attribute) }
-      it { is_expected.to be_disallowed(:update_custom_attribute) }
+      it { expect_disallowed(:read_custom_attribute) }
+      it { expect_disallowed(:update_custom_attribute) }
     end
 
     context 'admin' do
       let(:current_user) { admin_user }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_custom_attribute) }
-        it { is_expected.to be_allowed(:update_custom_attribute) }
+        it { expect_allowed(:read_custom_attribute) }
+        it { expect_allowed(:update_custom_attribute) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.to be_disallowed(:read_custom_attribute) }
-        it { is_expected.to be_disallowed(:update_custom_attribute) }
+        it { expect_disallowed(:read_custom_attribute) }
+        it { expect_disallowed(:update_custom_attribute) }
       end
     end
   end
 
   describe 'approving users' do
     context 'regular user' do
-      it { is_expected.to be_disallowed(:approve_user) }
+      it { expect_disallowed(:approve_user) }
     end
 
     context 'admin' do
       let(:current_user) { admin_user }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:approve_user) }
+        it { expect_allowed(:approve_user) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.to be_disallowed(:approve_user) }
+        it { expect_disallowed(:approve_user) }
       end
     end
   end
 
   describe 'rejecting users' do
     context 'regular user' do
-      it { is_expected.to be_disallowed(:reject_user) }
+      it { expect_disallowed(:reject_user) }
     end
 
     context 'admin' do
       let(:current_user) { admin_user }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:reject_user) }
+        it { expect_allowed(:reject_user) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.to be_disallowed(:reject_user) }
+        it { expect_disallowed(:reject_user) }
       end
     end
   end
 
   describe 'using project statistics filters' do
     context 'regular user' do
-      it { is_expected.to be_disallowed(:use_project_statistics_filters) }
+      it { expect_disallowed(:use_project_statistics_filters) }
     end
 
     context 'admin' do
       let(:current_user) { admin_user }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:use_project_statistics_filters) }
+        it { expect_allowed(:use_project_statistics_filters) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.to be_disallowed(:use_project_statistics_filters) }
+        it { expect_disallowed(:use_project_statistics_filters) }
+      end
+    end
+  end
+
+  describe 'reading all deploy tokens', feature_category: :continuous_delivery do
+    context 'regular user' do
+      it { expect_disallowed(:read_deploy_token) }
+    end
+
+    context 'admin' do
+      let(:current_user) { admin_user }
+
+      context 'when admin mode is enabled', :enable_admin_mode do
+        it { expect_allowed(:read_deploy_token) }
+      end
+
+      context 'when admin mode is disabled' do
+        it { expect_disallowed(:read_deploy_token) }
       end
     end
   end
@@ -200,60 +218,81 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
   describe 'admin_service_accounts', feature_category: :system_access do
     subject { described_class.new(admin_user, [user]) }
 
-    it { is_expected.to be_disallowed(:admin_service_accounts) }
+    let(:permissions) do
+      %i[
+        admin_service_accounts create_service_account read_service_account update_service_account
+        delete_service_account create_service_account_personal_access_token
+        read_service_account_personal_access_token revoke_service_account_personal_access_token
+        rotate_service_account_personal_access_token
+      ]
+    end
+
+    it { expect_disallowed(*permissions) }
 
     context 'when admin mode enabled', :enable_admin_mode do
-      it { is_expected.to be_allowed(:admin_service_accounts) }
+      it { expect_allowed(*permissions) }
     end
 
     context 'when admin mode disabled' do
-      it { is_expected.to be_disallowed(:admin_service_accounts) }
+      it { expect_disallowed(*permissions) }
+    end
+
+    context 'for a regular user' do
+      subject { described_class.new(user, [user]) }
+
+      it { expect_disallowed(*permissions) }
     end
   end
 
   shared_examples 'access allowed when terms accepted' do |ability|
-    it { is_expected.to be_disallowed(ability) }
+    it { expect_disallowed(ability) }
 
     it "allows #{ability} when the user accepted the terms" do
       accept_terms(current_user)
 
-      is_expected.to be_allowed(ability)
+      expect_allowed(ability)
     end
   end
 
   describe 'API access' do
     context 'regular user' do
-      it { is_expected.to be_allowed(:access_api) }
+      it { expect_allowed(:access_api) }
     end
 
     context 'admin' do
       let(:current_user) { admin_user }
 
-      it { is_expected.to be_allowed(:access_api) }
+      it { expect_allowed(:access_api) }
     end
 
     context 'anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_allowed(:access_api) }
+      it { expect_allowed(:access_api) }
     end
 
     context 'project bot' do
       let(:current_user) { project_bot }
 
-      it { is_expected.to be_allowed(:access_api) }
+      it { expect_allowed(:access_api) }
     end
 
     context 'service account' do
       let(:current_user) { service_account }
 
-      it { is_expected.to be_allowed(:access_api) }
+      it { expect_allowed(:access_api) }
+    end
+
+    context 'personal agent acting as itself' do
+      let(:current_user) { create(:user, :personal_agent) }
+
+      it { expect_disallowed(:access_api, :access_git) }
     end
 
     context 'security bot' do
       let(:current_user) { security_bot }
 
-      it { is_expected.to be_disallowed(:access_api) }
+      it { expect_disallowed(:access_api) }
     end
 
     context 'user blocked pending approval' do
@@ -261,7 +300,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block_pending_approval
       end
 
-      it { is_expected.to be_disallowed(:access_api) }
+      it { expect_disallowed(:access_api) }
     end
 
     context 'with a deactivated user' do
@@ -269,7 +308,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.deactivate!
       end
 
-      it { is_expected.to be_disallowed(:access_api) }
+      it { expect_disallowed(:access_api) }
     end
 
     context 'user with expired password' do
@@ -277,12 +316,12 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.update!(password_expires_at: 2.minutes.ago)
       end
 
-      it { is_expected.to be_disallowed(:access_api) }
+      it { expect_disallowed(:access_api) }
 
       context 'when user is using ldap' do
         let(:current_user) { create(:omniauth_user, provider: 'ldap', password_expires_at: 2.minutes.ago) }
 
-        it { is_expected.to be_allowed(:access_api) }
+        it { expect_allowed(:access_api) }
       end
     end
 
@@ -304,7 +343,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
       context 'anonymous' do
         let(:current_user) { nil }
 
-        it { is_expected.to be_allowed(:access_api) }
+        it { expect_allowed(:access_api) }
       end
     end
 
@@ -319,7 +358,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           allow(User).to receive(:allow_unconfirmed_access_for).and_return(10.days)
         end
 
-        it { is_expected.to be_allowed(:access_api) }
+        it { expect_allowed(:access_api) }
       end
 
       context 'when confirmation grace period is expired' do
@@ -327,26 +366,26 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           allow(User).to receive(:allow_unconfirmed_access_for).and_return(2.days)
         end
 
-        it { is_expected.to be_disallowed(:access_api) }
+        it { expect_disallowed(:access_api) }
       end
     end
   end
 
   describe 'receive notifications' do
     describe 'regular user' do
-      it { is_expected.to be_allowed(:receive_notifications) }
+      it { expect_allowed(:receive_notifications) }
     end
 
     describe 'admin' do
       let(:current_user) { admin_user }
 
-      it { is_expected.to be_allowed(:receive_notifications) }
+      it { expect_allowed(:receive_notifications) }
     end
 
     describe 'anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_disallowed(:receive_notifications) }
+      it { expect_disallowed(:receive_notifications) }
     end
 
     describe 'blocked user' do
@@ -354,7 +393,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block
       end
 
-      it { is_expected.to be_disallowed(:receive_notifications) }
+      it { expect_disallowed(:receive_notifications) }
     end
 
     describe 'deactivated user' do
@@ -362,30 +401,30 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.deactivate
       end
 
-      it { is_expected.to be_disallowed(:receive_notifications) }
+      it { expect_disallowed(:receive_notifications) }
     end
 
     context 'project bot' do
       let(:current_user) { project_bot }
 
-      it { is_expected.to be_disallowed(:receive_notifications) }
+      it { expect_disallowed(:receive_notifications) }
     end
 
     context 'service account' do
       let(:current_user) { service_account }
 
-      it { is_expected.to be_disallowed(:receive_notifications) }
+      it { expect_disallowed(:receive_notifications) }
 
       context 'with custom email address starting with service account prefix' do
         let(:current_user) { build(:user, :service_account, email: 'service_account@example.com') }
 
-        it { is_expected.to be_allowed(:receive_notifications) }
+        it { expect_allowed(:receive_notifications) }
       end
 
       context 'with custom email address ending with no-reply domain' do
         let(:current_user) { build(:user, :service_account, email: "bot@#{User::NOREPLY_EMAIL_DOMAIN}") }
 
-        it { is_expected.to be_allowed(:receive_notifications) }
+        it { expect_allowed(:receive_notifications) }
       end
     end
 
@@ -394,41 +433,41 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block_pending_approval
       end
 
-      it { is_expected.to be_disallowed(:receive_notifications) }
+      it { expect_disallowed(:receive_notifications) }
     end
   end
 
   describe 'receive confirmation instructions' do
     describe 'regular user' do
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
 
       context 'with unconfirmed email address' do
         before do
           current_user.update!(unconfirmed_email: 'custom_email@example.com')
         end
 
-        it { is_expected.to be_allowed(:receive_confirmation_instructions) }
+        it { expect_allowed(:receive_confirmation_instructions) }
       end
     end
 
     describe 'admin' do
       let(:current_user) { admin_user }
 
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
 
       context 'with unconfirmed email address' do
         before do
           current_user.update!(unconfirmed_email: 'custom_email@example.com')
         end
 
-        it { is_expected.to be_allowed(:receive_confirmation_instructions) }
+        it { expect_allowed(:receive_confirmation_instructions) }
       end
     end
 
     describe 'anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
     end
 
     describe 'blocked user' do
@@ -436,7 +475,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block
       end
 
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
     end
 
     describe 'deactivated user' do
@@ -444,24 +483,24 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.deactivate
       end
 
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
     end
 
     context 'project bot' do
       let(:current_user) { project_bot }
 
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
     end
 
     context 'service account' do
       let(:current_user) { service_account }
 
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
 
       context 'with unconfirmed email address' do
         let(:current_user) { build(:user, :service_account, unconfirmed_email: 'custom_email@example.com') }
 
-        it { is_expected.to be_allowed(:receive_confirmation_instructions) }
+        it { expect_allowed(:receive_confirmation_instructions) }
       end
 
       context 'with unconfirmed email address ending with no-reply domain' do
@@ -469,7 +508,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
           build(:user, :service_account, unconfirmed_email: "custom_email@#{User::NOREPLY_EMAIL_DOMAIN}")
         end
 
-        it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+        it { expect_disallowed(:receive_confirmation_instructions) }
       end
     end
 
@@ -478,31 +517,31 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block_pending_approval
       end
 
-      it { is_expected.to be_disallowed(:receive_confirmation_instructions) }
+      it { expect_disallowed(:receive_confirmation_instructions) }
     end
   end
 
   describe 'git access' do
     describe 'regular user' do
-      it { is_expected.to be_allowed(:access_git) }
+      it { expect_allowed(:access_git) }
     end
 
     describe 'admin' do
       let(:current_user) { admin_user }
 
-      it { is_expected.to be_allowed(:access_git) }
+      it { expect_allowed(:access_git) }
     end
 
     describe 'anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_allowed(:access_git) }
+      it { expect_allowed(:access_git) }
     end
 
     context 'security bot' do
       let(:current_user) { security_bot }
 
-      it { is_expected.to be_allowed(:access_git) }
+      it { expect_allowed(:access_git) }
     end
 
     describe 'deactivated user' do
@@ -510,7 +549,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.deactivate
       end
 
-      it { is_expected.to be_disallowed(:access_git) }
+      it { expect_disallowed(:access_git) }
     end
 
     describe 'inactive user' do
@@ -519,7 +558,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.update!(confirmed_at: nil)
       end
 
-      it { is_expected.to be_disallowed(:access_git) }
+      it { expect_disallowed(:access_git) }
     end
 
     context 'when terms are enforced' do
@@ -540,20 +579,20 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
       context 'anonymous' do
         let(:current_user) { nil }
 
-        it { is_expected.to be_allowed(:access_git) }
+        it { expect_allowed(:access_git) }
       end
     end
 
     context 'project bot' do
       let(:current_user) { project_bot }
 
-      it { is_expected.to be_allowed(:access_git) }
+      it { expect_allowed(:access_git) }
     end
 
     context 'service account' do
       let(:current_user) { service_account }
 
-      it { is_expected.to be_allowed(:access_git) }
+      it { expect_allowed(:access_git) }
     end
 
     context 'user blocked pending approval' do
@@ -561,7 +600,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block_pending_approval
       end
 
-      it { is_expected.to be_disallowed(:access_git) }
+      it { expect_disallowed(:access_git) }
     end
 
     context 'user with expired password' do
@@ -569,37 +608,37 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.update!(password_expires_at: 2.minutes.ago)
       end
 
-      it { is_expected.to be_disallowed(:access_git) }
+      it { expect_disallowed(:access_git) }
 
       context 'when user is using ldap' do
         let(:current_user) { create(:omniauth_user, provider: 'ldap', password_expires_at: 2.minutes.ago) }
 
-        it { is_expected.to be_allowed(:access_git) }
+        it { expect_allowed(:access_git) }
       end
     end
   end
 
   describe 'read instance metadata' do
     context 'regular user' do
-      it { is_expected.to be_allowed(:read_instance_metadata) }
+      it { expect_allowed(:read_instance_metadata) }
     end
 
     context 'anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_disallowed(:read_instance_metadata) }
+      it { expect_disallowed(:read_instance_metadata) }
     end
   end
 
   describe 'slash commands' do
     context 'regular user' do
-      it { is_expected.to be_allowed(:use_slash_commands) }
+      it { expect_allowed(:use_slash_commands) }
     end
 
     context 'when internal' do
       let(:current_user) { Users::Internal.in_organization(user.organization).ghost }
 
-      it { is_expected.to be_disallowed(:use_slash_commands) }
+      it { expect_disallowed(:use_slash_commands) }
     end
 
     context 'when blocked' do
@@ -607,7 +646,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block
       end
 
-      it { is_expected.to be_disallowed(:use_slash_commands) }
+      it { expect_disallowed(:use_slash_commands) }
     end
 
     context 'when deactivated' do
@@ -615,7 +654,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.deactivate
       end
 
-      it { is_expected.to be_disallowed(:use_slash_commands) }
+      it { expect_disallowed(:use_slash_commands) }
     end
 
     describe 'inactive user' do
@@ -624,7 +663,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.update!(confirmed_at: nil)
       end
 
-      it { is_expected.to be_disallowed(:use_slash_commands) }
+      it { expect_disallowed(:use_slash_commands) }
     end
 
     context 'when access locked' do
@@ -632,19 +671,19 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.lock_access!
       end
 
-      it { is_expected.to be_disallowed(:use_slash_commands) }
+      it { expect_disallowed(:use_slash_commands) }
     end
 
     context 'project bot' do
       let(:current_user) { project_bot }
 
-      it { is_expected.to be_allowed(:use_slash_commands) }
+      it { expect_allowed(:use_slash_commands) }
     end
 
     context 'service account' do
       let(:current_user) { service_account }
 
-      it { is_expected.to be_allowed(:use_slash_commands) }
+      it { expect_allowed(:use_slash_commands) }
     end
 
     context 'user blocked pending approval' do
@@ -652,7 +691,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block_pending_approval
       end
 
-      it { is_expected.to be_disallowed(:use_slash_commands) }
+      it { expect_disallowed(:use_slash_commands) }
     end
 
     context 'user with expired password' do
@@ -660,12 +699,12 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.update!(password_expires_at: 2.minutes.ago)
       end
 
-      it { is_expected.to be_disallowed(:use_slash_commands) }
+      it { expect_disallowed(:use_slash_commands) }
 
       context 'when user is using ldap' do
         let(:current_user) { create(:omniauth_user, provider: 'ldap', password_expires_at: 2.minutes.ago) }
 
-        it { is_expected.to be_allowed(:use_slash_commands) }
+        it { expect_allowed(:use_slash_commands) }
       end
     end
   end
@@ -674,17 +713,17 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
     context 'when anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_disallowed(:create_snippet) }
+      it { expect_disallowed(:create_snippet) }
     end
 
     context 'regular user' do
-      it { is_expected.to be_allowed(:create_snippet) }
+      it { expect_allowed(:create_snippet) }
     end
 
     context 'when external' do
       let(:current_user) { build(:user, :external) }
 
-      it { is_expected.to be_disallowed(:create_snippet) }
+      it { expect_disallowed(:create_snippet) }
     end
   end
 
@@ -692,19 +731,19 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
     context 'project bot' do
       let(:current_user) { project_bot }
 
-      it { is_expected.to be_disallowed(:log_in) }
+      it { expect_disallowed(:log_in) }
     end
 
     context 'service account' do
       let(:current_user) { service_account }
 
-      it { is_expected.to be_disallowed(:log_in) }
+      it { expect_disallowed(:log_in) }
     end
 
     context 'security bot' do
       let(:current_user) { security_bot }
 
-      it { is_expected.to be_disallowed(:log_in) }
+      it { expect_disallowed(:log_in) }
     end
 
     context 'user blocked pending approval' do
@@ -712,7 +751,7 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         current_user.block_pending_approval
       end
 
-      it { is_expected.to be_disallowed(:log_in) }
+      it { expect_disallowed(:log_in) }
     end
   end
 
@@ -721,36 +760,36 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
       let(:current_user) { admin_user }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:create_instance_runners) }
+        it { expect_allowed(:create_instance_runners) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.to be_disallowed(:create_instance_runners) }
+        it { expect_disallowed(:create_instance_runners) }
       end
     end
 
     context 'with project_bot' do
       let(:current_user) { project_bot }
 
-      it { is_expected.to be_disallowed(:create_instance_runners) }
+      it { expect_disallowed(:create_instance_runners) }
     end
 
     context 'with security_bot' do
       let(:current_user) { security_bot }
 
-      it { is_expected.to be_disallowed(:create_instance_runners) }
+      it { expect_disallowed(:create_instance_runners) }
     end
 
     context 'with regular user' do
       let(:current_user) { user }
 
-      it { is_expected.to be_disallowed(:create_instance_runners) }
+      it { expect_disallowed(:create_instance_runners) }
     end
 
     context 'with anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_disallowed(:create_instance_runners) }
+      it { expect_disallowed(:create_instance_runners) }
     end
   end
 
@@ -767,18 +806,18 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
       let(:current_user) { admin_user }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(*webhook_permissions) }
+        it { expect_allowed(*webhook_permissions) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.to be_disallowed(*webhook_permissions) }
+        it { expect_disallowed(*webhook_permissions) }
       end
     end
 
     context 'with a regular user' do
       let(:current_user) { user }
 
-      it { is_expected.to be_disallowed(*webhook_permissions) }
+      it { expect_disallowed(*webhook_permissions) }
     end
   end
 
@@ -788,9 +827,9 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
         let(:current_user) { public_send(bot) }
 
         if bot.in?(%w[alert_bot project_bot support_bot admin_bot service_account])
-          it { is_expected.to be_allowed(:use_quick_actions) }
+          it { expect_allowed(:use_quick_actions) }
         else
-          it { is_expected.to be_disallowed(:use_quick_actions) }
+          it { expect_disallowed(:use_quick_actions) }
         end
       end
     end
@@ -798,13 +837,13 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
     context 'with regular user' do
       let(:current_user) { user }
 
-      it { is_expected.to be_allowed(:use_quick_actions) }
+      it { expect_allowed(:use_quick_actions) }
     end
 
     context 'with anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_disallowed(:use_quick_actions) }
+      it { expect_disallowed(:use_quick_actions) }
     end
   end
 
@@ -813,32 +852,32 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
       let(:current_user) { user }
 
       context 'when on GitLab.com', :saas do
-        it { is_expected.to be_allowed(:create_organization) }
+        it { expect_allowed(:create_organization) }
 
         context 'when disallowed by admin' do
           before do
             stub_application_setting(can_create_organization: false)
           end
 
-          it { is_expected.to be_disallowed(:create_organization) }
+          it { expect_disallowed(:create_organization) }
         end
       end
 
       context 'when not on GitLab.com' do
-        it { is_expected.to be_disallowed(:create_organization) }
+        it { expect_disallowed(:create_organization) }
       end
     end
 
     context 'with anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_disallowed(:create_organization) }
+      it { expect_disallowed(:create_organization) }
     end
   end
 
   describe 'admin pages' do
     context 'with regular user' do
-      it { is_expected.to be_disallowed(:read_admin_cicd) }
+      it { expect_disallowed(:read_admin_cicd) }
     end
 
     context 'with an admin', :enable_admin_mode, :aggregate_failures do
@@ -863,6 +902,36 @@ RSpec.describe GlobalPolicy, feature_category: :shared do
       end
 
       it { expect_allowed(*permissions) }
+    end
+  end
+
+  describe 'delete_user' do
+    include AdminModeHelper
+
+    let_it_be(:instance_admin) { create(:admin) }
+    let_it_be(:regular_user) { create(:user) }
+    let_it_be(:organization_admin) { create(:organization_owner).user }
+
+    where(:user, :admin_mode, :allowed) do
+      ref(:instance_admin)     | true  | true
+      ref(:instance_admin)     | false | false
+      ref(:organization_admin) | false | false
+      ref(:regular_user)       | false | false
+      nil                      | false | false
+    end
+
+    with_them do
+      let(:current_user) { user }
+
+      before do
+        enable_admin_mode!(current_user) if admin_mode
+      end
+
+      if params[:allowed]
+        it { expect_allowed(:delete_user) }
+      else
+        it { expect_disallowed(:delete_user) }
+      end
     end
   end
 

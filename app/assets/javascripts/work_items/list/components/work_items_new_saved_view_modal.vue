@@ -40,16 +40,6 @@ export default {
     TimeAgoTooltip,
   },
   mixins: [GlToastMixin],
-  i18n: {
-    validateTitle: s__('WorkItem|Title is required.'),
-    privateView: s__('WorkItem|Only you can see and edit this view.'),
-    subscriptionLimitWarningMessage: s__(
-      'WorkItem|You have reached the maximum number of views in your list. If you add a view, the last view in your list will be removed.',
-    ),
-    learnMoreAboutViewLimits: s__('WorkItem|Learn more about view limits.'),
-    authorInfoCreatedBy: s__('WorkItem|Created by %{author}'),
-    authorInfoUpdatedBy: s__('WorkItem|Updated %{timeAgo} by %{updatedBy}'),
-  },
   savedViewLimitsHelpPath: helpPagePath('user/work_items/saved_views.md', {
     anchor: 'saved-view-limits',
   }),
@@ -147,7 +137,7 @@ export default {
       );
     },
     emptyTitleFeedback() {
-      return this.savedViewTitle ? '' : this.$options.i18n.validateTitle;
+      return this.savedViewTitle ? '' : s__('WorkItem|Title is required.');
     },
   },
   watch: {
@@ -286,14 +276,18 @@ export default {
   >
     <div
       v-if="showWarningOnOpen && !isEdit"
-      class="gl-mb-4 gl-flex gl-gap-3 gl-rounded-base gl-bg-orange-50 gl-p-3"
+      class="gl-mb-4 gl-flex gl-gap-3 gl-rounded-base gl-bg-feedback-warning gl-p-3"
       data-testid="subscription-limit-warning"
     >
       <gl-icon name="warning" :size="16" class="gl-mt-1 gl-shrink-0" variant="warning" />
       <span class="gl-text-sm">
-        {{ $options.i18n.subscriptionLimitWarningMessage }}
+        {{
+          s__(
+            'WorkItem|You have reached the maximum number of views in your list. If you add a view, the last view in your list will be removed.',
+          )
+        }}
         <gl-link :href="$options.savedViewLimitsHelpPath" target="_blank">
-          {{ $options.i18n.learnMoreAboutViewLimits }}
+          {{ s__('WorkItem|Learn more about view limits.') }}
         </gl-link>
       </span>
     </div>
@@ -373,7 +367,7 @@ export default {
             <gl-icon name="lock" class="gl-shrink-0" variant="subtle" />
             {{ s__('WorkItem|Private') }}
           </span>
-          <template #help>{{ $options.i18n.privateView }}</template>
+          <template #help>{{ s__('WorkItem|Only you can see and edit this view.') }}</template>
         </gl-form-radio>
         <gl-form-radio v-model="savedViewVisibility" :value="$options.SAVED_VIEW_VISIBILITY.SHARED">
           <span>
@@ -410,7 +404,7 @@ export default {
         data-testid="saved-view-author-info"
       >
         <span class="gl-flex-auto">
-          <gl-sprintf :message="$options.i18n.authorInfoCreatedBy">
+          <gl-sprintf :message="s__('WorkItem|Created by %{author}')">
             <template #author>
               <gl-link
                 :data-user-id="savedViewAuthorId"
@@ -429,7 +423,7 @@ export default {
         </span>
 
         <div v-if="savedViewUpdatedAt && savedViewLastUpdatedBy">
-          <gl-sprintf :message="$options.i18n.authorInfoUpdatedBy">
+          <gl-sprintf :message="s__('WorkItem|Updated %{timeAgo} by %{updatedBy}')">
             <template #timeAgo>
               <time-ago-tooltip :time="savedViewUpdatedAt" />
             </template>

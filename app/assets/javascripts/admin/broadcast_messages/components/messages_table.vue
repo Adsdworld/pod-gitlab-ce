@@ -18,12 +18,6 @@ export default {
     SafeHtml,
     GlModal: GlModalDirective,
   },
-  i18n: {
-    title: s__('BroadcastMessages|Delete broadcast message'),
-    edit: __('Edit'),
-    delete: __('Delete'),
-    modalMessage: s__('BroadcastMessages|Do you really want to delete this broadcast message?'),
-  },
   modal: {
     actionPrimary: {
       text: s__('BroadcastMessages|Delete message'),
@@ -122,7 +116,7 @@ export default {
         <gl-button
           category="tertiary"
           icon="pencil"
-          :aria-label="$options.i18n.edit"
+          :aria-label="__('Edit')"
           :href="edit_path"
           data-testid="edit-message"
         />
@@ -130,21 +124,21 @@ export default {
           v-gl-modal="`delete-message-${id}`"
           category="tertiary"
           icon="remove"
-          :aria-label="$options.i18n.delete"
+          :aria-label="__('Delete')"
           rel="nofollow"
           :disabled="disable_delete"
           :data-testid="`delete-message-${id}`"
         />
       </div>
       <gl-modal
-        :title="$options.i18n.title"
+        :title="s__('BroadcastMessages|Delete broadcast message')"
         :action-primary="$options.modal.actionPrimary"
         :action-secondary="$options.modal.actionSecondary"
         :modal-id="`delete-message-${id}`"
         size="sm"
         @primary="$emit('delete-message', id)"
       >
-        {{ $options.i18n.modalMessage }}
+        {{ s__('BroadcastMessages|Do you really want to delete this broadcast message?') }}
       </gl-modal>
     </template>
   </gl-table-lite>

@@ -91,7 +91,7 @@ export default {
   mounted() {
     confidentialWidget.setConfidentiality = this.setConfidentiality;
   },
-  destroyed() {
+  unmounted() {
     confidentialWidget.setConfidentiality = null;
   },
   methods: {
@@ -133,7 +133,7 @@ export default {
     :title="__('Confidentiality')"
     :tracking="$options.tracking"
     :loading="isLoading"
-    class="block confidentiality"
+    class="block gl-detail-layout-sidebar-item confidentiality"
     data-testid="sidebar-confidentiality"
   >
     <template #collapsed>

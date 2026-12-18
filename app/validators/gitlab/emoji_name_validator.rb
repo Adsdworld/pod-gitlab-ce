@@ -14,7 +14,7 @@ module Gitlab
       return if valid_tanuki_emoji?(value)
       return if valid_custom_emoji?(record, value)
 
-      record.errors.add(attribute, (options[:message] || 'is not a valid emoji name'))
+      record.errors.add(attribute, options[:message] || 'is not a valid emoji name')
     end
 
     private

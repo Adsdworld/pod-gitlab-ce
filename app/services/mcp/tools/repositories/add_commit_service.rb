@@ -23,8 +23,9 @@ module Mcp
           ['create_commit']
         end
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :repository,
+          human_description: 'Create a commit from file changes in a GitLab repository.',
           description: 'Add a commit with one or more file actions to a project branch.',
           annotations: {
             title: 'Create commit',
@@ -145,11 +146,6 @@ module Mcp
             error.message,
             reason: error.reason || ::Mcp::Tools::Base::Response::Reason::BAD_REQUEST
           )
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
 
         private
@@ -282,7 +278,8 @@ module Mcp
               ref: partial_edit_ref(arguments)
             ),
             access_token: access_token,
-            request: request
+            request: request,
+            **recorded_lookups
           ).execute
         end
 

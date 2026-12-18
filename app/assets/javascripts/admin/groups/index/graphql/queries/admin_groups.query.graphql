@@ -30,7 +30,7 @@ query adminGroupsQuery(
       ... on Group {
         ...Group
         ...AdminGroup
-        projects {
+        projects(first: 0) {
           count
         }
       }

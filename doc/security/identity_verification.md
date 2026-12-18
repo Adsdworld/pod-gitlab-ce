@@ -28,6 +28,10 @@ domain matches.
 If you encounter identity verification errors when running CI/CD pipelines,
 see [debugging pipeline errors](../ci/debugging.md#error-identity-verification-is-required-in-order-to-run-ci-jobs).
 
+You might also have to verify your identity to add external participants to issues and
+Service Desk tickets.
+For more information, see [add an external participant](../user/project/service_desk/external_participants.md#add-an-external-participant).
+
 ## Email verification
 
 To register an account, you must provide a valid email address.

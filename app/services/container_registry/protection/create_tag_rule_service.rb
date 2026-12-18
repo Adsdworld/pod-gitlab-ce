@@ -12,7 +12,7 @@ module ContainerRegistry
       ].freeze
 
       def execute
-        unless can?(current_user, :admin_container_image, project)
+        unless Ability.allowed?(current_user, :create_container_registry_protection_tag_rule, project)
           return service_response_error(message: _('Unauthorized to create a protection rule for container image tags'))
         end
 

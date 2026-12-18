@@ -9,7 +9,7 @@ module Mutations
 
         RATE_LIMIT_KEY = :work_item_hierarchy_reorder
 
-        authorize_granular_token permissions: :update_work_item,
+        authorize_granular_token permissions: :update_work_item_hierarchy,
           boundaries: [
             { boundary_argument: :id, boundary: :resource_parent, boundary_type: :project },
             { boundary_argument: :id, boundary: :resource_parent, boundary_type: :group }
@@ -41,13 +41,13 @@ module Mutations
         field :parent_work_item, ::Types::WorkItemType,
           null: true, description: "Work item's parent after mutation."
 
-        authorize :read_work_item
+        authorize :update_work_item_hierarchy
 
         def ready?(**args)
           validate_position_args!(args)
 
           @work_item = authorized_find!(id: args.delete(:id))
-          @adjacent_item = authorized_find!(id: args.delete(:adjacent_work_item_id)) if args[:adjacent_work_item_id]
+          @adjacent_item = find_adjacent_item!(args.delete(:adjacent_work_item_id)) if args[:adjacent_work_item_id]
           new_parent = authorized_find!(id: args.delete(:parent_id)) if args[:parent_id]
           @parent = new_parent || work_item.work_item_parent
 
@@ -101,6 +101,15 @@ module Mutations
 
           raise Gitlab::Graphql::Errors::ArgumentError,
             _('Both adjacentWorkItemId and relativePosition are required.')
+        end
+
+        # @note Requires read access only. The adjacent item is not modified; it only marks where the
+        #   moved item is placed. ReorderService checks update_work_item_hierarchy on the moved item and parent.
+        def find_adjacent_item!(id)
+          item = find_object(id: id)
+          raise_resource_not_available_error! unless Ability.allowed?(current_user, :read_work_item, item)
+
+          item
         end
 
         def find_object(id:)

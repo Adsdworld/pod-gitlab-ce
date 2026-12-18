@@ -24,7 +24,7 @@ RSpec.describe Clusters::Cleanup::ProjectNamespaceWorker, feature_category: :dep
           expect(logger).to receive(:error)
             .with(
               hash_including(
-                exception: 'ClusterCleanupMethods::ExceededExecutionLimitError',
+                Labkit::Fields::ERROR_TYPE => 'ClusterCleanupMethods::ExceededExecutionLimitError',
                 cluster_id: kind_of(Integer),
                 class_name: described_class.name,
                 cleanup_status: cluster.cleanup_status_name,

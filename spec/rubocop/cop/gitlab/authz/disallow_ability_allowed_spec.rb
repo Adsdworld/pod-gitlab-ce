@@ -18,6 +18,20 @@ RSpec.describe RuboCop::Cop::Gitlab::Authz::DisallowAbilityAllowed, feature_cate
     RUBY
   end
 
+  it 'flags Ability.any_allowed? calls' do
+    expect_offense(<<~RUBY)
+      condition(:can_read) { Ability.any_allowed?(user, %i[read_project read_group], project) }
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not use `Ability.any_allowed?` in policy files. Use `can?` or define a condition using DeclarativePolicy primitives instead.
+    RUBY
+  end
+
+  it 'flags Ability.all_allowed? calls' do
+    expect_offense(<<~RUBY)
+      condition(:can_read) { Ability.all_allowed?(user, %i[read_project read_group], project) }
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not use `Ability.all_allowed?` in policy files. Use `can?` or define a condition using DeclarativePolicy primitives instead.
+    RUBY
+  end
+
   it 'flags .can? called on an explicit receiver' do
     expect_offense(<<~RUBY)
       condition(:can_read) { user.can?(:read_project, project) }

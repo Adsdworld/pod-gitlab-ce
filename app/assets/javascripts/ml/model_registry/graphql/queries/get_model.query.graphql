@@ -6,7 +6,7 @@ query getModel($id: MlModelID!) {
       id
       name
       avatarUrl
-      webUrl
+      webPath
     }
     description
     descriptionHtml
@@ -22,7 +22,7 @@ query getModel($id: MlModelID!) {
         id
         name
         avatarUrl
-        webUrl
+        webPath
       }
       version
       packageId
@@ -65,7 +65,7 @@ query getModel($id: MlModelID!) {
             user {
               id
               avatarUrl
-              webUrl
+              webPath
               username
               name
             }
@@ -74,7 +74,7 @@ query getModel($id: MlModelID!) {
                 id
                 iid
                 title
-                webUrl
+                webPath
               }
             }
           }

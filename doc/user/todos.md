@@ -96,6 +96,10 @@ Some of the actions that add a to-do item to your To-Do List:
   - You're the author.
   - You're the user that set the merge request to automatically merge after a
     pipeline succeeds.
+- GitLab cancels [auto-merge](project/merge_requests/auto_merge.md) on your merge request
+  for one of these reasons:
+  - Its target branch was merged and deleted.
+  - Its target branch has new commits, and you must rebase your merge request.
 - A merge request is removed from a [merge train](../ci/pipelines/merge_trains.md), and you're the user that added it.
 - A member access request is raised for a group or project you're an owner of.
 
@@ -153,7 +157,6 @@ Hi, please message @frank :incoming_envelope:
 
 {{< details >}}
 
-- Offering: GitLab.com, GitLab Self-Managed
 - Status: Beta
 
 {{< /details >}}
@@ -161,6 +164,8 @@ Hi, please message @frank :incoming_envelope:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/251726) as a [beta](../policy/development_stages_support.md#beta) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `todo_for_comment`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/639189) in GitLab 19.7.
+- [Enabled on GitLab Self-Managed and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278320) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -170,6 +175,7 @@ Hi, please message @frank :incoming_envelope:
 
 You can add a to-do item for one comment on an issue, merge request, epic, or task.
 The to-do item links to the comment.
+You cannot add a to-do item for a comment on a commit's page, even when the comment appears in a merge request.
 
 To create a to-do item for a comment:
 

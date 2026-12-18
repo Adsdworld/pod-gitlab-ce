@@ -46,6 +46,8 @@ Example response:
     "title": "Public key",
     "key": "ssh-rsa AAAAB3NzaC1yc2EAAAABJQAAAIEAiPWx6WM4lhHNedGfBpPJNPpZ7yKu+dnn1SJejgt4596k6YjzGGphH2TUxwKzxcKDKKezwkpfnxPkSMkuEspGRt/aZZ9wa++Oi7Qkr8prgHc4soW6NUlfDzpvZK2H5E7eQaSeP3SAwGmQKUFHCddNaP0L+hM7zhFNzjFvpaMgJw0=",
     "created_at": "2014-08-01T14:47:39.080Z",
+    "expires_at": null,
+    "last_used_at": "2014-08-02T10:12:45.123Z",
     "usage_type": "auth"
   },
   {
@@ -53,6 +55,8 @@ Example response:
     "title": "Another Public key",
     "key": "ssh-rsa AAAAB3NzaC1yc2EAAAABJQAAAIEAiPWx6WM4lhHNedGfBpPJNPpZ7yKu+dnn1SJejgt4596k6YjzGGphH2TUxwKzxcKDKKezwkpfnxPkSMkuEspGRt/aZZ9wa++Oi7Qkr8prgHc4soW6NUlfDzpvZK2H5E7eQaSeP3SAwGmQKUFHCddNaP0L+hM7zhFNzjFvpaMgJw0=",
     "created_at": "2014-08-01T14:47:39.080Z",
+    "expires_at": null,
+    "last_used_at": null,
     "usage_type": "signing"
   }
 ]
@@ -114,6 +118,8 @@ Example response:
   "title": "Public key",
   "key": "<SSH_KEY>",
   "created_at": "2014-08-01T14:47:39.080Z",
+  "expires_at": null,
+  "last_used_at": "2014-08-02T10:12:45.123Z",
   "usage_type": "auth"
 }
 ```
@@ -149,6 +155,8 @@ Example response:
   "title": "Public key",
   "key": "<SSH_KEY>",
   "created_at": "2014-08-01T14:47:39.080Z",
+  "expires_at": null,
+  "last_used_at": "2014-08-02T10:12:45.123Z",
   "usage_type": "auth"
 }
 ```
@@ -196,9 +204,12 @@ Example response:
 
 ```json
 {
+  "id": 4,
   "title": "ABC",
   "key": "<SSH_KEY>",
+  "created_at": "2015-01-21T17:44:33.512Z",
   "expires_at": "2016-01-21T00:00:00.000Z",
+  "last_used_at": null,
   "usage_type": "auth"
 }
 ```
@@ -250,9 +261,12 @@ Example response:
 
 ```json
 {
+  "id": 4,
   "title": "ABC",
   "key": "<SSH_KEY>",
+  "created_at": "2015-01-21T17:44:33.512Z",
   "expires_at": "2016-01-21T00:00:00.000Z",
+  "last_used_at": null,
   "usage_type": "auth"
 }
 ```
@@ -466,13 +480,11 @@ curl --request POST \
 Example response:
 
 ```json
-[
-  {
-    "id": 1,
-    "key": "<PGP_PUBLIC_KEY_BLOCK>",
-    "created_at": "2017-09-05T09:17:46.264Z"
-  }
-]
+{
+  "id": 1,
+  "key": "<PGP_PUBLIC_KEY_BLOCK>",
+  "created_at": "2017-09-05T09:17:46.264Z"
+}
 ```
 
 ## Add a GPG key for a user
@@ -506,13 +518,11 @@ curl --request POST \
 Example response:
 
 ```json
-[
-  {
-    "id": 1,
-    "key": "<PGP_PUBLIC_KEY_BLOCK>",
-    "created_at": "2017-09-05T09:17:46.264Z"
-  }
-]
+{
+  "id": 1,
+  "key": "<PGP_PUBLIC_KEY_BLOCK>",
+  "created_at": "2017-09-05T09:17:46.264Z"
+}
 ```
 
 ## Delete a GPG key

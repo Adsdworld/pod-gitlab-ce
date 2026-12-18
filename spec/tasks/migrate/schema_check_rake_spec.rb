@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'schema_version_check rake task', :silence_stdout do
+RSpec.describe 'schema_version_check rake task', :silence_stdout, feature_category: :database do
   include StubENV
   let(:valid_schema_version) { 20211004170422 }
 

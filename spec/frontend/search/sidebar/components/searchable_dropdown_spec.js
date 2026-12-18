@@ -216,7 +216,7 @@ describe('Global Search Searchable Dropdown', () => {
       await waitForPromises();
     });
 
-    it('calls fetchGroups with the search paramter', () => {
+    it('calls fetchGroups with the search parameter', () => {
       expect(defaultProps.searchHandler).toHaveBeenCalledTimes(1);
       expect(defaultProps.searchHandler).toHaveBeenCalledWith(search);
     });
@@ -248,7 +248,7 @@ describe('Global Search Searchable Dropdown', () => {
     });
   });
 
-  describe('beforeDestroy', () => {
+  describe('beforeUnmount', () => {
     beforeAll(() => {
       global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = DEFAULT_DEBOUNCE_AND_THROTTLE_MS;
     });
@@ -261,30 +261,38 @@ describe('Global Search Searchable Dropdown', () => {
       defaultProps.searchHandler.mockClear();
     });
 
-    it('cancels pending debounced search when component is destroyed', async () => {
-      createComponent();
+    describe('when component is destroyed', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      findGlDropdown().vm.$emit('search', 'test');
+        findGlDropdown().vm.$emit('search', 'test');
 
-      wrapper.destroy();
+        wrapper.destroy();
 
-      jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
-      await waitForPromises();
+        jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+        await waitForPromises();
+      });
 
-      expect(defaultProps.searchHandler).not.toHaveBeenCalled();
+      it('cancels pending debounced search', () => {
+        expect(defaultProps.searchHandler).not.toHaveBeenCalled();
+      });
     });
 
-    it('cancels rapid typing search when component is destroyed mid-typing', async () => {
-      createComponent();
+    describe('when component is destroyed mid-typing', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      simulateRapidTyping(findGlDropdown().vm, 'test');
+        simulateRapidTyping(findGlDropdown().vm, 'test');
 
-      wrapper.destroy();
+        wrapper.destroy();
 
-      jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
-      await waitForPromises();
+        jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+        await waitForPromises();
+      });
 
-      expect(defaultProps.searchHandler).not.toHaveBeenCalled();
+      it('cancels rapid typing search', () => {
+        expect(defaultProps.searchHandler).not.toHaveBeenCalled();
+      });
     });
   });
 });

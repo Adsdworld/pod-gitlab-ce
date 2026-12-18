@@ -73,13 +73,13 @@ class BuildDetailsEntity < Ci::JobEntity
     terminal_project_job_path(project, build)
   end
 
-  expose :merge_request, if: ->(*) { can?(current_user, :read_merge_request, build.merge_request) } do
+  expose :merge_request, if: ->(*) { can?(current_user, :read_merge_request, build.oldest_merge_request_for_commit) } do
     expose :iid do |build|
-      build.merge_request.iid
+      build.oldest_merge_request_for_commit.iid
     end
 
     expose :path do |build|
-      project_merge_request_path(build.merge_request.project, build.merge_request)
+      project_merge_request_path(build.oldest_merge_request_for_commit.project, build.oldest_merge_request_for_commit)
     end
   end
 

@@ -27,7 +27,7 @@ RSpec.describe Packages::Debian::ProcessPackageFileWorker, feature_category: :pa
     let(:distribution_name) { distribution.codename }
     let(:component_name) { 'main' }
 
-    subject { worker.perform(package_file_id, distribution_name, component_name) }
+    subject(:perform_worker) { worker.perform(package_file_id, distribution_name, component_name) }
 
     shared_context 'with changes file' do
       let(:package) { temp_with_changes }
@@ -66,7 +66,7 @@ RSpec.describe Packages::Debian::ProcessPackageFileWorker, feature_category: :pa
             .with(no_args)
         end
 
-        subject
+        perform_worker
       end
     end
 
@@ -214,7 +214,7 @@ RSpec.describe Packages::Debian::ProcessPackageFileWorker, feature_category: :pa
           expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
 
           # Using subject inside this block will process the job multiple times
-          expect { subject }
+          expect { perform_worker }
             .to not_change(Packages::Package, :count)
             .and not_change(Packages::PackageFile, :count)
             .and change { Packages::Debian::Publication.count }.by(1)
@@ -247,7 +247,7 @@ RSpec.describe Packages::Debian::ProcessPackageFileWorker, feature_category: :pa
             expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
 
             # Using subject inside this block will process the job multiple times
-            expect { subject }
+            expect { perform_worker }
               .to not_change(Packages::Package, :count)
               .and not_change(Packages::PackageFile, :count)
               .and change { Packages::Debian::Publication.count }.by(1)

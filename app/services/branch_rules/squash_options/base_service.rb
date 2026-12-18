@@ -9,19 +9,19 @@ module BranchRules
       delegate :protected_branch, to: :branch_rule, allow_nil: true, private: true
 
       def execute_on_branch_rule
-        ServiceResponse.error(message: 'Squash options are not supported for this branch rule')
+        ServiceResponse.error(message: _('Squash options are not supported for this branch rule'))
       end
 
       def execute_on_all_branches_rule
         ServiceResponse.error(
-          message: 'Squash options for all branches can only be changed using the update mutation'
+          message: _('Squash options for all branches can only be changed using the update mutation')
         )
       end
 
       def execute_on_all_protected_branches_rule
         ServiceResponse.error(
-          message: 'All protected branch rules cannot configure squash options',
-          payload: { errors: ['All protected branches not allowed'] },
+          message: _('Cannot configure squash options with this rule type.'),
+          payload: { errors: [_('Cannot configure squash options with this rule type.')] },
           reason: :unprocessable_entity
         )
       end

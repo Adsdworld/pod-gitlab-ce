@@ -309,7 +309,7 @@ user = User.find(1)
 
 Which would return:
 
-```ruby
+```plaintext
 D, [2020-03-05T16:46:25.571238 #910] DEBUG -- :   User Load (1.8ms)  SELECT "users".* FROM "users" WHERE "users"."id" = 1 LIMIT 1
 => #<User id:1 @root>
 ```
@@ -341,7 +341,7 @@ user = User.find_by(username: 'root')
 
 Which would return:
 
-```ruby
+```plaintext
 D, [2020-03-05T17:03:24.696493 #910] DEBUG -- :   User Load (2.1ms)  SELECT "users".* FROM "users" WHERE "users"."username" = 'root' LIMIT 1
 => #<User id:1 @root>
 ```
@@ -367,7 +367,7 @@ users = User.where.not(admin: true)
 
 Which would return:
 
-```ruby
+```plaintext
 D, [2020-03-05T17:11:16.845387 #910] DEBUG -- :   User Load (2.8ms)  SELECT "users".* FROM "users" WHERE "users"."admin" != TRUE LIMIT 11
 => #<ActiveRecord::Relation [#<User id:3 @support-bot>, #<User id:7 @alert-bot>, #<User id:5 @carrie>, #<User id:4 @bernice>, #<User id:2 @anne>]>
 ```
@@ -388,7 +388,7 @@ users.where(username: 'support-bot').username
 
 Which would return:
 
-```ruby
+```plaintext
 Traceback (most recent call last):
         1: from (irb):37
 D, [2020-03-05T17:18:25.637607 #910] DEBUG -- :   User Load (1.6ms)  SELECT "users".* FROM "users" WHERE "users"."admin" != TRUE AND "users"."username" = 'support-bot' LIMIT 11
@@ -405,7 +405,7 @@ users.where(username: 'support-bot').first.username
 
 We now get the result we wanted:
 
-```ruby
+```plaintext
 D, [2020-03-05T17:18:30.406047 #910] DEBUG -- :   User Load (2.6ms)  SELECT "users".* FROM "users" WHERE "users"."admin" != TRUE AND "users"."username" = 'support-bot' ORDER BY "users"."id" ASC LIMIT 1
 => "support-bot"
 ```
@@ -442,7 +442,7 @@ user.save
 
 Which would return:
 
-```ruby
+```plaintext
 Enqueued ActionMailer::MailDeliveryJob (Job ID: 05915c4e-c849-4e14-80bb-696d5ae22065) to Sidekiq(mailers) with arguments: "DeviseMailer", "password_change", "deliver_now", #<GlobalID:0x00007f42d8ccebe8 @uri=#<URI::GID gid://gitlab/User/1>>
 => true
 ```
@@ -489,7 +489,7 @@ user.save!
 
 This should return:
 
-```ruby
+```plaintext
 Traceback (most recent call last):
         1: from (irb):64
 ActiveRecord::RecordInvalid (Validation failed: Password confirmation doesn't match Password)
@@ -616,7 +616,7 @@ user.block!
 
 Which would return:
 
-```ruby
+```plaintext
 Traceback (most recent call last):
         1: from (irb):87
 StateMachines::InvalidTransition (Cannot transition state via :block from :active (Reason(s): Password confirmation doesn't match Password))

@@ -21,7 +21,6 @@ RSpec.describe 'Group Level Work Items', feature_category: :team_planning do
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(response).to have_request_urgency(:low)
-        expect(response.body).to have_pushed_frontend_feature_flags(useWorkItemUrl: true)
       end
 
       context 'for work_items_client_side_boards feature flag' do

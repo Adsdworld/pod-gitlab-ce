@@ -178,14 +178,21 @@ describe('GlobalSearchResultsApp', () => {
       return handler;
     };
 
-    it.each`
+    describe.each`
       queryOverrides      | description
       ${{}}               | ${'the language filter is unset'}
       ${{ language: [] }} | ${'the language filter array is empty'}
-    `('does not include language when $description', async ({ queryOverrides }) => {
-      const handler = await runWithQuery(queryOverrides);
-      const variables = handler.mock.calls[0][0];
-      expect(variables).not.toHaveProperty('language');
+    `('when $description', ({ queryOverrides }) => {
+      let handler;
+
+      beforeEach(async () => {
+        handler = await runWithQuery(queryOverrides);
+      });
+
+      it('does not include language', () => {
+        const variables = handler.mock.calls[0][0];
+        expect(variables).not.toHaveProperty('language');
+      });
     });
 
     it.each`

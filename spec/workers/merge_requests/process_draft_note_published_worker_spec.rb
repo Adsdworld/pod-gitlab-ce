@@ -6,13 +6,22 @@ require 'labkit/rspec/matchers'
 RSpec.describe MergeRequests::ProcessDraftNotePublishedWorker, feature_category: :code_review_workflow do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
 
   let(:data) { { current_user_id: user.id, merge_request_id: merge_request.id } }
   let(:approved_event) { MergeRequests::DraftNotePublishedEvent.new(data: data) }
 
   it_behaves_like 'subscribes to event' do
     let(:event) { approved_event }
+  end
+
+  it 'defers only on the Patroni apdex and WAL rate indicators' do
+    expect(described_class.database_health_check_attrs).to include(
+      indicators: [
+        Gitlab::Database::HealthStatus::Indicators::PatroniApdex,
+        Gitlab::Database::HealthStatus::Indicators::WalRate
+      ]
+    )
   end
 
   it 'calls TodoService#new_review' do

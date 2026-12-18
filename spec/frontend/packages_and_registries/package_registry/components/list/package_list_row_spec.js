@@ -245,6 +245,14 @@ describe('packages_list_row', () => {
       expect(findBulkDeleteAction().attributes('checked')).toBeUndefined();
     });
 
+    it('names the checkbox after the package', () => {
+      mountComponent();
+
+      expect(findBulkDeleteAction().props('ariaLabel')).toBe(
+        `Select package ${packageWithoutTags.name}`,
+      );
+    });
+
     it('emits select when checked', () => {
       mountComponent();
 

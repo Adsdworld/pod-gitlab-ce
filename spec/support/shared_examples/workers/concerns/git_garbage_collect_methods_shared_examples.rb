@@ -6,21 +6,19 @@ RSpec.shared_examples 'can collect git garbage' do |update_statistics: true|
   let(:params) { [resource.id, task, lease_key, lease_uuid] }
   let(:shell) { Gitlab::Shell.new }
   let(:repository) { resource.repository }
+  let(:repository_service) { repository.raw_repository.gitaly_repository_client }
   let(:statistics_service_klass) { nil }
 
   subject { described_class.new }
 
   before do
     allow(subject).to receive(:find_resource).and_return(resource)
+    allow(repository_service).to receive_messages(optimize_repository: nil, prune_unreachable_objects: nil)
   end
 
   shared_examples 'it calls Gitaly' do
-    let(:repository_service) { instance_double(Gitlab::GitalyClient::RepositoryService) }
-
     specify do
-      expect_next_instance_of(Gitlab::GitalyClient::RepositoryService, repository.raw_repository) do |instance|
-        expect(instance).to receive(:optimize_repository).and_call_original
-      end
+      expect(repository_service).to receive(:optimize_repository).with(eager: false)
 
       subject.perform(*params)
     end
@@ -67,27 +65,27 @@ RSpec.shared_examples 'can collect git garbage' do |update_statistics: true|
       end
 
       it 'handles gRPC errors' do
-        repository_service = instance_double(Gitlab::GitalyClient::RepositoryService)
+        failing_client = instance_double(Gitlab::GitalyClient::RepositoryService)
 
         allow_next_instance_of(Projects::GitDeduplicationService) do |instance|
           allow(instance).to receive(:execute)
         end
 
-        allow(repository.raw_repository).to receive(:gitaly_repository_client).and_return(repository_service)
-        allow(repository_service).to receive(:optimize_repository).and_raise(GRPC::NotFound)
+        allow(repository.raw_repository).to receive(:gitaly_repository_client).and_return(failing_client)
+        allow(failing_client).to receive(:optimize_repository).and_raise(GRPC::NotFound)
 
         expect { subject.perform(*params) }.to raise_exception(Gitlab::Git::Repository::NoRepository)
       end
 
       it 'handles GRPC::AlreadyExists errors gracefully' do
-        repository_service = instance_double(Gitlab::GitalyClient::RepositoryService)
+        failing_client = instance_double(Gitlab::GitalyClient::RepositoryService)
 
         allow_next_instance_of(Projects::GitDeduplicationService) do |instance|
           allow(instance).to receive(:execute)
         end
 
-        allow(repository.raw_repository).to receive(:gitaly_repository_client).and_return(repository_service)
-        allow(repository_service).to receive(:optimize_repository)
+        allow(repository.raw_repository).to receive(:gitaly_repository_client).and_return(failing_client)
+        allow(failing_client).to receive(:optimize_repository)
           .and_raise(GRPC::AlreadyExists.new('housekeeping already executing for repository'))
 
         expect(Gitlab::GitLogger).to receive(:warn).with(
@@ -162,9 +160,7 @@ RSpec.shared_examples 'can collect git garbage' do |update_statistics: true|
       end
 
       specify do
-        expect_next_instance_of(Gitlab::GitalyClient::RepositoryService, repository.raw_repository) do |instance|
-          expect(instance).to receive(:prune_unreachable_objects).and_call_original
-        end
+        expect(repository_service).to receive(:prune_unreachable_objects)
 
         subject.perform(resource.id, 'prune', lease_key, lease_uuid)
       end
@@ -176,9 +172,7 @@ RSpec.shared_examples 'can collect git garbage' do |update_statistics: true|
       end
 
       specify do
-        expect_next_instance_of(Gitlab::GitalyClient::RepositoryService, repository.raw_repository) do |instance|
-          expect(instance).to receive(:optimize_repository).with(eager: true).and_call_original
-        end
+        expect(repository_service).to receive(:optimize_repository).with(eager: true)
 
         subject.perform(resource.id, 'eager', lease_key, lease_uuid)
       end

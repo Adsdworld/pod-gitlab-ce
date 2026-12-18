@@ -9,7 +9,6 @@ import {
   GlSprintf,
   GlButton,
 } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
 import { timeFormattedAsDate, timeFormattedAsDateFull } from '../utils';
 import { TABLE_FIELDS } from '../constants';
 import PersonalAccessTokenStatusBadge from './personal_access_token_status_badge.vue';
@@ -78,17 +77,6 @@ export default {
       return timeFormattedAsDateFull(token.lastUsedAt);
     },
   },
-  i18n: {
-    noAccessTokens: s__('AccessTokens|No access tokens'),
-    noDescription: s__('AccessTokens|No description provided.'),
-    expires: s__('AccessTokens|Expires: %{date}'),
-    lastUsed: s__('AccessTokens|Last used: %{date}'),
-    actions: __('Actions'),
-    viewDetails: s__('AccessTokens|View details'),
-    duplicate: s__('AccessTokens|Duplicate'),
-    rotate: s__('AccessTokens|Rotate'),
-    revoke: s__('AccessTokens|Revoke'),
-  },
   TABLE_FIELDS,
 };
 </script>
@@ -100,7 +88,7 @@ export default {
     :busy="loading"
     stacked="md"
     show-empty
-    :empty-text="$options.i18n.noAccessTokens"
+    :empty-text="s__('AccessTokens|No access tokens')"
   >
     <template #table-busy>
       <gl-loading-icon size="md" />
@@ -119,7 +107,7 @@ export default {
     <template #cell(description)="{ value }">
       <span v-if="value" class="gl-wrap-anywhere">{{ value }}</span>
       <span v-else class="gl-text-subtle">
-        {{ $options.i18n.noDescription }}
+        {{ s__('AccessTokens|No description provided.') }}
       </span>
     </template>
 
@@ -129,7 +117,7 @@ export default {
       >
         <span v-gl-tooltip="expiryTimestamp(item)" data-testid="token-expiry">
           <gl-icon name="expire" class="gl-mr-2" />
-          <gl-sprintf :message="$options.i18n.expires">
+          <gl-sprintf :message="s__('AccessTokens|Expires: %{date}')">
             <template #date>{{ expiryDate(item) }}</template>
           </gl-sprintf>
         </span>
@@ -142,7 +130,7 @@ export default {
         data-testid="token-last-used"
       >
         <gl-icon name="hourglass" class="gl-mr-2" />
-        <gl-sprintf :message="$options.i18n.lastUsed">
+        <gl-sprintf :message="s__('AccessTokens|Last used: %{date}')">
           <template #date>{{ lastUsedDate(item) }}</template>
         </gl-sprintf>
       </div>
@@ -154,19 +142,19 @@ export default {
         icon="ellipsis_v"
         no-caret
         placement="bottom-end"
-        :toggle-text="$options.i18n.actions"
+        :toggle-text="__('Actions')"
         text-sr-only
       >
         <gl-disclosure-dropdown-item @action="selectTargetToken(item)">
-          <template #list-item>{{ $options.i18n.viewDetails }}</template>
+          <template #list-item>{{ s__('AccessTokens|View details') }}</template>
         </gl-disclosure-dropdown-item>
 
         <gl-disclosure-dropdown-item v-if="canDuplicate(item)" @action="duplicateTargetToken(item)">
-          <template #list-item>{{ $options.i18n.duplicate }}</template>
+          <template #list-item>{{ s__('AccessTokens|Duplicate') }}</template>
         </gl-disclosure-dropdown-item>
 
         <gl-disclosure-dropdown-item v-if="canRotate(item)" @action="rotateTargetToken(item)">
-          <template #list-item>{{ $options.i18n.rotate }}</template>
+          <template #list-item>{{ s__('AccessTokens|Rotate') }}</template>
         </gl-disclosure-dropdown-item>
 
         <gl-disclosure-dropdown-item
@@ -174,7 +162,7 @@ export default {
           variant="danger"
           @action="revokeTargetToken(item)"
         >
-          <template #list-item>{{ $options.i18n.revoke }}</template>
+          <template #list-item>{{ s__('AccessTokens|Revoke') }}</template>
         </gl-disclosure-dropdown-item>
       </gl-disclosure-dropdown>
     </template>

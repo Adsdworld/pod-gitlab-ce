@@ -7,6 +7,11 @@ module API
         extend ActiveSupport::Concern
         extend Grape::API::Helpers
 
+        TEST_REPORT_CACHE_EXPIRY = 2.minutes
+        TEST_REPORT_SETTLED_CACHE_EXPIRY = 1.hour
+        MAX_TEST_REPORT_BYTES = 250.megabytes
+        MAX_TEST_REPORT_TEST_CASES = 250_000
+
         params :optional_scope do
           optional :scope, types: [String, Array[String]],
             desc: 'Scope of jobs to show. Accepts a single job status or an array of job statuses. If omitted, ' \
@@ -44,6 +49,56 @@ module API
                                           'GitLab 17.10. [Generally ' \
                                           'available](https://gitlab.com/gitlab-org/gitlab/-/issues/536548) in ' \
                                           'GitLab 18.1. Feature flag `ci_inputs_for_pipelines` removed.'
+        end
+
+        def test_report_cache_key_and_expiry
+          version = test_report_settled_version
+          return [[user_project, pipeline, current_user&.id], TEST_REPORT_CACHE_EXPIRY] unless version
+
+          # Not keyed on the project record: its updated_at moves with project activity.
+          # full_path is in the key because the report holds project URLs.
+          key = [:pipeline_test_report, user_project.full_path, pipeline.id, current_user.id, version]
+
+          [key, TEST_REPORT_SETTLED_CACHE_EXPIRY]
+        end
+
+        def test_report_settled_version
+          # Anonymous callers share one entry. An agent acting for the user has the user's ID
+          # but narrower access, so it must not get an entry rendered for the user.
+          return if current_user.nil? || current_user.composite_identity_enforced?
+          return unless pipeline.complete? && pipeline.has_test_reports?
+
+          # A job that runs again moves a pipeline in the hierarchy out of a completed status.
+          pipelines = pipeline.self_and_project_descendants.select(:status, :updated_at).to_a
+          return unless pipelines.all?(&:complete?)
+
+          pipelines.filter_map(&:updated_at).max&.utc&.to_fs(:usec)
+        end
+
+        def check_test_report_size!
+          return unless ::Gitlab.com? # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- sized for GitLab.com, like Ci::Build#max_test_cases_per_report
+          return unless pipeline.has_test_reports?
+
+          totals = pipeline.accessible_test_report_stored_totals(current_user)
+
+          # Pushed before the reports are read, so a request that times out still logs them.
+          ::Gitlab::ApplicationContext.push(
+            test_report_decompressed_size: totals[:decompressed_size],
+            test_report_test_cases: totals[:test_cases]
+          )
+
+          return unless Feature.enabled?(:limit_pipeline_test_report_api_size, user_project)
+
+          over_limit = totals[:decompressed_size] > MAX_TEST_REPORT_BYTES ||
+            totals[:test_cases] > MAX_TEST_REPORT_TEST_CASES
+          return unless over_limit
+
+          file_too_large!(
+            "413 Test report is too large: the test reports of the jobs in this pipeline are larger than " \
+              "#{MAX_TEST_REPORT_BYTES / 1.megabyte} MB uncompressed or have more than " \
+              "#{MAX_TEST_REPORT_TEST_CASES.to_fs(:delimited)} test cases. " \
+              "Use the test report summary endpoint instead."
+          )
         end
       end
     end

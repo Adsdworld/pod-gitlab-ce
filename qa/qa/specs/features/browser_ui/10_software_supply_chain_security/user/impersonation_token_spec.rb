@@ -19,7 +19,9 @@ module QA
 
         impersonation_token.revoke_via_browser_ui!
 
-        expect(page).to have_text("Revoked impersonation token #{impersonation_token.name}!")
+        expect(page).to have_text('The token was revoked successfully.')
+          # Remove with migrate_impersonation_tokens: https://gitlab.com/gitlab-org/gitlab/-/work_items/634397
+          .or have_text("Revoked impersonation token #{impersonation_token.name}!")
       end
     end
   end

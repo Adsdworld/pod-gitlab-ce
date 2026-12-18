@@ -60,7 +60,7 @@ export default {
     </template>
 
     <template v-if="glSlots().actions" #actions>
-      <slot name="actions"></slot>
+      <slot name="actions" />
     </template>
   </page-heading>
 </template>

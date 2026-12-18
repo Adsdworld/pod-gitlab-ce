@@ -5,7 +5,7 @@ FactoryBot.define do
     ref_path { Gitlab::Git::BRANCH_REF_PREFIX + 'master' }
     date { Date.current }
     project
-    last_pipeline factory: :ci_pipeline
+    last_pipeline { association(:ci_pipeline, project: project) }
     group_name { 'rspec' }
     group
     data do

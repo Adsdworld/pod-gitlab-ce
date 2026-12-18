@@ -4,12 +4,6 @@ import { STATUS_CLOSED } from '~/issues/constants';
 import IssueCardTimeInfo from '~/work_items/list/components/issue_card_time_info.vue';
 import IssuableMilestone from '~/vue_shared/issuable/list/components/issuable_milestone.vue';
 import WorkItemParentMetadata from '~/work_items/components/shared/work_item_parent_metadata.vue';
-import {
-  WIDGET_TYPE_MILESTONE,
-  WIDGET_TYPE_START_AND_DUE_DATE,
-  WIDGET_TYPE_TIME_TRACKING,
-  WIDGET_TYPE_HIERARCHY,
-} from '~/work_items/constants';
 import WorkItemAttribute from '~/vue_shared/components/work_item_attribute.vue';
 import WorkItemDatesAttribute from '~/work_items/components/shared/work_item_dates_attribute.vue';
 import { mockParentWorkItem } from 'ee_else_ce_jest/work_items/mock_data';
@@ -46,39 +40,6 @@ describe('CE IssueCardTimeInfo component', () => {
     timeEstimate,
   } = {}) => ({
     state,
-    widgets: [
-      {
-        type: WIDGET_TYPE_MILESTONE,
-        milestone: {
-          dueDate: milestoneDueDate,
-          startDate: milestoneStartDate,
-          title: 'My milestone',
-          webPath: '/milestone/webPath',
-        },
-      },
-      {
-        type: WIDGET_TYPE_START_AND_DUE_DATE,
-        dueDate,
-        startDate,
-      },
-      {
-        type: WIDGET_TYPE_TIME_TRACKING,
-        humanReadableAttributes: {
-          timeEstimate,
-        },
-      },
-    ],
-  });
-
-  const featuresObject = ({
-    milestoneStartDate,
-    milestoneDueDate,
-    startDate,
-    dueDate,
-    state,
-    timeEstimate,
-  } = {}) => ({
-    state,
     features: {
       startAndDueDate: {
         startDate,
@@ -92,15 +53,12 @@ describe('CE IssueCardTimeInfo component', () => {
           webPath: '/milestone/webPath',
         },
       },
-    },
-    widgets: [
-      {
-        type: WIDGET_TYPE_TIME_TRACKING,
+      timeTracking: {
         humanReadableAttributes: {
           timeEstimate,
         },
       },
-    ],
+    },
   });
 
   const findMilestone = () => wrapper.findComponent(IssuableMilestone);
@@ -118,10 +76,9 @@ describe('CE IssueCardTimeInfo component', () => {
     });
 
   describe.each`
-    type                         | object
-    ${'issue'}                   | ${issueObject}
-    ${'work item'}               | ${workItemObject}
-    ${'work item with features'} | ${featuresObject}
+    type           | object
+    ${'issue'}     | ${issueObject}
+    ${'work item'} | ${workItemObject}
   `('with $type object', ({ object }) => {
     describe('milestone', () => {
       it('renders', () => {
@@ -283,6 +240,28 @@ describe('CE IssueCardTimeInfo component', () => {
         expect(findWorkItemAttribute().props('tooltipText')).toBe('Estimate');
         expect(timeEstimate.findComponent(GlIcon).props('name')).toBe('timer');
       });
+
+      describe('when the language is not English', () => {
+        beforeEach(() => {
+          document.querySelector('html').setAttribute('lang', 'de');
+        });
+
+        afterEach(() => {
+          document.querySelector('html').removeAttribute('lang');
+        });
+
+        it('renders time estimate with localized units', () => {
+          wrapper = mountComponent({ issue: object({ timeEstimate: '1w' }) });
+
+          expect(findWorkItemAttribute().props('title')).toBe(
+            new Intl.NumberFormat('de', {
+              style: 'unit',
+              unit: 'week',
+              unitDisplay: 'short',
+            }).format(1),
+          );
+        });
+      });
     });
   });
 
@@ -294,22 +273,6 @@ describe('CE IssueCardTimeInfo component', () => {
 
       it('hides dates', () => {
         expect(wrapper.findComponent(WorkItemDatesAttribute).exists()).toBe(false);
-      });
-    });
-
-    describe('with features and no legacy widgets', () => {
-      beforeEach(() => {
-        wrapper = mountComponent({
-          issue: {
-            features: {
-              startAndDueDate: { startDate: '2020-11-30', dueDate: '2020-12-12' },
-            },
-          },
-        });
-      });
-
-      it('renders a date range', () => {
-        expect(findWorkItemAttribute().props('title')).toBe('Nov 30 – Dec 12, 2020');
       });
     });
 
@@ -325,11 +288,9 @@ describe('CE IssueCardTimeInfo component', () => {
       });
     });
 
-    describe.each`
-      type          | object
-      ${'widgets'}  | ${workItemObject}
-      ${'features'} | ${featuresObject}
-    `('with $type dates', ({ object }) => {
+    describe('with work item dates', () => {
+      const object = workItemObject;
+
       describe.each([undefined, null])('when the root start date is %s', (date) => {
         beforeEach(() => {
           wrapper = mountComponent({
@@ -359,43 +320,6 @@ describe('CE IssueCardTimeInfo component', () => {
           expect(findWorkItemAttribute().props('title')).toBe('Dec 1 – 12, 2020');
         });
       });
-    });
-
-    describe('when features explicitly clear the start date', () => {
-      beforeEach(() => {
-        wrapper = mountComponent({
-          issue: {
-            ...workItemObject({ startDate: '2020-11-30', dueDate: '2020-12-12' }),
-            features: { startAndDueDate: { startDate: null, dueDate: '2020-12-12' } },
-          },
-        });
-      });
-
-      it('does not restore stale widget dates', () => {
-        expect(findWorkItemAttribute().props('title')).toBe('No start date – Dec 12, 2020');
-      });
-    });
-  });
-
-  describe('features.milestone priority', () => {
-    it('uses features.milestone over widgets milestone', () => {
-      wrapper = mountComponent({
-        issue: {
-          ...workItemObject(),
-          features: {
-            milestone: {
-              milestone: {
-                title: 'Features milestone',
-                webPath: '/features/milestone',
-              },
-            },
-          },
-        },
-      });
-
-      const milestone = findMilestone();
-      expect(milestone.exists()).toBe(true);
-      expect(milestone.props('milestone')).toMatchObject({ title: 'Features milestone' });
     });
   });
 
@@ -432,13 +356,10 @@ describe('CE IssueCardTimeInfo component', () => {
       wrapper = mountComponent({
         issue: {
           ...workItemObject(),
-          widgets: [
-            ...workItemObject().widgets,
-            {
-              type: WIDGET_TYPE_HIERARCHY,
-              parent: mockParentWorkItem,
-            },
-          ],
+          features: {
+            ...workItemObject().features,
+            hierarchy: { parent: mockParentWorkItem },
+          },
         },
       });
 

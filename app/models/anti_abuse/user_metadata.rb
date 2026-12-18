@@ -30,12 +30,13 @@ module AntiAbuse
         upsert(
           { user_id: user_id, metadata: { key => initial + 1 } },
           unique_by: :user_id,
-          on_duplicate: Arel.sql(sanitize_sql([<<~SQL, { key: key, initial: initial }]))
+          on_duplicate: Arel.sql(sanitize_sql([<<~SQL, { key: key, initial: initial }])),
             metadata = abuse_metadata.metadata ||
               jsonb_build_object(:key, COALESCE((abuse_metadata.metadata ->> :key)::integer, :initial) + 1),
             updated_at = NOW()
           SQL
-        )
+          returning: Arel.sql(sanitize_sql(['(metadata ->> ?)::integer', key]))
+        ).rows.dig(0, 0)
       end
 
       private

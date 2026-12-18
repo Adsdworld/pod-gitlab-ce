@@ -1,4 +1,5 @@
-import { flatten } from 'lodash-es';
+import { flatten, isEqual } from 'lodash-es';
+import { hasHTMLAttributes } from '../html_attributes';
 import { renderTagClose, renderTagOpen, tableCellAsTaskTableItem } from '../serialization_helpers';
 
 const tableMap = new WeakMap();
@@ -55,8 +56,31 @@ function cellsOkayForMarkdown(cells, validCellType) {
   });
 }
 
+function hasSectionAttributes(rows) {
+  return rows.some(({ attrs: { section } }) => section && hasHTMLAttributes(section));
+}
+
+function renderSections(state, node) {
+  let section;
+
+  node.forEach((row, _, i) => {
+    if (!isEqual(row.attrs.section, section)) {
+      if (section) renderTagClose(state, section.tag);
+      ({ section } = row.attrs);
+      renderTagOpen(state, section.tag, section.htmlAttributes);
+    }
+
+    state.render(row, node, i);
+  });
+
+  renderTagClose(state, section.tag);
+}
+
 export function shouldRenderHTMLTable(t) {
   const { rows, cells } = getRowsAndCells(t);
+
+  if ([t, ...rows, ...cells].some((node) => hasHTMLAttributes(node.attrs))) return true;
+  if (hasSectionAttributes(rows)) return true;
 
   const maxColspan = Math.max(...cells.map((cell) => cell.attrs.colspan));
   const maxRowspan = Math.max(...cells.map((cell) => cell.attrs.rowspan));
@@ -107,9 +131,13 @@ function table(state, node) {
   state.flushClose();
   setIsInBlockTable(node, shouldRenderHTMLTable(node));
 
-  if (isInBlockTable(node)) renderTagOpen(state, 'table');
+  if (isInBlockTable(node)) renderTagOpen(state, 'table', node.attrs.htmlAttributes);
 
-  state.renderContent(node);
+  if (hasSectionAttributes(getChildren(node))) {
+    renderSections(state, node);
+  } else {
+    state.renderContent(node);
+  }
 
   if (isInBlockTable(node)) renderTagClose(state, 'table');
 

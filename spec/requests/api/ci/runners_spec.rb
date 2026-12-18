@@ -267,6 +267,10 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
 
         context 'N+1 query performance' do
           it 'does not trigger N+1 query for job_execution_status', :use_sql_query_cache do
+            # The control request has to serialize a runner with a creator too, otherwise the
+            # runners created below add a `users` preload that the control never performs.
+            create(:ci_runner, :project, projects: [project], creator: users.first)
+
             control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(path, current_user) }
             create_list(:ci_runner, 5, :project, projects: [project], creator: users.first)
 
@@ -373,7 +377,7 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
           context 'N+1 query performance' do
             it 'does not trigger N+1 query for job_execution_status', :use_sql_query_cache do
               control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(path, current_user) }
-              create_list(:ci_runner_machine, 5, runner: runner)
+              create_list(:ci_runner_manager, 5, runner: runner)
 
               expect do
                 perform_request
@@ -388,7 +392,7 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
           let(:managers) { runner.runner_managers.to_a }
 
           before do
-            create(:ci_runner_machine, runner: runner)
+            create(:ci_runner_manager, runner: runner)
 
             managers.each do |manager|
               manager.cache_attributes(version: '17.1.0', contacted_at: Time.current, creation_state: 'finished')
@@ -414,23 +418,6 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
             expect(json_response).to all(include('version' => '17.1.0', 'status' => 'online'))
             expect(recorder.by_command('get')).to be_empty
           end
-
-          context 'when ci_batch_rest_runner_manager_cached_attributes is disabled' do
-            before do
-              stub_feature_flags(ci_batch_rest_runner_manager_cached_attributes: false)
-            end
-
-            it 'reads the cached attributes of each manager separately' do
-              expect(RedisCacheable::CachedAttributesReader).not_to receive(:preload)
-
-              recorder = perform_request_recording_cache_reads
-
-              expect(response).to have_gitlab_http_status(:ok)
-              expect(json_response.size).to eq(managers.size)
-              expect(json_response).to all(include('version' => '17.1.0', 'status' => 'online'))
-              expect(recorder.by_command('get').size).to eq(managers.size)
-            end
-          end
         end
       end
 
@@ -448,7 +435,7 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
 
       context 'with a per-user limit on managers listed', :clean_gitlab_redis_rate_limiting do
         let_it_be(:runner) { create(:ci_runner, :instance) }
-        let_it_be(:managers) { create_list(:ci_runner_machine, 2, runner: runner) }
+        let_it_be(:managers) { create_list(:ci_runner_manager, 2, runner: runner) }
 
         before do
           stub_application_setting(runner_manager_list_limit_per_user: 3)
@@ -755,8 +742,8 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
           before_all do
             version_ci_runner = create(:ci_runner, description: 'Runner with machine')
             version_16_ci_runner = create(:ci_runner, description: 'Runner with machine version 16')
-            create(:ci_runner_machine, runner: version_ci_runner, version: '15.0.3')
-            create(:ci_runner_machine, runner: version_16_ci_runner, version: '16.0.1')
+            create(:ci_runner_manager, runner: version_ci_runner, version: '15.0.3')
+            create(:ci_runner_manager, runner: version_16_ci_runner, version: '16.0.1')
           end
 
           context 'when filtering by version_prefix' do
@@ -1190,7 +1177,7 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
           context 'when changing unrelated runner attribute on an existing runner with too many tags' do
             let(:params) { { active: !runner.active } }
             let(:runner) do
-              build(:ci_runner, :instance, tag_list: (1..::Ci::Runner::TAG_LIST_MAX_LENGTH + 1).map { |i| "tag#{i}" })
+              build(:ci_runner, :instance, tag_list: (1..(::Ci::Runner::TAG_LIST_MAX_LENGTH + 1)).map { |i| "tag#{i}" })
                 .tap { |runner| runner.save!(validate: false) }
             end
 
@@ -2230,10 +2217,10 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
       let(:request) { get api("/runners/#{group_runner_a.id}/jobs", personal_access_token: pat) }
     end
 
-    let_it_be(:shared_runner_manager1) { create(:ci_runner_machine, runner: shared_runner, system_xid: 'id2') }
+    let_it_be(:shared_runner_manager1) { create(:ci_runner_manager, runner: shared_runner, system_xid: 'id2') }
     let_it_be(:jobs) do
-      project_runner_manager1 = create(:ci_runner_machine, runner: project_runner, system_xid: 'id1')
-      project_runner_manager2 = create(:ci_runner_machine, runner: two_projects_runner, system_xid: 'id1')
+      project_runner_manager1 = create(:ci_runner_manager, runner: project_runner, system_xid: 'id1')
+      project_runner_manager2 = create(:ci_runner_manager, runner: two_projects_runner, system_xid: 'id1')
       pipeline_args = { pipeline: create(:ci_pipeline, project: project) }
       pipeline2_args = { pipeline: create(:ci_pipeline, project: project2) }
 
@@ -2284,20 +2271,6 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
             perform_request
 
             expect(response.headers['X-Total']).to eq('2')
-          end
-
-          context 'when ci_count_rest_runner_job_list_newest_partitions_first is disabled' do
-            before do
-              stub_feature_flags(ci_count_rest_runner_job_list_newest_partitions_first: false)
-            end
-
-            it 'counts the jobs without the runner jobs counter' do
-              expect(::Ci::RunnerJobsCounter).not_to receive(:new)
-
-              perform_request
-
-              expect(response.headers['X-Total']).to eq('2')
-            end
           end
 
           it 'returns the requested page in the effective order' do
@@ -2562,7 +2535,7 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
 
         it 'batches loading of commits' do
           project_with_repo = create(:project, :small_repo)
-          shared_runner_manager1 = create(:ci_runner_machine, runner: shared_runner, system_xid: 'id1')
+          shared_runner_manager1 = create(:ci_runner_manager, runner: shared_runner, system_xid: 'id1')
 
           pipeline = create(:ci_pipeline, project: project_with_repo, sha: 'ddd0f15ae83993f5cb66a927a28673882e99100b')
           create(:ci_build, :running, runner_manager: shared_runner_manager1, project: project_with_repo, pipeline: pipeline)
@@ -2879,7 +2852,7 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
     context 'when builds are disabled' do # rubocop:disable RSpec/MultipleMemoizedHelpers -- Need helpers for scenarios
       let_it_be(:project_with_disabled_builds) { create(:project, :builds_disabled, maintainers: users.first) }
       let_it_be(:runner_with_disabled_builds_jobs) { create(:ci_runner, :project, projects: [project_with_disabled_builds]) }
-      let_it_be(:disabled_builds_manager) { create(:ci_runner_machine, runner: runner_with_disabled_builds_jobs) }
+      let_it_be(:disabled_builds_manager) { create(:ci_runner_manager, runner: runner_with_disabled_builds_jobs) }
       let_it_be(:disabled_builds_jobs) do
         create_list(:ci_build, 2, runner_manager: disabled_builds_manager, project: project_with_disabled_builds)
       end
@@ -2945,6 +2918,11 @@ RSpec.describe API::Ci::Runners, :aggregate_failures, factory_default: :keep, fe
           a_hash_including('description' => 'Two projects runner', 'active' => true, 'paused' => false),
           a_hash_including('description' => 'Shared runner', 'active' => true, 'paused' => false)
         ]
+      end
+
+      it_behaves_like 'a REST list endpoint without N+1 queries' do
+        let(:api_request) { -> { get api("/projects/#{project.id}/runners", current_user) } }
+        let(:add_record) { -> { create(:ci_runner, :project, projects: [project], creator: create(:user)) } }
       end
 
       it 'returns the uuid of each runner' do

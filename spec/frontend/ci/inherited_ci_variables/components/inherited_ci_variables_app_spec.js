@@ -70,7 +70,7 @@ describe('Inherited CI Variables Component', () => {
       expect(mockVariables).toHaveBeenCalledTimes(FETCH_LIMIT);
     });
 
-    it('shows alert message when calls have exceeded FETCH_LIMIT', () => {
+    it('shows alert message once the calls have exceeded FETCH_LIMIT', () => {
       expect(createAlert).toHaveBeenCalledWith({ message: i18n.tooManyCallsError });
     });
   });

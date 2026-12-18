@@ -11,7 +11,8 @@ module Types
       implements Types::Notes::NoteableInterface
       implements Types::TodoableInterface
 
-      authorize :read_alert_management_alert
+      authorize :read_alert
+      authorize_granular_token permissions: :read_alert, boundary: :project, boundary_type: :project
 
       field :id,
         GraphQL::Types::ID,

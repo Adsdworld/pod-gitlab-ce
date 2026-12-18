@@ -15,9 +15,7 @@ RSpec.shared_examples '400 response' do
   it 'returns 400' do
     expect(response).to have_gitlab_http_status(:bad_request)
 
-    if message.present?
-      expect(json_response['message']).to eq(message)
-    end
+    expect(json_response['message']).to eq(message) if message.present?
   end
 end
 
@@ -32,9 +30,7 @@ RSpec.shared_examples '401 response' do
   it 'returns 401' do
     expect(response).to have_gitlab_http_status(:unauthorized)
 
-    if message.present?
-      expect(json_response['message']).to eq(message)
-    end
+    expect(json_response['message']).to eq(message) if message.present?
   end
 end
 
@@ -61,9 +57,7 @@ RSpec.shared_examples '404 response' do
     expect(response).to have_gitlab_http_status(:not_found)
     expect(json_response).to be_an Object
 
-    if message.present?
-      expect(json_response['message']).to eq(message)
-    end
+    expect(json_response['message']).to eq(message) if message.present?
   end
 end
 
@@ -106,9 +100,7 @@ RSpec.shared_examples '422 response' do
     expect(response).to have_gitlab_http_status(:unprocessable_entity)
     expect(json_response).to be_an Object
 
-    if message.present?
-      expect(json_response['message']).to eq(message)
-    end
+    expect(json_response['message']).to eq(message) if message.present?
   end
 end
 

@@ -8,14 +8,14 @@ RSpec.describe Gitlab::TerraformRegistryToken, feature_category: :package_regist
   describe '.from_token' do
     let(:jwt_token) { described_class.from_token(token) }
 
-    subject { described_class.decode(jwt_token.encoded) }
+    subject(:decoded_token) { described_class.decode(jwt_token.encoded) }
 
     context 'with a deploy token' do
       let(:deploy_token) { create(:deploy_token, username: 'deployer') }
       let(:token) { deploy_token }
 
       it 'returns the correct token' do
-        expect(subject['token']).to eq jwt_token['token']
+        expect(decoded_token['token']).to eq jwt_token['token']
       end
     end
 
@@ -25,7 +25,7 @@ RSpec.describe Gitlab::TerraformRegistryToken, feature_category: :package_regist
       let(:token) { job }
 
       it 'returns the correct token' do
-        expect(subject['token']).to eq jwt_token['token']
+        expect(decoded_token['token']).to eq jwt_token['token']
       end
     end
 
@@ -33,7 +33,7 @@ RSpec.describe Gitlab::TerraformRegistryToken, feature_category: :package_regist
       let(:token) { create(:personal_access_token) }
 
       it 'returns the correct token' do
-        expect(subject['token']).to eq jwt_token['token']
+        expect(decoded_token['token']).to eq jwt_token['token']
       end
     end
   end

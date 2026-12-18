@@ -9,7 +9,9 @@ module CloudSeed
       DEFAULT_DATABASE_USER = 'main_user'
 
       def execute
-        return error('Unauthorized user') unless Ability.allowed?(current_user, :admin_project_google_cloud, project)
+        unless Ability.allowed?(current_user, :update_google_cloud_configuration, project)
+          return error('Unauthorized user')
+        end
 
         get_instance_response = google_api_client.get_cloudsql_instance(gcp_project_id, instance_name)
 

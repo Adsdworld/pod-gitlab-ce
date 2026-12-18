@@ -1,6 +1,5 @@
 <script>
 import { GlEmptyState, GlSprintf, GlLink, GlFormInputGroup, GlFormInput } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import {
@@ -26,15 +25,6 @@ export default {
     copyLoginTitle: COPY_LOGIN_TITLE,
     copyBuildTitle: COPY_BUILD_TITLE,
     copyPushTitle: COPY_PUSH_TITLE,
-    introText: s__(
-      `ContainerRegistry|With the container registry, every project can have its own space to store its Docker images. %{docLinkStart}More Information%{docLinkEnd}`,
-    ),
-    notLoggedInMessage: s__(
-      `ContainerRegistry|If you are not already logged in, you need to authenticate to the container registry by using your GitLab username and password. If you have %{twofaDocLinkStart}Two-Factor Authentication%{twofaDocLinkEnd} enabled, use a %{personalAccessTokensDocLinkStart}personal access token%{personalAccessTokensDocLinkEnd} instead of a password.`,
-    ),
-    addImageText: s__(
-      'ContainerRegistry|You can add an image to this registry with the following commands:',
-    ),
   },
   containerRegistryHelpUrl: helpPagePath('user/packages/container_registry/_index'),
   twoFactorAuthHelpUrl: helpPagePath('user/profile/account/two_factor_authentication'),
@@ -49,7 +39,13 @@ export default {
   >
     <template #description>
       <p data-testid="project-empty-state-intro">
-        <gl-sprintf :message="$options.i18n.introText">
+        <gl-sprintf
+          :message="
+            s__(
+              'ContainerRegistry|With the container registry, every project can have its own space to store its Docker images. %{docLinkStart}More Information%{docLinkEnd}',
+            )
+          "
+        >
           <template #docLink="{ content }">
             <gl-link :href="$options.containerRegistryHelpUrl" target="_blank">{{
               content
@@ -59,7 +55,13 @@ export default {
       </p>
       <h5>{{ $options.i18n.quickStart }}</h5>
       <p data-testid="project-empty-state-authentication">
-        <gl-sprintf :message="$options.i18n.notLoggedInMessage">
+        <gl-sprintf
+          :message="
+            s__(
+              'ContainerRegistry|If you are not already logged in, you need to authenticate to the container registry by using your GitLab username and password. If you have %{twofaDocLinkStart}Two-Factor Authentication%{twofaDocLinkEnd} enabled, use a %{personalAccessTokensDocLinkStart}personal access token%{personalAccessTokensDocLinkEnd} instead of a password.',
+            )
+          "
+        >
           <template #twofaDocLink="{ content }">
             <gl-link :href="$options.twoFactorAuthHelpUrl" target="_blank">{{ content }}</gl-link>
           </template>
@@ -87,7 +89,11 @@ export default {
         </template>
       </gl-form-input-group>
       <p class="gl-mb-4">
-        {{ $options.i18n.addImageText }}
+        {{
+          s__(
+            'ContainerRegistry|You can add an image to this registry with the following commands:',
+          )
+        }}
       </p>
       <gl-form-input-group class="gl-mb-4">
         <gl-form-input

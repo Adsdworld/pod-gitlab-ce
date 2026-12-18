@@ -17,7 +17,8 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::AutovacuumSettings, featur
         'autovacuum_vacuum_cost_limit' => ['1000', nil],
         'vacuum_cost_limit' => ['200', nil],
         'autovacuum_work_mem' => %w[1048576 kB],
-        'maintenance_work_mem' => %w[65536 kB]
+        'maintenance_work_mem' => %w[65536 kB],
+        'log_autovacuum_min_duration' => %w[600000 ms]
       }
     end
 
@@ -141,6 +142,103 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::AutovacuumSettings, featur
           code: 'autovacuum_work_mem_inherited',
           setting_name: 'autovacuum_work_mem'
         )
+      end
+    end
+
+    context 'when autovacuum_work_mem inherits maintenance_work_mem at the memory floor' do
+      where(:maintenance_work_mem, :codes) do
+        '65536' | %w[autovacuum_work_mem_inherited]
+        '65535' | %w[autovacuum_work_mem_inherited autovacuum_work_mem_low]
+        '16384' | %w[autovacuum_work_mem_inherited autovacuum_work_mem_low]
+      end
+
+      with_them do
+        let(:overrides) do
+          { 'autovacuum_work_mem' => ['-1', 'kB'], 'maintenance_work_mem' => [maintenance_work_mem, 'kB'] }
+        end
+
+        it 'treats 64 MB as the first value that passes' do
+          expect(result[:findings].pluck(:code)).to eq(codes)
+        end
+      end
+    end
+
+    context 'when autovacuum_work_mem inherits a low maintenance_work_mem' do
+      let(:overrides) do
+        { 'autovacuum_work_mem' => ['-1', 'kB'], 'maintenance_work_mem' => %w[16384 kB] }
+      end
+
+      it 'reports the low memory on the setting that supplies it', :aggregate_failures do
+        finding = result[:findings].find { |f| f[:code] == 'autovacuum_work_mem_low' }
+
+        expect(finding).to include(severity: 'warning', setting_name: 'maintenance_work_mem')
+        expect(finding[:message]).to include('raise maintenance_work_mem')
+        expect(result[:findings].pluck(:setting_name)).to match_array(%w[autovacuum_work_mem maintenance_work_mem])
+      end
+    end
+
+    context 'when autovacuum_work_mem is set explicitly below the memory floor' do
+      let(:overrides) { { 'autovacuum_work_mem' => %w[4096 kB] } }
+
+      it 'reports a warning tied to the work mem setting, whatever maintenance_work_mem is' do
+        expect(result[:findings]).to contain_exactly(
+          a_hash_including(
+            severity: 'warning',
+            code: 'autovacuum_work_mem_low',
+            setting_name: 'autovacuum_work_mem'
+          )
+        )
+      end
+
+      it 'advises raising the setting autovacuum uses, not maintenance_work_mem', :aggregate_failures do
+        message = result[:findings].first[:message]
+
+        expect(message).to include('Raise autovacuum_work_mem.')
+        expect(message).not_to include('maintenance_work_mem')
+      end
+    end
+
+    context 'when autovacuum_work_mem is set explicitly and maintenance_work_mem is low' do
+      let(:overrides) { { 'maintenance_work_mem' => %w[16384 kB] } }
+
+      it 'does not judge the setting autovacuum does not use' do
+        expect(result[:findings]).to be_empty
+      end
+    end
+
+    context 'when autovacuum_work_mem could not be read and maintenance_work_mem is low' do
+      let(:settings_rows) do
+        [{ 'name' => 'maintenance_work_mem', 'setting' => '16384', 'unit' => 'kB' }]
+      end
+
+      it 'does not treat the missing setting as inherited' do
+        expect(result[:findings]).to be_empty
+      end
+    end
+
+    context 'when autovacuum logging is disabled' do
+      let(:overrides) { { 'log_autovacuum_min_duration' => ['-1', 'ms'] } }
+
+      it 'reports a warning tied to the logging setting' do
+        expect(result[:findings]).to contain_exactly(
+          a_hash_including(
+            severity: 'warning',
+            code: 'autovacuum_logging_disabled',
+            setting_name: 'log_autovacuum_min_duration'
+          )
+        )
+      end
+    end
+
+    context 'when autovacuum logging is enabled' do
+      where(:value) { %w[0 250 600000] }
+
+      with_them do
+        let(:overrides) { { 'log_autovacuum_min_duration' => [value, 'ms'] } }
+
+        it 'reports no finding' do
+          expect(result[:findings]).to be_empty
+        end
       end
     end
 

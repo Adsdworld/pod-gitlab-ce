@@ -39,7 +39,7 @@ module AlertManagement
       private
 
       def can_upload_metrics?
-        Ability.allowed?(current_user, :upload_alert_management_metric_image, alert)
+        Ability.allowed?(current_user, :create_alert_metric_image, alert)
       end
     end
   end

@@ -16,11 +16,16 @@ module Integrations
         @action = obj_attr[:action]
         @state = obj_attr[:state]
         @title = format_title(obj_attr[:title])
-        @reviewers_change = HashWithIndifferentAccess.new(params[:changes] || {})[:reviewers]
+        @reviewers_change = HashWithIndifferentAccess.new(params[:changes] || {})[:reviewers] || {}
       end
 
       def attachments
         []
+      end
+
+      def reviewers_changed?
+        # Ignores other reviewer attributes, like the state change from submitting a review.
+        requested_reviewers.any? || removed_reviewers.any?
       end
 
       def activity
@@ -81,22 +86,34 @@ module Integrations
       end
 
       def reviewers_change_text
-        return state unless @reviewers_change
-
-        previous = Array(@reviewers_change[:previous])
-        current = Array(@reviewers_change[:current])
-        requested = difference_by_username(current, previous) | current.select { |reviewer| reviewer[:re_requested] }
-        removed = difference_by_username(previous, current)
-
-        if current.empty?
-          'removed all reviewers from'
-        elsif requested.any?
-          "requested a review from #{reviewer_names(requested)} of"
-        elsif removed.any?
-          "removed #{reviewer_names(removed)} as #{'reviewer'.pluralize(removed.size)} from"
-        else
+        if !reviewers_changed?
           state
+        elsif current_reviewers.empty?
+          'removed all reviewers from'
+        elsif requested_reviewers.any?
+          "requested a review from #{reviewer_names(requested_reviewers)} of"
+        else
+          "removed #{reviewer_names(removed_reviewers)} as #{'reviewer'.pluralize(removed_reviewers.size)} from"
         end
+      end
+
+      def requested_reviewers
+        @requested_reviewers ||= (
+          difference_by_username(current_reviewers, previous_reviewers) |
+          current_reviewers.select { |reviewer| reviewer[:re_requested] }
+        ).reject { |reviewer| reviewer[:username] == user_name }
+      end
+
+      def removed_reviewers
+        @removed_reviewers ||= difference_by_username(previous_reviewers, current_reviewers)
+      end
+
+      def previous_reviewers
+        Array(@reviewers_change[:previous])
+      end
+
+      def current_reviewers
+        Array(@reviewers_change[:current])
       end
 
       def difference_by_username(reviewers, other_reviewers)

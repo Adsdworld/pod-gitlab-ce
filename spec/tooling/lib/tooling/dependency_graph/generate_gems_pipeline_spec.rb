@@ -66,6 +66,7 @@ RSpec.describe Tooling::DependencyGraph::GenerateGemsPipeline, feature_category:
       expect(jobs.keys).to match_array(['gems gem-a', 'gems gem-b'])
       expect(pipeline['gems gem-b']).to eq(
         'trigger' => { 'include' => 'vendor/gems/gem-b/.gitlab-ci.yml', 'strategy' => 'depend' },
+        'needs' => [],
         'inherit' => { 'variables' => false },
         'variables' => {
           'FF_NETWORK_PER_BUILD' => 'true',

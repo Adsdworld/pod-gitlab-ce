@@ -1,10 +1,10 @@
 ---
 data_category: optional
 key_path: redis_hll_counters.quickactions.i_quickactions_unassign_specific_weekly
-description: Count of WAU using the `/unassign @user1` quick action on Merge Requests
-product_group: source_code
+description: Count of WAU using the `/unassign @user1` quick action on MRs and work items
+product_group: work_items
 product_categories:
-- source_code_management
+- team_planning
 value_type: number
 status: active
 time_frame: 7d

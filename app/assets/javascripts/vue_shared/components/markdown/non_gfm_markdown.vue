@@ -12,7 +12,6 @@ import CodeBlockHighlighted from '~/vue_shared/components/code_block_highlighted
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import { sanitize } from '~/lib/dompurify';
 import { strictMarkdownConfig } from '~/lib/utils/text_utility';
-import { __ } from '~/locale';
 import SimpleCopyButton from '~/vue_shared/components/simple_copy_button.vue';
 
 export default {
@@ -80,9 +79,6 @@ export default {
   safeHtmlConfig: {
     ADD_TAGS: ['use', 'gl-emoji', 'copy-code'],
   },
-  i18n: {
-    copyCodeTitle: __('Copy code'),
-  },
   fallbackLanguage: 'text',
 };
 </script>
@@ -99,7 +95,7 @@ export default {
       >
         <simple-copy-button
           v-if="hoverMap[`code-${index}`]"
-          :title="$options.i18n.copyCodeTitle"
+          :title="__('Copy code')"
           :text="block.text"
           class="gl-absolute gl-right-3 gl-top-3 gl-z-1 gl-duration-medium"
         />

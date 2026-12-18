@@ -4,6 +4,7 @@ class BuildTraceEntity < Grape::Entity
   expose :build_id, as: :id
   expose :build_status, as: :status
   expose :build_complete?, as: :complete
+  expose :archived?, as: :archived
 
   expose :state
   expose :append

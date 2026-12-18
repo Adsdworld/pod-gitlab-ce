@@ -1,5 +1,5 @@
 import { GlLoadingIcon, GlCollapsibleListbox, GlListboxItem } from '@gitlab/ui';
-import Vue, { nextTick } from 'vue';
+import Vue, { h, nextTick } from 'vue';
 import MockAdapter from 'axios-mock-adapter';
 import { merge, last } from 'lodash-es';
 // eslint-disable-next-line no-restricted-imports
@@ -47,7 +47,6 @@ describe('Ref selector component', () => {
   const projectId = '8';
   const totalBranchesCount = 123;
   const totalTagsCount = 456;
-  const queryParams = { sort: 'updated_desc' };
 
   let wrapper;
   let branchesApiCallSpy;
@@ -178,10 +177,14 @@ describe('Ref selector component', () => {
     });
 
   describe('initialization behavior', () => {
-    it('initializes the dropdown with branches and tags when mounted', () => {
-      createComponent();
+    describe('when mounted', () => {
+      beforeEach(() => {
+        createComponent();
 
-      return waitForRequests().then(() => {
+        return waitForRequests();
+      });
+
+      it('initializes the dropdown with branches and tags', () => {
         expect(branchesApiCallSpy).toHaveBeenCalledTimes(1);
         expect(tagsApiCallSpy).toHaveBeenCalledTimes(1);
         expect(commitApiCallSpy).not.toHaveBeenCalled();
@@ -199,22 +202,32 @@ describe('Ref selector component', () => {
     });
 
     describe('when name property is provided', () => {
-      it('renders an form input hidden field', () => {
-        const name = 'default_tag';
+      const name = 'default_tag';
 
+      beforeEach(() => {
         createComponent({ propsData: { name } });
+      });
 
+      it('renders a hidden form input field', () => {
         expect(findHiddenInputField().attributes().name).toBe(name);
       });
     });
 
     describe('when name property is not provided', () => {
-      it('renders an form input hidden field', () => {
+      beforeEach(() => {
         createComponent();
+      });
 
+      it('does not render a hidden form input field', () => {
         expect(findHiddenInputField().exists()).toBe(false);
       });
     });
+  });
+
+  it('adds wrapperClass to the root element', () => {
+    createComponent({ propsData: { wrapperClass: 'my-class' } });
+
+    expect(wrapper.classes()).toContain('my-class');
   });
 
   describe('post-initialization behavior', () => {
@@ -250,6 +263,62 @@ describe('Ref selector component', () => {
       });
     });
 
+    describe.each`
+      algorithm    | sha
+      ${'SHA-1'}   | ${'a'.repeat(40)}
+      ${'SHA-256'} | ${'b'.repeat(64)}
+    `('when a full $algorithm commit SHA is pre-selected', ({ sha }) => {
+      beforeEach(() => {
+        createComponent({ propsData: { value: sha, name: 'selectedRef' } });
+
+        return waitForRequests();
+      });
+
+      it('renders the short SHA in the toggle', () => {
+        expect(findButtonToggle().text()).toBe(sha.substring(0, 8));
+      });
+
+      it('keeps the full SHA in the hidden input field', () => {
+        expect(findHiddenInputField().attributes().value).toBe(sha);
+      });
+    });
+
+    describe('toggle icon for a full commit SHA', () => {
+      const sha = 'a'.repeat(40);
+
+      it('shows the commit icon with symbolic ref names', async () => {
+        createComponent({ propsData: { value: sha, useSymbolicRefNames: true } });
+        await waitForRequests();
+
+        expect(findListbox().props('icon')).toBe('commit');
+      });
+
+      it('shows no icon without symbolic ref names, like branches and tags', async () => {
+        createComponent({ propsData: { value: sha } });
+        await waitForRequests();
+
+        expect(findListbox().props('icon')).toBe('');
+      });
+    });
+
+    it('renders a hex-named branch in full with the branch icon', async () => {
+      const branchName = 'c'.repeat(40);
+      createComponent({
+        propsData: { value: `refs/heads/${branchName}`, useSymbolicRefNames: true },
+      });
+      await waitForRequests();
+
+      expect(findButtonToggle().text()).toBe(branchName);
+      expect(findListbox().props('icon')).toBe('branch');
+    });
+
+    it('renders a short SHA unchanged', async () => {
+      createComponent({ propsData: { value: 'abc1234' } });
+      await waitForRequests();
+
+      expect(findButtonToggle().text()).toBe('abc1234');
+    });
+
     describe('when the selected ref is updated by the parent component', () => {
       const updatedRef = fixtures.branches[0].name;
 
@@ -274,7 +343,7 @@ describe('Ref selector component', () => {
         return waitForRequests({ andClearMocks: true });
       });
 
-      it('requeries the endpoints when the search query is updated', () => {
+      it('requeries the endpoints', () => {
         updateQuery('v1.2.3');
 
         return waitForRequests().then(() => {
@@ -314,10 +383,8 @@ describe('Ref selector component', () => {
         return waitForRequests();
       });
 
-      describe('when the search query is empty', () => {
-        it('renders a "no results" message', () => {
-          expect(findNoResults().text()).toContain(DEFAULT_I18N.noResults);
-        });
+      it('renders a "no results" message', () => {
+        expect(findNoResults().text()).toContain(DEFAULT_I18N.noResults);
       });
 
       describe('when the search query is not empty', () => {
@@ -542,7 +609,7 @@ describe('Ref selector component', () => {
         return waitForRequests();
       });
 
-      describe('when a branch is selected', () => {
+      describe('selecting a branch', () => {
         it("displays the branch name in the dropdown's button", async () => {
           expect(findButtonToggle().text()).toBe(DEFAULT_I18N.noRefSelected);
 
@@ -560,7 +627,7 @@ describe('Ref selector component', () => {
         });
       });
 
-      describe('when a tag is seleceted', () => {
+      describe('selecting a tag', () => {
         it("displays the tag name in the dropdown's button", async () => {
           expect(findButtonToggle().text()).toBe(DEFAULT_I18N.noRefSelected);
 
@@ -578,13 +645,13 @@ describe('Ref selector component', () => {
         });
       });
 
-      describe('when a commit is selected', () => {
-        it("displays the full SHA in the dropdown's button", async () => {
+      describe('selecting a commit', () => {
+        it("displays the short SHA in the dropdown's button", async () => {
           expect(findButtonToggle().text()).toBe(DEFAULT_I18N.noRefSelected);
 
           await selectFirstCommit();
 
-          expect(findButtonToggle().text()).toBe(fixtures.commit.id);
+          expect(findButtonToggle().text()).toBe(fixtures.commit.id.substring(0, 8));
         });
 
         it("updates the v-model binding with the commit's full SHA", async () => {
@@ -613,33 +680,38 @@ describe('Ref selector component', () => {
   });
 
   describe('with non-default ref types', () => {
-    it.each`
+    describe.each`
       enabledRefTypes                      | reqsCalled                | reqsNotCalled
       ${[REF_TYPE_BRANCHES]}               | ${['branchesApiCallSpy']} | ${['tagsApiCallSpy', 'commitApiCallSpy']}
       ${[REF_TYPE_TAGS]}                   | ${['tagsApiCallSpy']}     | ${['branchesApiCallSpy', 'commitApiCallSpy']}
       ${[REF_TYPE_COMMITS]}                | ${[]}                     | ${['branchesApiCallSpy', 'tagsApiCallSpy', 'commitApiCallSpy']}
       ${[REF_TYPE_TAGS, REF_TYPE_COMMITS]} | ${['tagsApiCallSpy']}     | ${['branchesApiCallSpy', 'commitApiCallSpy']}
-    `(
-      'only calls $reqsCalled requests when $enabledRefTypes are enabled',
-      async ({ enabledRefTypes, reqsCalled, reqsNotCalled }) => {
+    `('when $enabledRefTypes are enabled', ({ enabledRefTypes, reqsCalled, reqsNotCalled }) => {
+      beforeEach(async () => {
         createComponent({ propsData: { enabledRefTypes } });
 
         await waitForRequests();
+      });
 
+      it('only calls the requests of the enabled ref types', () => {
         reqsCalled.forEach((req) => expect(requestSpies[req]).toHaveBeenCalledTimes(1));
         reqsNotCalled.forEach((req) => expect(requestSpies[req]).not.toHaveBeenCalled());
-      },
-    );
+      });
+    });
 
-    it('only calls commitApiCallSpy when REF_TYPE_COMMITS is enabled', async () => {
-      createComponent({ propsData: { enabledRefTypes: [REF_TYPE_COMMITS] } });
-      updateQuery('abcd1234');
+    describe('when REF_TYPE_COMMITS is enabled and the query looks like a SHA', () => {
+      beforeEach(async () => {
+        createComponent({ propsData: { enabledRefTypes: [REF_TYPE_COMMITS] } });
+        updateQuery('abcd1234');
 
-      await waitForRequests();
+        await waitForRequests();
+      });
 
-      expect(commitApiCallSpy).toHaveBeenCalledTimes(1);
-      expect(branchesApiCallSpy).not.toHaveBeenCalled();
-      expect(tagsApiCallSpy).not.toHaveBeenCalled();
+      it('only requests the commit endpoint', () => {
+        expect(commitApiCallSpy).toHaveBeenCalledTimes(1);
+        expect(branchesApiCallSpy).not.toHaveBeenCalled();
+        expect(tagsApiCallSpy).not.toHaveBeenCalled();
+      });
     });
 
     it('triggers another search if enabled ref types change', async () => {
@@ -699,17 +771,21 @@ describe('Ref selector component', () => {
 
     describe('valid state', () => {
       describe('when the state prop is not provided', () => {
-        it('does not render a red border', () => {
+        beforeEach(() => {
           createComponent();
+        });
 
+        it('does not render a red border', () => {
           expect(listboxState()).toBe(true);
         });
       });
 
       describe('when the state prop is true', () => {
-        it('does not render a red border', () => {
+        beforeEach(() => {
           createComponent({ propsData: { state: true } });
+        });
 
+        it('does not render a red border', () => {
           expect(listboxState()).toBe(true);
         });
       });
@@ -726,10 +802,8 @@ describe('Ref selector component', () => {
 
   describe('footer slot', () => {
     const footerContent = 'This is the footer content';
-    const createFooter = jest.fn().mockImplementation(function createMockFooter() {
-      return this.$createElement('div', { attrs: { 'data-testid': 'footer-content' } }, [
-        footerContent,
-      ]);
+    const createFooter = jest.fn().mockImplementation(() => {
+      return h('div', { 'data-testid': 'footer-content' }, [footerContent]);
     });
 
     beforeEach(() => {
@@ -795,21 +869,54 @@ describe('Ref selector component', () => {
       expect(lastCallProps.matches).toMatchObject(expectedMatches);
     });
   });
-  describe('when queryParam prop is present', () => {
-    it('passes params to a branches API call', () => {
-      createComponent({ propsData: { queryParams } });
+  describe('request params', () => {
+    describe.each([
+      {
+        queryParams: undefined,
+        expectedParams: { per_page: 20, search: '', sort: 'updated_desc' },
+      },
+      {
+        queryParams: { per_page: 100 },
+        expectedParams: { per_page: 100, search: '', sort: 'updated_desc' },
+      },
+      {
+        queryParams: { sort: 'name_asc' },
+        expectedParams: { per_page: 20, search: '', sort: 'name_asc' },
+      },
+    ])('when queryParams is $queryParams', ({ queryParams, expectedParams }) => {
+      beforeEach(async () => {
+        createComponent({ propsData: { queryParams } });
+        await waitForRequests();
+      });
 
-      return waitForRequests().then(() => {
+      it('requests branches with the expected params', () => {
         expect(branchesApiCallSpy).toHaveBeenCalledWith(
-          expect.objectContaining({ params: { per_page: 20, search: '', sort: queryParams.sort } }),
+          expect.objectContaining({ params: expectedParams }),
         );
       });
     });
 
-    it('does not pass params to tags API call', () => {
-      createComponent({ propsData: { queryParams } });
+    it('sorts searched branches by most recently updated', async () => {
+      createComponent();
+      await waitForRequests({ andClearMocks: true });
 
-      return waitForRequests().then(() => {
+      updateQuery('feature');
+      await waitForRequests();
+
+      expect(branchesApiCallSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: { per_page: 20, search: 'feature', sort: 'updated_desc' },
+        }),
+      );
+    });
+
+    describe.each([undefined, { sort: 'name_asc' }])('when queryParams is %o', (queryParams) => {
+      beforeEach(async () => {
+        createComponent({ propsData: { queryParams } });
+        await waitForRequests();
+      });
+
+      it('requests tags without a sort', () => {
         expect(tagsApiCallSpy).toHaveBeenCalledWith(
           expect.objectContaining({ params: { per_page: 20, search: '' } }),
         );
@@ -860,27 +967,29 @@ describe('Ref selector component', () => {
       return waitForRequests();
     });
 
-    it('does not show copy button when no ref is selected', () => {
-      // Don't select anything, just check that no copy button exists
+    it('does not show the copy button without a selected ref', () => {
       expect(findCopyButton().exists()).toBe(false);
     });
 
-    it('shows copy button in selected group when a ref is selected', async () => {
-      await selectFirstBranch();
+    describe('when a ref is selected', () => {
+      beforeEach(async () => {
+        await selectFirstBranch();
+      });
 
-      expect(findCopyButton().exists()).toBe(true);
-      expect(findCopyButton().attributes('data-clipboard-text')).toBe(fixtures.branches[0].name);
-      expect(findCopyButton().attributes('title')).toBe('Copy selected ref');
-    });
+      it('shows the copy button in the selected group', () => {
+        expect(findCopyButton().exists()).toBe(true);
+        expect(findCopyButton().attributes('data-clipboard-text')).toBe(fixtures.branches[0].name);
+        expect(findCopyButton().attributes('title')).toBe('Copy selected ref');
+      });
 
-    it('shows a toast message when copy button is clicked', async () => {
-      await selectFirstBranch();
-      findCopyButton().trigger('click');
-      expect(toast).toHaveBeenCalledWith('Branch name copied to clipboard.');
+      it('shows a toast message for the copied branch name and tag name', async () => {
+        findCopyButton().trigger('click');
+        expect(toast).toHaveBeenCalledWith('Branch name copied to clipboard.');
 
-      await selectFirstTag();
-      findCopyButton().trigger('click');
-      expect(toast).toHaveBeenCalledWith('Tag name copied to clipboard.');
+        await selectFirstTag();
+        findCopyButton().trigger('click');
+        expect(toast).toHaveBeenCalledWith('Tag name copied to clipboard.');
+      });
     });
   });
 
@@ -908,7 +1017,7 @@ describe('Ref selector component', () => {
       branchesApiCallSpy = jest.fn().mockReturnValue([HTTP_STATUS_OK, []]); // Mock branches API without the default branch
     });
 
-    it('adds default branch to dropdown when not in initial API response', async () => {
+    it('adds a default branch missing from the API response to the dropdown', async () => {
       createComponent({ propsData: { defaultBranch: defaultBranchName } });
       await waitForRequests();
 
@@ -926,15 +1035,19 @@ describe('Ref selector component', () => {
       expect(wrapper.findByTestId(`listbox-item-${defaultBranchName}`).exists()).toBe(true);
     });
 
-    it('uses a symbolic ref name as the value when useSymbolicRefNames is true', async () => {
-      createComponent({
-        propsData: { defaultBranch: defaultBranchName, useSymbolicRefNames: true },
+    describe('when useSymbolicRefNames is true', () => {
+      beforeEach(async () => {
+        createComponent({
+          propsData: { defaultBranch: defaultBranchName, useSymbolicRefNames: true },
+        });
+        await waitForRequests();
       });
-      await waitForRequests();
 
-      expect(wrapper.findByTestId(`listbox-item-refs/heads/${defaultBranchName}`).exists()).toBe(
-        true,
-      );
+      it('uses a symbolic ref name as the value', () => {
+        expect(wrapper.findByTestId(`listbox-item-refs/heads/${defaultBranchName}`).exists()).toBe(
+          true,
+        );
+      });
     });
   });
 });

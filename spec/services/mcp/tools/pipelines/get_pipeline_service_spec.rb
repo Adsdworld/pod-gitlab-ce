@@ -89,6 +89,16 @@ RSpec.describe Mcp::Tools::Pipelines::GetPipelineService, feature_category: :mcp
 
       expect(result[:isError]).to be(false)
       expect(result[:structuredContent]).to include(id: pipeline.id, status: 'success')
+      expect(result[:structuredContent]).not_to have_key(:poll_after_seconds)
+    end
+
+    it 'includes poll_after_seconds when pipeline is active', :aggregate_failures do
+      running_pipeline = create(:ci_pipeline, project: project, status: :running)
+      args = { id: project.full_path, pipeline_id: running_pipeline.id }
+      result = service.execute(request: request, params: { arguments: args })
+
+      expect(result[:isError]).to be(false)
+      expect(result[:structuredContent][:poll_after_seconds]).to eq(30)
     end
 
     it 'instantiates the tool with the resolved version and arguments' do
@@ -134,6 +144,14 @@ RSpec.describe Mcp::Tools::Pipelines::GetPipelineService, feature_category: :mcp
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('current_user is not set')
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by the project named with id' do
+      arguments = { id: project.full_path, pipeline_id: pipeline.id }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
     end
   end
 end

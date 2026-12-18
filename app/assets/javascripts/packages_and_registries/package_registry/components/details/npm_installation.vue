@@ -95,11 +95,6 @@ export default {
     TRACKING_LABEL_CODE_INSTRUCTION,
   },
   i18n: {
-    helpText: s__(
-      'PackageRegistry|You may also need to setup authentication using an auth token. %{linkStart}See the documentation%{linkEnd} to find out more.',
-    ),
-    npmInstallCommandLabel: s__('PackageRegistry|npm install command'),
-    yarnInstallCommandLabel: s__('PackageRegistry|Yarn install command'),
     registrySetupCommand: s__('PackageRegistry|Registry setup command'),
   },
   links: { NPM_HELP_PATH },
@@ -126,7 +121,7 @@ export default {
     <code-instruction
       v-if="showNpm"
       :instruction="npmCommand"
-      :label="$options.i18n.npmInstallCommandLabel"
+      :label="s__('PackageRegistry|npm install command')"
       :copy-text="s__('PackageRegistry|Copy npm command')"
       :tracking-action="$options.tracking.TRACKING_ACTION_COPY_NPM_INSTALL_COMMAND"
       :tracking-label="$options.tracking.TRACKING_LABEL_CODE_INSTRUCTION"
@@ -135,7 +130,7 @@ export default {
     <code-instruction
       v-else
       :instruction="yarnCommand"
-      :label="$options.i18n.yarnInstallCommandLabel"
+      :label="s__('PackageRegistry|Yarn install command')"
       :copy-text="s__('PackageRegistry|Copy yarn command')"
       :tracking-action="$options.tracking.TRACKING_ACTION_COPY_YARN_INSTALL_COMMAND"
       :tracking-label="$options.tracking.TRACKING_LABEL_CODE_INSTRUCTION"
@@ -169,7 +164,13 @@ export default {
     />
 
     <span class="gl-text-subtle">
-      <gl-sprintf :message="$options.i18n.helpText">
+      <gl-sprintf
+        :message="
+          s__(
+            'PackageRegistry|You may also need to setup authentication using an auth token. %{linkStart}See the documentation%{linkEnd} to find out more.',
+          )
+        "
+      >
         <template #link="{ content }">
           <gl-link :href="$options.links.NPM_HELP_PATH" target="_blank">{{ content }}</gl-link>
         </template>

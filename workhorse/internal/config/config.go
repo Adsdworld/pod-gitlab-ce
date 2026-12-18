@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -48,8 +49,11 @@ type TomlURL struct {
 // UnmarshalText parses a TOML text representation into a TomlURL
 func (u *TomlURL) UnmarshalText(text []byte) error {
 	temp, err := url.Parse(string(text))
+	if err != nil {
+		return err
+	}
 	u.URL = *temp
-	return err
+	return nil
 }
 
 // MarshalText converts a TomlURL back to TOML text representation
@@ -160,11 +164,17 @@ type RedisAzureConfig struct {
 	// default) uses the Azure default credential chain, which covers workload
 	// identity, managed identity, and environment credentials. "managed_identity"
 	// pins to the instance's managed identity (optionally a user-assigned one
-	// via ObjectID).
+	// via ObjectID or ClientID).
 	AuthType string `toml:"auth_type" json:"auth_type"`
 	// ObjectID is the object (principal) ID of a user-assigned managed identity.
 	// Leave empty to use a system-assigned managed identity.
 	ObjectID string `toml:"object_id" json:"object_id"`
+	// ClientID is the client (application) ID of a user-assigned managed
+	// identity or workload identity. Mutually exclusive with ObjectID. When set,
+	// "" or "default" skips the default credential chain. It uses workload
+	// identity if AZURE_FEDERATED_TOKEN_FILE is set, and managed identity
+	// otherwise.
+	ClientID string `toml:"client_id" json:"client_id"`
 	// Scope is the OAuth scope, defaulting to https://redis.azure.com/.default.
 	Scope string `toml:"scope" json:"scope"`
 }
@@ -235,6 +245,16 @@ type HealthCheckConfig struct {
 	RailsSkipInterval TomlDuration `toml:"rails_skip_interval" json:"rails_skip_interval"`
 }
 
+// GitwayConfig points Workhorse at gitway's HTTP listener. gitway serves
+// /api/repository/ and /api/repository.git/ and checks the caller's
+// gitlab-repositories token itself, so Workhorse proxies those requests
+// without asking Rails first.
+type GitwayConfig struct {
+	// URL is gitway's HTTP listener: a scheme and a host, nothing else. To
+	// send these requests to Rails instead, leave out the [gitway] section.
+	URL TomlURL `toml:"url" json:"url"`
+}
+
 // LoadSheddingConfig holds configuration for load shedding
 type LoadSheddingConfig struct {
 	// Enabled indicates whether load shedding is active
@@ -291,6 +311,13 @@ type Config struct {
 	LoadSheddingConfig           *LoadSheddingConfig      `toml:"load_shedding" json:"load_shedding"`
 	Sentinel                     *SentinelConfig          `toml:"Sentinel" json:"Sentinel"`
 	CircuitBreakerConfig         CircuitBreakerConfig     `toml:"circuit_breaker" json:"circuit_breaker"`
+	Gitway                       *GitwayConfig            `toml:"gitway" json:"gitway"`
+	// NginxResponseBufferingControl makes Workhorse send `X-Accel-Buffering: no` on the
+	// responses it streams so NGINX does not buffer them. Set to false when NGINX is not in
+	// front of Workhorse: other proxies forward the header to clients, where an NGINX cache
+	// honors it and stops caching. When false, Workhorse also strips the header from
+	// responses Rails sets it on.
+	NginxResponseBufferingControl bool `toml:"nginx_response_buffering_control" json:"nginx_response_buffering_control"`
 }
 
 // DefaultImageResizerConfig contains default settings for the image resizer
@@ -316,9 +343,10 @@ var DefaultCircuitBreakerConfig = CircuitBreakerConfig{
 // NewDefaultConfig creates a new configuration with default values
 func NewDefaultConfig() *Config {
 	return &Config{
-		ImageResizerConfig:   DefaultImageResizerConfig,
-		MetadataConfig:       DefaultMetadataConfig,
-		CircuitBreakerConfig: DefaultCircuitBreakerConfig,
+		ImageResizerConfig:            DefaultImageResizerConfig,
+		MetadataConfig:                DefaultMetadataConfig,
+		CircuitBreakerConfig:          DefaultCircuitBreakerConfig,
+		NginxResponseBufferingControl: true,
 	}
 }
 
@@ -417,6 +445,38 @@ func (c *Config) MergeFromFile(file *Config, prometheusListenAddr string) error 
 
 	c.CircuitBreakerConfig = file.CircuitBreakerConfig
 	c.AdoptCfRayHeader = file.AdoptCfRayHeader
+	c.NginxResponseBufferingControl = file.NginxResponseBufferingControl
+
+	if file.Gitway != nil {
+		if err := file.Gitway.validate(); err != nil {
+			return err
+		}
+	}
+	c.Gitway = file.Gitway
+
+	return nil
+}
+
+// GitwayURL is gitway's HTTP listener, or nil when the configuration file has
+// no [gitway] section.
+func (c *Config) GitwayURL() *url.URL {
+	if c.Gitway == nil {
+		return nil
+	}
+
+	return &c.Gitway.URL.URL
+}
+
+func (g *GitwayConfig) validate() error {
+	// The proxy drops a path, credentials and a fragment, and would add a
+	// query to every request, so refuse them rather than ignore them
+	// silently. A host ending in ":" has an empty port, which the round
+	// tripper can't dial.
+	u := g.URL.URL
+	if !slices.Contains([]string{"http", "https"}, u.Scheme) || u.Hostname() == "" || strings.HasSuffix(u.Host, ":") ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.User != nil || u.Fragment != "" {
+		return fmt.Errorf("configFile: gitway url %q must be an http or https URL with only a host", u.Redacted())
+	}
 
 	return nil
 }

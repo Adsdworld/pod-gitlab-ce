@@ -7,10 +7,16 @@ import IssuableFilteredSearchTokenKeys from '~/filtered_search/issuable_filtered
 
 describe('Dropdown Utils', () => {
   describe('getEscapedText', () => {
-    it('should return same word when it has no space', () => {
-      const escaped = DropdownUtils.getEscapedText('textWithoutSpace');
+    describe('when the text has no space', () => {
+      let escaped;
 
-      expect(escaped).toBe('textWithoutSpace');
+      beforeEach(() => {
+        escaped = DropdownUtils.getEscapedText('textWithoutSpace');
+      });
+
+      it('should return same word', () => {
+        expect(escaped).toBe('textWithoutSpace');
+      });
     });
 
     it('should escape with double quotes', () => {
@@ -181,10 +187,16 @@ describe('Dropdown Utils', () => {
       expect(updatedItem.droplab_hidden).toBe(true);
     });
 
-    it('should return droplab_hidden false when item has no hint', () => {
-      const updatedItem = DropdownUtils.filterHint(config(), {}, '');
+    describe('when item has no hint', () => {
+      let updatedItem;
 
-      expect(updatedItem.droplab_hidden).toBe(false);
+      beforeEach(() => {
+        updatedItem = DropdownUtils.filterHint(config(), {}, '');
+      });
+
+      it('should return droplab_hidden false', () => {
+        expect(updatedItem.droplab_hidden).toBe(false);
+      });
     });
 
     it('should allow multiple if item.type is array', () => {
@@ -219,40 +231,47 @@ describe('Dropdown Utils', () => {
       jest.spyOn(FilteredSearchDropdownManager, 'addWordToInput').mockImplementation(() => {});
     });
 
-    it('calls addWordToInput when dataValue exists', () => {
-      const selected = {
-        getAttribute: () => 'value',
-        hasAttribute: () => false,
-      };
+    describe('when dataValue exists', () => {
+      let selected;
 
-      DropdownUtils.setDataValueIfSelected(null, '=', selected);
+      beforeEach(() => {
+        selected = {
+          getAttribute: () => 'value',
+          hasAttribute: () => false,
+        };
+      });
 
-      expect(FilteredSearchDropdownManager.addWordToInput.mock.calls).toHaveLength(1);
+      it('calls addWordToInput', () => {
+        DropdownUtils.setDataValueIfSelected(null, '=', selected);
+
+        expect(FilteredSearchDropdownManager.addWordToInput.mock.calls).toHaveLength(1);
+      });
+
+      it('returns true', () => {
+        const result = DropdownUtils.setDataValueIfSelected(null, '=', selected);
+        const result2 = DropdownUtils.setDataValueIfSelected(null, '!=', selected);
+
+        expect(result).toBe(true);
+        expect(result2).toBe(true);
+      });
     });
 
-    it('returns true when dataValue exists', () => {
-      const selected = {
-        getAttribute: () => 'value',
-        hasAttribute: () => false,
-      };
+    describe('when dataValue does not exist', () => {
+      let selected;
 
-      const result = DropdownUtils.setDataValueIfSelected(null, '=', selected);
-      const result2 = DropdownUtils.setDataValueIfSelected(null, '!=', selected);
+      beforeEach(() => {
+        selected = {
+          getAttribute: () => null,
+        };
+      });
 
-      expect(result).toBe(true);
-      expect(result2).toBe(true);
-    });
+      it('returns false', () => {
+        const result = DropdownUtils.setDataValueIfSelected(null, '=', selected);
+        const result2 = DropdownUtils.setDataValueIfSelected(null, '!=', selected);
 
-    it('returns false when dataValue does not exist', () => {
-      const selected = {
-        getAttribute: () => null,
-      };
-
-      const result = DropdownUtils.setDataValueIfSelected(null, '=', selected);
-      const result2 = DropdownUtils.setDataValueIfSelected(null, '!=', selected);
-
-      expect(result).toBe(false);
-      expect(result2).toBe(false);
+        expect(result).toBe(false);
+        expect(result2).toBe(false);
+      });
     });
   });
 
@@ -260,92 +279,156 @@ describe('Dropdown Utils', () => {
     describe('word with trailing spaces', () => {
       const value = 'label:none ';
 
-      it('should return selectionStart when cursor is at the trailing space', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 11,
-          value,
+      describe('when cursor is at the trailing space', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 11,
+            value,
+          });
         });
 
-        expect(left).toBe(11);
-        expect(right).toBe(11);
+        it('should return selectionStart', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(11);
+          expect(right).toBe(11);
+        });
       });
 
-      it('should return input when cursor is at the start of input', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 0,
-          value,
+      describe('when cursor is at the start of input', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 0,
+            value,
+          });
         });
 
-        expect(left).toBe(0);
-        expect(right).toBe(10);
+        it('should return input', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(0);
+          expect(right).toBe(10);
+        });
       });
 
-      it('should return input when cursor is at the middle of input', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 7,
-          value,
+      describe('when cursor is at the middle of input', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 7,
+            value,
+          });
         });
 
-        expect(left).toBe(0);
-        expect(right).toBe(10);
+        it('should return input', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(0);
+          expect(right).toBe(10);
+        });
       });
 
-      it('should return input when cursor is at the end of input', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 10,
-          value,
+      describe('when cursor is at the end of input', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 10,
+            value,
+          });
         });
 
-        expect(left).toBe(0);
-        expect(right).toBe(10);
+        it('should return input', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(0);
+          expect(right).toBe(10);
+        });
       });
     });
 
     describe('multiple words', () => {
       const value = 'label:~"Community Contribution"';
 
-      it('should return input when cursor is after the first word', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 17,
-          value,
+      describe('when cursor is after the first word', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 17,
+            value,
+          });
         });
 
-        expect(left).toBe(0);
-        expect(right).toBe(31);
+        it('should return input', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(0);
+          expect(right).toBe(31);
+        });
       });
 
-      it('should return input when cursor is before the second word', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 18,
-          value,
+      describe('when cursor is before the second word', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 18,
+            value,
+          });
         });
 
-        expect(left).toBe(0);
-        expect(right).toBe(31);
+        it('should return input', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(0);
+          expect(right).toBe(31);
+        });
       });
     });
 
     describe('incomplete multiple words', () => {
       const value = 'label:~"Community Contribution';
 
-      it('should return entire input when cursor is at the start of input', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 0,
-          value,
+      describe('when cursor is at the start of input', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 0,
+            value,
+          });
         });
 
-        expect(left).toBe(0);
-        expect(right).toBe(30);
+        it('should return entire input', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(0);
+          expect(right).toBe(30);
+        });
       });
 
-      it('should return entire input when cursor is at the end of input', () => {
-        const { left, right } = DropdownUtils.getInputSelectionPosition({
-          selectionStart: 30,
-          value,
+      describe('when cursor is at the end of input', () => {
+        let position;
+
+        beforeEach(() => {
+          position = DropdownUtils.getInputSelectionPosition({
+            selectionStart: 30,
+            value,
+          });
         });
 
-        expect(left).toBe(0);
-        expect(right).toBe(30);
+        it('should return entire input', () => {
+          const { left, right } = position;
+
+          expect(left).toBe(0);
+          expect(right).toBe(30);
+        });
       });
     });
   });

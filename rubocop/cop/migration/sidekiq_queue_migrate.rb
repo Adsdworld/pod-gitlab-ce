@@ -18,9 +18,7 @@ module RuboCop
           node.each_descendant(:send) do |send_node|
             send_method = send_node.children[1]
 
-            if send_method == :sidekiq_queue_migrate
-              add_offense(send_node.loc.selector)
-            end
+            add_offense(send_node.loc.selector) if send_method == :sidekiq_queue_migrate
           end
         end
       end

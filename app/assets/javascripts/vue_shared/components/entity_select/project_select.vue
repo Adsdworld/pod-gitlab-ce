@@ -43,6 +43,11 @@ export default {
       required: false,
       default: false,
     },
+    labelSrOnly: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     inputName: {
       type: String,
       required: true,
@@ -176,6 +181,7 @@ export default {
 <template>
   <entity-selector
     :label="label"
+    :label-sr-only="labelSrOnly"
     :description="description"
     :input-name="inputName"
     :input-id="inputId"

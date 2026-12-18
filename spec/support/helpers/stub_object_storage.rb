@@ -48,6 +48,7 @@ module StubObjectStorage
 
   def stub_object_storage(connection_params:, remote_directory:)
     Fog.mock!
+    clear_fog_connection_cache
 
     ::Fog::Storage.new(connection_params).tap do |connection|
       connection.directories.create(key: remote_directory) # rubocop:disable Rails/SaveBang
@@ -58,6 +59,13 @@ module StubObjectStorage
       end
     rescue Excon::Error::Conflict
     end
+  end
+
+  # @note Mocked examples could reuse a cached real connection and hit the
+  #   real endpoint. DirectUploadStorage keeps its own cache, so clear both.
+  def clear_fog_connection_cache
+    ::CarrierWave::Storage::Fog.connection_cache.clear
+    ::ObjectStorage::DirectUploadStorage.connection_cache.clear
   end
 
   def stub_artifacts_object_storage(uploader = JobArtifactUploader, **params)

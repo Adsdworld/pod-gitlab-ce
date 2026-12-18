@@ -6,8 +6,6 @@ import { compatH } from '~/lib/utils/vue3compat/compat_h';
 
 Vue.use(VueRouter);
 
-const isVue3 = Vue.version.startsWith('3');
-
 describe('VueRouterCompat', () => {
   const ParentComponent = {
     template: '<div><router-view /></div>',
@@ -58,7 +56,7 @@ describe('VueRouterCompat', () => {
   });
 
   describe('$route reactivity', () => {
-    it('updates template when route changes', async () => {
+    it('updates the template after a route change', async () => {
       const TestComponent = {
         template: '<div>{{ $route.path }}</div>',
       };
@@ -88,13 +86,19 @@ describe('VueRouterCompat', () => {
   });
 
   describe('router initialization', () => {
-    it('creates a working router when no routes provided', () => {
-      const router = new VueRouter({
-        mode: 'abstract',
+    describe('when no routes provided', () => {
+      let router;
+
+      beforeEach(() => {
+        router = new VueRouter({
+          mode: 'abstract',
+        });
       });
 
-      expect(router).toBeDefined();
-      expect(router.currentRoute).toBeDefined();
+      it('creates a working router', () => {
+        expect(router).toBeDefined();
+        expect(router.currentRoute).toBeDefined();
+      });
     });
 
     it('currentRoute is available synchronously after creation', () => {
@@ -107,13 +111,19 @@ describe('VueRouterCompat', () => {
       expect(router.currentRoute.path).toBe('/');
     });
 
-    it('defaults to hash mode when mode is not specified', () => {
-      const router = new VueRouter({
-        routes: [{ path: '/', component: { template: '<div />' } }],
+    describe('when mode is not specified', () => {
+      let router;
+
+      beforeEach(() => {
+        router = new VueRouter({
+          routes: [{ path: '/', component: { template: '<div />' } }],
+        });
       });
 
-      expect(router).toBeDefined();
-      expect(router.currentRoute).toBeDefined();
+      it('defaults to hash mode', () => {
+        expect(router).toBeDefined();
+        expect(router.currentRoute).toBeDefined();
+      });
     });
   });
 
@@ -227,26 +237,30 @@ describe('VueRouterCompat', () => {
       consoleWarnSpy.mockRestore();
     });
 
-    it('does not warn about an unmatched route when the browser URL does not match any abstract route', () => {
-      // Simulates a globally-mounted abstract-mode router (e.g. a side panel)
-      // living on a page whose real URL isn't one of its own virtual routes.
-      window.history.replaceState({}, '', '/projects/new');
+    describe('when the browser URL does not match any abstract route', () => {
+      beforeEach(() => {
+        // Simulates a globally-mounted abstract-mode router (e.g. a side panel)
+        // living on a page whose real URL isn't one of its own virtual routes.
+        window.history.replaceState({}, '', '/projects/new');
 
-      // eslint-disable-next-line no-new
-      new VueRouter({
-        mode: 'abstract',
-        routes: [
-          { path: '/', name: 'root', component: { template: '<div />' } },
-          { path: '/closed', name: 'closed', component: { template: '<div />' } },
-        ],
+        // eslint-disable-next-line no-new
+        new VueRouter({
+          mode: 'abstract',
+          routes: [
+            { path: '/', name: 'root', component: { template: '<div />' } },
+            { path: '/closed', name: 'closed', component: { template: '<div />' } },
+          ],
+        });
       });
 
-      expect(consoleWarnSpy).not.toHaveBeenCalledWith(
-        expect.stringContaining('No match found for location'),
-      );
+      it('does not warn about an unmatched route', () => {
+        expect(consoleWarnSpy).not.toHaveBeenCalledWith(
+          expect.stringContaining('No match found for location'),
+        );
+      });
     });
 
-    it('still resolves an explicit push after mount, even when the browser URL matches no route', async () => {
+    it('resolves an explicit push after mount for a browser URL that matches no route', async () => {
       window.history.replaceState({}, '', '/some/unrelated/page');
 
       const TestComponent = { template: '<div>{{ $route.path }}</div>' };
@@ -595,28 +609,26 @@ describe('VueRouterCompat', () => {
         expect(mockBeforeEach).toHaveBeenLastCalledWith('index', 0);
       });
 
-      if (isVue3) {
-        // Only the compat implementation awaits (and contains) promises
-        // returned by guards on the manual initial-route invocation.
-        it('contains rejections from async guards and keeps invoking later guards', async () => {
-          window.history.replaceState({}, '', '/list');
+      // Only the compat implementation awaits (and contains) promises
+      // returned by guards on the manual initial-route invocation.
+      it('contains rejections from async guards and keeps invoking later guards', async () => {
+        window.history.replaceState({}, '', '/list');
 
-          const router = new VueRouter({
-            mode: 'history',
-            routes: [{ path: '/list', name: 'list' }],
-          });
-          router.beforeEach(() => Promise.reject(new Error('async guard failure')));
-          router.beforeEach((to, from, next) => {
-            mockBeforeEach(to.name, from.matched.length);
-            next();
-          });
-
-          shallowMount(ParentComponent, { router });
-          await waitForPromises();
-
-          expect(mockBeforeEach.mock.calls).toEqual([['list', 0]]);
+        const router = new VueRouter({
+          mode: 'history',
+          routes: [{ path: '/list', name: 'list' }],
         });
-      }
+        router.beforeEach(() => Promise.reject(new Error('async guard failure')));
+        router.beforeEach((to, from, next) => {
+          mockBeforeEach(to.name, from.matched.length);
+          next();
+        });
+
+        shallowMount(ParentComponent, { router });
+        await waitForPromises();
+
+        expect(mockBeforeEach.mock.calls).toEqual([['list', 0]]);
+      });
 
       it('does not run guards removed before the initial navigation settles', async () => {
         window.history.replaceState({}, '', '/list');
@@ -657,80 +669,95 @@ describe('VueRouterCompat', () => {
       expect(window.location.pathname).toBe(base);
     });
 
-    it('updates the browser URL when initial route follows a child catch-all redirect', async () => {
+    describe('when initial route follows a child catch-all redirect', () => {
       const base = '/group/-/compliance_dashboard';
-      window.history.replaceState({}, '', base);
 
-      const DashboardComponent = { template: '<div>dashboard</div>' };
+      beforeEach(async () => {
+        window.history.replaceState({}, '', base);
 
-      const router = new VueRouter({
-        mode: 'history',
-        base,
-        routes: [
-          {
-            path: '/',
-            component: ParentComponent,
-            children: [
-              { path: 'dashboard', name: 'dashboard', component: DashboardComponent },
-              { path: '*', redirect: { name: 'dashboard' } },
-            ],
-          },
-        ],
+        const DashboardComponent = { template: '<div>dashboard</div>' };
+
+        const router = new VueRouter({
+          mode: 'history',
+          base,
+          routes: [
+            {
+              path: '/',
+              component: ParentComponent,
+              children: [
+                { path: 'dashboard', name: 'dashboard', component: DashboardComponent },
+                { path: '*', redirect: { name: 'dashboard' } },
+              ],
+            },
+          ],
+        });
+
+        shallowMount(ParentComponent, { router });
+        await nextTick();
       });
 
-      shallowMount(ParentComponent, { router });
-      await nextTick();
-
-      expect(window.location.pathname).toBe(`${base}/dashboard`);
+      it('updates the browser URL', () => {
+        expect(window.location.pathname).toBe(`${base}/dashboard`);
+      });
     });
 
-    it('does not update the browser URL when no redirect is followed', async () => {
+    describe('when no redirect is followed', () => {
       const base = '/group/-/compliance_dashboard';
       const initialPath = `${base}/dashboard`;
-      window.history.replaceState({}, '', initialPath);
 
-      const DashboardComponent = { template: '<div>dashboard</div>' };
+      beforeEach(async () => {
+        window.history.replaceState({}, '', initialPath);
 
-      const router = new VueRouter({
-        mode: 'history',
-        base,
-        routes: [
-          {
-            path: '/',
-            component: ParentComponent,
-            children: [
-              { path: 'dashboard', name: 'dashboard', component: DashboardComponent },
-              { path: '*', redirect: { name: 'dashboard' } },
-            ],
-          },
-        ],
+        const DashboardComponent = { template: '<div>dashboard</div>' };
+
+        const router = new VueRouter({
+          mode: 'history',
+          base,
+          routes: [
+            {
+              path: '/',
+              component: ParentComponent,
+              children: [
+                { path: 'dashboard', name: 'dashboard', component: DashboardComponent },
+                { path: '*', redirect: { name: 'dashboard' } },
+              ],
+            },
+          ],
+        });
+
+        shallowMount(ParentComponent, { router });
+        await nextTick();
       });
 
-      shallowMount(ParentComponent, { router });
-      await nextTick();
-
-      expect(window.location.pathname).toBe(initialPath);
+      it('does not update the browser URL', () => {
+        expect(window.location.pathname).toBe(initialPath);
+      });
     });
 
-    it('updates the browser URL when following a string redirect', async () => {
+    describe('when following a string redirect', () => {
       const base = '/app';
-      window.history.replaceState({}, '', `${base}/old`);
 
-      const TargetComponent = { template: '<div>target</div>' };
+      beforeEach(async () => {
+        window.history.replaceState({}, '', `${base}/old`);
 
-      const router = new VueRouter({
-        mode: 'history',
-        base,
-        routes: [
-          { path: '/old', redirect: '/new' },
-          { path: '/new', name: 'new', component: TargetComponent },
-        ],
+        const TargetComponent = { template: '<div>target</div>' };
+
+        const router = new VueRouter({
+          mode: 'history',
+          base,
+          routes: [
+            { path: '/old', redirect: '/new' },
+            { path: '/new', name: 'new', component: TargetComponent },
+          ],
+        });
+
+        shallowMount(TargetComponent, { router });
+        await nextTick();
       });
 
-      shallowMount(TargetComponent, { router });
-      await nextTick();
-
-      expect(window.location.pathname).toBe(`${base}/new`);
+      it('updates the browser URL', () => {
+        expect(window.location.pathname).toBe(`${base}/new`);
+      });
     });
 
     it('executes beforeEnter guard that redirects on initial route', () => {
@@ -762,27 +789,33 @@ describe('VueRouterCompat', () => {
       expect(router.currentRoute.path).toBe('/');
     });
 
-    it('updates the browser URL when following a function redirect', async () => {
+    describe('when following a function redirect', () => {
       const base = '/app';
-      window.history.replaceState({}, '', `${base}/dynamic`);
+      let redirect;
 
-      const TargetComponent = { template: '<div>target</div>' };
-      const redirect = jest.fn(() => '/resolved');
+      beforeEach(async () => {
+        window.history.replaceState({}, '', `${base}/dynamic`);
 
-      const router = new VueRouter({
-        mode: 'history',
-        base,
-        routes: [
-          { path: '/dynamic', redirect },
-          { path: '/resolved', name: 'resolved', component: TargetComponent },
-        ],
+        const TargetComponent = { template: '<div>target</div>' };
+        redirect = jest.fn(() => '/resolved');
+
+        const router = new VueRouter({
+          mode: 'history',
+          base,
+          routes: [
+            { path: '/dynamic', redirect },
+            { path: '/resolved', name: 'resolved', component: TargetComponent },
+          ],
+        });
+
+        shallowMount(TargetComponent, { router });
+        await nextTick();
       });
 
-      shallowMount(TargetComponent, { router });
-      await nextTick();
-
-      expect(redirect).toHaveBeenCalledWith(expect.objectContaining({ path: '/dynamic' }));
-      expect(window.location.pathname).toBe(`${base}/resolved`);
+      it('updates the browser URL', () => {
+        expect(redirect).toHaveBeenCalledWith(expect.objectContaining({ path: '/dynamic' }));
+        expect(window.location.pathname).toBe(`${base}/resolved`);
+      });
     });
   });
 

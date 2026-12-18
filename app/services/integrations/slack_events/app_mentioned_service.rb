@@ -84,11 +84,11 @@ module Integrations
 
       # Standalone block event for paths where receive_slack_duo_mention has
       # already fired, such as flow trigger failures in EE.
-      def track_block_event(gitlab_user, reason)
+      def track_block_event(gitlab_user, reason, role: nil)
         track_internal_event(
           'block_slack_duo_mention',
           user: gitlab_user,
-          additional_properties: { property: reason }
+          additional_properties: { property: reason, label: role }.compact
         )
       end
 

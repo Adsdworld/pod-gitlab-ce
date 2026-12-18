@@ -23,6 +23,16 @@ module Packages
         orphaned.id_in(ids).lock('FOR UPDATE SKIP LOCKED').limit(limit).pluck(:id)
       end
 
+      # @note A model marked for deletion keeps its version packages until Ml::DestroyModelWorker marks them.
+      #   Marking the package with this name and version frees both for a new model with the old name.
+      def self.mark_for_deleted_model_version(project, name, version)
+        versions = ::Ml::ModelVersion.arel_table
+
+        for_projects(project).with_name(name).with_version(version).not_pending_destruction
+          .where_exists(::Ml::ModelVersion.of_deleted_model.where(versions[:package_id].eq(arel_table[:id])))
+          .update_all(status: :pending_destruction)
+      end
+
       validates :name,
         format: Gitlab::Regex.ml_model_name_regex,
         presence: true,

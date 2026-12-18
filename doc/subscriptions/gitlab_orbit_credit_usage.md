@@ -52,7 +52,7 @@ Use these examples to estimate monthly consumption:
 
 ## Graph capacity
 
-Graph capacity is the size of the GitLab Orbit graph for a top-level group, measured in GiB.
+Graph capacity is the size of the GitLab Orbit graph, measured in GiB.
 The included graph capacity limit on GitLab.com and GitLab Dedicated is:
 
 - Premium: 2 GiB.
@@ -68,7 +68,11 @@ On GitLab.com, their queries fail until they do.
 
 ## Trials and purchases
 
-On GitLab.com, a user with the Owner role for a top-level group can start a free GitLab Orbit trial.
+GitLab Orbit is not included in a Premium or Ultimate subscription.
+To use GitLab Orbit, buy it or start a free trial.
+
+On GitLab.com, a user with the Owner role for a top-level group can start a
+[free GitLab Orbit trial](https://docs.gitlab.com/orbit/trial/).
 To buy GitLab Orbit, or to use it on GitLab Self-Managed or GitLab Dedicated,
 [contact the Sales team](https://about.gitlab.com/sales/).
 

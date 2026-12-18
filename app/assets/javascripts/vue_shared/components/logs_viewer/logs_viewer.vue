@@ -41,7 +41,7 @@ export default {
   mounted() {
     document.addEventListener('fullscreenchange', this.onFullScreenChange);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('fullscreenchange', this.onFullScreenChange);
   },
   methods: {

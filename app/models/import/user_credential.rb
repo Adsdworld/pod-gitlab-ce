@@ -26,6 +26,10 @@ module Import
       where(user: user, provider: provider, provider_host: provider_host, provider_account_xid: provider_account_xid)
     end
 
+    scope :most_recently_updated_for_host, ->(user:, provider:, provider_host:) do
+      where(user: user, provider: provider, provider_host: provider_host).order(updated_at: :desc)
+    end
+
     def self.store!(user:, provider:, provider_host:, provider_account_xid:, **token_attributes)
       account = {
         user: user, provider: provider, provider_host: provider_host, provider_account_xid: provider_account_xid
@@ -42,6 +46,11 @@ module Import
         retried = true
         retry
       end
+    end
+
+    # Only a credential without an expiring token is linked to imports and sync. Nothing refreshes the row.
+    def non_expiring?
+      refresh_token.blank? && expires_at.nil?
     end
   end
 end

@@ -40,7 +40,7 @@ RSpec.describe Gitlab::Git::ObjectPool, :skip_gitaly_mvcc, feature_category: :so
 
   describe '#create' do
     before do
-      subject.create # rubocop:disable Rails/SaveBang
+      subject.create # rubocop:disable Rails/SaveBang -- Gitlab::Git::ObjectPool#create is not an ActiveRecord method
     end
 
     it 'creates the pool' do

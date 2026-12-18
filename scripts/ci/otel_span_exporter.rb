@@ -98,6 +98,10 @@ class OtelSpanExporter
     missing = %i[name start_time_ns exit_code] - options.keys
     raise ArgumentError, "missing #{missing.join(', ')}" unless missing.empty?
 
+    %i[name command].each do |key|
+      raise ArgumentError, "#{key} contains control characters" if options[key]&.match?(/[[:cntrl:]]/)
+    end
+
     if options[:span_id] && (!SPAN_ID_PATTERN.match?(options[:span_id]) || options[:span_id].match?(INVALID_ID_PATTERN))
       raise ArgumentError, 'invalid span ID'
     end

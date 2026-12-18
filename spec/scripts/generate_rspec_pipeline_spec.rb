@@ -417,6 +417,142 @@ RSpec.describe GenerateRspecPipeline, :silence_stdout, feature_category: :toolin
       end
     end
 
+    context 'when EE specs have an Elasticsearch tag' do
+      let(:rspec_files_content) { "ee/spec/models/es_spec.rb ee/spec/models/plain_spec.rb ee/spec/features/es_spec.rb" }
+      let(:pipeline_template_content) do
+        <<~YAML
+        <% %i[unit_es9 integration_es9 system_es9].each do |level| %>
+        <%= level %>=<%= rspec_files_per_test_level[level][:files].join(',') %>
+        <% end %>
+        YAML
+      end
+
+      subject do
+        described_class.new(
+          rspec_files_path: rspec_files.path,
+          pipeline_template_path: pipeline_template.path,
+          test_suite_prefix: 'ee/'
+        )
+      end
+
+      before do
+        allow(File).to receive(:file?).and_call_original
+        allow(File).to receive(:read).and_call_original
+
+        {
+          'ee/spec/models/es_spec.rb' => "RSpec.describe Foo, :elastic do\nend\n",
+          'ee/spec/models/plain_spec.rb' => "RSpec.describe Foo do\nend\n",
+          'ee/spec/features/es_spec.rb' => "it 'searches', elasticsearch_settings_enabled: true do\nend\n"
+        }.each do |path, content|
+          allow(File).to receive(:file?).with(path).and_return(true)
+          allow(File).to receive(:read).with(path).and_return(content)
+        end
+      end
+
+      it 'adds an es9 level per test level with only the tagged specs' do
+        subject.generate!
+
+        expect(File.read("#{pipeline_template.path}.yml")).to eq(
+          "unit_es9=ee/spec/models/es_spec.rb\nintegration_es9=\nsystem_es9=ee/spec/features/es_spec.rb"
+        )
+      end
+    end
+
+    context 'when ClickHouse rspec files are given' do
+      let!(:clickhouse_rspec_files) { Tempfile.new(['clickhouse_rspec_files_path', '.txt']) }
+      let(:clickhouse_rspec_files_content) do
+        "spec/models/click_house_a_spec.rb\nspec/requests/click_house_b_spec.rb\nspec/features/click_house_c_spec.rb"
+      end
+
+      let(:rspec_files_content) { "spec/models/a_spec.rb" }
+      let(:pipeline_template_content) do
+        <<~YAML
+        <% %i[unit integration system].each do |level| %>
+        <%= level %>=<%= rspec_files_per_test_level[level][:files].join(',') %>
+        clickhouse_<%= level %>=<%= clickhouse_rspec_files_per_test_level[level][:files].join(',') %>:<%= clickhouse_rspec_files_per_test_level[level][:parallelization] %>
+        <% end %>
+        YAML
+      end
+
+      subject do
+        described_class.new(
+          rspec_files_path: rspec_files.path,
+          clickhouse_rspec_files_path: clickhouse_rspec_files.path,
+          pipeline_template_path: pipeline_template.path
+        )
+      end
+
+      before do
+        stub_env('CI_MERGE_REQUEST_LABELS', nil)
+        clickhouse_rspec_files.write(clickhouse_rspec_files_content)
+        clickhouse_rspec_files.rewind
+      end
+
+      after do
+        clickhouse_rspec_files.close
+        clickhouse_rspec_files.unlink
+      end
+
+      it 'splits them by test level apart from the regular files' do
+        subject.generate!
+
+        expect(File.read("#{pipeline_template.path}.yml")).to eq(
+          "unit=spec/models/a_spec.rb\n" \
+            "clickhouse_unit=spec/models/click_house_a_spec.rb:1\n" \
+            "integration=\n" \
+            "clickhouse_integration=spec/requests/click_house_b_spec.rb:1\n" \
+            "system=\n" \
+            "clickhouse_system=spec/features/click_house_c_spec.rb:1"
+        )
+      end
+
+      context 'when there are no regular rspec files' do
+        let(:rspec_files_content) { '' }
+
+        it 'still renders the template for the ClickHouse files' do
+          subject.generate!
+
+          expect(File.read("#{pipeline_template.path}.yml")).to include(
+            "clickhouse_unit=spec/models/click_house_a_spec.rb:1"
+          )
+        end
+      end
+
+      context 'when the ClickHouse rspec files are empty too' do
+        let(:rspec_files_content) { '' }
+        let(:clickhouse_rspec_files_content) { '' }
+
+        it 'generates the pipeline config using the no-op template' do
+          subject.generate!
+
+          expect(File.read("#{pipeline_template.path}.yml")).to include("no-op:")
+        end
+      end
+    end
+
+    context 'when ClickHouse rspec files are not given' do
+      let(:rspec_files_content) { "spec/models/a_spec.rb" }
+      let(:pipeline_template_content) do
+        <<~YAML
+        <% %i[unit integration system].each do |level| %>
+        clickhouse_<%= level %>=<%= clickhouse_rspec_files_per_test_level[level][:files].size %>
+        <% end %>
+        YAML
+      end
+
+      subject do
+        described_class.new(rspec_files_path: rspec_files.path, pipeline_template_path: pipeline_template.path)
+      end
+
+      it 'renders every ClickHouse level as empty' do
+        subject.generate!
+
+        expect(File.read("#{pipeline_template.path}.yml")).to eq(
+          "clickhouse_unit=0\nclickhouse_integration=0\nclickhouse_system=0"
+        )
+      end
+    end
+
     describe 'job_tags option' do
       let(:pipeline_template_content) do
         <<~YAML
@@ -647,6 +783,32 @@ RSpec.describe GenerateRspecPipeline, :silence_stdout, feature_category: :toolin
         expect(File.read("#{pipeline_template.path}.yml")).to include("rspec unit:")
         expect(File.read("#{pipeline_template.path}.yml")).to include("rspec system:")
       end
+    end
+  end
+
+  describe '.parse_options' do
+    it 'maps every option to its generator keyword' do
+      argv = %w[
+        -f rspec_files.txt -c clickhouse_files.txt -t template.yml.erb -k knapsack.json
+        -p ee/ -j docker,gitlab-org -o pipeline.yml -n 12
+      ]
+
+      expect(described_class.parse_options(argv)).to eq(
+        rspec_files_path: 'rspec_files.txt',
+        clickhouse_rspec_files_path: 'clickhouse_files.txt',
+        pipeline_template_path: 'template.yml.erb',
+        knapsack_report_path: 'knapsack.json',
+        test_suite_prefix: 'ee/',
+        job_tags: %w[docker gitlab-org],
+        generated_pipeline_path: 'pipeline.yml',
+        max_nodes: 12
+      )
+    end
+
+    it 'prints the help and exits for -h' do
+      expect { described_class.parse_options(%w[-h]) }
+        .to raise_error(SystemExit)
+        .and output(/--clickhouse-rspec-files-path/).to_stdout
     end
   end
 end

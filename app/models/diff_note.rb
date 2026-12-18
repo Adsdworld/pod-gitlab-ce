@@ -53,11 +53,7 @@ class DiffNote < Note
 
     return if diff_line
 
-    errors.add(:base, :missing_diff_line, message: DIFF_LINE_NOT_FOUND_MESSAGE % {
-      file_path: diff_file.file_path,
-      old_line: original_position&.old_line,
-      new_line: original_position&.new_line
-    })
+    errors.add(:base, :missing_diff_line, message: format(DIFF_LINE_NOT_FOUND_MESSAGE, file_path: diff_file.file_path, old_line: original_position&.old_line, new_line: original_position&.new_line))
   end
 
   def requires_diff_file_validation_during_import?
@@ -72,11 +68,7 @@ class DiffNote < Note
 
     diff_line = diff_file.line_for_position(original_position)
     unless diff_line
-      raise NoteDiffFileCreationError, DIFF_LINE_NOT_FOUND_MESSAGE % {
-        file_path: diff_file.file_path,
-        old_line: original_position.old_line,
-        new_line: original_position.new_line
-      }
+      raise NoteDiffFileCreationError, format(DIFF_LINE_NOT_FOUND_MESSAGE, file_path: diff_file.file_path, old_line: original_position.old_line, new_line: original_position.new_line)
     end
 
     creation_params = diff_file.diff.to_hash

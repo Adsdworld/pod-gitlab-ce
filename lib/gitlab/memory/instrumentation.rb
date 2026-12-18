@@ -63,9 +63,9 @@ module Gitlab
       end
 
       def self.with_memory_allocations
-        previous = self.start_thread_memory_allocations
+        previous = start_thread_memory_allocations
         yield
-        self.measure_thread_memory_allocations(previous)
+        measure_thread_memory_allocations(previous)
       end
     end
   end

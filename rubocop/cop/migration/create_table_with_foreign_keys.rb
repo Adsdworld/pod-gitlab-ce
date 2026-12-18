@@ -27,8 +27,6 @@ module RuboCop
           :merge_request_user_mentions,
           :namespace_settings,
           :oauth_access_grants,
-          :pm_package_version_licenses,
-          :pm_package_versions,
           :project_ci_cd_settings,
           :project_daily_statistics,
           :project_features,

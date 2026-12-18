@@ -28,6 +28,8 @@ module API
         check_rate_limit!(:track_internal_events, scope: { user: current_user }, cost: cost)
       end
 
+      def reject_when_ai_usage_buffers_full!(_events); end
+
       def process_event(params, resolved_projects = {})
         event_name = params[:event]
         namespace_id = params[:namespace_id]
@@ -64,3 +66,5 @@ module API
     end
   end
 end
+
+API::Helpers::UsageDataHelpers.prepend_mod_with('API::Helpers::UsageDataHelpers')

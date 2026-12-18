@@ -2,16 +2,12 @@
 import { isEmpty } from 'lodash-es';
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapActions, mapGetters } from 'vuex';
-import { s__ } from '~/locale';
 import { visitUrl, setUrlParams } from '~/lib/utils/url_utility';
 import { ANY_OPTION, GROUP_DATA, PROJECT_DATA } from '../constants';
 import SearchableDropdown from './shared/searchable_dropdown.vue';
 
 export default {
   name: 'GroupFilter',
-  i18n: {
-    groupFieldLabel: s__('GlobalSearch|Group'),
-  },
   components: {
     SearchableDropdown,
   },
@@ -69,7 +65,7 @@ export default {
 <template>
   <div>
     <h5 :id="labelId" class="gl-mb-2 gl-mt-0 gl-text-sm">
-      {{ $options.i18n.groupFieldLabel }}
+      {{ s__('GlobalSearch|Group') }}
     </h5>
     <searchable-dropdown
       data-testid="group-filter"

@@ -121,7 +121,9 @@ module NotesActions
   def gather_all_notes
     now = Time.current
 
-    notes = notes_finder.execute.inc_relations_for_view(noteable).limit(MAX_NOTES_LIMIT)
+    notes = notes_finder.execute.inc_relations_for_view(noteable)
+    notes = notes.inc_duo_relations_for_view(noteable) if use_note_serializer?
+    notes = notes.limit(MAX_NOTES_LIMIT)
     notes = merge_resource_events(notes)
 
     [notes, { last_fetched_at: (now.to_i * MICROSECOND) + now.usec }]

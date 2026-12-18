@@ -15,12 +15,8 @@ RSpec.describe Mcp::Tools::WorkItems::CreateWorkItemTool, feature_category: :mcp
   end
 
   describe 'versioning' do
-    it 'registers version using VERSIONS constant' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
-    end
-
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('workItemCreate')
+    it 'registers version 0.1.0' do
+      expect(tool.version).to eq('0.1.0')
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do
@@ -157,6 +153,7 @@ RSpec.describe Mcp::Tools::WorkItems::CreateWorkItemTool, feature_category: :mcp
         todo_action: 'add',
         todo_id: '1',
         clear_weight: true,
+        clear_milestone: true,
         description_edits: [{ old_str: 'a', new_str: 'b' }]
       }
 

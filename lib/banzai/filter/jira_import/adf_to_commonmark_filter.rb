@@ -8,7 +8,7 @@ module Banzai
       # @see https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/
       class AdfToCommonmarkFilter < HTML::Pipeline::TextFilter
         def initialize(text, context = nil, result = nil)
-          super(text, context, result)
+          super
         end
 
         def call

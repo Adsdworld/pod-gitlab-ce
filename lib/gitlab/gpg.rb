@@ -10,6 +10,20 @@ module Gitlab
 
     MUTEX = Mutex.new
 
+    # What .merge_key returns. trust is nil when the merged key is usable, else
+    # :revoked, :expired, :disabled or :invalid. subkeys lists the subkeys of the
+    # merged key as .subkeys_from_key does. added_user_ids lists the user IDs the
+    # new version added, as GnuPG prints them.
+    MergedKey = Struct.new(
+      :key, :stored_fingerprints, :new_fingerprints, :secret_key_read, :changed, :trust, :subkeys,
+      :added_user_ids,
+      keyword_init: true
+    ) do
+      def subkey_fingerprints
+        subkeys.map { |subkey| subkey.fetch(:fingerprint) }
+      end
+    end
+
     module CurrentKeyChain
       extend self
 
@@ -29,6 +43,17 @@ module Gitlab
         return [] if import.imported == 0
 
         import.imports.map(&:fingerprint)
+      end
+
+      # @note GPGME::Key.find would hide a key that is revoked or expired, so
+      #   the keys are listed with GPGME::Ctx#keys, which returns every one of
+      #   them.
+      # @param fingerprint [String] the subkey's fingerprint
+      # @return [Boolean] whether a key in the keychain revokes that subkey
+      def revoked_subkey?(fingerprint)
+        GPGME::Ctx.new { |ctx| ctx.keys(fingerprint) }
+          .flat_map { |raw_key| raw_key.subkeys.drop(1) }
+          .any? { |subkey| subkey.fingerprint == fingerprint && subkey.trust == :revoked }
       end
     end
 
@@ -83,6 +108,42 @@ module Gitlab
       end
     end
 
+    # Merges a new version of a key into the stored one, as `gpg --import` does.
+    # Lists the result with GPGME::Ctx#keys, since GPGME::Key.find hides an unusable key.
+    def merge_key(stored_key, new_key)
+      stored_binary = PacketGuard.dearmor_key(stored_key)
+      unless stored_binary
+        return MergedKey.new(stored_fingerprints: [], new_fingerprints: [], secret_key_read: false,
+          changed: false, subkeys: [], added_user_ids: [])
+      end
+
+      new_binary = PacketGuard.dearmor_key(new_key)
+
+      using_tmp_keychain do
+        stored_fingerprints = GPGME::Key.import(stored_binary).imports.map(&:fpr).uniq
+        fingerprint = stored_fingerprints.first
+        stored_user_ids = user_ids_of(fingerprint)
+        result = GPGME::Key.import(new_binary) if new_binary
+        raw_key = GPGME::Ctx.new { |ctx| ctx.keys(fingerprint).first } if fingerprint
+        changes = if result
+                    [result.new_user_ids, result.new_sub_keys, result.new_signatures, result.new_revocations]
+                  else
+                    []
+                  end
+
+        MergedKey.new(
+          key: (GPGME::Key.export(fingerprint, armor: true).to_s if raw_key),
+          stored_fingerprints: stored_fingerprints,
+          new_fingerprints: result ? result.imports.map(&:fpr).uniq : [],
+          secret_key_read: result&.secret_read.to_i > 0,
+          changed: changes.sum > 0,
+          trust: raw_key&.trust,
+          subkeys: raw_key ? raw_key.subkeys.drop(1).map { |s| { keyid: s.keyid, fingerprint: s.fpr } } : [],
+          added_user_ids: user_ids_of(fingerprint) - stored_user_ids
+        )
+      end
+    end
+
     # Allows thread safe switching of temporary keychain files
     #
     # 1. The current thread may use nesting of temporary keychain
@@ -107,6 +168,14 @@ module Gitlab
     end
 
     private
+
+    # The user IDs of the key with this fingerprint in the current keychain.
+    def user_ids_of(fingerprint)
+      raw_key = GPGME::Ctx.new { |ctx| ctx.keys(fingerprint).first } if fingerprint
+      return [] unless raw_key
+
+      raw_key.uids.map { |uid| uid.uid.dup.force_encoding(Encoding::UTF_8).scrub }
+    end
 
     def optimistic_using_tmp_keychain
       previous_dir = current_home_dir

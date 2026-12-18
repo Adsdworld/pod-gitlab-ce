@@ -4,8 +4,6 @@ const {
 const baseConfig = require('./jest.config.base');
 const IS_JH = require('./config/helpers/is_jh_env');
 
-const { USE_VUE3: USE_VUE_3 } = require('./config/vue3migration/version');
-
 const INTEGRATION_SETUP = '<rootDir>/ee/spec/frontend/integration/test_setup.js';
 
 // Frontend integration tests are EE-only, but `path` stays CE-relative so
@@ -24,15 +22,12 @@ const config = baseConfig('spec/frontend/integration', {
 
 module.exports = createFrontendIntegrationConfig({
   ...config,
-  // Some suites release their memory late. Recycling workers between files stops that
-  // from piling up into a heap OOM.
-  workerIdleMemoryLimit: '1536MB',
   // CI lists slow waits in the MR comment instead, from post_integration_test_summary.mjs.
   reporters: process.env.CI
     ? config.reporters
     : [...config.reporters, '<rootDir>/scripts/frontend/integration_slow_waits_reporter.mjs'],
   setupFilesAfterEnv: [
-    ...(USE_VUE_3 ? ['<rootDir>/spec/frontend/vue_compat_test_setup.js'] : []),
+    '<rootDir>/spec/frontend/vue_compat_test_setup.js',
     '<rootDir>/spec/frontend/__helpers__/shared_test_setup.js',
     ...config.setupFilesAfterEnv.map((entry) =>
       entry.endsWith('/spec/frontend/integration/test_setup.js') ? INTEGRATION_SETUP : entry,

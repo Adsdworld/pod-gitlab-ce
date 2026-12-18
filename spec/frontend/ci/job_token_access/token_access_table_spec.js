@@ -68,10 +68,14 @@ describe('Token access table', () => {
         expect(getBinding(findButton().element, 'gl-tooltip').value).toBe(tooltip);
       });
 
-      it('emits event when button is clicked', async () => {
-        await findButton().trigger('click');
+      describe('when the button is clicked', () => {
+        beforeEach(async () => {
+          await findButton().trigger('click');
+        });
 
-        expect(wrapper.emitted(eventName)[0][0]).toBe(items[0]);
+        it('emits event', () => {
+          expect(wrapper.emitted(eventName)[0][0]).toBe(items[0]);
+        });
       });
     });
 
@@ -99,42 +103,60 @@ describe('Token access table', () => {
   });
 
   describe('when table is loading', () => {
-    it('shows loading icon', () => {
+    beforeEach(() => {
       createComponent({ items: mockGroups, loading: true });
+    });
 
+    it('shows loading icon', () => {
       expect(findTable().findComponent(GlLoadingIcon).props('size')).toBe('md');
       expect(findLoadingMessage().exists()).toBe(false);
     });
+  });
 
-    it('shows loading message when available', () => {
+  describe('when table is loading with a loading message', () => {
+    beforeEach(() => {
       createComponent({
         items: mockGroups,
         loading: true,
         loadingMessage: 'Removing auto-populated entries...',
       });
+    });
 
+    it('shows loading message', () => {
       expect(findLoadingMessage().text()).toBe('Removing auto-populated entries...');
     });
   });
 
   describe('policies column', () => {
-    it('shows policies when items has policies', () => {
-      createComponent({ items: [mockGroups[0]] });
+    describe('when an item has policies', () => {
+      beforeEach(() => {
+        createComponent({ items: [mockGroups[0]] });
+      });
 
-      expect(findPolicies().findAll('li').at(0).text()).toBe('Read to Jobs');
-      expect(findPolicies().findAll('li').at(1).text()).toBe('Read and write to Deployments');
+      it('shows policies', () => {
+        expect(findPolicies().findAll('li').at(0).text()).toBe('Read to Jobs');
+        expect(findPolicies().findAll('li').at(1).text()).toBe('Read and write to Deployments');
+      });
     });
 
-    it('shows default text when item has default permissions selected', () => {
-      createComponent({ items: [mockGroups[1]] });
+    describe('when item has default permissions selected', () => {
+      beforeEach(() => {
+        createComponent({ items: [mockGroups[1]] });
+      });
 
-      expect(findPolicies().text()).toBe('User membership and role');
+      it('shows default text', () => {
+        expect(findPolicies().text()).toBe('User membership and role');
+      });
     });
 
-    it('shows minimal text when items has no policies', () => {
-      createComponent({ items: [mockGroups[2]] });
+    describe('when an item has no policies', () => {
+      beforeEach(() => {
+        createComponent({ items: [mockGroups[2]] });
+      });
 
-      expect(findPolicies().text()).toBe('No resources selected (minimal access only)');
+      it('shows minimal text', () => {
+        expect(findPolicies().text()).toBe('No resources selected (minimal access only)');
+      });
     });
   });
 });

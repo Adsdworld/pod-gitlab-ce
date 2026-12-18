@@ -70,7 +70,7 @@ module Gitlab
           slack_workspace: params[:team_id]
         )
 
-        Feature.enabled?(:slack_app_workspace_rate_limit, :instance)
+        true
       end
 
       def rate_limited_message

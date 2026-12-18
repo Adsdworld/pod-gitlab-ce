@@ -32,11 +32,11 @@ class Packages::SemVer
 
   def ==(other)
     self.class == other.class &&
-      self.major == other.major &&
-      self.minor == other.minor &&
-      self.patch == other.patch &&
-      self.prerelease == other.prerelease &&
-      self.build == other.build
+      major == other.major &&
+      minor == other.minor &&
+      patch == other.patch &&
+      prerelease == other.prerelease &&
+      build == other.build
   end
 
   def to_s

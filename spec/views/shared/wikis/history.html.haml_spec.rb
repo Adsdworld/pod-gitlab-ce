@@ -7,6 +7,7 @@ RSpec.describe 'shared/wikis/history.html.haml', feature_category: :wiki do
   let_it_be(:wiki, freeze: false) { build_stubbed(:project_wiki, project: project) }
   let_it_be(:wiki_page, freeze: false) { build_stubbed(:wiki_page, container: project) }
   let(:commits_count) { 25 }
+  let(:paginated_commits) { create_commits(1..5, 1) }
 
   before do
     assign(:wiki, wiki)
@@ -25,59 +26,105 @@ RSpec.describe 'shared/wikis/history.html.haml', feature_category: :wiki do
     Kaminari.paginate_array(commits, total_count: commits_count).page(page)
   end
 
-  describe 'version numbering with pagination' do
-    context 'when on first page' do
-      let(:paginated_commits) { create_commits(1..20, 1) }
-
-      it 'renders correct version numbers and version_number parameter in links' do
-        render
-
-        expect(rendered).to have_content('v25')
-        expect(rendered).to have_content('v24')
-        expect(rendered).to have_content('v6')
-        expect(rendered).not_to have_content('v5')
-
-        expect(rendered).to have_link(href: /version_number=25/)
-        expect(rendered).to have_link(href: /version_number=6/)
-      end
+  context 'when wiki_vue_pages is enabled' do
+    before do
+      assign(:commits, nil)
+      assign(:commits_count, nil)
     end
 
-    context 'when on second page' do
-      let(:paginated_commits) { create_commits(1..20, 2) }
+    it 'renders the Vue mount point instead of the HAML table' do
+      render
 
-      it 'renders correct version numbers and version_number parameter in links' do
-        render
+      expect(rendered).to have_selector('#js-vue-wiki-history')
+      expect(rendered).not_to have_testid('wiki-history-table')
+    end
 
-        expect(rendered).to have_content('v5')
-        expect(rendered).to have_content('v4')
-        expect(rendered).to have_content('v1')
-        expect(rendered).not_to have_content('v25')
+    it 'does not render the HAML panel actions' do
+      render
 
-        expect(rendered).to have_link(href: /version_number=5/)
-        expect(rendered).to have_link(href: /version_number=1/)
-      end
+      expect(view.content_for?(:static_panel_actions)).to be(false)
+    end
+
+    it 'passes the page and container to the mount point' do
+      render
+
+      mount_point = Nokogiri::HTML(rendered).at_css('#js-vue-wiki-history')
+
+      expect(mount_point.to_h).to include(
+        'data-container-id' => project.id.to_s,
+        'data-container-type' => 'project',
+        'data-page-slug' => wiki_page.slug,
+        'data-page-path' => wiki_page_path(wiki, wiki_page),
+        'data-diff-path' => wiki_page_path(wiki, wiki_page, action: :diff)
+      )
     end
   end
 
-  describe 'table structure' do
-    let(:paginated_commits) { create_commits(1..5, 1) }
-
-    it 'renders all required columns' do
-      render
-
-      expect(rendered).to have_selector('th', text: 'Version')
-      expect(rendered).to have_selector('th', text: 'Author')
-      expect(rendered).to have_selector('th', text: 'Diff')
-      expect(rendered).to have_selector('th', text: 'Last updated')
+  context 'when wiki_vue_pages is disabled' do
+    before do
+      stub_feature_flags(wiki_vue_pages: false)
     end
 
-    it 'renders all required rows' do
+    it 'renders the HAML panel actions' do
       render
 
-      expect(rendered).to have_selector('td', text: 'v25')
-      expect(rendered).to have_selector('td', text: 'Author 1')
-      expect(rendered).to have_selector('td', text: 'Commit 1')
-      expect(rendered).to have_selector('td', text: 'Jan 01, 2024')
+      expect(view.content_for(:static_panel_actions)).to have_selector('#js-vue-wiki-more-actions')
+    end
+
+    describe 'version numbering with pagination' do
+      context 'when on first page' do
+        let(:paginated_commits) { create_commits(1..20, 1) }
+
+        it 'renders correct version numbers and version_number parameter in links' do
+          render
+
+          expect(rendered).to have_content('v25')
+          expect(rendered).to have_content('v24')
+          expect(rendered).to have_content('v6')
+          expect(rendered).not_to have_content('v5')
+
+          expect(rendered).to have_link(href: /version_number=25/)
+          expect(rendered).to have_link(href: /version_number=6/)
+        end
+      end
+
+      context 'when on second page' do
+        let(:paginated_commits) { create_commits(1..20, 2) }
+
+        it 'renders correct version numbers and version_number parameter in links' do
+          render
+
+          expect(rendered).to have_content('v5')
+          expect(rendered).to have_content('v4')
+          expect(rendered).to have_content('v1')
+          expect(rendered).not_to have_content('v25')
+
+          expect(rendered).to have_link(href: /version_number=5/)
+          expect(rendered).to have_link(href: /version_number=1/)
+        end
+      end
+    end
+
+    describe 'table structure' do
+      let(:paginated_commits) { create_commits(1..5, 1) }
+
+      it 'renders all required columns' do
+        render
+
+        expect(rendered).to have_selector('th', text: 'Version')
+        expect(rendered).to have_selector('th', text: 'Author')
+        expect(rendered).to have_selector('th', text: 'Diff')
+        expect(rendered).to have_selector('th', text: 'Last updated')
+      end
+
+      it 'renders all required rows' do
+        render
+
+        expect(rendered).to have_selector('td', text: 'v25')
+        expect(rendered).to have_selector('td', text: 'Author 1')
+        expect(rendered).to have_selector('td', text: 'Commit 1')
+        expect(rendered).to have_selector('td', text: 'Jan 01, 2024')
+      end
     end
   end
 end

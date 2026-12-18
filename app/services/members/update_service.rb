@@ -72,7 +72,7 @@ module Members
     end
 
     def has_update_permissions?(member, permission)
-      can?(current_user, action_member_permission(permission, member), member) &&
+      Ability.allowed?(current_user, action_member_permission(permission, member), member) &&
         !prevent_upgrade_to_owner?(member) &&
         !prevent_downgrade_from_owner?(member) &&
         !role_too_high?(member)

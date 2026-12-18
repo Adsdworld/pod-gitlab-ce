@@ -73,7 +73,7 @@ module Gitlab
       def generate_private_key
         return if Gitlab::Database.read_only?
 
-        application_settings = Gitlab::CurrentSettings.current_application_settings
+        application_settings = Gitlab::CurrentSettings.writable_application_settings
         application_settings.with_lock do
           unless application_settings.lets_encrypt_private_key
             application_settings.update(lets_encrypt_private_key: OpenSSL::PKey::RSA.new(4096).to_pem)

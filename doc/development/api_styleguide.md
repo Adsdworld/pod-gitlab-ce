@@ -333,11 +333,12 @@ A good example is as follows:
 desc 'Get all broadcast messages' do
   detail 'This feature was introduced in GitLab 8.12.'
   success Entities::System::BroadcastMessage
+  is_array true
   tags ['broadcast_messages']
 end
 params do
   optional :page,     type: Integer, desc: 'Current page number'
-  optional :per_page, type: Integer, desc: 'Number of messages per page'
+  optional :per_page, type: Integer, values: 1..100, desc: 'Number of messages per page'
 end
 get do
   messages = System::BroadcastMessage.all
@@ -358,7 +359,7 @@ Read the code path for each of these, and describe the behavior where it is not 
   behaves the same for each. If a parameter is ignored or behaves differently for one, say so.
 - Unsupported input: State whether the endpoint ignores input it cannot use, or returns `400 Bad Request`.
 - Permissions: State who can perform the action, including exceptions for specific resource types.
-- Limits: The OpenAPI definition does not show the Grape `limit` validator. State the maximum in the description.
+- Limits: For strings, use `limit:`, which the OpenAPI definition shows as `maxLength`.
 - Failure responses: Check that each `failure` message matches when the endpoint returns that code.
   For more information, see [defining endpoint failures](#defining-endpoint-failures).
 - Numeric ranges: Use `values:`, such as `values: 1..100`, which the OpenAPI definition shows as
@@ -437,7 +438,7 @@ When using the hash form, the following options are available:
 | `model` | `Entities::*` | Required for JSON responses, unless you use `schema` | The `Grape::Entity` class returned in response body. Without a `model` or a `schema`, no response schema or examples are emitted in the OpenAPI spec. Omit only for responses with no body, such as `204 No Content` or redirects. |
 | `schema` | String | No | The name of a JSON schema file, without the `.json` extension, for responses that Rails does not build from an entity. For example, `orbit/query_response` reads `lib/api/schemas/orbit/query_response.json`. Ignored when `model` is set. |
 | `message` | String | No | A short description of the response. |
-| `is_array` | Boolean | No | Set to `true` if the response is an array of the model. Only needed in the hash form. Wrapping the entity class in an array (`success [Entities::MyEntity]`) is equivalent. |
+| `is_array` | Boolean | No | Set to `true` if the response is an array of the model. In the direct form, use a separate `is_array true` instead. |
 | `example` | Hash | No | A single inline example of the response body. Mutually exclusive with `examples`. Requires `model` or `schema`. |
 | `examples` | Hash | No | Named examples of the response body. Mutually exclusive with `example`. Requires `model` or `schema`. |
 
@@ -453,11 +454,21 @@ Format the `success` value based on what the endpoint returns:
   success code: 200, model: Entities::System::BroadcastMessage
   ```
 
-- If the endpoint responds with a collection, either wrap the entity class in an array or use `is_array: true` in the hash form. Both are equivalent:
+  Declare the entity that the endpoint passes to `present ..., with:`.
+  The `API/PresentedEntityMatchesSuccess` RuboCop cop flags endpoints that present another entity.
+  If the endpoint presents another entity depending on the caller, list each entity it can present:
+  `success [{ code: 200, model: Entities::UserBasic }, { code: 200, model: Entities::UserWithAdmin }]`.
+
+- If the endpoint responds with a collection, add `is_array true` to the direct form, or use `is_array: true` in the hash form.
+  Do not wrap the entity class in an array: `success [Entities::System::BroadcastMessage]` lists alternative responses, not a collection,
+  so the OpenAPI specification documents a single object.
+  The `API/PaginatedEndpointIsArray` RuboCop cop flags endpoints that paginate without `is_array`.
+  If the endpoint returns an object that holds the paginated list, disable the cop inline and give the reason.
 
   ```ruby
   # Direct form
-  success [Entities::System::BroadcastMessage]
+  success Entities::System::BroadcastMessage
+  is_array true
 
   # Hash form — use when you also need to specify other options
   success code: 200, model: Entities::System::BroadcastMessage, is_array: true
@@ -486,7 +497,7 @@ Format the `success` value based on what the endpoint returns:
   success code: 204, message: 'Record was deleted'
   ```
 
-- If the endpoint returns multiple possible success codes, pass an array:
+- If the endpoint returns multiple possible success responses, pass an array:
 
   ```ruby
   success [
@@ -669,6 +680,9 @@ Add the class under the comment for its reason:
 - Internal: Only other systems call the class, not API users.
   Add a comment that names the caller.
 - Test only: Only test runs use the class.
+
+`spec/lib/api/every_api_endpoint_documented_spec.rb` fails when a route is left out of the
+OpenAPI definition without one of these reasons.
 
 ### Marking endpoint tier
 
@@ -864,6 +878,45 @@ Our REST API maintains its own versioning independent of GitLab versioning.
 The current REST API version is `4`. Because [we commit to follow semantic versioning for our REST API](../api/rest/_index.md), we cannot make breaking changes to it. A major version change for our REST API (most likely, `5`) is currently not planned, or scheduled.
 
 The exception is API features that are [marked as experimental or beta](#experimental-beta-and-generally-available-features). These features can be removed or changed at any time.
+
+### Breaking change check
+
+In merge requests that change `doc/api/openapi/openapi_v3.yaml`, the `openapi-breaking-changes`
+job compares the spec with the one on the target branch. It uses `oasdiff` with the policy in
+`doc/api/openapi/oasdiff.yaml`.
+`doc/api/openapi/oasdiff_severity_levels.txt` sets the level of each check.
+The job fails when it finds a breaking change.
+
+The job does not report:
+
+- Changes to descriptions.
+- Changes to operations marked as experiment or beta.
+- Changes to endpoints under `/api/v4/internal/`.
+
+A new `gitlab-grape-openapi` version can rewrite the spec without changing the API. The job reports
+the findings of a version bump as generator changes and passes, but only when the merge request
+changes no files other than `Gemfile`, `Gemfile.next`, `Gemfile.lock`, `Gemfile.next.lock`, and
+`doc/api/openapi/openapi_v3.yaml`. Otherwise, the findings are breaking changes. Bump the gem in
+its own merge request.
+
+All other findings are breaking changes, including type, enum, and `required` changes that come
+with documentation changes. If the findings only correct the spec and the API still behaves the
+same, you can skip the check:
+
+1. Add the `pipeline:skip-openapi-breaking-changes` label to the merge request.
+1. In the merge request description, add a `## Why this MR skips the openapi-breaking-changes CI job`
+   section that explains why the API still behaves the same. CI reads only the first 2700
+   characters of the description, so put the section near the top.
+1. Start a new pipeline. A retried job does not see label or description changes.
+
+The job then passes and prints the reason in its log. With the label but no reason, the job fails.
+
+Avoid these changes, because the check cannot tell them apart from a breaking change:
+
+- Leaving an endpoint out of the OpenAPI specification while the API still serves it.
+  Hide an endpoint only for one of the reasons in [Marking endpoints as hidden](#marking-endpoints-as-hidden).
+- Marking a generally available endpoint as experiment or beta.
+  The lifecycle is for endpoints that are not generally available yet.
 
 ### What to do instead of a breaking change
 
@@ -1061,6 +1114,47 @@ pass `params` to be `{ user_ids: [] }`.
 There is [an open issue in the Grape tracker](https://github.com/ruby-grape/grape/issues/2068)
 to make this easier.
 
+## Paginating list endpoints
+
+A `GET` endpoint that returns a list must paginate, so its response time does not grow with the data.
+Declare the pagination parameters and pass the list to `paginate`:
+
+```ruby
+desc 'List things' do
+  success Entities::Thing
+  is_array true
+end
+params do
+  use :pagination
+end
+get 'things' do
+  present paginate(things), with: Entities::Thing
+end
+```
+
+Work items endpoints use `:work_items_cursor_pagination_params` instead.
+If you declare `per_page` yourself, give it a range, for example `values: 1..100`.
+Cursor-based keyset pagination does not cap `per_page` on its own.
+
+The `API/ListEndpointPagination` cop flags a `GET` endpoint with `is_array true` whose parameters,
+or those of an enclosing namespace, use no pagination set and declare no `per_page` with a range.
+The cop checks only parameter sets defined in the same file. If the endpoint uses a set from another
+file that includes `:pagination`, disable the cop and name that set, for example
+`-- paginates through :list_params in API::MilestoneResponses`.
+
+If the list has a known bound, disable the cop inline and name the bound:
+
+```ruby
+get 'things' do # rubocop:disable API/ListEndpointPagination -- capped at MAX_THINGS (5)
+```
+
+```ruby
+get 'things' do # rubocop:disable API/ListEndpointPagination -- fixed list from code
+```
+
+Adding pagination to an existing endpoint can be a [breaking change](#breaking-changes):
+clients that do not request further pages receive only the first page.
+
 ## Workhorse-assisted uploads
 
 All REST API endpoints that accept file content must use Workhorse-assisted uploads.
@@ -1226,29 +1320,66 @@ which introduced the scope.
 
 When an API endpoint returns collections, always add a test to verify
 that the API endpoint does not have an N+1 problem, now and in the future.
-We can do this using [`ActiveRecord::QueryRecorder`](database/query_recorder.md).
-
-Example:
+Use the `a REST list endpoint without N+1 queries` shared example. The shared example
+adds a record, sends the request once to warm up, counts the queries and Gitaly calls
+of a second request, and adds another record.
+The example fails if the next request runs more queries, makes more Gitaly calls,
+or returns a list that did not grow:
 
 ```ruby
-def make_api_request
-  get api('/foo', personal_access_token: pat)
-end
-
-it 'avoids N+1 queries', :request_store do
-  # Firstly, record how many PostgreSQL queries the endpoint will make
-  # when it returns a single record
-  create_record
-
-  control = ActiveRecord::QueryRecorder.new { make_api_request }
-
-  # Now create a second record and ensure that the API does not execute
-  # any more queries than before
-  create_record
-
-  expect { make_api_request }.not_to exceed_query_limit(control)
+it_behaves_like 'a REST list endpoint without N+1 queries' do
+  let(:api_request) { -> { get api("/projects/#{project.id}/labels", user) } }
+  let(:add_record) { -> { create(:label, project: project) } }
 end
 ```
+
+Give each new record its own associations, such as a different author or project,
+so a missing preload adds queries. To count cached queries too, pass
+`skip_cached: false`. To allow a fixed number of extra queries, pass `threshold:`.
+
+When you add a field to an entity, set it on the records the N+1 test adds,
+so the test fails if the field loads data for each row.
+Danger reminds you of this when a merge request adds an `expose` for a new field
+to a file in an `entities` folder under `lib/` or `ee/lib/`.
+
+`api(path, user)` creates a personal access token on every call. For an endpoint that
+lists tokens, pass a token you create once instead, with
+`api(path, personal_access_token: token)`. Otherwise the list grows on every request.
+
+If the shared example does not fit, count queries yourself with
+[`ActiveRecord::QueryRecorder`](database/query_recorder.md).
+
+Every spec in `spec/requests/` and `ee/spec/requests/` also watches each `/api/` request
+that returns a paginated list of two or more items.
+When the same query, with different values, runs once for each item, the finding is written to
+`rspec/rest_list_repeated_queries/`, which CI keeps as a job artifact.
+With `REST_LIST_REPEATED_QUERIES=fail`, the spec also fails, unless the endpoint and the table the query reads
+are listed in `spec/support/rest_list_repeated_queries_allowlist.yml`.
+Fix the N+1 instead of adding to the list, and remove an entry when you fix its N+1.
+To turn the check off, set `REST_LIST_REPEATED_QUERIES=off`.
+
+The `rest-list-repeated-queries-allowlist-check` job compares these reports with the allow list
+in the scheduled `master` pipeline.
+Some per-row queries depend on what earlier requests cached, so a single run can miss them.
+An entry is reported as no longer needed only after no run has seen it for seven days.
+When it finds a change it has not posted yet, the job posts to `#alerts-api-platform`
+the entries to add to the list and the entries to remove.
+Make those changes in the list, or commit `rest_list_repeated_queries_allowlist.yml`
+from the artifacts of the latest scheduled run of that job.
+
+The same job also compares the routes the shared example tested with every paginated list route
+in `doc/api/openapi/openapi_v3.yaml`.
+Routes with no shared example test are listed in `spec/support/rest_list_n_plus_one_untested_routes.yml`.
+When a new list route has no test, or a listed route gets one, the job posts it to the same Slack channel once a day.
+After you add the shared example for a listed route, remove the route from the list.
+
+The `RSpec/ApiListQueryCount` cop flags a REST API request spec that checks
+pagination headers but never counts queries. A spec checks pagination headers when it uses
+`include_pagination_headers`, `include_limited_pagination_headers`, or an `ApiHelpers`
+method that checks them, like `expect_paginated_array_response`.
+When the check is inside a route block, such as `describe 'GET /path'` or
+`context 'GET /path'`, the query count must be in a block with the same description,
+so each list endpoint has its own test.
 
 ## Testing
 

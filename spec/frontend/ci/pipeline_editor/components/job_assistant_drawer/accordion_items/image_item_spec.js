@@ -37,17 +37,23 @@ describe('Image item', () => {
     expect(findLink().attributes('href')).toEqual(HELP_PATHS.imageHelpPath);
   });
 
-  it('should emit update job event when filling inputs', () => {
+  it('does not emit update job event initially', () => {
     expect(wrapper.emitted('update-job')).toBeUndefined();
+  });
 
-    findImageNameInput().vm.$emit('input', dummyImageName);
+  describe('when filling inputs', () => {
+    beforeEach(() => {
+      findImageNameInput().vm.$emit('input', dummyImageName);
+    });
 
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toEqual(['image.name', dummyImageName]);
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toEqual(['image.name', dummyImageName]);
 
-    findImageEntrypointInput().vm.$emit('input', dummyImageEntrypoint.join('\n'));
+      findImageEntrypointInput().vm.$emit('input', dummyImageEntrypoint.join('\n'));
 
-    expect(wrapper.emitted('update-job')).toHaveLength(2);
-    expect(wrapper.emitted('update-job')[1]).toEqual(['image.entrypoint', dummyImageEntrypoint]);
+      expect(wrapper.emitted('update-job')).toHaveLength(2);
+      expect(wrapper.emitted('update-job')[1]).toEqual(['image.entrypoint', dummyImageEntrypoint]);
+    });
   });
 });

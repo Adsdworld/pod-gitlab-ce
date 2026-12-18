@@ -12,7 +12,7 @@ RSpec.describe Resolvers::Ci::RunnerProjectsResolver, feature_category: :fleet_v
 
   let(:args) { {} }
 
-  subject { resolve_projects(args) }
+  subject(:resolved_projects) { resolve_projects(args) }
 
   describe '#resolve' do
     context 'with authorized user', :enable_admin_mode do
@@ -22,8 +22,8 @@ RSpec.describe Resolvers::Ci::RunnerProjectsResolver, feature_category: :fleet_v
         let(:args) { { search: 'Project1.' } }
 
         it 'returns a lazy value with projects containing the specified prefix' do
-          expect(subject).to be_a(GraphQL::Execution::Lazy)
-          expect(subject.value).to contain_exactly(project1, project2)
+          expect(resolved_projects).to be_a(GraphQL::Execution::Lazy)
+          expect(resolved_projects.value).to contain_exactly(project1, project2)
         end
       end
 
@@ -34,8 +34,8 @@ RSpec.describe Resolvers::Ci::RunnerProjectsResolver, feature_category: :fleet_v
           let(:sort) { :id_asc }
 
           it 'returns a lazy value with projects sorted by :id_asc' do
-            expect(subject).to be_a(GraphQL::Execution::Lazy)
-            expect(subject.value.items).to eq([project1, project2, project3])
+            expect(resolved_projects).to be_a(GraphQL::Execution::Lazy)
+            expect(resolved_projects.value.items).to eq([project1, project2, project3])
           end
         end
 
@@ -43,8 +43,8 @@ RSpec.describe Resolvers::Ci::RunnerProjectsResolver, feature_category: :fleet_v
           let(:sort) { :id_desc }
 
           it 'returns a lazy value with projects sorted by :id_desc' do
-            expect(subject).to be_a(GraphQL::Execution::Lazy)
-            expect(subject.value.items).to eq([project3, project2, project1])
+            expect(resolved_projects).to be_a(GraphQL::Execution::Lazy)
+            expect(resolved_projects.value.items).to eq([project3, project2, project1])
           end
         end
       end
@@ -63,15 +63,15 @@ RSpec.describe Resolvers::Ci::RunnerProjectsResolver, feature_category: :fleet_v
             )
           ).and_call_original
 
-          expect(subject).to be_a(GraphQL::Execution::Lazy)
-          subject.value
+          expect(resolved_projects).to be_a(GraphQL::Execution::Lazy)
+          resolved_projects.value
         end
       end
 
       context 'without arguments' do
         it 'returns a lazy value with all projects sorted by :id_desc' do
-          expect(subject).to be_a(GraphQL::Execution::Lazy)
-          expect(subject.value.items).to eq([project3, project2, project1])
+          expect(resolved_projects).to be_a(GraphQL::Execution::Lazy)
+          expect(resolved_projects.value.items).to eq([project3, project2, project1])
         end
       end
     end

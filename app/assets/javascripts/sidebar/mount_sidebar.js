@@ -1,19 +1,19 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { TYPENAME_ISSUE, TYPENAME_MERGE_REQUEST } from '~/graphql_shared/constants';
-import { convertToGraphQLId, getIdFromGraphQLId } from '~/graphql_shared/utils';
+import { convertToGraphQLId } from '~/graphql_shared/utils';
 import { TYPE_ISSUE, TYPE_MERGE_REQUEST, NAMESPACE_PROJECT } from '~/issues/constants';
 import { isInDesignPage, isInIncidentPage, isInIssuePage } from '~/lib/utils/common_utils';
 import { __ } from '~/locale';
 import { apolloProvider, defaultClient } from '~/graphql_shared/issuable_client';
 import { currentReviewers } from '~/graphql_shared/issuable_client_state';
 import Translate from '~/vue_shared/translate';
-import UserSelect from '~/vue_shared/components/user_select/user_select.vue';
 import SubmitReviewButton from '~/batch_comments/components/submit_review_button.vue';
 import { pinia } from '~/pinia/instance';
 import { ISSUE_MR_CHANGE_MILESTONE } from '~/behaviors/shortcuts/keybindings';
-import CollapsedAssigneeList from './components/assignees/collapsed_assignee_list.vue';
+import BulkAssigneesDropdown from './components/assignees/bulk_assignees_dropdown.vue';
 import SidebarAssigneesWidget from './components/assignees/sidebar_assignees_widget.vue';
 import CopyEmailToClipboard from './components/copy/copy_email_to_clipboard.vue';
 import SidebarDueDateWidget from './components/date/sidebar_date_widget.vue';
@@ -65,15 +65,7 @@ function getSidebarOptions(sidebarOptEl = document.querySelector('.js-sidebar-op
 function mountSubmitReviewButton() {
   const el = document.querySelector('#js-submit-review-button');
 
-  // eslint-disable-next-line no-new
-  new Vue({
-    el,
-    name: 'SubmitReviewButtonRoot',
-    pinia,
-    render(h) {
-      return h(SubmitReviewButton);
-    },
-  });
+  initVueApp({ el, name: 'SubmitReviewButtonRoot', pinia, component: SubmitReviewButton });
 }
 
 function mountSidebarTodoWidget() {
@@ -85,28 +77,24 @@ function mountSidebarTodoWidget() {
 
   const { projectPath, iid, id } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarTodoWidgetRoot',
     apolloProvider,
     provide: {
       isClassicSidebar: true,
     },
-    render: (createElement) =>
-      createElement(SidebarTodoWidget, {
-        props: {
-          fullPath: projectPath,
-          issuableId:
-            isInIssuePage() || isInIncidentPage() || isInDesignPage()
-              ? convertToGraphQLId(TYPENAME_ISSUE, id)
-              : convertToGraphQLId(TYPENAME_MERGE_REQUEST, id),
-          issuableIid: iid,
-          issuableType:
-            isInIssuePage() || isInIncidentPage() || isInDesignPage()
-              ? TYPE_ISSUE
-              : TYPE_MERGE_REQUEST,
-        },
-      }),
+    component: SidebarTodoWidget,
+    props: {
+      fullPath: projectPath,
+      issuableId:
+        isInIssuePage() || isInIncidentPage() || isInDesignPage()
+          ? convertToGraphQLId(TYPENAME_ISSUE, id)
+          : convertToGraphQLId(TYPENAME_MERGE_REQUEST, id),
+      issuableIid: iid,
+      issuableType:
+        isInIssuePage() || isInIncidentPage() || isInDesignPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+    },
   });
 }
 
@@ -120,8 +108,8 @@ function mountSidebarAssigneesWidget() {
   const { id, iid, fullPath, editable } = getSidebarOptions();
   const isIssuablePage = isInIssuePage() || isInIncidentPage() || isInDesignPage();
   const issuableType = isIssuablePage ? TYPE_ISSUE : TYPE_MERGE_REQUEST;
-  // eslint-disable-next-line no-new
-  new Vue({
+
+  initVueApp({
     el,
     name: 'SidebarAssigneesRoot',
     apolloProvider,
@@ -131,27 +119,17 @@ function mountSidebarAssigneesWidget() {
         el.dataset,
         'directlyInviteMembers',
       ),
+      showUserAvailability: !parseBoolean(el.dataset.hideAvailability),
     },
-    render: (createElement) =>
-      createElement(SidebarAssigneesWidget, {
-        props: {
-          iid: String(iid),
-          fullPath,
-          issuableType,
-          issuableId: id,
-          allowMultipleAssignees: !el.dataset.maxAssignees || el.dataset.maxAssignees > 1,
-          editable: parseBoolean(editable),
-        },
-        scopedSlots: {
-          collapsed: ({ users }) =>
-            createElement(CollapsedAssigneeList, {
-              props: {
-                users,
-                issuableType,
-              },
-            }),
-        },
-      }),
+    component: SidebarAssigneesWidget,
+    props: {
+      iid: String(iid),
+      fullPath,
+      issuableType,
+      issuableId: id,
+      allowMultipleAssignees: !el.dataset.maxAssignees || el.dataset.maxAssignees > 1,
+      editable: parseBoolean(editable),
+    },
   });
 }
 
@@ -170,8 +148,8 @@ function mountSidebarReviewers(mediator) {
     directlyInviteMembers = false,
     aiSuggestedReviewersAvailable = false,
   } = getSidebarOptions();
-  // eslint-disable-next-line no-new
-  new Vue({
+
+  initVueApp({
     el,
     name: 'SidebarReviewersRoot',
     apolloProvider,
@@ -184,23 +162,20 @@ function mountSidebarReviewers(mediator) {
       directlyInviteMembers: parseBoolean(directlyInviteMembers),
       aiSuggestedReviewersAvailable: parseBoolean(aiSuggestedReviewersAvailable),
     },
-    render: (createElement) =>
-      createElement(SidebarReviewers, {
-        props: {
-          mediator,
-          issuableIid: String(iid),
-          projectPath: fullPath,
-          field: el.dataset.field,
-          issuableType: isInIssuePage() || isInDesignPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
-        },
-      }),
+    component: SidebarReviewers,
+    props: {
+      mediator,
+      issuableIid: String(iid),
+      projectPath: fullPath,
+      field: el.dataset.field,
+      issuableType: isInIssuePage() || isInDesignPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+    },
   });
 
   const reviewersInputEl = document.querySelector('.js-reviewers-inputs');
 
   if (reviewersInputEl) {
-    // eslint-disable-next-line no-new
-    new Vue({
+    initVueApp({
       el: reviewersInputEl,
       name: 'SidebarReviewersInputsRoot',
       apolloProvider,
@@ -208,9 +183,7 @@ function mountSidebarReviewers(mediator) {
         issuableIid: String(iid),
         projectPath: fullPath,
       },
-      render(createElement) {
-        return createElement(SidebarReviewersInputs);
-      },
+      component: SidebarReviewersInputs,
     });
   }
 
@@ -228,19 +201,17 @@ function mountSidebarCrmContacts() {
     return null;
   }
 
-  const { issueId, groupIssuesPath } = el.dataset;
+  const { issueId, groupFullPath } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarCrmContactsRoot',
     apolloProvider,
-    render: (createElement) =>
-      createElement(CrmContacts, {
-        props: {
-          issueId,
-          groupIssuesPath,
-        },
-      }),
+    component: CrmContacts,
+    props: {
+      issueId,
+      groupFullPath,
+    },
   });
 }
 
@@ -253,7 +224,7 @@ function mountSidebarMilestoneWidget() {
 
   const { canEdit, projectPath, iid } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarMilestoneWidgetRoot',
     apolloProvider,
@@ -262,17 +233,15 @@ function mountSidebarMilestoneWidget() {
       isClassicSidebar: isInIssuePage() || isInIncidentPage(),
       keybinding: ISSUE_MR_CHANGE_MILESTONE,
     },
-    render: (createElement) =>
-      createElement(SidebarDropdownWidget, {
-        props: {
-          attrWorkspacePath: projectPath,
-          workspacePath: projectPath,
-          iid,
-          issuableType: isInIssuePage() || isInIncidentPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
-          issuableAttribute: IssuableAttributeType.Milestone,
-          icon: 'milestone',
-        },
-      }),
+    component: SidebarDropdownWidget,
+    props: {
+      attrWorkspacePath: projectPath,
+      workspacePath: projectPath,
+      iid,
+      issuableType: isInIssuePage() || isInIncidentPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+      issuableAttribute: IssuableAttributeType.Milestone,
+      icon: 'milestone',
+    },
   });
 }
 
@@ -295,23 +264,20 @@ export function mountMilestoneDropdown() {
     workspaceType,
   } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'MilestoneDropdownRoot',
     apolloProvider,
-    render(createElement) {
-      return createElement(MilestoneDropdown, {
-        props: {
-          attrWorkspacePath: fullPath,
-          canAdminMilestone,
-          inputName,
-          issuableType: isInIssuePage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
-          milestoneId,
-          milestoneTitle,
-          projectMilestonesPath,
-          workspaceType,
-        },
-      });
+    component: MilestoneDropdown,
+    props: {
+      attrWorkspacePath: fullPath,
+      canAdminMilestone,
+      inputName,
+      issuableType: isInIssuePage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+      milestoneId,
+      milestoneTitle,
+      projectMilestonesPath,
+      workspaceType,
     },
   });
 }
@@ -323,7 +289,7 @@ export function mountSidebarLabelsWidget() {
     return null;
   }
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarLabelsWidgetRoot',
     apolloProvider,
@@ -335,30 +301,25 @@ export function mountSidebarLabelsWidget() {
       allowScopedLabels: parseBoolean(el.dataset.allowScopedLabels),
       isClassicSidebar: true,
     },
-    render: (createElement) =>
-      createElement(LabelsSelectWidget, {
-        props: {
-          iid: String(el.dataset.iid),
-          fullPath: el.dataset.projectPath,
-          allowLabelRemove: parseBoolean(el.dataset.canEdit),
-          allowMultiselect: true,
-          footerCreateLabelTitle: __('Create project label'),
-          footerManageLabelTitle: __('Manage project labels'),
-          labelsCreateTitle: __('Create project label'),
-          labelsFilterBasePath: el.dataset.projectIssuesPath,
-          issuableType:
-            isInIssuePage() || isInIncidentPage() || isInDesignPage()
-              ? TYPE_ISSUE
-              : TYPE_MERGE_REQUEST,
-          workspaceType: NAMESPACE_PROJECT,
-          attrWorkspacePath: el.dataset.projectPath,
-          labelCreateType: NAMESPACE_PROJECT,
-        },
-        class: ['block labels js-labels-block'],
-        scopedSlots: {
-          default: () => __('None'),
-        },
-      }),
+    component: LabelsSelectWidget,
+    props: {
+      iid: String(el.dataset.iid),
+      fullPath: el.dataset.projectPath,
+      allowLabelRemove: parseBoolean(el.dataset.canEdit),
+      allowMultiselect: true,
+      footerCreateLabelTitle: __('Create project label'),
+      footerManageLabelTitle: __('Manage project labels'),
+      labelsCreateTitle: __('Create project label'),
+      labelsFilterBasePath: el.dataset.projectIssuesPath,
+      issuableType:
+        isInIssuePage() || isInIncidentPage() || isInDesignPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+      workspaceType: NAMESPACE_PROJECT,
+      attrWorkspacePath: el.dataset.projectPath,
+      labelCreateType: NAMESPACE_PROJECT,
+    },
+    attrs: {
+      class: 'block gl-detail-layout-sidebar-item labels js-labels-block',
+    },
   });
 }
 
@@ -371,21 +332,19 @@ function mountSidebarDueDateWidget() {
 
   const { fullPath, iid, editable } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarDueDateWidgetRoot',
     apolloProvider,
     provide: {
       canUpdate: parseBoolean(editable),
     },
-    render: (createElement) =>
-      createElement(SidebarDueDateWidget, {
-        props: {
-          iid: String(iid),
-          fullPath,
-          issuableType: TYPE_ISSUE,
-        },
-      }),
+    component: SidebarDueDateWidget,
+    props: {
+      iid: String(iid),
+      fullPath,
+      issuableType: TYPE_ISSUE,
+    },
   });
 }
 
@@ -398,7 +357,7 @@ function mountSidebarReferenceWidget() {
 
   const { fullPath, iid } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarReferenceWidgetRoot',
     apolloProvider,
@@ -406,15 +365,11 @@ function mountSidebarReferenceWidget() {
       iid: String(iid),
       fullPath,
     },
-    render: (createElement) =>
-      createElement(SidebarReferenceWidget, {
-        props: {
-          issuableType:
-            isInIssuePage() || isInIncidentPage() || isInDesignPage()
-              ? TYPE_ISSUE
-              : TYPE_MERGE_REQUEST,
-        },
-      }),
+    component: SidebarReferenceWidget,
+    props: {
+      issuableType:
+        isInIssuePage() || isInIncidentPage() || isInDesignPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+    },
   });
 }
 
@@ -427,19 +382,17 @@ function mountIssuableLockForm() {
 
   const { fullPath, editable } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarLockRoot',
     pinia,
     provide: {
       fullPath,
     },
-    render: (createElement) =>
-      createElement(IssuableLockForm, {
-        props: {
-          isEditable: parseBoolean(editable),
-        },
-      }),
+    component: IssuableLockForm,
+    props: {
+      isEditable: parseBoolean(editable),
+    },
   });
 }
 
@@ -452,21 +405,17 @@ function mountSidebarParticipantsWidget() {
 
   const { fullPath, iid } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarParticipantsWidgetRoot',
     apolloProvider,
-    render: (createElement) =>
-      createElement(SidebarParticipantsWidget, {
-        props: {
-          iid: String(iid),
-          fullPath,
-          issuableType:
-            isInIssuePage() || isInIncidentPage() || isInDesignPage()
-              ? TYPE_ISSUE
-              : TYPE_MERGE_REQUEST,
-        },
-      }),
+    component: SidebarParticipantsWidget,
+    props: {
+      iid: String(iid),
+      fullPath,
+      issuableType:
+        isInIssuePage() || isInIncidentPage() || isInDesignPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+    },
   });
 }
 
@@ -479,24 +428,20 @@ function mountSidebarSubscriptionsWidget() {
 
   const { fullPath, iid, editable } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarSubscriptionsWidgetRoot',
     apolloProvider,
     provide: {
       canUpdate: parseBoolean(editable),
     },
-    render: (createElement) =>
-      createElement(SidebarSubscriptionsWidget, {
-        props: {
-          iid: String(iid),
-          fullPath,
-          issuableType:
-            isInIssuePage() || isInIncidentPage() || isInDesignPage()
-              ? TYPE_ISSUE
-              : TYPE_MERGE_REQUEST,
-        },
-      }),
+    component: SidebarSubscriptionsWidget,
+    props: {
+      iid: String(iid),
+      fullPath,
+      issuableType:
+        isInIssuePage() || isInIncidentPage() || isInDesignPage() ? TYPE_ISSUE : TYPE_MERGE_REQUEST,
+    },
   });
 }
 
@@ -510,22 +455,20 @@ function mountSidebarTimeTracking() {
     return null;
   }
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarTimeTrackingRoot',
     apolloProvider,
     provide: { issuableType },
-    render: (createElement) =>
-      createElement(SidebarTimeTracking, {
-        props: {
-          fullPath,
-          issuableId: id.toString(),
-          issuableIid: iid.toString(),
-          limitToHours: timeTrackingLimitToHours,
-          canAddTimeEntries: canCreateTimelogs,
-          canSetTimeEstimate: parseBoolean(editable),
-        },
-      }),
+    component: SidebarTimeTracking,
+    props: {
+      fullPath,
+      issuableId: id.toString(),
+      issuableIid: iid.toString(),
+      limitToHours: timeTrackingLimitToHours,
+      canAddTimeEntries: canCreateTimelogs,
+      canSetTimeEstimate: parseBoolean(editable),
+    },
   });
 }
 
@@ -538,21 +481,19 @@ function mountSidebarSeverityWidget() {
 
   const { fullPath, iid, severity, editable } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarSeverityWidgetRoot',
     apolloProvider,
     provide: {
       canUpdate: parseBoolean(editable),
     },
-    render: (createElement) =>
-      createElement(SidebarSeverityWidget, {
-        props: {
-          projectPath: fullPath,
-          iid: String(iid),
-          initialSeverity: severity.toUpperCase(),
-        },
-      }),
+    component: SidebarSeverityWidget,
+    props: {
+      projectPath: fullPath,
+      iid: String(iid),
+      initialSeverity: severity.toUpperCase(),
+    },
   });
 }
 
@@ -566,21 +507,19 @@ function mountSidebarEscalationStatus() {
   const { issuableType } = getSidebarOptions();
   const { canUpdate, issueIid, projectPath } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarEscalationStatusRoot',
     apolloProvider,
     provide: {
       canUpdate: parseBoolean(canUpdate),
     },
-    render: (createElement) =>
-      createElement(SidebarEscalationStatus, {
-        props: {
-          iid: issueIid,
-          issuableType,
-          projectPath,
-        },
-      }),
+    component: SidebarEscalationStatus,
+    props: {
+      iid: issueIid,
+      issuableType,
+      projectPath,
+    },
   });
 }
 
@@ -593,11 +532,11 @@ function mountCopyEmailToClipboard() {
 
   const { createNoteEmail } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarCopyEmailRoot',
-    render: (createElement) =>
-      createElement(CopyEmailToClipboard, { props: { issueEmailAddress: createNoteEmail } }),
+    component: CopyEmailToClipboard,
+    props: { issueEmailAddress: createNoteEmail },
   });
 }
 
@@ -608,11 +547,7 @@ export function mountStatusDropdown() {
     return null;
   }
 
-  return new Vue({
-    el,
-    name: 'StatusDropdownRoot',
-    render: (createElement) => createElement(StatusDropdown),
-  });
+  return initVueApp({ el, name: 'StatusDropdownRoot', component: StatusDropdown });
 }
 
 export function mountSubscriptionsDropdown() {
@@ -622,11 +557,7 @@ export function mountSubscriptionsDropdown() {
     return null;
   }
 
-  return new Vue({
-    el,
-    name: 'SubscriptionsDropdownRoot',
-    render: (createElement) => createElement(SubscriptionsDropdown),
-  });
+  return initVueApp({ el, name: 'SubscriptionsDropdownRoot', component: SubscriptionsDropdown });
 }
 
 export function mountMoveIssueButton() {
@@ -641,7 +572,7 @@ export function mountMoveIssueButton() {
 
   Vue.use(VueApollo);
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'MoveIssueDropdownRoot',
     apolloProvider,
@@ -651,15 +582,14 @@ export function mountMoveIssueButton() {
       issueIid,
       issueType,
     },
-    render: (createElement) => createElement(MoveIssueButton),
+    component: MoveIssueButton,
   });
 }
 
 export function mountAssigneesDropdown() {
   const el = document.querySelector('.js-assignee-dropdown');
-  const assigneeIdsInput = document.querySelector('.js-assignee-ids-input');
 
-  if (!el || !assigneeIdsInput) {
+  if (!el) {
     return null;
   }
 
@@ -671,51 +601,14 @@ export function mountAssigneesDropdown() {
     avatarUrl: gon?.current_user_avatar_url,
   };
 
-  return new Vue({
+  return initVueApp({
     el,
-    name: 'UserSelectRoot',
+    name: 'BulkAssigneesDropdownRoot',
     apolloProvider,
-    data() {
-      return {
-        selectedUserName: '',
-        value: [],
-      };
-    },
-    methods: {
-      onSelectedUnassigned() {
-        assigneeIdsInput.value = 0;
-        this.value = [];
-        this.selectedUserName = __('Unassigned');
-      },
-      onSelected(selected) {
-        assigneeIdsInput.value = selected.map((user) => getIdFromGraphQLId(user.id));
-        this.value = selected;
-        this.selectedUserName = selected.map((user) => user.name).join(', ');
-      },
-    },
-    render(h) {
-      const component = this;
-
-      return h(UserSelect, {
-        props: {
-          text: component.selectedUserName || __('Select assignee'),
-          headerText: __('Select assignees'),
-          fullPath,
-          currentUser,
-          value: component.value,
-        },
-        on: {
-          input(selected) {
-            if (!selected.length) {
-              component.onSelectedUnassigned();
-              return;
-            }
-
-            component.onSelected(selected);
-          },
-        },
-        class: 'gl-w-full',
-      });
+    component: BulkAssigneesDropdown,
+    props: {
+      fullPath,
+      currentUser,
     },
   });
 }
@@ -729,7 +622,7 @@ function mountRelatedWorkItems() {
 
   const { fullPath, id } = getSidebarOptions();
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SidebarRelatedWorkItemsRoot',
     apolloProvider,
@@ -739,7 +632,7 @@ function mountRelatedWorkItems() {
       isGroup: false,
       preventRouterNav: true,
     },
-    render: (createElement) => createElement(SidebarRelatedWorkItems),
+    component: SidebarRelatedWorkItems,
   });
 }
 

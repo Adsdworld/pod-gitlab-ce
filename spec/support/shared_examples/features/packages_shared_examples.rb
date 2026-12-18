@@ -37,9 +37,9 @@ def click_sort_option(option, ascending)
     find('.gl-new-dropdown-item', text: option).click
   end
 
-  if ascending
-    wait_for_requests
+  return unless ascending
 
-    click_button 'Sort direction'
-  end
+  wait_for_requests
+
+  click_button 'Sort direction'
 end

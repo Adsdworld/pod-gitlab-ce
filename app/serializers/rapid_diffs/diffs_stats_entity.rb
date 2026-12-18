@@ -16,7 +16,7 @@ module RapidDiffs
     end
 
     expose :overflow, if: ->(diffs_resource, _) {
-      diffs_resource.overflow? || overflow_safe?(diffs_resource.diff_files)
+      diffs_resource.overflow? || overflow_safe?(diffs_resource.raw_diff_files)
     } do |diffs_resource, options|
       {
         visible_count: visible_count(diffs_resource),

@@ -18,6 +18,18 @@ module Observability
 
     HOURS_TO_WAIT_FOR_BACKFILL = 1
 
+    TransientProvisioningError = Class.new(Gitlab::SidekiqMiddleware::RetryError)
+    ProvisioningError = Class.new(StandardError)
+
+    sidekiq_retries_exhausted do |job, exception|
+      Gitlab::ErrorTracking.track_exception(
+        ProvisioningError.new(exception.message),
+        namespace_id: job['args'][1],
+        user_id: job['args'][0],
+        status: 'retries_exhausted'
+      )
+    end
+
     # namespace_id - id of the Group or personal (user) Namespace to provision.
     # project_id - for personal namespaces only: the initiating project, used as
     #   the container for the CI export variable (user namespaces have no CI
@@ -27,22 +39,48 @@ module Observability
       namespace = Namespace.find_by_id(namespace_id)
 
       unless user && namespace
+        log_completion(:missing_entities, namespace_id)
         log_missing_entities(user, namespace, user_id, namespace_id)
         return
       end
 
       client = O11yProvisioningClient.new
-      result = client.provision_namespace(namespace, user)
+      result = client.provision_namespace(namespace, user, credentials: existing_credentials(namespace))
 
       if result[:success]
         handle_successful_api_call(namespace, result[:settings_params], namespace_id, user_id, user, project_id)
       else
-        log_completion(:api_failed, namespace_id)
-        log_error(result[:error], namespace_id, user_id)
+        handle_failed_api_call(result, namespace_id, user_id)
       end
     end
 
     private
+
+    def existing_credentials(namespace)
+      setting = namespace.observability_group_o11y_setting
+      return unless setting&.o11y_service_password.present? && setting.o11y_service_post_message_encryption_key.present?
+
+      { password: setting.o11y_service_password, encryption_key: setting.o11y_service_post_message_encryption_key }
+    end
+
+    def handle_failed_api_call(result, namespace_id, user_id)
+      status = result[:reason]
+      log_completion(status, namespace_id, result[:error])
+      log_extra_metadata_on_done(:http_status, result[:http_status]) if result[:http_status]
+      log_error(result[:error], namespace_id, user_id)
+
+      message = "Observability provisioning failed: #{status}"
+      message += " (HTTP #{result[:http_status]})" if result[:http_status]
+      raise TransientProvisioningError, message if result[:transient]
+
+      Gitlab::ErrorTracking.track_exception(
+        ProvisioningError.new(message),
+        namespace_id: namespace_id,
+        user_id: user_id,
+        status: status.to_s,
+        http_status: result[:http_status]
+      )
+    end
 
     def handle_successful_api_call(namespace, settings_params, namespace_id, user_id, user, project_id)
       setting = namespace.observability_group_o11y_setting || namespace.build_observability_group_o11y_setting
@@ -55,6 +93,12 @@ module Observability
         log_completion(:database_failed, namespace_id, result.message)
         log_error('Failed to save observability group setting after successful API call', namespace_id, user_id,
           result.message)
+        Gitlab::ErrorTracking.track_exception(
+          ProvisioningError.new('Failed to save observability group setting after successful API call'),
+          namespace_id: namespace_id,
+          user_id: user_id,
+          status: 'database_failed'
+        )
       end
     end
 

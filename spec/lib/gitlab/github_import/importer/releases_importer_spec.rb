@@ -22,8 +22,8 @@ RSpec.describe Gitlab::GithubImport::Importer::ReleasesImporter, feature_categor
 
   let(:client) { instance_double(Gitlab::GithubImport::Client, web_endpoint: 'https://github.com') }
   let(:github_release_name) { 'Initial Release' }
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00) }
-  let(:released_at) { Time.new(2017, 1, 1, 12, 00) }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0) }
+  let(:released_at) { Time.new(2017, 1, 1, 12, 0) }
   let(:body) { 'This is my release' }
   let(:cached_references) { placeholder_user_references(::Import::SOURCE_GITHUB, project.import_state.id) }
   let(:github_release) do

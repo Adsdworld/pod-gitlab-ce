@@ -7,6 +7,8 @@ module Types
       graphql_name 'OrganizationStateCounts'
       description 'Represents the total number of organizations for the represented states.'
 
+      authorize_granular_token parent_authorizes: :read_crm_organization
+
       AVAILABLE_STATES = ::CustomerRelations::Organization.states.keys.push('all').freeze
 
       AVAILABLE_STATES.each do |state|

@@ -44,7 +44,9 @@ RSpec.describe Packages::Debian::SignDistributionService, feature_category: :pac
               expect(subject).to start_with("-----BEGIN PGP SIGNATURE-----\n")
             else
               # The hash algorithm depends on GPG version: 2.4.x uses SHA512, 2.2.x uses SHA256
+              # rubocop:disable Layout/LineLength -- regex literal can't be wrapped
               expect(subject).to match(/\A-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA(256|512)\n\n#{Regexp.escape(content)}\n-----BEGIN PGP SIGNATURE-----\n/)
+              # rubocop:enable Layout/LineLength
             end
 
             expect(subject).to end_with("\n-----END PGP SIGNATURE-----\n")

@@ -18,7 +18,9 @@ For general advice, see [Merge request performance guidelines](../merge_request_
 | CI job pickup, `EE::Ci::RegisterJobService#secrets_manager_access_denied?` | License, availability, and entitlement checks for builds that request `gitlab_secrets_manager` secrets | One-second HTTP timeout per CustomersDot call, one-minute shared cache. Fails open on errors. |
 | Runner payload, `EE::Ci::BuildRunnerPresenter` | Availability and entitlement checks, secrets manager lookups, CI JWT minting | Checks memoized once per project and once per distinct group. Same one-minute cache. Fails closed. |
 | Secrets page and settings section, GraphQL `userPermissions` | OpenBao capability lookup, once per page load | 30-second cache per user and secrets manager. Ten-second timeout for each of the three calls. |
-| GraphQL secret list and count | OpenBao `LIST` on every request | None |
+| GraphQL secret list and count | OpenBao `LIST` on every request | During a CI/CD variable import, the secrets page reloads the list about every 10 seconds while secrets are created, and once when the run ends. |
+| GraphQL `ciVariablesSecretsMigration` | OpenBao capability lookup, Rails cache reads, and a keep-alive write on every request. The first read, and the first after an hour without one, enqueues a scan. Selecting `potentialSecrets` or `remainingSecrets` adds one OpenBao `LIST`, to leave out the variables that can't migrate and to count the secrets. The database pages and counts the candidates, and listing them decrypts no value. The import page makes one `LIST` for each page of 100 candidates, up to 10 pages. While the scan runs, it loads only the first page, then requests `scanStatus` alone, with no `LIST`, every two seconds until the scan ends or two minutes pass, and then loads every page. That poll doesn't back off, because the user waits on it and the wait is capped. For its import section, the secrets list requests `scanStatus` and `potentialSecrets { count }` on each load, and again when a running import ends, for a user who can create secrets and read their metadata. That makes one `LIST` when the user can also manage CI/CD variables, and keeps the scan cache warm. Otherwise, as for the Developer role by default, the resolver returns `null` before it calls OpenBao. Selecting `jobNames` expands the default branch's CI/CD configuration, which reads the configuration from Gitaly and fetches its includes. The result is cached for 10 minutes for each commit and user. `duoAvailable` adds one AI catalog lookup. | The same 30-second cache as `userPermissions` |
+| GraphQL `ciVariablesSecretsMigrationRun`, requested on every secrets page load and polled while a run is in progress | Policy and entitlement checks, one run lookup, one grouped count of its items, and one page of items when `items` is selected. `duoSessions` adds one Redis read, one workflow lookup by ID, and one merge request lookup by branch, for all sessions together. The import page polls `duoSessions` in its own query while the run or a session is active. The poll backs off from two to 30 seconds while the sessions do not change, and pauses while the tab is hidden. | No OpenBao call. The poll backs off from two to 30 seconds while the counts do not change, and pauses while the tab is hidden. Only the import progress page selects `items`. |
 | Secrets page and settings section, GraphQL `openbaoHealth` | OpenBao `sys/health`, once per page load | Five-second timeout. Returns `false` on errors. |
 
 At job pickup, a CustomersDot error is logged and the build is scheduled.
@@ -46,14 +48,16 @@ For details, see [Secrets Manager OpenBao client and authentication](openbao_cli
 | Read one secret | 1 | Plus up to two database queries for rotation records |
 | Count | 1 | `LIST` of all keys. Limit checks pass `limit + 1` so OpenBao stops early. |
 | Effective capabilities | 3 | Login, `sys/capabilities-self`, then token revoke |
+| CI/CD variable migration suggestions | Up to 4 | Effective capabilities, unless they're cached, and a `LIST` on the detailed metadata path when `potentialSecrets` or `remainingSecrets` is selected |
 
 The list is not paginated in OpenBao.
 `ProjectSecrets::ListService` and `GroupSecrets::ListService` load every secret, and the GraphQL connection pages the array in memory.
 The services that list secrets needing rotation load the full list with rotation records, then filter and sort it in Ruby.
 
-`SecretsManagerClient` accepts a `timeout:` option.
-Only the `openbaoHealth` query and the capability lookup set it.
-Other calls use the `Net::HTTP` defaults of 60 seconds for open and read.
+`SecretsManagerClient` bounds every request with a 30-second open, read, and write timeout.
+The Faraday adapter sets `max_retries` to zero, so a stalled call fails after one timeout with no retry.
+The `openbaoHealth` query and the capability lookup pass a shorter `timeout:` because they run on every page load.
+The CI/CD variable migration worker passes 5 seconds, so a create's seven calls usually stay within the 30-second lease even when one of them stalls.
 
 ## CI policy refresh cost
 
@@ -79,8 +83,10 @@ Under load, parallel writes to one project or group fail, and writes to differen
 | Provisioning | 120 seconds |
 | Deprovisioning (`BaseDeprovisionService::LEASE_TIMEOUT`) | 120 seconds |
 
-A write makes up to nine OpenBao calls with no client timeout.
+A write makes up to nine OpenBao calls, each bounded by the 30-second client timeout, or 5 seconds in the CI/CD variable migration worker.
 A stalled OpenBao can keep a write running past the 30 second lease, and then a second write can start.
+Provisioning makes 16 OpenBao calls for a project and 14 for a group, so a stalled OpenBao can keep provisioning running past the 120 second lease.
+If the project or group is deleted in that time, deprovisioning can take the free lease and delete the namespace while provisioning still writes to it.
 
 ## Bulk paths
 
@@ -98,7 +104,9 @@ The performance angle:
 
 - One uncached resolution makes two sequential HTTP calls: the trial lookup, then the consumer resolve.
 - `Gitlab::SubscriptionPortal::Client` caches each response for its `Cache-Control` max-age, or 120 seconds (`CDOT_CACHE_FALLBACK_TTL`) without one. A max-age of `0` is not cached.
-- Job pickup and the runner payload check both pass `cache_ttl`, set to `JOB_PICKUP_CACHE_TTL` (one minute). Rails policies, mutations, and UI helpers resolve the entitlement with no cross-request cache of their own.
+- Job pickup, the runner payload check, and the CI/CD variable migration worker pass `cache_ttl`, set to `JOB_PICKUP_CACHE_TTL` (one minute).
+  The worker resolves with `Entitlement.for!`, so a lookup error raises and Sidekiq retries the job.
+  Rails policies, mutations, and UI helpers resolve the entitlement with no cross-request cache of their own.
 - Each live resolution also writes the last-known-good record to Redis.
 
 | Caller | HTTP timeout per call |
@@ -122,10 +130,49 @@ The performance angle:
 It runs after each create and delete and from the daily cron.
 It is deduplicated per namespace, including scheduled jobs, and defers when database health signals degrade.
 
+## CI/CD variable scan
+
+`CiVariablesMigration::VariableScanService` finds the CI/CD variables that match a Secret Detection rule.
+It runs through `ReactiveCaching` on `ReactiveCaching::LowUrgencyWorker` and makes no OpenBao calls.
+Each scan loads and decrypts the project's variables, then scans the values in batches of 100.
+A scan stops after 90 seconds and is marked failed.
+Its own exclusive lease, separate from the secret operations lease, lasts 30 seconds longer, so two scans of one project can't overlap.
+A value that can't be decrypted, or that the scanner can't scan in 5 seconds, is left out, and the scan goes on with the rest.
+Each batch gets at most 30 seconds, and a batch that runs out is left out the same way.
+The gem also stops a batch at 999 findings, its default limit.
+It counts one finding for each rule that matches a line, and one for each value it can't scan.
+The rest of that batch reads as not matching and isn't counted as left out.
+For each value a rule matches, the scan also records whether it isn't raw and contains `$` or `%`, so the candidates list leaves it out without decrypting on the request.
+Each scan writes one summary line to `application_json.log` with its status, counts, and duration.
+A failure goes to error tracking only when the cached result wasn't already failed.
+A failed scan keeps the rule matches and `scannedAt` of the last scan that finished, so a failed refresh doesn't hide them.
+A scan starts on the first read of the `ciVariablesSecretsMigration` field, and on the first read after an hour without one.
+While the result is read, it runs again every 10 minutes, for up to an hour after the last read.
+Nothing clears the result when a variable changes, so an edit shows in rule matches, and in the record of values with `$` or `%`, only after a later refresh, which starts 10 minutes after the previous scan ends.
+A refresh job that fails all its retries, or is lost, schedules no next one.
+Reads then keep the older result for up to 8 hours, the Rails cache default, and show `SCANNING` after that, until nothing reads the field for an hour.
+`scannedAt` shows the age of the result.
+Masked and hidden variables are read from the database on each request, so they're listed while a scan runs.
+If a scan job is lost, each read keeps the empty result alive, so the status stays `SCANNING` until nothing reads the field for an hour.
+A page that keeps polling never lets that hour pass.
+In the GDK, decrypting values is most of the cost of a scan, at about 0.3 ms each, so 8,000 values take about 2.5 seconds.
+Running the gem adds about 40 ms to build the scanner, plus about 60 ms to scan 8,000 values.
+GitLab.com has not been measured.
+
 ## Audit logs and billable events
 
-OpenBao waits for the response of `POST /internal/secrets_manager/audit_logs` before it answers its own request.
-The endpoint skips request-type lines and enqueues `AuditLogWorker`.
+OpenBao waits for the response of the audit log endpoint before it answers its own request.
+
+The project-scoped and group-scoped routes accept the same lines:
+
+- `POST /api/v4/internal/secrets_manager/projects/:project_id/audit_logs`
+- `POST /api/v4/internal/secrets_manager/groups/:group_id/audit_logs`
+
+The HTTP Router reads the project and group IDs in these URLs to pick the cell.
+Rails reads the IDs from the request body and logs a warning when the ID in the URL does not match.
+Single-cell installs use `POST /api/v4/internal/secrets_manager/audit_logs`.
+
+Each of these endpoints skips request-type lines and enqueues `AuditLogWorker`.
 
 - `AuditLogWorker` is low urgency, deduplicated on the raw payload, and defers when audit tables are unhealthy.
 - Each processed read resolves the entitlement for billing metadata, so it can call CustomersDot.

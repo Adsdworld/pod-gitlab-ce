@@ -91,14 +91,12 @@ class SwapColumnsForDeploymentMergeRequestsBigintConversion < Gitlab::Database::
   end
 
   def restore_primary_key_index
-    # rubocop:disable Migration/PreventIndexCreation -- bigint migration, already created on GitLab.com
     add_concurrent_index(
       TABLE_NAME,
       %i[deployment_id_convert_to_bigint merge_request_id_convert_to_bigint],
       name: bigint_index_name(PRIMARY_KEY_SOURCE_NAME),
       unique: true
     )
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   # swap_indexes raises when either index is missing, which would abort the

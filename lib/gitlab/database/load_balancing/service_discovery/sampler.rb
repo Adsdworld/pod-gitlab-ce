@@ -37,7 +37,7 @@ module Gitlab
             while selected_addresses.count < @max_replica_pools
               # Loop over all hostnames grabbing one address at a time to
               # evenly distribute across all hostnames
-              addresses_by_host.each do |host, addresses|
+              addresses_by_host.each_value do |addresses|
                 next if addresses.empty?
 
                 selected_addresses << addresses.pop

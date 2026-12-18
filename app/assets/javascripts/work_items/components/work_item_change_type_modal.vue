@@ -70,11 +70,6 @@ export default {
       required: false,
       default: false,
     },
-    widgets: {
-      type: Array,
-      required: false,
-      default: () => [],
-    },
     features: {
       type: Object,
       required: false,
@@ -135,7 +130,6 @@ export default {
         return {
           id: this.workItemId,
           atVersion: null,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -151,7 +145,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -198,7 +191,7 @@ export default {
       return this.selectedWorkItemType?.name === WORK_ITEM_TYPE_NAME_EPIC;
     },
     workItemWidgetData() {
-      return { features: this.features, widgets: this.widgets };
+      return { features: this.features };
     },
     milestoneWidget() {
       return findMilestoneWidget(this.workItemWidgetData)?.milestone;
@@ -392,7 +385,6 @@ export default {
               id: this.workItemId,
               workItemTypeId: this.workItemTypeId,
             },
-            useWorkItemFeatures: true,
           },
         });
         if (errors?.length > 0) {

@@ -35,8 +35,8 @@ title: Install the Linux package on Amazon Linux 2023
 - Linux packages and other related metadata files are stored and served from
   Google Cloud Storage. If using a firewall, you will need to allow access to
   the following URL prefixes:
-      - `https://packages.gitlab.com/*`
-      - `https://storage.googleapis.com/packages-ops/*`
+  - `https://packages.gitlab.com/*`
+  - `https://storage.googleapis.com/packages-ops/*`
 
 ## Enable SSH and open firewall ports
 
@@ -60,36 +60,28 @@ To open the needed firewall ports (80, 443, 22) and be able to access GitLab:
 ## Add the GitLab package repository
 
 To install GitLab, first add the GitLab package repository.
+Run the script for your GitLab edition.
+To review what the script does before you pipe it to `bash`, open the script's URL in your browser.
 
-1. Install the needed packages:
+{{< tabs >}}
 
-   ```shell
-   sudo dnf install -y curl
-   ```
+{{< tab title="Enterprise Edition" >}}
 
-1. Use the following script to add the GitLab repository (you can paste the
-   script's URL to your browser to see what it does before piping it to
-   `bash`):
+```shell
+curl --location "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ee/script.rpm.sh" | sudo bash
+```
 
-   {{< tabs >}}
+{{< /tab >}}
 
-   {{< tab title="Enterprise Edition" >}}
+{{< tab title="Community Edition" >}}
 
-   ```shell
-   curl --location "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ee/script.rpm.sh" | sudo bash
-   ```
+```shell
+curl --location "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.rpm.sh" | sudo bash
+```
 
-   {{< /tab >}}
+{{< /tab >}}
 
-   {{< tab title="Community Edition" >}}
-
-   ```shell
-   curl --location "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.rpm.sh" | sudo bash
-   ```
-
-   {{< /tab >}}
-
-   {{< /tabs >}}
+{{< /tabs >}}
 
 ## Install the package
 
@@ -121,8 +113,10 @@ sudo EXTERNAL_URL="https://gitlab.example.com" dnf install gitlab-ce
 {{< /tabs >}}
 
 GitLab generates a random password and email address for the root
-administrator account stored in `/etc/gitlab/initial_root_password` for 24 hours.
-After 24 hours, this file is automatically removed for security reasons.
+administrator account and stores the password in `/etc/gitlab/initial_root_password`.
+This file stays on the server until the first `gitlab-ctl reconfigure` run after 24 hours deletes the file.
+Because Linux package upgrades run `gitlab-ctl reconfigure` by default, the first upgrade
+after 24 hours also deletes the file.
 
 ## Initial sign-in
 

@@ -42,7 +42,7 @@ describe('mergeRequestImageViewerAdapter', () => {
     userPermissions: 'userPermissions',
     discussionsEndpoint: 'discussionsEndpoint',
     previewMarkdownEndpoint: 'previewMarkdownEndpoint',
-    markdownDocsEndpoint: 'markdownDocsEndpoint',
+    markdownDocsPath: 'markdownDocsPath',
     registerPath: 'registerPath',
     signInPath: 'signInPath',
     reportAbusePath: 'reportAbusePath',

@@ -16,6 +16,10 @@ module Gitlab
         \A/api/v4/projects/[^/]+/ai_agent/audit_events\z
       }xi
 
+      AI_AGENTS_TOOL_CALL_EVALUATION_PATH = %r{
+        \A/api/v4/projects/[^/]+/ai_agent/tool_call_evaluations\z
+      }xi
+
       COLLECT_EVENTS_PATH = %r{
         \A/-/collect_events\z
       }xi
@@ -113,6 +117,14 @@ module Gitlab
             max_array_size: 500,
             max_total_elements: 50_000,
             max_json_size_bytes: 5.megabytes
+          })
+        },
+        # The tool call gate denies commands over 65,536 characters, so 1 MB leaves room for JSON escaping
+        {
+          regex: AI_AGENTS_TOOL_CALL_EVALUATION_PATH,
+          methods: %i[post],
+          limits: DEFAULT_LIMITS.merge({
+            max_json_size_bytes: 1.megabyte
           })
         },
         # The application setting max_terraform_state_size_bytes limits this file size already

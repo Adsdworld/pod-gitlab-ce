@@ -113,7 +113,11 @@ export default {
 </script>
 
 <template>
-  <div ref="sidebarSeverity" class="block" data-testid="severity-block-container">
+  <div
+    ref="sidebarSeverity"
+    class="block gl-detail-layout-sidebar-item"
+    data-testid="severity-block-container"
+  >
     <sidebar-editable-item
       ref="toggle"
       :loading="isUpdating"
@@ -124,7 +128,7 @@ export default {
       <template #collapsed>
         <div ref="severity" class="sidebar-collapsed-icon">
           <severity-token :severity="selectedItem" :icon-size="14" :icon-only="true" />
-          <gl-tooltip :target="() => $refs.severity" boundary="viewport" placement="left">
+          <gl-tooltip :target="() => $refs.severity" placement="left">
             <gl-sprintf :message="$options.i18n.SEVERITY_VALUE">
               <template #severity>
                 {{ selectedItem.label }}

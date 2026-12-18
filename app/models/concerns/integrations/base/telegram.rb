@@ -98,6 +98,13 @@ module Integrations
           },
           choices: -> { branch_choices }
 
+        field :disable_link_previews,
+          title: -> { s_('TelegramIntegration|Hide link previews') },
+          type: :checkbox,
+          section: Integrations::Base::Integration::SECTION_TYPE_CONFIGURATION,
+          description: -> { s_('TelegramIntegration|Send notifications without link previews.') },
+          help: -> { s_('TelegramIntegration|If selected, notifications do not show link previews.') }
+
         with_options if: :activated? do
           validates :token, :room, presence: true
           validates :thread, numericality: { only_integer: true }, allow_blank: true
@@ -117,7 +124,8 @@ module Integrations
             text: message.summary,
             chat_id: room,
             message_thread_id: thread,
-            parse_mode: 'HTML'
+            parse_mode: 'HTML',
+            link_preview_options: ({ is_disabled: true } if disable_link_previews?)
           }.compact_blank
 
           header = { 'Content-Type' => 'application/json' }

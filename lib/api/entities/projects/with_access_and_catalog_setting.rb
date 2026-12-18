@@ -10,3 +10,5 @@ module API
     end
   end
 end
+
+API::Entities::Projects::WithAccessAndCatalogSetting.prepend_mod

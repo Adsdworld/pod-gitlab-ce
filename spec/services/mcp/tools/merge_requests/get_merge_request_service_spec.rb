@@ -68,8 +68,9 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestService, feature_catego
               'diffs returns aggregate change ' \
               'stats and a per-file breakdown; set detail=full_patch for raw per-file patch ' \
               'text or detail=none for summary counts only. detail=full_patch must be requested with ' \
-              'diffs alone. conflicts returns raw conflict file content ' \
-              '(Git conflict markers), only when the merge request cannot be merged and the caller can ' \
+              'diffs alone. When the stored diff exceeds the diff size limits, diffsOverflow is true and ' \
+              'system_instruction explains how to read the left-out files. conflicts returns raw conflict file ' \
+              'content (Git conflict markers), only when the merge request cannot be merged and the caller can ' \
               'push to the source branch. diffs, notes, commits, and pipelines support pagination ' \
               '(diffs_*, notes_*, commits_*, pipelines_*); for the newest notes, use notes_last ' \
               'without notes_first or notes_after. ' \
@@ -87,7 +88,9 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestService, feature_catego
             description: 'Level of diff detail, applies only when diffs is in include. ' \
               'none: summary counts only; stats: per-file additions and deletions; ' \
               'full_patch: per-file patch text (raw diff), plus the per-file stats; ' \
-              'it must be requested with diffs alone, not with other include facets.',
+              'it must be requested with diffs alone, not with other include facets. When the stored diff ' \
+              'exceeds the diff size limits, diffsOverflow is true and system_instruction explains how to read ' \
+              'the left-out files.',
             enum: %w[none stats full_patch]
           },
           diffs_after: {
@@ -182,6 +185,52 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestService, feature_catego
       service.execute(request: request, params: params)
     end
 
+    context 'when paginating notes' do
+      let_it_be(:old_note) do
+        create(:note_on_merge_request, noteable: merge_request, project: project,
+          author: user, note: 'first note', created_at: 3.minutes.ago)
+      end
+
+      let_it_be(:new_note) do
+        create(:note_on_merge_request, noteable: merge_request, project: project,
+          author: user, note: 'second note', created_at: 2.minutes.ago)
+      end
+
+      let(:arguments) { params[:arguments].merge(include: ['notes']) }
+
+      it 'prefers forward pagination when both page sizes are supplied', :aggregate_failures do
+        result = service.execute(
+          request: request, params: { arguments: arguments.merge(notes_first: 1, notes_last: 1) }
+        )
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent].dig('notes', 'nodes').pluck('body')).to eq(['first note'])
+        expect(result[:structuredContent].dig('notes', 'pageInfo', 'hasNextPage')).to be(true)
+      end
+
+      it 'prefers the forward cursor when all pagination parameters are supplied', :aggregate_failures do
+        first_page = service.execute(request: request, params: { arguments: arguments.merge(notes_first: 1) })
+        cursor = first_page[:structuredContent].dig('notes', 'pageInfo', 'endCursor')
+
+        result = service.execute(request: request, params: {
+          arguments: arguments.merge(notes_first: 1, notes_last: 1, notes_after: cursor, notes_before: cursor)
+        })
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent].dig('notes', 'nodes').pluck('body')).to eq(['second note'])
+      end
+
+      it 'continues backward with only the before cursor', :aggregate_failures do
+        last_page = service.execute(request: request, params: { arguments: arguments.merge(notes_last: 1) })
+        cursor = last_page[:structuredContent].dig('notes', 'pageInfo', 'startCursor')
+
+        result = service.execute(request: request, params: { arguments: arguments.merge(notes_before: cursor) })
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent].dig('notes', 'nodes').pluck('body')).to eq(['first note'])
+      end
+    end
+
     context 'when include is sent as nil, an empty string, or an empty array' do
       it 'treats it as omitted and returns the base merge request', :aggregate_failures do
         [nil, '', []].each do |value|
@@ -246,6 +295,28 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestService, feature_catego
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('current_user is not set')
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    def governed(arguments)
+      service.governed_containers(arguments.with_indifferent_access).containers
+    end
+
+    it 'governs by the merge request project' do
+      expect(governed(project_id: project.id.to_s, merge_request_iid: merge_request.iid)).to contain_exactly(project)
+    end
+
+    it 'governs by the project a merge request url names' do
+      expect(governed(url: Gitlab::UrlBuilder.build(merge_request))).to contain_exactly(project)
+    end
+
+    it 'governs nothing for a project that does not exist, so the tool answers for itself' do
+      expect(governed(project_id: 'no-group/no-project', merge_request_iid: merge_request.iid)).to be_empty
+    end
+
+    it 'governs nothing for a url that is not a string, so schema validation answers' do
+      expect(governed(url: 123)).to be_empty
     end
   end
 end

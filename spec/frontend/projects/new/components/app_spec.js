@@ -86,7 +86,7 @@ describe('Experimental new project creation app', () => {
     expect(findNewNamespacePage().props('initialBreadcrumbs')).toEqual([
       { href: '/', text: 'Your work' },
       { href: '/dashboard/projects', text: 'Projects' },
-      { href: '#', text: 'New project' },
+      { href: '#index', text: 'New project' },
     ]);
   });
 
@@ -95,7 +95,7 @@ describe('Experimental new project creation app', () => {
 
     expect(findNewNamespacePage().props('initialBreadcrumbs')).toEqual([
       { href: '/parent-group', text: 'Parent Group' },
-      { href: '#', text: 'New project' },
+      { href: '#index', text: 'New project' },
     ]);
   });
 });

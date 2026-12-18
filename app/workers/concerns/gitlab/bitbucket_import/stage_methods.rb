@@ -45,6 +45,14 @@ module Gitlab
         fail_import_for_non_retryable_error(project_id, e)
       rescue Bitbucket::Error::InvalidResponse => e
         fail_import_for_invalid_response(project_id, e)
+      rescue Gitlab::HTTP_V2::UrlBlocker::BlockedUrlError => e
+        Gitlab::Import::ImportFailureService.track(
+          project_id: project_id,
+          exception: StandardError.new("Blocked import URL: #{e.message}"),
+          error_source: self.class.name,
+          fail_import: true,
+          message: 'import failed due to a blocked URL'
+        )
       rescue StandardError => e
         Gitlab::Import::ImportFailureService.track(
           project_id: project_id,

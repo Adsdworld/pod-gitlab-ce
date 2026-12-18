@@ -10,12 +10,19 @@ a database schema.
 
 ## When to write a migration test
 
-- Post migrations (`/db/post_migrate`) and background migrations
-  (`lib/gitlab/background_migration`) must have migration tests performed.
-- If your migration is a data migration then it must have a migration test.
-- Other migrations may have a migration test if necessary.
+Migration tests are slow, and they add time to every pipeline that runs them.
+Write one only when it can catch a bug that no other test catches.
 
-We don't enforce tests on post migrations that only perform schema changes.
+Your migration needs a test when its result depends on runtime state:
+
+- A background migration (`lib/gitlab/background_migration`).
+- A data migration that has its own SQL, or that reads data to decide what to write.
+- A migration with a condition, such as `Gitlab.com_except_jh?`, which needs a test for each branch.
+- A post-deployment migration (`db/post_migrate`) that queues a batched background migration.
+
+If your migration only calls existing helpers with values fixed in the source, such as
+`create_or_update_plan_limit` for a list of plans, skip the test.
+A test for such a call only repeats the migration.
 
 ## How does it work?
 

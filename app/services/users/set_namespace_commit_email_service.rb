@@ -2,8 +2,6 @@
 
 module Users
   class SetNamespaceCommitEmailService
-    include Gitlab::Allowable
-
     attr_reader :current_user, :target_user, :namespace, :email_id
 
     def initialize(current_user, namespace, email_id, params)
@@ -16,11 +14,11 @@ module Users
     def execute
       return error(_('Namespace must be provided.')) if namespace.nil?
 
-      unless can?(current_user, :admin_user_email_address, target_user)
+      unless Ability.allowed?(current_user, :update_commit_email, target_user)
         return error(_("User doesn't exist or you don't have permission to change namespace commit emails."))
       end
 
-      unless can?(target_user, :read_namespace, namespace)
+      unless Ability.allowed?(target_user, :read_namespace, namespace)
         return error(_("Namespace doesn't exist or you don't have permission."))
       end
 

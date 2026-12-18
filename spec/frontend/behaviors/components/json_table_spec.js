@@ -78,12 +78,16 @@ describe('behaviors/components/json_table', () => {
       });
     });
 
-    it('when input is changed, updates table filter', async () => {
-      await findFilterInput().vm.$emit('input', 'New value!');
+    describe('when input is changed', () => {
+      beforeEach(async () => {
+        await findFilterInput().vm.$emit('input', 'New value!');
+      });
 
-      expect(findFilterInput().props()).toMatchObject({
-        placeholder: 'Type to search',
-        value: 'New value!',
+      it('updates table filter', () => {
+        expect(findFilterInput().props()).toMatchObject({
+          placeholder: 'Type to search',
+          value: 'New value!',
+        });
       });
     });
   });

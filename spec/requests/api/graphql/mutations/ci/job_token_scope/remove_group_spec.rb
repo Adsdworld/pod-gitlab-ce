@@ -92,6 +92,19 @@ RSpec.describe 'CiJobTokenScopeRemoveGroup', feature_category: :continuous_integ
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
     end
 
+    it 'returns the allowlist entry to a token that can also read the allowlist' do
+      pat = create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+        permissions: %w[delete_job_token_scope_allowlist read_job_token_scope_allowlist])
+      entry_mutation = graphql_mutation(:ci_job_token_scope_remove_group,
+        { project_path: project.full_path, target_group_path: target_group.full_path },
+        'errors ciJobTokenScopeAllowlistEntry { direction }')
+
+      post_graphql_mutation(entry_mutation, token: { personal_access_token: pat })
+
+      expect(graphql_errors).to be_nil
+      expect(mutation_response.dig('ciJobTokenScopeAllowlistEntry', 'direction')).to eq('inbound')
+    end
+
     context 'when invalid target group is provided' do
       before do
         variables[:target_group_path] = 'unknown/project'

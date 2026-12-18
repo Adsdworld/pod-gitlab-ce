@@ -43,8 +43,8 @@ RSpec.describe Gitlab::RspecFlaky::FlakyExample, :aggregate_failures do
     context 'when given an Example.to_h' do
       it_behaves_like 'a valid FlakyExample instance' do
         let(:args) { example_attrs }
-        let(:expected_first_flaky_at) { Time.now }
-        let(:expected_last_flaky_at) { Time.now }
+        let(:expected_first_flaky_at) { Time.now.utc }
+        let(:expected_last_flaky_at) { Time.now.utc }
         let(:expected_flaky_reports) { 0 }
       end
     end
@@ -60,7 +60,7 @@ RSpec.describe Gitlab::RspecFlaky::FlakyExample, :aggregate_failures do
         freeze_time do
           flaky_example.update!(example_attrs)
 
-          expect(flaky_example.to_h[:first_flaky_at]).to eq(Time.now)
+          expect(flaky_example.to_h[:first_flaky_at]).to eq(Time.now.utc)
         end
       end
 
@@ -68,15 +68,15 @@ RSpec.describe Gitlab::RspecFlaky::FlakyExample, :aggregate_failures do
         flaky_example.update!(example_attrs)
         expected_first_flaky_at = flaky_example.to_h[:first_flaky_at]
 
-        travel_to(Time.now + 42) do
+        travel_to(Time.now.utc + 42) do
           flaky_example.update!(example_attrs)
           expect(flaky_example.to_h[:first_flaky_at]).to eq(expected_first_flaky_at)
         end
       end
 
       it 'updates the last_flaky_at' do
-        travel_to(Time.now + 42) do
-          the_future = Time.now
+        travel_to(Time.now.utc + 42) do
+          the_future = Time.now.utc
           flaky_example.update!(example_attrs)
 
           expect(flaky_example.to_h[:last_flaky_at]).to eq(the_future)
@@ -136,7 +136,7 @@ RSpec.describe Gitlab::RspecFlaky::FlakyExample, :aggregate_failures do
 
       it_behaves_like 'a valid FlakyExample hash' do
         let(:additional_attrs) do
-          { first_flaky_at: Time.now, last_flaky_at: Time.now, last_flaky_job: nil, flaky_reports: 0 }
+          { first_flaky_at: Time.now.utc, last_flaky_at: Time.now.utc, last_flaky_job: nil, flaky_reports: 0 }
         end
       end
     end

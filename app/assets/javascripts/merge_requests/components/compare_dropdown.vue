@@ -1,5 +1,5 @@
 <script>
-import { GlCollapsibleListbox } from '@gitlab/ui';
+import { GlCollapsibleListbox, GlFormGroup } from '@gitlab/ui';
 import { debounce } from 'lodash-es';
 import { createAlert } from '~/alert';
 import { __ } from '~/locale';
@@ -9,6 +9,7 @@ export default {
   name: 'CompareDropdown',
   components: {
     GlCollapsibleListbox,
+    GlFormGroup,
   },
   props: {
     staticData: {
@@ -23,6 +24,10 @@ export default {
     },
     default: {
       type: Object,
+      required: true,
+    },
+    label: {
+      type: String,
       required: true,
     },
     dropdownHeader: {
@@ -69,6 +74,10 @@ export default {
     };
   },
   computed: {
+    toggleId() {
+      // eslint-disable-next-line @gitlab/require-i18n-strings -- DOM ID suffix
+      return `${this.inputId}-toggle`;
+    },
     filteredData() {
       if (this.endpoint) return this.data;
 
@@ -83,7 +92,7 @@ export default {
       this.selected = newVal.value;
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.searchAbortController?.abort();
   },
   methods: {
@@ -147,19 +156,22 @@ export default {
       :aria-describedby="ariaDescribedby"
       data-testid="target-project-input"
     />
-    <gl-collapsible-listbox
-      v-model="selected"
-      :items="filteredData"
-      :toggle-text="current.text || dropdownHeader"
-      :header-text="dropdownHeader"
-      :searching="isLoading"
-      :disabled="disabled"
-      searchable
-      block
-      :toggle-class="toggleClass"
-      @shown="fetchData"
-      @search="searchData"
-      @select="selectItem"
-    />
+    <gl-form-group :label="label" :label-for="toggleId" label-sr-only class="gl-mb-0">
+      <gl-collapsible-listbox
+        v-model="selected"
+        :items="filteredData"
+        :toggle-id="toggleId"
+        :toggle-text="current.text || dropdownHeader"
+        :header-text="dropdownHeader"
+        :searching="isLoading"
+        :disabled="disabled"
+        searchable
+        block
+        :toggle-class="toggleClass"
+        @shown="fetchData"
+        @search="searchData"
+        @select="selectItem"
+      />
+    </gl-form-group>
   </div>
 </template>

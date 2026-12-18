@@ -18,6 +18,7 @@ export const REPORT_FILE_TYPES = {
 export const REPORT_TYPE_SAST = 'sast';
 export const REPORT_TYPE_SAST_IAC = 'sast_iac';
 export const REPORT_TYPE_DAST = 'dast';
+export const REPORT_TYPE_BUSINESS_LOGIC = 'business_logic';
 
 export const REPORT_TYPE_SECRET_DETECTION = 'secret_detection';
 export const REPORT_TYPE_DEPENDENCY_SCANNING = 'dependency_scanning';

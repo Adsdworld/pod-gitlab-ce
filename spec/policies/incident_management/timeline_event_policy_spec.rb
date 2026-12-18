@@ -52,6 +52,18 @@ RSpec.describe IncidentManagement::TimelineEventPolicy, :models do
           expect_disallowed(:edit_incident_management_timeline_event)
         end
       end
+
+      context 'when update_timeline_event is withheld' do
+        let(:timeline_event) { editable_timeline_event }
+
+        before do
+          stub_permissions(update_timeline_event: false)
+        end
+
+        it 'does not allow to edit the timeline event' do
+          expect_disallowed(:edit_incident_management_timeline_event)
+        end
+      end
     end
   end
 end

@@ -223,7 +223,8 @@ module Lint
         Check the UI text's spelling, capitalization, punctuation, and namespace.
 
         - The UI, documentation, and `gitlab.pot` msgid string must match exactly.
-        - If the text is from another product's UI, use the `external-ui` shortcode.
+        - If the text is outside the GitLab UI, such as another product's UI or a GitLab client,
+          use the `external-ui` shortcode.
         - If the text does not exist in the `gitlab.pot` file, it might not be externalized
           for translation. Use markdown bold instead of the `ui` shortcode.
           Alternatively, engineers can consider externalizing the string:

@@ -9,7 +9,7 @@ module Repositories
     data_consistency :sticky
     deduplicate :until_executed
     idempotent!
-    feature_category :source_code_management
+    feature_category :repository_services
     sidekiq_options retry: false
 
     READ_TIMEOUT = Gitlab::GitalyClient.medium_timeout

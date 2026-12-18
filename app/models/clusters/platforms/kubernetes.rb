@@ -247,7 +247,8 @@ module Clusters
       def build_kube_client!
         raise "Incomplete settings" unless api_url
 
-        raise "Either username/password or token is required to access API" unless (username && password) || token
+        basic_auth = username && password
+        raise "Either username/password or token is required to access API" unless basic_auth || token
 
         Gitlab::Kubernetes::KubeClient.new(
           api_url,

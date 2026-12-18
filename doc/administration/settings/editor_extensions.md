@@ -36,8 +36,8 @@ To create an OAuth application for VS Code:
    - To specify additional IDEs like Code Insiders or Cursor,
      add multiple redirect URIs separated by newlines.
 1. Select the `api` scope.
-1. Select **Submit**.
-1. Copy the **Application ID**. Use this for the `gitlab.authentication.oauthClientIds` setting in your VS Code configuration.
+1. Select {{< ui text="Save application" >}}.
+1. Copy the {{< ui text="Application ID" >}}. Use this for the `gitlab.authentication.oauthClientIds` setting in your VS Code configuration.
 
 ### JetBrains IDEs
 
@@ -46,8 +46,8 @@ To create an OAuth application for JetBrains IDEs:
 1. Create an [instance-wide application](../../integration/oauth_provider.md#create-an-instance-wide-application).
 1. In **Redirect URI**, enter `http://127.0.0.1/api/oauth/gitlab/authorization`.
 1. Select the `api` scope.
-1. Select **Submit**.
-1. Copy the **Application ID**. Use this when configuring the GitLab Duo plugin
+1. Select {{< ui text="Save application" >}}.
+1. Copy the {{< ui text="Application ID" >}}. Use this when configuring the GitLab Duo plugin
    in your JetBrains IDE.
 
 ## Require a minimum language server version
@@ -82,19 +82,19 @@ Prerequisites:
 
 To enforce a minimum GitLab Language Server version:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **General**.
-1. Expand **Editor Extensions**.
-1. Check **Language Server restrictions enabled**.
-1. Under **Minimum GitLab Language Server client version**, enter a valid GitLab Language Server version.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="General" >}}.
+1. Expand {{< ui text="Editor Extensions" >}}.
+1. Check {{< ui text="Language Server restrictions enabled" >}}.
+1. Under {{< ui text="Minimum GitLab Language Server client version" >}}, enter a valid GitLab Language Server version.
 
 To allow any GitLab Language Server clients:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **General**.
-1. Expand **Editor Extensions**.
-1. Uncheck **Language Server restrictions enabled**.
-1. Under **Minimum GitLab Language Server client version**, enter a valid GitLab Language Server version.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="General" >}}.
+1. Expand {{< ui text="Editor Extensions" >}}.
+1. Uncheck {{< ui text="Language Server restrictions enabled" >}}.
+1. Under {{< ui text="Minimum GitLab Language Server client version" >}}, enter a valid GitLab Language Server version.
 
 > [!note]
 > Allowing all requests is not recommended. It can cause incompatibility if your

@@ -1,6 +1,5 @@
 <script>
 import { GlPopover, GlFormInputGroup } from '@gitlab/ui';
-import { __ } from '~/locale';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import { helpPagePath } from '~/helpers/help_page_helper';
 
@@ -19,25 +18,18 @@ export default {
     },
   },
   helpPath: helpPagePath('topics/git/project.md'),
-  i18n: {
-    clipboardButtonTitle: __('Copy command'),
-    commandInputAriaLabel: __('Push project from command line'),
-    helpLinkText: __('What does this command do?'),
-    labelText: __('Private projects can be created in your personal namespace with:'),
-    popoverTitle: __('Push to create a project'),
-  },
 };
 </script>
 <template>
   <gl-popover
     :target="target"
-    :title="$options.i18n.popoverTitle"
+    :title="__('Push to create a project')"
     triggers="click blur"
     placement="top"
   >
     <p>
       <label for="push-to-create-tip" class="gl-font-normal">
-        {{ $options.i18n.labelText }}
+        {{ __('Private projects can be created in your personal namespace with:') }}
       </label>
     </p>
     <p>
@@ -46,12 +38,12 @@ export default {
         :value="pushToCreateProjectCommand"
         readonly
         select-on-click
-        :aria-label="$options.i18n.commandInputAriaLabel"
+        :aria-label="__('Push project from command line')"
       >
         <template #append>
           <clipboard-button
             :text="pushToCreateProjectCommand"
-            :title="$options.i18n.clipboardButtonTitle"
+            :title="__('Copy command')"
             tooltip-placement="right"
           />
         </template>
@@ -59,7 +51,7 @@ export default {
     </p>
     <p>
       <a :href="$options.helpPath" class="gl-text-sm" target="_blank">{{
-        $options.i18n.helpLinkText
+        __('What does this command do?')
       }}</a>
     </p>
   </gl-popover>

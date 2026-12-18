@@ -69,25 +69,33 @@ function setup_test_env() {
   section_start "setup-test-env" "Setting up testing environment"; scripts/setup-test-env; section_end "setup-test-env";
   section_start "gitaly-test-build" "Compiling Gitaly binaries"; scripts/gitaly-test-build; section_end "gitaly-test-build";  # Do not use 'bundle exec' here
 
-  # restore binaries cache folder before stripping binaries to avoid cache re-upload
   echo "Restoring binaries cache folder"
   mv ${TMP_TEST_FOLDER}/* ${GLCI_CACHED_SERVICES_FOLDER}/
   # remove workhorse config_path file which is recreated on every run and taints cache
   rm -f ${GLCI_CACHED_SERVICES_FOLDER}/gitlab-workhorse/config_path
   # remove testdata folder which taints cache and causes re-upload
   rm -rf ${GLCI_CACHED_SERVICES_FOLDER}/gitaly/internal/testhelper/testdata
-  # copy all files to be saved as artifacts
-  cp -r ${GLCI_CACHED_SERVICES_FOLDER}/* ${TMP_TEST_FOLDER}/
-  echo "done!"
 
-  strip_executable_binaries "${TMP_TEST_FOLDER}"
+  # Strip in the cache folder so the caches store stripped binaries, and later
+  # jobs find nothing left to strip.
+  strip_executable_binaries "${GLCI_CACHED_SERVICES_FOLDER}"
+
+  # hard-link all files to be saved as artifacts instead of copying them
+  cp -al ${GLCI_CACHED_SERVICES_FOLDER}/* ${TMP_TEST_FOLDER}/
+  echo "done!"
 }
 
 function strip_executable_binaries() {
   local path="$1"
+  local file
 
   echo "Stripping executable binaries for size reduction"
-  find "$path" -executable -type f ! -size 0 -print0 | xargs -0 grep -IL . | xargs strip || true
+  while IFS= read -r -d '' file; do
+    [ "$(head -c 4 "${file}" | tr -d '\0')" = $'\x7fELF' ] || continue
+    readelf -S --wide "${file}" 2>/dev/null | grep -q -E '\.symtab|\.debug_' || continue
+
+    strip "${file}" && echo "Stripped ${file}"
+  done < <(find "${path}" -path "${path}/gitlab-test*" -prune -o -executable -type f ! -size 0 -print0)
   echo "done!"
 }
 

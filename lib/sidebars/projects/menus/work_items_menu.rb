@@ -4,8 +4,6 @@ module Sidebars
   module Projects
     module Menus
       class WorkItemsMenu < ::Sidebars::Menu
-        include Gitlab::Utils::StrongMemoize
-
         override :configure_menu_items
         def configure_menu_items
           return false unless show_issues_menu_items?

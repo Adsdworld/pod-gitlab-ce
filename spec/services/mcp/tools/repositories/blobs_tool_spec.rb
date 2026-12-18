@@ -12,6 +12,8 @@ RSpec.describe Mcp::Tools::Repositories::BlobsTool, feature_category: :mcp_serve
 
   let(:tool) { described_class.new(current_user: user, params: params, access_token: nil) }
 
+  it_behaves_like 'an MCP GraphQL tool that infers its root field', 'project'
+
   describe '#build_variables' do
     it 'builds variables for a project blob read' do
       expect(tool.build_variables).to eq({

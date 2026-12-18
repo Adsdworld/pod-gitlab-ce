@@ -6,27 +6,28 @@ RSpec.describe MergeRequests::WriteDiffsCacheWorker, feature_category: :code_rev
   let_it_be(:merge_request) { create(:merge_request) }
 
   describe '#perform' do
-    it 'writes the diffs cache for the merge request' do
-      diffs = merge_request.diffs(include_stats: false)
+    let(:job_args) { [merge_request.id] }
 
-      allow_next_found_instance_of(MergeRequest) do |found_mr|
-        allow(found_mr).to receive(:diffs).with(include_stats: false).and_return(diffs)
-      end
-      expect(diffs).to receive(:write_cache)
+    subject(:perform) { described_class.new.perform(*job_args) }
 
-      described_class.new.perform(merge_request.id)
+    it 'does nothing', :aggregate_failures do
+      expect(MergeRequest).not_to receive(:find_by_id)
+
+      expect(perform).to be_nil
+    end
+
+    it 'does not query the database' do
+      expect { perform }.not_to exceed_query_limit(0)
     end
 
     context 'when the merge request does not exist' do
-      it 'does nothing' do
-        expect(MergeRequest).to receive(:find_by_id).with(non_existing_record_id).and_return(nil)
+      let(:job_args) { [non_existing_record_id] }
 
-        expect { described_class.new.perform(non_existing_record_id) }.not_to raise_error
+      it 'does nothing' do
+        expect(perform).to be_nil
       end
     end
 
-    it_behaves_like 'an idempotent worker' do
-      let(:job_args) { [merge_request.id] }
-    end
+    it_behaves_like 'an idempotent worker'
   end
 end

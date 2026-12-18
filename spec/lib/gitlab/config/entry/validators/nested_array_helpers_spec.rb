@@ -9,9 +9,7 @@ RSpec.describe Gitlab::Config::Entry::Validators::NestedArrayHelpers do
       extend Gitlab::Config::Entry::Validators::NestedArrayHelpers
 
       validates_each :value do |record, attr, value|
-        unless validate_nested_array(value, 2) { |v| v.is_a?(Integer) }
-          record.errors.add(attr, "is invalid")
-        end
+        record.errors.add(attr, "is invalid") unless validate_nested_array(value, 2) { |v| v.is_a?(Integer) }
       end
     end
   end

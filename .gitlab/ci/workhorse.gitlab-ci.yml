@@ -1,4 +1,5 @@
 workhorse:verify:
+  description: "Catches Go lint, vet, staticcheck, format and dependency errors in Workhorse"
   extends:
     - .workhorse-job-cache
     - .workhorse:rules:workhorse
@@ -64,6 +65,7 @@ workhorse:verify:
       - log/gitaly-test.log
 
 workhorse:test go:
+  description: "Catches Workhorse unit and integration test failures on each supported Go version"
   extends:
     - .workhorse:test
     - .workhorse:test:go-artifacts
@@ -76,6 +78,7 @@ workhorse:test go:
     - !reference [.workhorse:test:go-script, script]
 
 workhorse:test fips:
+  description: "Catches Workhorse test failures that only appear in FIPS mode Go and OpenSSL"
   extends: .workhorse:test
   needs:
     - setup-test-env-fips
@@ -90,6 +93,7 @@ workhorse:test fips:
     OS_VERSION: ${UBI_VERSION}
 
 workhorse:test race:
+  description: "Catches data races in Workhorse Go code with the race detector"
   extends: .workhorse:test
   script:
     - make -C workhorse test-race
@@ -151,6 +155,7 @@ workhorse-coverage:
       - workhorse-test-mapping/
 
 workhorse:logging-field-validator:
+  description: "Catches Workhorse log fields that use deprecated LabKit names"
   needs: []
   stage: lint
   extends:

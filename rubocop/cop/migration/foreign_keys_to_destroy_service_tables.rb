@@ -9,12 +9,12 @@ module RuboCop
     module Migration
       # Flags migrations adding a foreign key to a table deleted through a
       # dedicated destroy service (e.g. `projects` via `Projects::DestroyService`).
-      # The ON DELETE CASCADE is only a backstop for manual admin deletes; the
-      # destroy service must clean up dependent records itself, since cascades
-      # skip application logic such as object storage removal. Update the
-      # service, declare it there with `handles_removal_of` (see
-      # Gitlab::HandlesRemovalOf), then disable this cop inline with a comment
-      # referencing that declaration.
+      # Cascades skip application logic such as object storage removal, so
+      # record how the new dependent records are removed: declare the method
+      # that removes them with `handles_removal_of :table, by:` (see
+      # Gitlab::HandlesRemovalOf), or, when the cascade is the intended cleanup,
+      # add the key to spec/support/database/destroy_service_foreign_keys_todo.yml
+      # with a reason. Then disable this cop inline with a comment referencing it.
       #
       # Not flagged: declared sharding keys, which sharding_key_spec.rb already
       # mandates and validates, and tables documented in db/docs/deleted_tables.
@@ -25,17 +25,16 @@ module RuboCop
       #
       #   # good
       #   # Once Projects::DestroyService deletes widgets and declares
-      #   # `handles_removal_of :widgets`:
+      #   # `handles_removal_of :widgets, by: :delete_widgets`:
       #   add_concurrent_foreign_key :widgets, :projects, column: :project_id # inline disable with reason
       class ForeignKeysToDestroyServiceTables < RuboCop::Cop::Base
         include MigrationHelpers
 
-        MSG = 'Records of the `%{table}` table are deleted through %{service}, so the destroy service ' \
-          'must be updated to handle these new dependent records. The ON DELETE CASCADE on this ' \
-          'foreign key is only a backstop for a self-managed admin who manually deletes a `%{table}` ' \
-          'row from the database. Once %{service} handles the cleanup, declare it there with ' \
-          '`handles_removal_of` (see Gitlab::HandlesRemovalOf), then disable this cop on this line ' \
-          'with a comment referencing that declaration.'
+        MSG = 'Records of the `%{table}` table are deleted through %{service}, so record how these new ' \
+          'dependent records are removed. If %{service} removes them, declare the method that does it ' \
+          'with `handles_removal_of :table, by:` (see Gitlab::HandlesRemovalOf). If the cascade is the ' \
+          'intended cleanup, add the key to spec/support/database/destroy_service_foreign_keys_todo.yml ' \
+          'with a reason. Then disable this cop on this line with a comment referencing that decision.'
 
         TABLE_BLOCK_METHODS = %i[create_table change_table].freeze
 

@@ -28,6 +28,22 @@ RSpec.describe MergeRequestMergeabilityCheckWorker, feature_category: :code_revi
     end
   end
 
+  describe '#data_consistency' do
+    it 'has data_consistency sticky' do
+      expect(described_class.get_data_consistency_per_database.values).to be_present.and all(eq(:sticky))
+    end
+
+    context 'when the mergeability_check_worker_sticky feature flag is disabled' do
+      before do
+        stub_feature_flags(mergeability_check_worker_sticky: false)
+      end
+
+      it 'has data_consistency always' do
+        expect(described_class.get_data_consistency_per_database.values).to be_present.and all(eq(:always))
+      end
+    end
+  end
+
   describe '#perform' do
     context 'when merge request does not exist' do
       it 'does not execute MergeabilityCheckService' do
@@ -54,11 +70,33 @@ RSpec.describe MergeRequestMergeabilityCheckWorker, feature_category: :code_revi
         subject.perform(merge_request.id)
       end
 
+      it 'logs the merge head diff outcome when the check decided one' do
+        expect_next_instance_of(MergeRequests::MergeabilityCheckService, merge_request) do |service|
+          expect(service).to receive(:execute).and_return(double(error?: false))
+          allow(service).to receive(:merge_head_diff_outcome).and_return(:matches_regular_diff)
+        end
+
+        expect(subject).to receive(:log_extra_metadata_on_done).with(:merge_head_diff_outcome, :matches_regular_diff)
+
+        subject.perform(merge_request.id)
+      end
+
+      it 'logs no merge head diff outcome when the check did not decide one' do
+        expect_next_instance_of(MergeRequests::MergeabilityCheckService, merge_request) do |service|
+          expect(service).to receive(:execute).and_return(double(error?: false))
+        end
+
+        expect(subject).not_to receive(:log_extra_metadata_on_done).with(:merge_head_diff_outcome, anything)
+
+        subject.perform(merge_request.id)
+      end
+
       it 'leaves marking the merge request as checking to the check, once it holds the lease' do
         merge_request.mark_as_unchecked!
 
         expect_next_instance_of(MergeRequests::MergeabilityCheckService, merge_request) do |service|
-          expect(service).to receive(:execute).with(recheck: false, retry_lease: false, mark_as_checking: true) do
+          expect(service).to receive(:execute)
+            .with(recheck: false, retry_lease: false, mark_as_checking: true, from_replica: false) do
             expect(merge_request.reload).to be_unchecked
 
             double(error?: false)
@@ -84,39 +122,23 @@ RSpec.describe MergeRequestMergeabilityCheckWorker, feature_category: :code_revi
         end
       end
 
-      context 'when mergeability_check_skip_enqueue_while_running is disabled' do
-        before do
-          stub_feature_flags(mergeability_check_skip_enqueue_while_running: false)
-        end
+      context 'when the merge request is merged or closed' do
+        where(state: %i[merged closed])
 
-        it 'marks the merge request as checking before running the check' do
-          merge_request.mark_as_unchecked!
-
-          expect_next_instance_of(MergeRequests::MergeabilityCheckService, merge_request) do |service|
-            expect(service).to receive(:execute).with(recheck: false, retry_lease: false, mark_as_checking: false) do
-              expect(merge_request.reload).to be_checking
-
-              double(error?: false)
-            end
+        with_them do
+          before do
+            merge_request.update_columns(state_id: MergeRequest.available_states[state], merge_status: 'unchecked')
           end
 
-          subject.perform(merge_request.id)
-        end
+          it 'neither marks nor checks it, and logs nothing' do
+            expect(MergeRequests::MergeabilityCheckService).not_to receive(:new)
+            expect(MergeRequest).not_to receive(:batch_mark_as_checking)
+            expect(Sidekiq.logger).not_to receive(:error)
 
-        it 'does not overwrite a merge status written after the merge request was loaded' do
-          merge_request.mark_as_unchecked!
+            subject.perform(merge_request.id)
 
-          allow(MergeRequest).to receive(:find_by_id).and_wrap_original do |method, id|
-            method.call(id).tap { MergeRequest.find(id).mark_as_mergeable! }
+            expect(merge_request.reload).to be_unchecked
           end
-
-          expect_next_instance_of(MergeRequests::MergeabilityCheckService) do |service|
-            expect(service).to receive(:execute).and_return(double(error?: true, message: 'Failed to obtain a lock'))
-          end
-
-          subject.perform(merge_request.id)
-
-          expect(merge_request.reload).to be_can_be_merged
         end
       end
 
@@ -137,9 +159,39 @@ RSpec.describe MergeRequestMergeabilityCheckWorker, feature_category: :code_revi
         expect(merge_request.reload).to be_can_be_merged
       end
 
+      context 'when the job reads from a replica' do
+        before do
+          merge_request.mark_as_unchecked!
+          ::Gitlab::Database::LoadBalancing::SessionMap.clear_session
+        end
+
+        it 'tells the check' do
+          expect_next_instance_of(MergeRequests::MergeabilityCheckService, merge_request) do |service|
+            expect(service).to receive(:execute)
+              .with(recheck: false, retry_lease: false, mark_as_checking: true, from_replica: true)
+              .and_return(double(error?: false))
+          end
+
+          subject.perform(merge_request.id)
+        end
+
+        it 'does not check again when a check finished after the replica read the merge request' do
+          read_merge_request = MergeRequest.find(merge_request.id)
+          merge_request.update_column(:merge_status, 'can_be_merged')
+          ::Gitlab::Database::LoadBalancing::SessionMap.clear_session
+          allow(MergeRequest).to receive(:find_by_id).with(merge_request.id).and_return(read_merge_request)
+
+          expect(read_merge_request).not_to receive(:mark_as_mergeable)
+
+          subject.perform(merge_request.id)
+
+          expect(read_merge_request).to be_can_be_merged
+        end
+      end
+
       it 'structurally logs a failed mergeability check' do
         expect_next_instance_of(MergeRequests::MergeabilityCheckService, merge_request) do |service|
-          expect(service).to receive(:execute).and_return(double(error?: true, message: "solar flares"))
+          expect(service).to receive(:execute).and_return(ServiceResponse.error(message: "solar flares"))
         end
 
         expect(Sidekiq.logger).to receive(:error).once
@@ -148,6 +200,23 @@ RSpec.describe MergeRequestMergeabilityCheckWorker, feature_category: :code_revi
             merge_request_id: merge_request.id,
             worker: "MergeRequestMergeabilityCheckWorker",
             message: 'Failed to check mergeability of merge request: solar flares')
+
+        subject.perform(merge_request.id)
+      end
+
+      it 'logs an expected mergeability check result at info' do
+        expect_next_instance_of(MergeRequests::MergeabilityCheckService, merge_request) do |service|
+          expect(service).to receive(:execute)
+            .and_return(ServiceResponse.error(message: 'Merge request is not mergeable', reason: :not_mergeable))
+        end
+
+        expect(Sidekiq.logger).not_to receive(:error)
+        expect(Sidekiq.logger).to receive(:info).once
+          .with(
+            'correlation_id' => an_instance_of(String),
+            merge_request_id: merge_request.id,
+            worker: "MergeRequestMergeabilityCheckWorker",
+            message: 'Failed to check mergeability of merge request: Merge request is not mergeable')
 
         subject.perform(merge_request.id)
       end

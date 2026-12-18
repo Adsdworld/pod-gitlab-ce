@@ -6,8 +6,13 @@ module EnumInheritableTestCase
   class Animal < ActiveRecord::Base
     include EnumInheritance
 
-    def self.table_name = '_test_animals'
-    def self.inheritance_column = 'species'
+    def self.table_name
+      '_test_animals'
+    end
+
+    def self.inheritance_column
+      'species'
+    end
 
     enum :species, {
       dog: 1,
@@ -15,10 +20,12 @@ module EnumInheritableTestCase
       bird: 3
     }
 
-    def self.inheritance_column_to_class_map = {
-      dog: 'EnumInheritableTestCase::Dog',
-      cat: 'EnumInheritableTestCase::Cat'
-    }.freeze
+    def self.inheritance_column_to_class_map
+      {
+        dog: 'EnumInheritableTestCase::Dog',
+        cat: 'EnumInheritableTestCase::Cat'
+      }.freeze
+    end
   end
 
   class Dog < Animal; end

@@ -157,7 +157,7 @@ module Tooling
     end
 
     def check_rollout_issue_url(feature_flag)
-      return unless ::Feature::Shared::TYPES.dig(feature_flag.name.to_sym, :rollout_issue)
+      return unless feature_flag.rollout_issue_required?
       return unless feature_flag.missing_rollout_issue_url?
 
       missing_field_error(feature_flag: feature_flag, field: :rollout_issue_url)
@@ -186,7 +186,7 @@ module Tooling
       else
         context.failure(
           "[Feature flag with the `#{feature_flag.type}` type must not be enabled by default](https://docs.gitlab.com/ee/development/feature_flags/##{feature_flag.type}-type). " \
-          "Consider changing the feature flag type if it's ready to be enabled by default."
+            "Consider changing the feature flag type if it's ready to be enabled by default."
         )
       end
     end

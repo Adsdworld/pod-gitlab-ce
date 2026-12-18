@@ -1,3 +1,4 @@
+# @feature_category: release_orchestration
 mutation createReleaseAssetLink($input: ReleaseAssetLinkCreateInput!) {
   releaseAssetLinkCreate(input: $input) {
     errors

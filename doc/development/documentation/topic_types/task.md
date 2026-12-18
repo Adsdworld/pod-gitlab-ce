@@ -63,24 +63,7 @@ To view the issue, filter the **Work items** list by **Type** = **Issue** and se
 For the title text, use the structure `active verb` + `noun`.
 For example, `Create an issue`.
 
-## When a task has only one step
-
-If you need to write a task that has only one step, make that step an unordered list item.
-This format helps the step stand out, while keeping it consistent with the rules
-for lists.
-
-For example:
-
-```markdown
-title: Create a merge request
----
-
-To create a merge request:
-
-- In the upper-right corner, select **New merge request**.
-```
-
-### When more than one way exists to perform a task
+## When more than one way exists to perform a task
 
 If more than one way exists to perform a task in the UI, you should
 document the primary way only.
@@ -126,7 +109,7 @@ To change the default branch name for a group:
 1. Step.
 ```
 
-### To perform the task in the UI and API
+## To perform the task in the UI and API
 
 Usually an API exists to perform the same task that you perform in the UI.
 

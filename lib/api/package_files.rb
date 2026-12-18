@@ -38,6 +38,12 @@ module API
         detail 'Lists all package files for a specified package.'
         success ::API::Entities::PackageFile
         is_array true
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags PACKAGE_FILES_TAGS
       end
       params do
@@ -84,7 +90,7 @@ module API
       route_setting :authorization, permissions: :delete_package, boundary_type: :project,
         job_token_policies: :admin_packages
       delete ':id/packages/:package_id/package_files/:package_file_id' do
-        authorize_destroy_package!(user_project)
+        authorize_delete_package!(user_project)
 
         # We want to make sure the file belongs to the declared package
         # so we look up the package before looking up the file.

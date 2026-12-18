@@ -93,17 +93,13 @@ export default {
     },
     feedback() {
       if (this.isValueValid === false) {
-        return this.$options.i18n.INVALID_INPUT_FEEDBACK;
+        return __('Please enter a valid time interval');
       }
       if (!this.isValidDecimal) {
-        return this.$options.i18n.INVALID_DECIMAL_FEEDBACK;
+        return __('An integer value is required for seconds');
       }
       return '';
     },
-  },
-  i18n: {
-    INVALID_INPUT_FEEDBACK: __('Please enter a valid time interval'),
-    INVALID_DECIMAL_FEEDBACK: __('An integer value is required for seconds'),
   },
   watch: {
     value() {

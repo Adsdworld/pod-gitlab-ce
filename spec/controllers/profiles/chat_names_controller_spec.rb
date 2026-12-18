@@ -9,6 +9,50 @@ RSpec.describe Profiles::ChatNamesController, feature_category: :integrations do
     sign_in(user)
   end
 
+  describe 'GET #new' do
+    context 'when the token has expired' do
+      render_views
+
+      let(:token) { 'expired_token' }
+
+      before do
+        allow_next_instance_of(Gitlab::ChatNameToken) do |instance|
+          allow(instance).to receive(:get).and_return(nil)
+        end
+      end
+
+      it 'renders the expired view with a 410 Gone status' do
+        get :new, params: { token: token }
+
+        expect(response).to have_gitlab_http_status(:gone)
+        expect(response.body).to include(s_('Integrations|This link has expired'))
+      end
+    end
+
+    context 'when the token is valid' do
+      let(:token) { 'valid_token' }
+      let(:chat_name_params) do
+        {
+          team_id: 'T123',
+          chat_id: 'U123',
+          chat_name: 'test_user'
+        }
+      end
+
+      before do
+        allow_next_instance_of(Gitlab::ChatNameToken) do |instance|
+          allow(instance).to receive(:get).and_return(chat_name_params)
+        end
+      end
+
+      it 'does not treat the token as expired' do
+        get :new, params: { token: token }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+  end
+
   describe 'POST #create' do
     let(:token) { 'valid_token' }
     let(:chat_name_token_double) { instance_double(Gitlab::ChatNameToken) }

@@ -9,12 +9,12 @@ The Aggregation Framework provides a unified interface for building analytical q
 
 ## Defining ActiveRecord Engine
 
-The ActiveRecord engine (`Gitlab::Database::Aggregation::ActiveRecord::Engine`) generates PostgreSQL queries using ActiveRecord's query interface.
+The ActiveRecord engine (`Gitlab::Analytics::Aggregation::ActiveRecord::Engine`) generates PostgreSQL queries using ActiveRecord's query interface.
 
 ### Example ActiveRecord Engine
 
 ```ruby
-class IssueAggregationEngine < Gitlab::Database::Aggregation::ActiveRecord::Engine
+class IssueAggregationEngine < Gitlab::Analytics::Aggregation::ActiveRecord::Engine
   filters do
     exact_match :project_id, :integer, description: 'Filter by project ID'
     exact_match :state, :string, description: 'Filter by issue state'
@@ -129,12 +129,12 @@ Filters rows by exact value match using `WHERE column IN (...)`.
 
 ## Defining ClickHouse Engine
 
-The ClickHouse engine (`Gitlab::Database::Aggregation::ClickHouse::Engine`) generates optimized queries for ClickHouse's columnar database.
+The ClickHouse engine (`Gitlab::Analytics::Aggregation::ClickHouse::Engine`) generates optimized queries for ClickHouse's columnar database.
 
 ### Example ClickHouse Engine
 
 ```ruby
-class SessionAnalyticsEngine < Gitlab::Database::Aggregation::ClickHouse::Engine
+class SessionAnalyticsEngine < Gitlab::Analytics::Aggregation::ClickHouse::Engine
   self.table_name = 'sessions'
 
   filters do
@@ -316,7 +316,7 @@ Counts rows with support for distinct counting and conditional counting using `c
 | `name` | Symbol | No | Name for the count metric. Default: `'total'`. Identifier becomes `:{name}_count` |
 | `type` | Symbol | No | Data type. Default: `:integer` |
 | `expression` | Proc | No | Custom expression for counting specific values |
-| `if` | Proc | No | Condition expression for conditional counting (`countIf`) |
+| `if` | Proc | No | Condition expression for conditional counting (`countIf`). You do not need to wrap the condition in parentheses. A condition with `OR` combines correctly with `in:` parameters |
 | `distinct` | Boolean | No | Enable distinct counting. Default: `false` |
 | `parameters` | Hash | No | Parameter configuration. A parameter declared with an `in:` allowlist adds a `countIf` condition on the column named by the parameter key |
 | `formatter` | Proc | No | Formatting function applied to results |
@@ -656,6 +656,9 @@ end
 
 Filters rows by exact value match. Supports filtering on regular columns or merge columns (pre-aggregated data).
 
+In GraphQL, an empty list matches no rows. To apply no filter, omit the argument or pass `null`.
+An empty list on an `exact_not_match` filter matches every row, the same as no filter.
+
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
 | `name` | Symbol | Yes | Column name to filter |
@@ -703,6 +706,16 @@ Positive and negative filters combine with `AND`, so `ref: ['main']` together wi
 > value passed to `exact_match` returns nothing. Set `in:` to the accepted values, so that an
 > unrecognized value returns an error instead.
 
+##### Match NULL values
+
+Exact filters take `null` as a value. On ClickHouse engines, `exact_match` with `null` keeps rows
+where the column is NULL, and `exact_not_match` with `null` drops them. For example,
+`projectId: [null]` returns flows not scoped to a project, and `projectIdNot: [null]` returns
+every flow scoped to a project. `null` can be combined with other values.
+
+A filter with `in:` rejects `null` unless `in:` lists `nil`. A `formatter` receives `nil` as
+given, so it must not fail on it.
+
 ##### Pair every exact_match filter with an exclusion
 
 So that no value list ships without a way to exclude values, every `exact_match` filter should
@@ -742,7 +755,7 @@ behavior from the argument name.
 Because an exclusion cannot use the sort key to skip granules, the whole scoped range is read
 however short the value list is. A cap therefore bounds the request and the set-membership work
 rather than the read, which is still worth having: set
-`max_size: Gitlab::Database::Aggregation::ClickHouse::Engine::MAX_EXCLUSION_VALUES` on every
+`max_size: Gitlab::Analytics::Aggregation::ClickHouse::Engine::MAX_EXCLUSION_VALUES` on every
 `exact_not_match`, and leave the limit out of `description:`. Do not cap the `exact_match` twin,
 which would newly reject queries that work today.
 
@@ -783,7 +796,6 @@ resolves the Global IDs to traversal paths before the filter runs.
 | `expression` | Proc | No | Expression returning the traversal path column. Defaults to the column named `name`. |
 | `merge_column` | Boolean | No | If `true`, applies filter using `HAVING` instead of `WHERE` |
 | `max_size` | Integer | No | Maximum number of values allowed in filter |
-| `with_organization` | Boolean | No | If `false`, resolves Global IDs to traversal paths without the organization prefix. Defaults to `true`. |
 | `description` | String | No | Human-readable description |
 
 ```ruby
@@ -793,7 +805,7 @@ end
 ```
 
 One PostgreSQL primary key lookup, `Group.id_in`, finds the groups, and
-`traversal_path(with_organization:)` builds each path.
+`traversal_path(with_organization: true)` builds each path.
 
 Validation rejects the whole request with the error "Values for filter `<key>` must be Global IDs
 of existing groups" when the value list is empty, a value is blank, a value is not a Global ID,
@@ -810,14 +822,6 @@ exposing rows of an unrelated group. This check guards against a broken ID-to-pa
 Once validation passes, the filter renders one `startsWith(<path column>, '<traversal path>')`
 condition per resolved path, joined with `OR`, as a `WHERE` clause, or as a `HAVING` clause when
 `merge_column` is `true`.
-
-Tables whose path column has no organization prefix, `namespace_path` for example, pass
-`with_organization: false`, until
-[every traversal path carries the organization prefix](https://gitlab.com/gitlab-org/gitlab/-/work_items/603734):
-
-```ruby
-descendants :group_id, :string, -> { sql('namespace_path') }, max_size: 100, with_organization: false
-```
 
 #### `metric_exact_match` filter
 
@@ -842,7 +846,7 @@ end
 ```
 
 ```ruby
-Gitlab::Database::Aggregation::Request.new(
+Gitlab::Analytics::Aggregation::Request.new(
   filters: [{ identifier: :total_count, values: [1, 2] }],
   dimensions: [{ identifier: :user_id }],
   metrics: [{ identifier: :total_count }]
@@ -874,7 +878,7 @@ end
 ```
 
 ```ruby
-Gitlab::Database::Aggregation::Request.new(
+Gitlab::Analytics::Aggregation::Request.new(
   filters: [
     { identifier: :duration_quantile, parameters: { quantile: 0.1 }, values: 200..nil }
   ],
@@ -920,6 +924,16 @@ metrics do
 end
 ```
 
+## Expression helpers
+
+`sql` returns a string of SQL.
+Other helpers, such as `in_condition`, return Arel nodes that quote their values, so you do not join values into a `sql` string.
+For the list of helpers, see
+[`expression_helpers.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/analytics/aggregation/expression_helpers.rb).
+
+You can interpolate a `sql` result into another `sql` string.
+To put a node inside a `sql` string in a ClickHouse engine, call `node.to_sql(ClickHouse::Client::ArelEngine.new)`.
+
 ## Supporting CTEs (Beta, Limited functionality, ClickHouse only)
 
 A supporting CTE is a per-key summary (for example, per user) of another table.
@@ -950,7 +964,7 @@ never match a CTE row.
 Use `:outer` for engines with nullable join keys.
 
 ```ruby
-class DuoWorkflowsEngine < Gitlab::Database::Aggregation::ClickHouse::Engine
+class DuoWorkflowsEngine < Gitlab::Analytics::Aggregation::ClickHouse::Engine
   self.table_name = 'duo_workflows_workflows_enriched'
 
   supporting_cte :user_activity_cte, join_key: :user_id do |qb|
@@ -995,7 +1009,7 @@ The following request returns a single number: the count of users who used at le
 flow types.
 
 ```ruby
-Gitlab::Database::Aggregation::Request.new(
+Gitlab::Analytics::Aggregation::Request.new(
   filters: [{ identifier: :flow_types_used, values: 2..nil }],
   metrics: [{ identifier: :users_count }]
 )
@@ -1011,7 +1025,7 @@ Prefer one CTE with several aggregate columns over several single-column CTEs.
 ### Creating an aggregation request
 
 ```ruby
-request = Gitlab::Database::Aggregation::Request.new(
+request = Gitlab::Analytics::Aggregation::Request.new(
   filters: [
     { identifier: :project_id, values: [1, 2, 3] },
     { identifier: :state, values: ['opened'] }
@@ -1090,7 +1104,7 @@ The framework validates requests before execution:
 - Parameters must fit their declared validations. For example, `granularity: { in: %w[daily weekly monthly], type: :string }` requires one of the three listed values.
 - Filter values must be in the filter's `in:` list, when the filter declares one.
 
-Each plan part keeps its parameter values in a `Gitlab::Database::Aggregation::QueryPlan::ParameterSet`.
+Each plan part keeps its parameter values in a `Gitlab::Analytics::Aggregation::QueryPlan::ParameterSet`.
 The engine passes the set to the definition as `context[name]`, so a definition reads a value with
 `context[name][:key]`. The set validates in two phases:
 
@@ -1111,7 +1125,7 @@ A parameter spec also accepts `type:`, `array:`, `description:`, `formatter:`, a
 runs the first time a definition reads the value with `set[key]`, so never during phase 1.
 
 Filters have no parameters. A filter definition checks its own `in:` and `max_size:` options in
-`Gitlab::Database::Aggregation::FilterValidators`, against the values as the request sent them.
+`Gitlab::Analytics::Aggregation::FilterValidators`, against the values as the request sent them.
 
 The GraphQL description of an `array: true` parameter or a filter with `max_size:` ends with
 `Up to N values.`, so leave the limit out of `description:`.
@@ -1122,7 +1136,7 @@ belong in `validate_part(part)`. It runs even when phase 1 fails, so return earl
 
 ## GraphQL integration
 
-Use the `Gitlab::Database::Aggregation::Graphql::Mounter` module to expose aggregation engines
+Use the `Gitlab::Analytics::Aggregation::Graphql::Mounter` module to expose aggregation engines
 in the GraphQL API.
 
 The GraphQL integration automatically generates:
@@ -1141,7 +1155,7 @@ Use the `mount_aggregation_engine` method in your GraphQL type to expose an aggr
 ```ruby
 module Types
   class ProjectType < BaseObject
-    extend Gitlab::Database::Aggregation::Graphql::Mounter
+    extend Gitlab::Analytics::Aggregation::Graphql::Mounter
 
     mount_aggregation_engine(
       IssueAggregationEngine,
@@ -1168,6 +1182,7 @@ end
 | `types_prefix` | String/Symbol | Prefix for all child types like `*AggregationResponse`. Defaults to `field_name` |
 | `description` | String | Description for the GraphQL field |
 | `authorize` | Symbol | Permission required to access the field (e.g. `:read_project`). Passed directly to the GraphQL field definition |
+| `requires_siphon` | Boolean | Set to `true` for engines that read tables Siphon replicates. Adds a Siphon note to the field description. Queries return a `CLICKHOUSE_NOT_CONFIGURED` or `SIPHON_REPLICATION_DISABLED` error when ClickHouse or Siphon is unavailable. Defaults to `false` |
 
 ### Authorization
 
@@ -1252,8 +1267,8 @@ query IssueAnalytics($projectId: ID!) {
           }
           totalCount
           meanWeight
-          highQuantile: durationQuantile(0.9)
-          medianQuantile: durationQuantile(0.5)
+          highQuantile: durationQuantile(quantile: 0.9)
+          medianQuantile: durationQuantile(quantile: 0.5)
         }
         pageInfo {
           hasNextPage
@@ -1320,7 +1335,7 @@ without `super` turns those limits off for the engine:
 ```ruby
 module Types
   class ProjectType < BaseObject
-    extend Gitlab::Database::Aggregation::Graphql::Mounter
+    extend Gitlab::Analytics::Aggregation::Graphql::Mounter
 
     mount_aggregation_engine(IssueAggregationEngine) do
       # Other configuration options...
@@ -1337,7 +1352,7 @@ module Types
 end
 ```
 
-The `validate_request!` method receives a `Gitlab::Database::Aggregation::Request` object containing `dimensions`, `metrics`, `filters`, and `order` specifications.
+The `validate_request!` method receives a `Gitlab::Analytics::Aggregation::Request` object containing `dimensions`, `metrics`, `filters`, and `order` specifications.
 
 #### Request limits
 
@@ -1366,7 +1381,7 @@ Dimensions can be marked as associations using the `association: true` option. T
 In your aggregation engine, declare a dimension with `association: true`:
 
 ```ruby
-class AgentPlatformSessions < Gitlab::Database::Aggregation::ClickHouse::Engine
+class AgentPlatformSessions < Gitlab::Analytics::Aggregation::ClickHouse::Engine
   dimensions do
     column :flow_type, :string, description: 'Type of session'
     column :user_id, :integer, description: 'Session owner', association: true

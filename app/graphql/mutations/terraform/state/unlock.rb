@@ -6,6 +6,7 @@ module Mutations
       class Unlock < Base
         graphql_name 'TerraformStateUnlock'
 
+        authorize :unlock_terraform_state
         authorize_granular_token permissions: :unlock_terraform_state, boundary_argument: :id, boundary: :project,
           boundary_type: :project
 

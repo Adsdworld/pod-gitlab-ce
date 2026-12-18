@@ -16,6 +16,9 @@ module Organizations
         error = missing_record_error
         return error if error
 
+        # A delayed transfer can become a no-op after the group moves back.
+        return ServiceResponse.success if old_organization == new_organization
+
         group_ids = Ci::NamespaceMirror.by_group_and_descendants(group.id).select(:namespace_id)
         project_ids = Ci::ProjectMirror.by_namespace_id(group_ids).select(:project_id)
 

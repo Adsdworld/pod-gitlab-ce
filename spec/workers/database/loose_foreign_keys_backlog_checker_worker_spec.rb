@@ -4,20 +4,31 @@ require 'spec_helper'
 
 RSpec.describe Database::LooseForeignKeysBacklogCheckerWorker,
   :suppress_gitlab_schemas_validate_connection, feature_category: :database do
-  let(:worker) { described_class.new }
+  let(:worker) { described_class.new.tap { |worker| worker.jid = 'a1b2c3' } }
 
   let(:mock_result) do
     {
-      'main' => [
+      'connections' => {
+        'main' => [
+          {
+            'parent_table' => 'public.projects',
+            'pending_records' => 49_459,
+            'capped' => false,
+            'oldest_pending_age_seconds' => 50_000_000,
+            'deferred_records' => 0,
+            'severity' => 'warning'
+          }
+        ],
+        'ci' => []
+      },
+      'findings' => [
         {
-          'parent_table' => 'public.projects',
-          'pending_records' => 49_459,
-          'capped' => false,
-          'oldest_pending_age_seconds' => 50_000_000,
-          'deferred_records' => 0
+          'severity' => 'warning', 'code' => 'lfk_backlog_stale', 'database' => 'main',
+          'parent_table' => 'public.projects'
         }
       ],
-      'ci' => []
+      'severity' => 'warning',
+      'counts' => { 'warning' => 1 }
     }
   end
 
@@ -31,10 +42,10 @@ RSpec.describe Database::LooseForeignKeysBacklogCheckerWorker,
     it 'runs the backlog checker and stores results in the cache', :freeze_time do
       expected_data = {
         'metadata' => {
-          'last_run_at' => Time.current.iso8601
-        },
-        'connections' => mock_result
-      }
+          'last_run_at' => Time.current.iso8601,
+          'job_id' => 'a1b2c3'
+        }
+      }.merge(mock_result)
 
       worker.perform
 
@@ -57,6 +68,7 @@ RSpec.describe Database::LooseForeignKeysBacklogCheckerWorker,
 
         stored_data = Gitlab::Json::SafeParser.parse(Rails.cache.read(described_class::BACKLOG_CHECK_CACHE_KEY))
         expect(stored_data).to include('error' => true, 'message' => error_message)
+        expect(stored_data['metadata']).to include('job_id' => 'a1b2c3')
       end
     end
   end

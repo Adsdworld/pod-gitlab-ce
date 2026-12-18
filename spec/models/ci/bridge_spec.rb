@@ -91,9 +91,9 @@ RSpec.describe Ci::Bridge, feature_category: :continuous_integration do
   describe '.clone_accessors' do
     it 'returns the correct list of attributes to clone' do
       expected_accessors = %i[
-        pipeline project ref tag name allow_failure stage_idx
+        partition_id pipeline project ref tag name allow_failure stage_idx
         when environment description protected needs_attributes
-        scheduling_type ci_stage partition_id resource_group
+        scheduling_type ci_stage resource_group
       ]
 
       expect(described_class.clone_accessors).to eq(expected_accessors)
@@ -1027,6 +1027,33 @@ RSpec.describe Ci::Bridge, feature_category: :continuous_integration do
       end
     end
 
+    context 'when bridge passes string inputs that look like invalid dates' do
+      where(:value) { ['2026-0-0', '2026-00-10 10:00:00 +00:00'] }
+
+      with_them do
+        let(:options) do
+          { trigger: { include: [{ local: 'child.yml', inputs: { 'not-a-date' => value } }] } }
+        end
+
+        it 'passes the inputs to the downstream pipeline unchanged' do
+          expect(::Gitlab::Config::Loader::Yaml.new(subject).load!).to eq(
+            include: [{ local: 'child.yml', inputs: { 'not-a-date': value } }]
+          )
+        end
+
+        context 'when ci_yaml_dumper_quote_disallowed_scalars is disabled' do
+          before do
+            stub_feature_flags(ci_yaml_dumper_quote_disallowed_scalars: false)
+          end
+
+          it 'dumps the inputs unquoted' do
+            expect { ::Gitlab::Config::Loader::Yaml.new(subject).load! }
+              .to raise_error(::Gitlab::Config::Loader::FormatError)
+          end
+        end
+      end
+    end
+
     context 'when bridge does not define a downstream YAML' do
       let(:options) { {} }
 
@@ -1035,7 +1062,7 @@ RSpec.describe Ci::Bridge, feature_category: :continuous_integration do
 
     # `trigger:include` is passed to the downstream pipeline verbatim, so any variable in an
     # include path is expanded by the downstream pipeline rather than by the trigger job. The
-    # consequences of that are covered in create_downstream_pipeline_service_spec.rb.
+    # consequences of that are covered in create_downstream_pipeline_service/child_pipelines_spec.rb.
     context 'when the include path contains a variable' do
       let(:options) do
         { trigger: { include: 'path/to/$BRIDGE.yml' } }

@@ -95,6 +95,37 @@ RSpec.describe Mutations::Integrations::Exclusions::Delete, feature_category: :i
           exclusion_response = graphql_data['integrationExclusionDelete']['exclusions'][0]
           expect(exclusion_response['project']['id']).to eq(project.to_global_id.to_s)
         end
+
+        describe 'reading the exclusions with a granular token' do
+          let(:token_mutation) do
+            graphql_mutation(:integration_exclusion_delete, args, 'exclusions { project { id } } errors')
+          end
+
+          def delete_exclusions_with(instance_permissions)
+            pat = create(:granular_pat, user: admin_user, boundary: ::Authz::Boundary.for(:instance),
+              permissions: instance_permissions,
+              additional_scopes: [{ boundary: ::Authz::Boundary.for(project), permissions: [:read_project] }])
+
+            post_graphql_mutation(token_mutation, token: { personal_access_token: pat })
+          end
+
+          it 'returns the exclusions to a token that also holds read_integration_exclusion', :aggregate_failures do
+            delete_exclusions_with(%i[delete_integration_exclusion read_integration_exclusion])
+
+            expect_graphql_errors_to_be_empty
+            expect(graphql_data_at(:integration_exclusion_delete, :exclusions, :project, :id))
+              .to eq([project.to_global_id.to_s])
+          end
+
+          it 'returns no exclusion to a token that only holds delete_integration_exclusion', :aggregate_failures do
+            delete_exclusions_with([:delete_integration_exclusion])
+
+            expect_graphql_errors_to_be_empty
+            expect(graphql_data_at(:integration_exclusion_delete, :errors)).to be_empty
+            expect(graphql_data_at(:integration_exclusion_delete, :exclusions)).to be_empty
+            expect(existing_exclusion.reload).to be_activated
+          end
+        end
       end
 
       it 'deletes the integration' do

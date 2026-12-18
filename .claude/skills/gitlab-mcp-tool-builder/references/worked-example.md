@@ -15,7 +15,7 @@ pagination, and the design lessons.
 - specs: unit ×2 + CE & EE `list_tools_spec` entries
 
 **Operation file** — first line is the feature-category comment, verb-first name,
-`operation_name` is the **root field** `project` (not `getCommit`). Facets are gated
+the inferred **root field** is `project` (not `getCommit`). Facets are gated
 with `@include` so an unrequested facet costs nothing (abridged):
 ```graphql
 # @feature_category: mcp_server
@@ -46,7 +46,6 @@ class GetCommitTool < Mcp::Tools::Base::GraphqlTool
   include Mcp::Tools::Concerns::ResourceFinder
 
   register_version VERSIONS[:v0_1_0], {
-    operation_name: 'project',
     graphql_operation: load_graphql('commits/get_commit.query.graphql')
   }
 
@@ -71,8 +70,9 @@ end
 read-only, and requires nothing (either identification path is valid):
 ```ruby
 class GetCommitService < Base::GraphqlService
-  register_version '0.1.0', {
+  register_version VERSIONS[:v0_1_0], {
     toolset: :repository,
+    human_description: 'Get a single commit from a GitLab project repository.',
     description: "Get a single commit's metadata, optionally including its diff or notes. " \
       'Identify the commit with either url, or project_id and commit_sha.',
     input_schema: { type: 'object', required: [], properties: {
@@ -84,7 +84,7 @@ class GetCommitService < Base::GraphqlService
     } },
     annotations: { title: 'Get commit', readOnlyHint: true, idempotentHint: true, openWorldHint: false }
   }
-  # graphql_tool_class → GetCommitTool; perform_v0_1_0/perform_default → execute_graphql_tool
+  # graphql_tool_class → GetCommitTool; perform_v0_1_0 → execute_graphql_tool
 end
 ```
 (No `additionalProperties` in the schema — `SchemaDefaults` adds `false` for you.)

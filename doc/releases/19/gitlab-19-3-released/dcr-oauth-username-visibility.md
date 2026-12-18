@@ -14,6 +14,6 @@ Previously, when MCP clients connected to GitLab using OAuth Dynamic Client Regi
 all dynamically-registered OAuth applications appeared in the Admin Area with only a generic
 client name, making it impossible to tell which user authorized a given application.
 Now, when you approve an MCP OAuth connection, your username is automatically appended to the
-application name — for example, `[Unverified Dynamic Application] kiro — authorized by @username`.
+application name (for example, `[Unverified Dynamic Application] kiro — authorized by @username`).
 You can quickly identify which user is behind each dynamic OAuth application directly from the
 Admin Area, without any additional configuration.

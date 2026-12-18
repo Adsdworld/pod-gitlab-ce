@@ -53,7 +53,7 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_po
       propsData: { namespace, configuration },
       apolloProvider,
       stubs: {
-        GlTab,
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
         GlSprintf,
         WorkloadTable: stubComponent(WorkloadTable, {
           methods: {
@@ -77,35 +77,35 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_po
       expect(findLoadingIcon().exists()).toBe(true);
     });
 
-    it('hides the loading icon when the list of pods loaded', async () => {
-      createWrapper();
-      await waitForPromises();
+    describe('when the list of pods loaded', () => {
+      beforeEach(async () => {
+        createWrapper();
+        await waitForPromises();
+      });
 
-      expect(findLoadingIcon().exists()).toBe(false);
+      it('hides the loading icon', () => {
+        expect(findLoadingIcon().exists()).toBe(false);
+      });
     });
   });
 
   describe('when gets pods data', () => {
     useFakeDate(2023, 10, 23, 10, 10);
 
-    it('renders workload stats with the correct data', async () => {
+    beforeEach(async () => {
       createWrapper();
       await waitForPromises();
+    });
 
+    it('renders workload stats with the correct data', () => {
       expect(findWorkloadStats().props('stats')).toEqual(mockPodStats);
     });
 
-    it('renders workload table with the correct data', async () => {
-      createWrapper();
-      await waitForPromises();
-
+    it('renders workload table with the correct data', () => {
       expect(findWorkloadTable().props('items')).toMatchObject(mockPodsTableItems);
     });
 
-    it('provides correct actions data to the workload table', async () => {
-      createWrapper();
-      await waitForPromises();
-
+    it('provides correct actions data to the workload table', () => {
       const actions = [
         {
           name: 'delete-pod',
@@ -121,119 +121,64 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_po
       });
     });
 
-    it('emits a update-cluster-state event', async () => {
-      createWrapper();
-      await waitForPromises();
-
+    it('emits a update-cluster-state event', () => {
       expect(wrapper.emitted('update-cluster-state')).toEqual([['error']]);
     });
 
-    it('emits select-item event on item select', async () => {
-      createWrapper();
-      await waitForPromises();
-
+    it('does not emit select-item event before an item is selected', () => {
       expect(wrapper.emitted('select-item')).toBeUndefined();
-
-      findWorkloadTable().vm.$emit('select-item', mockPodsTableItems[0]);
-      expect(wrapper.emitted('select-item')).toEqual([[mockPodsTableItems[0]]]);
     });
 
-    it('emits delete-pod event when receives it from the WorkloadTable component', async () => {
-      createWrapper();
-      await waitForPromises();
-      expect(wrapper.emitted('delete-pod')).toBeUndefined();
-
-      findWorkloadTable().vm.$emit('delete-pod', mockPodsTableItems[0]);
-      expect(wrapper.emitted('delete-pod')).toHaveLength(1);
-    });
-
-    it('filters pods when receives a stat select event', async () => {
-      createWrapper();
-      await waitForPromises();
-
-      const status = 'Failed';
-      findWorkloadStats().vm.$emit('select', status);
-      await nextTick();
-
-      const filteredPods = mockPodsTableItems.filter((pod) => pod.status === status);
-      expect(findWorkloadTable().props('items')).toMatchObject(filteredPods);
-    });
-
-    it('resets pagination when status filter changes', async () => {
-      createWrapper();
-      await waitForPromises();
-
-      const status = 'Failed';
-      findWorkloadStats().vm.$emit('select', status);
-      await nextTick();
-
-      expect(resetPaginationSpy).toHaveBeenCalled();
-    });
-
-    describe('searching pods', () => {
-      beforeEach(async () => {
-        createWrapper();
-        await waitForPromises();
+    describe('when an item is selected', () => {
+      beforeEach(() => {
+        findWorkloadTable().vm.$emit('select-item', mockPodsTableItems[0]);
       });
 
-      it('filters pods when receives a search', async () => {
-        const searchTerm = 'pod-2';
+      it('emits select-item event', () => {
+        expect(wrapper.emitted('select-item')).toEqual([[mockPodsTableItems[0]]]);
+      });
+    });
 
-        findSearchBox().vm.$emit('input', searchTerm);
+    it('does not emit delete-pod event before a pod is deleted', () => {
+      expect(wrapper.emitted('delete-pod')).toBeUndefined();
+    });
+
+    describe('when the WorkloadTable component emits delete-pod', () => {
+      beforeEach(() => {
+        findWorkloadTable().vm.$emit('delete-pod', mockPodsTableItems[0]);
+      });
+
+      it('emits delete-pod event', () => {
+        expect(wrapper.emitted('delete-pod')).toHaveLength(1);
+      });
+    });
+
+    describe('when a status is selected in the workload stats', () => {
+      const status = 'Failed';
+
+      beforeEach(async () => {
+        findWorkloadStats().vm.$emit('select', status);
         await nextTick();
+      });
 
-        const filteredPods = [
-          {
-            name: 'pod-2',
-            namespace: 'new-namespace',
-            status: 'Pending',
-            age: '1d',
-            labels: { key: 'value' },
-            annotations: { annotation: 'text', another: 'text' },
-            kind: 'Pod',
-            spec: {},
-          },
-        ];
+      it('filters pods', () => {
+        const filteredPods = mockPodsTableItems.filter((pod) => pod.status === status);
         expect(findWorkloadTable().props('items')).toMatchObject(filteredPods);
       });
 
-      it('resets pagination when search changes', async () => {
-        const searchTerm = 'pod-2';
-        findSearchBox().vm.$emit('input', searchTerm);
-        await nextTick();
-
+      it('resets pagination', () => {
         expect(resetPaginationSpy).toHaveBeenCalled();
       });
+    });
 
-      it('shows the correct pod counters in the workload stats', async () => {
-        const searchTerm = 'pod-4';
-
-        findSearchBox().vm.$emit('input', searchTerm);
-        await nextTick();
-
-        const expectedStats = [
-          { title: 'Running', value: 0 },
-          { title: 'Pending', value: 0 },
-          { title: 'Succeeded', value: 0 },
-          { title: 'Failed', value: 2 },
-        ];
-
-        expect(findWorkloadStats().props('stats')).toEqual(expectedStats);
-      });
-
-      describe('when a status is selected', () => {
-        const searchTerm = 'pod';
-        const status = 'Pending';
-
+    describe('searching pods', () => {
+      describe('when the search term changes', () => {
         beforeEach(async () => {
-          findWorkloadStats().vm.$emit('select', status);
+          findSearchBox().vm.$emit('input', 'pod-2');
           await nextTick();
         });
 
-        it('filter search results for the selected status', async () => {
-          findSearchBox().vm.$emit('input', searchTerm);
-          await nextTick();
-
+        it('filters pods', () => {
           const filteredPods = [
             {
               name: 'pod-2',
@@ -249,15 +194,69 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_po
           expect(findWorkloadTable().props('items')).toMatchObject(filteredPods);
         });
 
-        it('shows a message', async () => {
-          expect(findFilteredMessage().exists()).toBe(false);
+        it('resets pagination', () => {
+          expect(resetPaginationSpy).toHaveBeenCalled();
+        });
+      });
 
-          findSearchBox().vm.$emit('input', searchTerm);
+      describe('when searching for a pod with no matches in other statuses', () => {
+        beforeEach(async () => {
+          findSearchBox().vm.$emit('input', 'pod-4');
           await nextTick();
+        });
 
-          expect(findFilteredMessage().text()).toBe(
-            `Showing search results with the status ${status}.`,
-          );
+        it('shows the correct pod counters in the workload stats', () => {
+          const expectedStats = [
+            { title: 'Running', value: 0 },
+            { title: 'Pending', value: 0 },
+            { title: 'Succeeded', value: 0 },
+            { title: 'Failed', value: 2 },
+          ];
+
+          expect(findWorkloadStats().props('stats')).toEqual(expectedStats);
+        });
+      });
+
+      describe('when a status is selected', () => {
+        const searchTerm = 'pod';
+        const status = 'Pending';
+
+        beforeEach(async () => {
+          findWorkloadStats().vm.$emit('select', status);
+          await nextTick();
+        });
+
+        it('does not show a filtered message before searching', () => {
+          expect(findFilteredMessage().exists()).toBe(false);
+        });
+
+        describe('when the search term changes', () => {
+          beforeEach(async () => {
+            findSearchBox().vm.$emit('input', searchTerm);
+            await nextTick();
+          });
+
+          it('filter search results for the selected status', () => {
+            const filteredPods = [
+              {
+                name: 'pod-2',
+                namespace: 'new-namespace',
+                status: 'Pending',
+                age: '1d',
+                labels: { key: 'value' },
+                annotations: { annotation: 'text', another: 'text' },
+                kind: 'Pod',
+                spec: {},
+              },
+            ];
+            expect(findWorkloadTable().props('items')).toMatchObject(filteredPods);
+          });
+
+          it('shows a message', () => {
+            expect(findFilteredMessage().text()).toBe(
+              `Showing search results with the status ${status}.`,
+            );
+          });
         });
       });
     });

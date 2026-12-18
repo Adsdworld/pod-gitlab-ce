@@ -12,4 +12,16 @@ RSpec.describe Types::PermissionTypes::Environment, feature_category: :continuou
       expect(described_class).to have_graphql_field(permission)
     end
   end
+
+  describe 'destroyEnvironment' do
+    include GraphqlHelpers
+
+    let_it_be(:project) { create(:project) }
+    let_it_be(:environment) { create(:environment, project: project, state: :stopped) }
+    let_it_be(:user) { create(:user, developer_of: project) }
+
+    it 'resolves from delete_environment' do
+      expect(resolve_field(:destroy_environment, environment, current_user: user)).to be(true)
+    end
+  end
 end

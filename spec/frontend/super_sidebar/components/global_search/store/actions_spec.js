@@ -13,6 +13,12 @@ import {
   MOCK_SEARCH_CONTEXT,
 } from '../mock_data';
 
+const mockGetArcadeOptions = jest.fn(() => [{ id: 'arcade-cherry-pick' }]);
+
+jest.mock('ee_else_ce/super_sidebar/components/global_search/arcade_options', () => ({
+  getArcadeOptions: (...args) => mockGetArcadeOptions(...args),
+}));
+
 describe('Global Search Store Actions', () => {
   let state;
   let mock;
@@ -45,6 +51,46 @@ describe('Global Search Store Actions', () => {
           state,
           expectedMutations,
         });
+      });
+    });
+  });
+
+  describe('fetchAutocompleteOptions with the arcade feature flag enabled', () => {
+    beforeEach(() => {
+      gon.features = { arcade: true };
+      state = createState({ search: 'cherry' });
+      mock = new MockAdapter(axios);
+      mock.onGet().reply(HTTP_STATUS_OK, []);
+    });
+
+    it('adds the matching arcade games to the autocomplete options', () => {
+      return testAction({
+        action: actions.fetchAutocompleteOptions,
+        state,
+        expectedMutations: [
+          { type: types.REQUEST_AUTOCOMPLETE },
+          { type: types.RECEIVE_AUTOCOMPLETE_SUCCESS, payload: [{ id: 'arcade-cherry-pick' }] },
+          { type: types.RECEIVE_AUTOCOMPLETE_SUCCESS, payload: [] },
+          { type: types.RECEIVE_AUTOCOMPLETE_SUCCESS, payload: [] },
+          { type: types.RECEIVE_AUTOCOMPLETE_COMPLETE },
+        ],
+      });
+    });
+
+    it('still returns the search results when the arcade options fail to load', () => {
+      mockGetArcadeOptions.mockImplementationOnce(() => {
+        throw new Error('Loading chunk failed');
+      });
+
+      return testAction({
+        action: actions.fetchAutocompleteOptions,
+        state,
+        expectedMutations: [
+          { type: types.REQUEST_AUTOCOMPLETE },
+          { type: types.RECEIVE_AUTOCOMPLETE_SUCCESS, payload: [] },
+          { type: types.RECEIVE_AUTOCOMPLETE_SUCCESS, payload: [] },
+          { type: types.RECEIVE_AUTOCOMPLETE_COMPLETE },
+        ],
       });
     });
   });

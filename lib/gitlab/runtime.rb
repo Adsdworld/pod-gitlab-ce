@@ -96,9 +96,7 @@ module Gitlab
           threads = Sidekiq.default_configuration[:concurrency]
         end
 
-        if puma?
-          threads += Gitlab::ActionCable::Config.worker_pool_size
-        end
+        threads += Gitlab::ActionCable::Config.worker_pool_size if puma?
 
         threads
       end

@@ -181,6 +181,7 @@ To configure instance-level SSH certificate authentication:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/611319) in GitLab 19.5 [with a feature flag](../feature_flags/_index.md) named `instance_ssh_certificates`. Disabled by default.
+- `FF_GITLAB_SHELL_SSH_CERTIFICATES` environment variable requirement [removed](https://gitlab.com/gitlab-org/gitlab-shell/-/merge_requests/1595) in GitLab 19.6.
 
 {{< /history >}}
 
@@ -202,9 +203,6 @@ Prerequisites:
 - Administrator access.
 - `gitlab-sshd` enabled. For more information, see
   [enable `gitlab-sshd`](gitlab_sshd.md#enable-gitlab-sshd).
-- The `FF_GITLAB_SHELL_SSH_CERTIFICATES` environment variable set to `1`
-  for `gitlab-sshd` on every node. Otherwise, `gitlab-sshd` does not check CA keys
-  stored in the database.
 
 To add a trusted CA key:
 

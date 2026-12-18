@@ -363,6 +363,22 @@
               "deprecationReason": null
             },
             {
+              "name": "webPath",
+              "description": "Web path of the group.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "webUrl",
               "description": "Web URL of the group.",
               "args": [],
@@ -8738,6 +8754,12 @@
             {
               "name": "STALE",
               "description": "Analyzer is configured, but has not run in any recent pipelines.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "NOT_RUN",
+              "description": "Analyzer was scheduled to run, but the run was refused.",
               "isDeprecated": false,
               "deprecationReason": null
             }
@@ -18139,7 +18161,7 @@
             },
             {
               "name": "participants",
-              "description": "List of participants for the epic.",
+              "description": "List of participants for the epic. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [
                 {
                   "name": "after",
@@ -18319,7 +18341,7 @@
             },
             {
               "name": "subscribed",
-              "description": "Indicates the currently logged in user is subscribed to the epic.",
+              "description": "Indicates the currently logged in user is subscribed to the epic. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -19103,7 +19125,7 @@
             },
             {
               "name": "issuesCount",
-              "description": "Count of issues in the list.",
+              "description": "Count of issues in the list, or `null` when the count exceeds the time limit.",
               "args": [],
               "type": {
                 "kind": "SCALAR",
@@ -19231,7 +19253,7 @@
             },
             {
               "name": "totalIssueWeight",
-              "description": "Total weight of all issues in the list, encoded as a string.",
+              "description": "Total weight of all issues in the list, encoded as a string, or `null` when the calculation exceeds the time limit.",
               "args": [],
               "type": {
                 "kind": "SCALAR",
@@ -20466,31 +20488,23 @@
             },
             {
               "name": "cap",
-              "description": "Budget cap amount for the user.",
+              "description": "Budget cap amount for the user. At least one of `cap` or `dailyCap` must be provided. When omitted, the user's existing cap is left unchanged.",
               "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "Float",
-                  "ofType": null
-                }
+                "kind": "SCALAR",
+                "name": "Float",
+                "ofType": null
               },
               "defaultValue": null
             },
             {
               "name": "enabled",
-              "description": "Whether the budget cap is enabled for the user.",
+              "description": "Whether the budget cap is enabled for the user. Applies only together with `cap`.",
               "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "Boolean",
-                  "ofType": null
-                }
+                "kind": "SCALAR",
+                "name": "Boolean",
+                "ofType": null
               },
-              "defaultValue": null
+              "defaultValue": "true"
             }
           ],
           "interfaces": null,
@@ -23129,7 +23143,7 @@
             },
             {
               "name": "limit",
-              "description": "Maximum amount of group CI/CD variables.",
+              "description": "Maximum number of CI/CD variables the group can have, or 0 for no limit. Includes the variable count limit when the `ci_group_variable_limits` feature flag is enabled and the `ci_variable_count_limit_override` feature flag is disabled.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -24214,6 +24228,18 @@
                     "ofType": null
                   }
                 }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "jobDescription",
+              "description": "Description of the job from the `description` keyword in the CI/CD configuration. Null when the job has none, or when it is not a build or a bridge.",
+              "args": [],
+              "type": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
               },
               "isDeprecated": false,
               "deprecationReason": null
@@ -28710,7 +28736,7 @@
             },
             {
               "name": "limit",
-              "description": "Maximum amount of project CI/CD variables.",
+              "description": "Maximum number of CI/CD variables the project can have, or 0 for no limit. Includes the variable count limit when the `ci_project_variable_limits` feature flag is enabled and the `ci_variable_count_limit_override` feature flag is disabled.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -35321,21 +35347,11 @@
               "defaultValue": null
             },
             {
-              "name": "content",
-              "description": "Content of the file.",
+              "name": "contentFile",
+              "description": "Content of the file, provided as a file upload.",
               "type": {
                 "kind": "SCALAR",
-                "name": "String",
-                "ofType": null
-              },
-              "defaultValue": null
-            },
-            {
-              "name": "encoding",
-              "description": "Encoding of the file. Default is text.",
-              "type": {
-                "kind": "ENUM",
-                "name": "CommitEncoding",
+                "name": "Upload",
                 "ofType": null
               },
               "defaultValue": null
@@ -35652,26 +35668,6 @@
               "deprecationReason": null
             },
             {
-              "name": "content",
-              "description": "Contents of the commit.",
-              "args": [],
-              "type": {
-                "kind": "LIST",
-                "name": null,
-                "ofType": {
-                  "kind": "NON_NULL",
-                  "name": null,
-                  "ofType": {
-                    "kind": "SCALAR",
-                    "name": "String",
-                    "ofType": null
-                  }
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
               "name": "errors",
               "description": "Errors encountered during the mutation.",
               "args": [],
@@ -35738,29 +35734,6 @@
           "inputFields": null,
           "interfaces": [],
           "enumValues": null,
-          "possibleTypes": null
-        },
-        {
-          "kind": "ENUM",
-          "name": "CommitEncoding",
-          "description": null,
-          "fields": null,
-          "inputFields": null,
-          "interfaces": null,
-          "enumValues": [
-            {
-              "name": "TEXT",
-              "description": "Text encoding.",
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "BASE64",
-              "description": "Base64 encoding.",
-              "isDeprecated": false,
-              "deprecationReason": null
-            }
-          ],
           "possibleTypes": null
         },
         {
@@ -36059,6 +36032,18 @@
               "deprecationReason": null
             },
             {
+              "name": "namespace",
+              "description": "Namespace that defines the compliance framework.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "Namespace",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "namespaceId",
               "description": "Namespace ID.",
               "args": [],
@@ -36182,7 +36167,7 @@
             },
             {
               "name": "projects",
-              "description": "Projects associated with the compliance framework.",
+              "description": "Projects associated with the compliance framework. When requested through a namespace, only includes projects in that namespace and its descendants.",
               "args": [
                 {
                   "name": "after",
@@ -39850,7 +39835,7 @@
           "fields": [
             {
               "name": "destroyContainerRegistryProtectionTagRule",
-              "description": "If `true`, the user can perform `destroy_container_registry_protection_tag_rule` on this resource",
+              "description": "If `true`, the user can perform `delete_container_registry_protection_tag_rule` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -40747,7 +40732,7 @@
           "fields": [
             {
               "name": "destroyContainerRepository",
-              "description": "If `true`, the user can perform `destroy_container_image` on this resource",
+              "description": "If `true`, the user can perform `delete_container_image` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -41725,7 +41710,7 @@
           "fields": [
             {
               "name": "destroyContainerRepositoryTag",
-              "description": "If `true`, the user can perform `destroy_container_image_tag` on this resource",
+              "description": "If `true`, the user can perform `delete_container_repository_tag` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -42756,7 +42741,7 @@
             },
             {
               "name": "identifiers",
-              "description": "Identifiers of the vulnerability.",
+              "description": "Identifiers of the vulnerability, with the primary identifier first.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -59871,7 +59856,7 @@
             },
             {
               "name": "destroyDeployment",
-              "description": "If `true`, the user can perform `destroy_deployment` on this resource",
+              "description": "If `true`, the user can perform `delete_deployment` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -67931,7 +67916,7 @@
             },
             {
               "name": "duoMessages",
-              "description": "Messages from the ui_chat_log for the checkpoint. Returns only the newest 100 when the `duo_workflow_cap_duo_messages` feature flag is enabled.",
+              "description": "Messages from the ui_chat_log for the checkpoint. Returns only the newest 100. Use `messages` to page through the whole log.",
               "args": [],
               "type": {
                 "kind": "LIST",
@@ -68570,6 +68555,12 @@
               "description": "Link of type `triggered` between a session and a note.",
               "isDeprecated": false,
               "deprecationReason": null
+            },
+            {
+              "name": "SESSION_EVENT",
+              "description": "Link of type `session_event` between a session and a note.",
+              "isDeprecated": false,
+              "deprecationReason": null
             }
           ],
           "possibleTypes": null
@@ -68630,6 +68621,22 @@
             {
               "name": "resumeDuoWorkflow",
               "description": "If `true`, the user can perform `resume_duo_workflow` on this resource",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "sendDuoWorkflowMessage",
+              "description": "If `true`, the user can perform `send_duo_workflow_message` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -73133,7 +73140,7 @@
             },
             {
               "name": "participants",
-              "description": "List of participants for the epic.",
+              "description": "List of participants for the epic. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [
                 {
                   "name": "after",
@@ -73313,7 +73320,7 @@
             },
             {
               "name": "subscribed",
-              "description": "Indicates the currently logged in user is subscribed to the epic.",
+              "description": "Indicates the currently logged in user is subscribed to the epic. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -75008,7 +75015,7 @@
             },
             {
               "name": "participants",
-              "description": "List of participants in the issue.",
+              "description": "List of participants in the issue. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [
                 {
                   "name": "after",
@@ -75294,7 +75301,7 @@
             },
             {
               "name": "subscribed",
-              "description": "Indicates the currently logged in user is subscribed to the issue.",
+              "description": "Indicates the currently logged in user is subscribed to the issue. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -75894,7 +75901,7 @@
             },
             {
               "name": "metadata",
-              "description": "Epic list metatada.",
+              "description": "Epic list metadata.",
               "args": [],
               "type": {
                 "kind": "OBJECT",
@@ -80545,107 +80552,6 @@
               "deprecationReason": null
             },
             {
-              "name": "uploadRegistries",
-              "description": "Find Upload registries on this Geo node",
-              "args": [
-                {
-                  "name": "ids",
-                  "description": "Filters registries by their ID.",
-                  "type": {
-                    "kind": "LIST",
-                    "name": null,
-                    "ofType": {
-                      "kind": "NON_NULL",
-                      "name": null,
-                      "ofType": {
-                        "kind": "SCALAR",
-                        "name": "GeoUploadRegistryID",
-                        "ofType": null
-                      }
-                    }
-                  },
-                  "defaultValue": null
-                },
-                {
-                  "name": "replicationState",
-                  "description": "Filters registries by their replication state.",
-                  "type": {
-                    "kind": "ENUM",
-                    "name": "ReplicationStateEnum",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                },
-                {
-                  "name": "verificationState",
-                  "description": "Filters registries by their verification state.",
-                  "type": {
-                    "kind": "ENUM",
-                    "name": "VerificationStateEnum",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                },
-                {
-                  "name": "sort",
-                  "description": "Sort registries by given criteria.",
-                  "type": {
-                    "kind": "ENUM",
-                    "name": "GeoRegistrySort",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                },
-                {
-                  "name": "after",
-                  "description": "Returns the elements in the list that come after the specified cursor.",
-                  "type": {
-                    "kind": "SCALAR",
-                    "name": "String",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                },
-                {
-                  "name": "before",
-                  "description": "Returns the elements in the list that come before the specified cursor.",
-                  "type": {
-                    "kind": "SCALAR",
-                    "name": "String",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                },
-                {
-                  "name": "first",
-                  "description": "Returns the first _n_ elements from the list.",
-                  "type": {
-                    "kind": "SCALAR",
-                    "name": "Int",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                },
-                {
-                  "name": "last",
-                  "description": "Returns the last _n_ elements from the list.",
-                  "type": {
-                    "kind": "SCALAR",
-                    "name": "Int",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                }
-              ],
-              "type": {
-                "kind": "OBJECT",
-                "name": "UploadRegistryConnection",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
               "name": "url",
               "description": "User-facing URL for the Geo node.",
               "args": [],
@@ -80814,16 +80720,6 @@
         },
         {
           "kind": "SCALAR",
-          "name": "GeoUploadRegistryID",
-          "description": "A `GeoUploadRegistryID` is a global ID. It is encoded as a string.\n\nAn example `GeoUploadRegistryID` is: `\"gid://gitlab/Geo::UploadRegistry/1\"`.",
-          "fields": null,
-          "inputFields": null,
-          "interfaces": null,
-          "enumValues": null,
-          "possibleTypes": null
-        },
-        {
-          "kind": "SCALAR",
           "name": "GitlabErrorTrackingDetailedErrorID",
           "description": "A `GitlabErrorTrackingDetailedErrorID` is a global ID. It is encoded as a string.\n\nAn example `GitlabErrorTrackingDetailedErrorID` is: `\"gid://gitlab/Gitlab::ErrorTracking::DetailedError/1\"`.",
           "fields": null,
@@ -80953,7 +80849,7 @@
           "fields": [
             {
               "name": "cap",
-              "description": "Budget cap amount for the user.",
+              "description": "Budget cap amount for the user. `0` when the override only sets a daily cap, in which case `capEnabled` is `false`.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -81535,7 +81431,7 @@
             },
             {
               "name": "billableMembersCount",
-              "description": "Number of billable users in the group.",
+              "description": "Number of billable users in the group. Rate-limited for each user and top-level group. Each group in a query counts as one request. When the `enforce_billed_users_scan_rate_limits` feature flag is enabled, requests over the limit return `null` and an error. When the flag is disabled, requests are only logged.",
               "args": [
                 {
                   "name": "requestedHostedPlan",
@@ -83333,7 +83229,7 @@
             },
             {
               "name": "gitlabSubscriptionsPreviewBillableUserChange",
-              "description": "Preview Billable User Changes",
+              "description": "Preview Billable User Changes. Rate limited per user. Requests over the limit are only logged unless the `preview_billable_user_change_rate_limit` feature flag is enabled.",
               "args": [
                 {
                   "name": "addGroupId",
@@ -83347,7 +83243,7 @@
                 },
                 {
                   "name": "addUserEmails",
-                  "description": "User emails to add.",
+                  "description": "User email addresses to add.",
                   "type": {
                     "kind": "LIST",
                     "name": null,
@@ -83554,7 +83450,28 @@
             {
               "name": "groupMembersCount",
               "description": "Count of direct members of the group.",
-              "args": [],
+              "args": [
+                {
+                  "name": "excludeInvites",
+                  "description": "Exclude pending invitations from the count.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Boolean",
+                    "ofType": null
+                  },
+                  "defaultValue": "false"
+                },
+                {
+                  "name": "limit",
+                  "description": "Count up to this limit. If the count is greater than the limit, returns `limit + 1`. Maximum is 1000. Without a limit, returns the exact count.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                }
+              ],
               "type": {
                 "kind": "NON_NULL",
                 "name": null,
@@ -84461,7 +84378,7 @@
                 },
                 {
                   "name": "searchTerm",
-                  "description": "Search term to find labels with.",
+                  "description": "Search term to find labels with. Returns labels with an exact, case-insensitive title match first.",
                   "type": {
                     "kind": "SCALAR",
                     "name": "String",
@@ -87819,6 +87736,24 @@
                   "defaultValue": null
                 },
                 {
+                  "name": "securityAttributesFilters",
+                  "description": "Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only.",
+                  "type": {
+                    "kind": "LIST",
+                    "name": null,
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "name": null,
+                      "ofType": {
+                        "kind": "INPUT_OBJECT",
+                        "name": "AttributeFilterInput",
+                        "ofType": null
+                      }
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
                   "name": "after",
                   "description": "Returns the elements in the list that come after the specified cursor.",
                   "type": {
@@ -88340,6 +88275,24 @@
                     "kind": "SCALAR",
                     "name": "Boolean",
                     "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "securityAttributesFilters",
+                  "description": "Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only.",
+                  "type": {
+                    "kind": "LIST",
+                    "name": null,
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "name": null,
+                      "ofType": {
+                        "kind": "INPUT_OBJECT",
+                        "name": "AttributeFilterInput",
+                        "ofType": null
+                      }
+                    }
                   },
                   "defaultValue": null
                 }
@@ -91714,6 +91667,65 @@
           "possibleTypes": null
         },
         {
+          "kind": "OBJECT",
+          "name": "GroupSecretConnection",
+          "description": "The connection type for GroupSecret.",
+          "fields": [
+            {
+              "name": "edges",
+              "description": "A list of edges.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "GroupSecretEdge",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "nodes",
+              "description": "A list of nodes.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "GroupSecret",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "pageInfo",
+              "description": "Information to aid in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "PageInfo",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
           "kind": "INPUT_OBJECT",
           "name": "GroupSecretCreateInput",
           "description": "Autogenerated input type of GroupSecretCreate",
@@ -91976,6 +91988,45 @@
             {
               "name": "groupSecret",
               "description": "Deleted group secret.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "GroupSecret",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
+          "kind": "OBJECT",
+          "name": "GroupSecretEdge",
+          "description": "An edge in a connection.",
+          "fields": [
+            {
+              "name": "cursor",
+              "description": "A cursor for use in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "node",
+              "description": "The item at the end of the edge.",
               "args": [],
               "type": {
                 "kind": "OBJECT",
@@ -92602,6 +92653,65 @@
           "possibleTypes": null
         },
         {
+          "kind": "OBJECT",
+          "name": "GroupSecretsPermissionConnection",
+          "description": "The connection type for GroupSecretsPermission.",
+          "fields": [
+            {
+              "name": "edges",
+              "description": "A list of edges.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "GroupSecretsPermissionEdge",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "nodes",
+              "description": "A list of nodes.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "GroupSecretsPermission",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "pageInfo",
+              "description": "Information to aid in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "PageInfo",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
           "kind": "INPUT_OBJECT",
           "name": "GroupSecretsPermissionDeleteInput",
           "description": "Autogenerated input type of GroupSecretsPermissionDelete",
@@ -92694,6 +92804,45 @@
             {
               "name": "secretsPermission",
               "description": "Deleted Secrets Permission.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "GroupSecretsPermission",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
+          "kind": "OBJECT",
+          "name": "GroupSecretsPermissionEdge",
+          "description": "An edge in a connection.",
+          "fields": [
+            {
+              "name": "cursor",
+              "description": "A cursor for use in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "node",
+              "description": "The item at the end of the edge.",
               "args": [],
               "type": {
                 "kind": "OBJECT",
@@ -96062,6 +96211,24 @@
                     "ofType": null
                   },
                   "defaultValue": null
+                },
+                {
+                  "name": "securityAttributesFilters",
+                  "description": "Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only.",
+                  "type": {
+                    "kind": "LIST",
+                    "name": null,
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "name": null,
+                      "ofType": {
+                        "kind": "INPUT_OBJECT",
+                        "name": "AttributeFilterInput",
+                        "ofType": null
+                      }
+                    }
+                  },
+                  "defaultValue": null
                 }
               ],
               "type": {
@@ -97866,7 +98033,7 @@
             },
             {
               "name": "participants",
-              "description": "List of participants in the issue.",
+              "description": "List of participants in the issue. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [
                 {
                   "name": "after",
@@ -98063,18 +98230,6 @@
               "deprecationReason": null
             },
             {
-              "name": "relativePosition",
-              "description": "Relative position of the issue (used for positioning in epic tree and issue boards).",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Int",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
               "name": "severity",
               "description": "Severity level of the incident.",
               "args": [],
@@ -98140,7 +98295,7 @@
             },
             {
               "name": "subscribed",
-              "description": "Indicates the currently logged in user is subscribed to the issue.",
+              "description": "Indicates the currently logged in user is subscribed to the issue. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -107533,7 +107688,7 @@
             },
             {
               "name": "dependentSecurityPolicies",
-              "description": "Array of security policies dependent on the custom role.",
+              "description": "Array of security policies dependent on the custom role. Returns `null` for an instance-level custom role when the request uses a fine-grained personal access token.",
               "args": [],
               "type": {
                 "kind": "LIST",
@@ -107683,6 +107838,24 @@
             {
               "name": "REMOVE_GROUP",
               "description": "Ability to delete or restore a subgroup. This ability does not allow deleting top-level groups. Review the retention period settings to prevent accidental deletion.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "DISMISS_VULNERABILITY",
+              "description": "Dismiss vulnerabilities, with an optional comment and dismissal reason. Also requires the `read_vulnerability` permission.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "UPDATE_VULNERABILITY_SEVERITY",
+              "description": "Change the severity of vulnerabilities, with a required comment. Also requires the `read_vulnerability` permission.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "UPDATE_VULNERABILITY_STATUS",
+              "description": "Confirm, resolve, or revert vulnerabilities to Needs triage. Does not include dismissing vulnerabilities. Also requires the `read_vulnerability` permission.",
               "isDeprecated": false,
               "deprecationReason": null
             },
@@ -107849,6 +108022,12 @@
               "deprecationReason": null
             },
             {
+              "name": "READ_CONTAINER_REGISTRY_PROTECTION_RULE",
+              "description": "Allows read-only access to container registry repository and tag protection rules, including immutable tag rules.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "READ_CRM_CONTACT",
               "description": "Read CRM contact.",
               "isDeprecated": false,
@@ -107863,6 +108042,12 @@
             {
               "name": "READ_ADMIN_GROUPS",
               "description": "Read group details in the Admin Area.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "READ_PACKAGE_PROTECTION_RULE",
+              "description": "Allows read-only access to package protection rules in the package registry.",
               "isDeprecated": false,
               "deprecationReason": null
             },
@@ -109742,7 +109927,7 @@
             },
             {
               "name": "participants",
-              "description": "Participants in the merge request. This includes the author, assignees, reviewers, and users mentioned in notes.",
+              "description": "Participants in the merge request. This includes the author, assignees, reviewers, and users mentioned in notes. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [
                 {
                   "name": "after",
@@ -109795,7 +109980,7 @@
             },
             {
               "name": "pipelineCreationRequests",
-              "description": "Pipeline creation requests for the merge request.",
+              "description": "Pipeline creation requests for the merge request. Empty for a fine-grained token that cannot read the project pipelines.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -110479,7 +110664,7 @@
             },
             {
               "name": "subscribed",
-              "description": "Indicates if the currently logged in user is subscribed to the merge request.",
+              "description": "Indicates if the currently logged in user is subscribed to the merge request. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -110625,6 +110810,18 @@
                   "name": "Int",
                   "ofType": null
                 }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "timeToMerge",
+              "description": "Time in seconds from creation to merge. Null if the merge request is not merged or its merge time was not recorded.",
+              "args": [],
+              "type": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
               },
               "isDeprecated": false,
               "deprecationReason": null
@@ -123399,6 +123596,138 @@
         },
         {
           "kind": "INPUT_OBJECT",
+          "name": "MergeRequestPipelineCreateInput",
+          "description": "Autogenerated input type of MergeRequestPipelineCreate",
+          "fields": null,
+          "inputFields": [
+            {
+              "name": "clientMutationId",
+              "description": "A unique identifier for the client performing the mutation.",
+              "type": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "projectPath",
+              "description": "Full path of the project.",
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "ID",
+                  "ofType": null
+                }
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "iid",
+              "description": "IID of the merge request to create the pipeline for.",
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "variables",
+              "description": "CI/CD variables for the pipeline. Maximum of 1000 variables.",
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "INPUT_OBJECT",
+                    "name": "CiVariableInput",
+                    "ofType": null
+                  }
+                }
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "inputs",
+              "description": "CI/CD inputs for the pipeline. Maximum of 1000 inputs.",
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "INPUT_OBJECT",
+                    "name": "CiInputsInput",
+                    "ofType": null
+                  }
+                }
+              },
+              "defaultValue": null
+            }
+          ],
+          "interfaces": null,
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
+          "kind": "OBJECT",
+          "name": "MergeRequestPipelineCreatePayload",
+          "description": "Autogenerated return type of MergeRequestPipelineCreate.",
+          "fields": [
+            {
+              "name": "clientMutationId",
+              "description": "A unique identifier for the client performing the mutation.",
+              "args": [],
+              "type": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "errors",
+              "description": "Errors encountered during the mutation.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "LIST",
+                  "name": null,
+                  "ofType": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "String",
+                      "ofType": null
+                    }
+                  }
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
+          "kind": "INPUT_OBJECT",
           "name": "MergeRequestRequestChangesInput",
           "description": "Autogenerated input type of MergeRequestRequestChanges",
           "fields": null,
@@ -136016,6 +136345,33 @@
               "deprecationReason": null
             },
             {
+              "name": "mergeRequestPipelineCreate",
+              "description": "Creates a pipeline for a merge request in the background. Check the result in `MergeRequest.pipelineCreationRequests`.",
+              "args": [
+                {
+                  "name": "input",
+                  "description": "Parameters for MergeRequestPipelineCreate",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "INPUT_OBJECT",
+                      "name": "MergeRequestPipelineCreateInput",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "MergeRequestPipelineCreatePayload",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "mergeRequestRequestChanges",
               "description": null,
               "args": [
@@ -139851,7 +140207,7 @@
             },
             {
               "name": "upsertFlatUserCap",
-              "description": "Update the flat per-user budget cap for a subscription.",
+              "description": "Update the flat per-user budget caps for a subscription. Arguments that are not passed are left unchanged.",
               "args": [
                 {
                   "name": "input",
@@ -147206,6 +147562,22 @@
           "description": null,
           "fields": [
             {
+              "name": "userPermissions",
+              "description": "Permissions for the current user on the resource",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "OrganizationPermissions",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "visibility",
               "description": "Visibility of the organization.",
               "args": [],
@@ -147213,6 +147585,33 @@
                 "kind": "ENUM",
                 "name": "OrganizationVisibility",
                 "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
+          "kind": "OBJECT",
+          "name": "OrganizationPermissions",
+          "description": null,
+          "fields": [
+            {
+              "name": "readOrganization",
+              "description": "If `true`, the user can perform `read_organization` on this resource",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
               },
               "isDeprecated": false,
               "deprecationReason": null
@@ -150500,7 +150899,7 @@
           "fields": [
             {
               "name": "destroyPackage",
-              "description": "If `true`, the user can perform `destroy_package` on this resource",
+              "description": "If `true`, the user can perform `delete_package` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -153472,8 +153871,24 @@
           "description": null,
           "fields": [
             {
+              "name": "deletePathLock",
+              "description": "If `true`, the user can perform `delete_path_lock` on this resource",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "destroyPathLock",
-              "description": "If `true`, the user can perform `destroy_path_lock` on this resource",
+              "description": "If `true`, the user can perform `delete_path_lock` on this resource. Use `deletePathLock` instead.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -164629,7 +165044,7 @@
                 },
                 {
                   "name": "search",
-                  "description": "Flow title or goal to search for. When the `duo_workflow_project_search_guard` feature flag is enabled, words shorter than 3 characters are ignored and at most 10 words are matched. If every word is shorter than 3 characters, the whole term must match the title or goal exactly. Searches also only match sessions created in the last 30 days, unless the search is only session IDs. When disabled, every word is matched against all sessions.",
+                  "description": "Flow title or goal to search for. Words shorter than 3 characters are ignored and at most 10 words are matched. If every word is shorter than 3 characters, the whole term must match the title or goal exactly. Searches also only match sessions created in the last 30 days, unless the search is only session IDs.",
                   "type": {
                     "kind": "SCALAR",
                     "name": "String",
@@ -165033,7 +165448,7 @@
             },
             {
               "name": "gitlabSubscriptionsPreviewBillableUserChange",
-              "description": "Preview Billable User Changes",
+              "description": "Preview Billable User Changes. Rate limited per user. Requests over the limit are only logged unless the `preview_billable_user_change_rate_limit` feature flag is enabled.",
               "args": [
                 {
                   "name": "addGroupId",
@@ -165047,7 +165462,7 @@
                 },
                 {
                   "name": "addUserEmails",
-                  "description": "User emails to add.",
+                  "description": "User email addresses to add.",
                   "type": {
                     "kind": "LIST",
                     "name": null,
@@ -167637,7 +168052,7 @@
                 },
                 {
                   "name": "searchTerm",
-                  "description": "Search term to find labels with.",
+                  "description": "Search term to find labels with. Returns labels with an exact, case-insensitive title match first.",
                   "type": {
                     "kind": "SCALAR",
                     "name": "String",
@@ -170849,6 +171264,18 @@
               "deprecationReason": null
             },
             {
+              "name": "securityPolicyPipelineMustSucceed",
+              "description": "Indicates that all security policy pipelines must succeed before merge requests can be merged. Introduced in GitLab 18.11.",
+              "args": [],
+              "type": {
+                "kind": "SCALAR",
+                "name": "Boolean",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "securityPolicyProject",
               "description": "Security policy project assigned to the project, absent if assigned to a parent group.",
               "args": [],
@@ -171179,7 +171606,7 @@
             },
             {
               "name": "sentryDetailedError",
-              "description": "Detailed version of a Sentry error on the project. When the `error_tracking_graphql_field_call_limit` feature flag is enabled for the project, this field can only be resolved once per operation.",
+              "description": "Detailed version of a Sentry error on the project. This field can only be resolved once per operation.",
               "args": [
                 {
                   "name": "id",
@@ -172332,6 +172759,24 @@
                   "defaultValue": null
                 },
                 {
+                  "name": "securityAttributesFilters",
+                  "description": "Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only.",
+                  "type": {
+                    "kind": "LIST",
+                    "name": null,
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "name": null,
+                      "ofType": {
+                        "kind": "INPUT_OBJECT",
+                        "name": "AttributeFilterInput",
+                        "ofType": null
+                      }
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
                   "name": "after",
                   "description": "Returns the elements in the list that come after the specified cursor.",
                   "type": {
@@ -172853,6 +173298,24 @@
                     "kind": "SCALAR",
                     "name": "Boolean",
                     "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "securityAttributesFilters",
+                  "description": "Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only.",
+                  "type": {
+                    "kind": "LIST",
+                    "name": null,
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "name": null,
+                      "ofType": {
+                        "kind": "INPUT_OBJECT",
+                        "name": "AttributeFilterInput",
+                        "ofType": null
+                      }
+                    }
                   },
                   "defaultValue": null
                 }
@@ -173513,7 +173976,7 @@
           "fields": [
             {
               "name": "auditEvent",
-              "description": "Audit event related to the violation.",
+              "description": "Audit event related to the violation. For a violation raised from an AI audit event, only the fields recorded on the violation are set, and `aiAuditEvent` returns the event.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -175491,6 +175954,22 @@
               "deprecationReason": null
             },
             {
+              "name": "deletePathLock",
+              "description": "If `true`, the user can perform `delete_path_lock` on this resource",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "destroyDesign",
               "description": "If `true`, the user can perform `destroy_design` on this resource",
               "args": [],
@@ -175508,7 +175987,7 @@
             },
             {
               "name": "destroyPages",
-              "description": "If `true`, the user can perform `destroy_pages` on this resource",
+              "description": "Always `false`. No role has this permission.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -175524,7 +176003,7 @@
             },
             {
               "name": "destroyWiki",
-              "description": "If `true`, the user can perform `destroy_wiki` on this resource",
+              "description": "Always `false`. No role has this permission.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -176724,6 +177203,65 @@
           "possibleTypes": null
         },
         {
+          "kind": "OBJECT",
+          "name": "ProjectSecretConnection",
+          "description": "The connection type for ProjectSecret.",
+          "fields": [
+            {
+              "name": "edges",
+              "description": "A list of edges.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "ProjectSecretEdge",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "nodes",
+              "description": "A list of nodes.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "ProjectSecret",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "pageInfo",
+              "description": "Information to aid in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "PageInfo",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
           "kind": "INPUT_OBJECT",
           "name": "ProjectSecretCreateFromLeakedTokenInput",
           "description": "Autogenerated input type of ProjectSecretCreateFromLeakedToken",
@@ -177104,6 +177642,45 @@
             {
               "name": "projectSecret",
               "description": "Deleted project secret.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "ProjectSecret",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
+          "kind": "OBJECT",
+          "name": "ProjectSecretEdge",
+          "description": "An edge in a connection.",
+          "fields": [
+            {
+              "name": "cursor",
+              "description": "A cursor for use in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "node",
+              "description": "The item at the end of the edge.",
               "args": [],
               "type": {
                 "kind": "OBJECT",
@@ -177730,6 +178307,65 @@
           "possibleTypes": null
         },
         {
+          "kind": "OBJECT",
+          "name": "ProjectSecretsPermissionConnection",
+          "description": "The connection type for ProjectSecretsPermission.",
+          "fields": [
+            {
+              "name": "edges",
+              "description": "A list of edges.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "ProjectSecretsPermissionEdge",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "nodes",
+              "description": "A list of nodes.",
+              "args": [],
+              "type": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "ProjectSecretsPermission",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "pageInfo",
+              "description": "Information to aid in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "PageInfo",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
           "kind": "INPUT_OBJECT",
           "name": "ProjectSecretsPermissionDeleteInput",
           "description": "Autogenerated input type of ProjectSecretsPermissionDelete",
@@ -177822,6 +178458,45 @@
             {
               "name": "secretsPermission",
               "description": "Secrets Permission that was deleted.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "ProjectSecretsPermission",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
+          "kind": "OBJECT",
+          "name": "ProjectSecretsPermissionEdge",
+          "description": "An edge in a connection.",
+          "fields": [
+            {
+              "name": "cursor",
+              "description": "A cursor for use in pagination.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "node",
+              "description": "The item at the end of the edge.",
               "args": [],
               "type": {
                 "kind": "OBJECT",
@@ -182788,7 +183463,7 @@
                 },
                 {
                   "name": "search",
-                  "description": "Flow title or goal to search for. When the `duo_workflow_project_search_guard` feature flag is enabled, words shorter than 3 characters are ignored and at most 10 words are matched. If every word is shorter than 3 characters, the whole term must match the title or goal exactly. Searches also only match sessions created in the last 30 days, unless the search is only session IDs. When disabled, every word is matched against all sessions.",
+                  "description": "Flow title or goal to search for. Words shorter than 3 characters are ignored and at most 10 words are matched. If every word is shorter than 3 characters, the whole term must match the title or goal exactly. Searches also only match sessions created in the last 30 days, unless the search is only session IDs.",
                   "type": {
                     "kind": "SCALAR",
                     "name": "String",
@@ -183073,6 +183748,302 @@
               "type": {
                 "kind": "OBJECT",
                 "name": "Group",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "groupSecret",
+              "description": "View a specific group secret.",
+              "args": [
+                {
+                  "name": "groupPath",
+                  "description": "Group the secret belongs to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "name",
+                  "description": "Name of the group secret to view.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "String",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "GroupSecret",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "groupSecrets",
+              "description": "List group secrets.",
+              "args": [
+                {
+                  "name": "groupPath",
+                  "description": "Group the secrets belong to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "after",
+                  "description": "Returns the elements in the list that come after the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "before",
+                  "description": "Returns the elements in the list that come before the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "first",
+                  "description": "Returns the first _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "last",
+                  "description": "Returns the last _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "GroupSecretConnection",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "groupSecretsCount",
+              "description": "Total number of secrets in a group.",
+              "args": [
+                {
+                  "name": "groupPath",
+                  "description": "Full path of the group.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "groupSecretsManager",
+              "description": "Find a group secrets manager.",
+              "args": [
+                {
+                  "name": "groupPath",
+                  "description": "Group of the secrets manager.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "GroupSecretsManager",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "groupSecretsNeedingRotation",
+              "description": "List group secrets that need to be rotated.",
+              "args": [
+                {
+                  "name": "groupPath",
+                  "description": "Group the secrets belong to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "after",
+                  "description": "Returns the elements in the list that come after the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "before",
+                  "description": "Returns the elements in the list that come before the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "first",
+                  "description": "Returns the first _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "last",
+                  "description": "Returns the last _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "GroupSecretConnection",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "groupSecretsPermissions",
+              "description": "List group secrets permissions.",
+              "args": [
+                {
+                  "name": "groupPath",
+                  "description": "Group the secrets permission belong to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "after",
+                  "description": "Returns the elements in the list that come after the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "before",
+                  "description": "Returns the elements in the list that come before the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "first",
+                  "description": "Returns the first _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "last",
+                  "description": "Returns the last _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "GroupSecretsPermissionConnection",
                 "ofType": null
               },
               "isDeprecated": false,
@@ -183721,6 +184692,22 @@
               "deprecationReason": null
             },
             {
+              "name": "openbaoHealth",
+              "description": "Check if OpenBao instance is healthy and reachable.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "package",
               "description": "Find a package. This field can only be resolved for one query in any single request. Returns `null` if a package has no `default` status.",
               "args": [
@@ -183796,6 +184783,302 @@
               "type": {
                 "kind": "OBJECT",
                 "name": "ProjectComplianceViolation",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "projectSecret",
+              "description": "View a specific project secret.",
+              "args": [
+                {
+                  "name": "projectPath",
+                  "description": "Project the secrets belong to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "name",
+                  "description": "Name of the project secret to view.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "String",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "ProjectSecret",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "projectSecrets",
+              "description": "List project secrets.",
+              "args": [
+                {
+                  "name": "projectPath",
+                  "description": "Project the secrets belong to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "after",
+                  "description": "Returns the elements in the list that come after the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "before",
+                  "description": "Returns the elements in the list that come before the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "first",
+                  "description": "Returns the first _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "last",
+                  "description": "Returns the last _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "ProjectSecretConnection",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "projectSecretsCount",
+              "description": "Total number of secrets in a project.",
+              "args": [
+                {
+                  "name": "projectPath",
+                  "description": "Full path of the project.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "projectSecretsManager",
+              "description": "Find a project secrets manager.",
+              "args": [
+                {
+                  "name": "projectPath",
+                  "description": "Project of the secrets manager.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "ProjectSecretsManager",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "projectSecretsNeedingRotation",
+              "description": "List project secrets that need to be rotated.",
+              "args": [
+                {
+                  "name": "projectPath",
+                  "description": "Project the secrets belong to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "after",
+                  "description": "Returns the elements in the list that come after the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "before",
+                  "description": "Returns the elements in the list that come before the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "first",
+                  "description": "Returns the first _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "last",
+                  "description": "Returns the last _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "ProjectSecretConnection",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "projectSecretsPermissions",
+              "description": "List project secrets permissions.",
+              "args": [
+                {
+                  "name": "projectPath",
+                  "description": "Project the secrets permissions belong to.",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "ID",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "after",
+                  "description": "Returns the elements in the list that come after the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "before",
+                  "description": "Returns the elements in the list that come before the specified cursor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "first",
+                  "description": "Returns the first _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "last",
+                  "description": "Returns the last _n_ elements from the list.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Int",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                }
+              ],
+              "type": {
+                "kind": "OBJECT",
+                "name": "ProjectSecretsPermissionConnection",
                 "ofType": null
               },
               "isDeprecated": false,
@@ -185479,6 +186762,24 @@
                   "defaultValue": null
                 },
                 {
+                  "name": "securityAttributesFilters",
+                  "description": "Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only.",
+                  "type": {
+                    "kind": "LIST",
+                    "name": null,
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "name": null,
+                      "ofType": {
+                        "kind": "INPUT_OBJECT",
+                        "name": "AttributeFilterInput",
+                        "ofType": null
+                      }
+                    }
+                  },
+                  "defaultValue": null
+                },
+                {
                   "name": "after",
                   "description": "Returns the elements in the list that come after the specified cursor.",
                   "type": {
@@ -186445,6 +187746,16 @@
                   "name": "String",
                   "ofType": null
                 }
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "projectPath",
+              "description": "Full path of the project the finding belongs to. Required when authenticating with a fine-grained access token.",
+              "type": {
+                "kind": "SCALAR",
+                "name": "ID",
+                "ofType": null
               },
               "defaultValue": null
             }
@@ -189796,18 +191107,6 @@
               "deprecationReason": null
             },
             {
-              "name": "codeNavigationPath",
-              "description": "Web path for code navigation.",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "String",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
               "name": "codeOwners",
               "description": "List of code owners for the blob.",
               "args": [],
@@ -190931,7 +192230,7 @@
             },
             {
               "name": "destroyRequirement",
-              "description": "If `true`, the user can perform `destroy_requirement` on this resource",
+              "description": "If `true`, the user can perform `delete_requirement` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -197198,6 +198497,16 @@
                 }
               },
               "defaultValue": null
+            },
+            {
+              "name": "projectPath",
+              "description": "Full path of the project the finding belongs to. Required when authenticating with a fine-grained access token.",
+              "type": {
+                "kind": "SCALAR",
+                "name": "ID",
+                "ofType": null
+              },
+              "defaultValue": null
             }
           ],
           "interfaces": null,
@@ -197309,6 +198618,16 @@
               "type": {
                 "kind": "ENUM",
                 "name": "VulnerabilityDismissalReason",
+                "ofType": null
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "projectPath",
+              "description": "Full path of the project the finding belongs to. Required when authenticating with a fine-grained access token.",
+              "type": {
+                "kind": "SCALAR",
+                "name": "ID",
                 "ofType": null
               },
               "defaultValue": null
@@ -197682,6 +199001,16 @@
                 "ofType": null
               },
               "defaultValue": null
+            },
+            {
+              "name": "projectPath",
+              "description": "Full path of the project the finding belongs to. Required when authenticating with a fine-grained access token.",
+              "type": {
+                "kind": "SCALAR",
+                "name": "ID",
+                "ofType": null
+              },
+              "defaultValue": null
             }
           ],
           "interfaces": null,
@@ -197788,6 +199117,16 @@
                   "name": "VulnerabilitySeverity",
                   "ofType": null
                 }
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "projectPath",
+              "description": "Full path of the project the finding belongs to. Required when authenticating with a fine-grained access token.",
+              "type": {
+                "kind": "SCALAR",
+                "name": "ID",
+                "ofType": null
               },
               "defaultValue": null
             }
@@ -200031,7 +201370,7 @@
           "fields": [
             {
               "name": "detailedError",
-              "description": "Detailed version of a Sentry error on the project. When the `error_tracking_graphql_field_call_limit` feature flag is enabled for the project, this field can only be resolved once per operation.",
+              "description": "Detailed version of a Sentry error on the project. This field can only be resolved once per operation.",
               "args": [
                 {
                   "name": "id",
@@ -200058,7 +201397,7 @@
             },
             {
               "name": "errorStackTrace",
-              "description": "Stack Trace of Sentry Error. When the `error_tracking_graphql_field_call_limit` feature flag is enabled for the project, this field can only be resolved once per operation.",
+              "description": "Stack Trace of Sentry Error. This field can only be resolved once per operation.",
               "args": [
                 {
                   "name": "id",
@@ -200085,7 +201424,7 @@
             },
             {
               "name": "errors",
-              "description": "Collection of Sentry Errors. When the `error_tracking_graphql_field_call_limit` feature flag is enabled for the project, this field can only be resolved 2 times per operation.",
+              "description": "Collection of Sentry Errors. This field can only be resolved 2 times per operation.",
               "args": [
                 {
                   "name": "searchTerm",
@@ -203255,11 +204594,11 @@
               "defaultValue": null
             },
             {
-              "name": "content",
-              "description": "Snippet file content.",
+              "name": "contentFile",
+              "description": "Snippet file content, provided as a UTF-8 encoded file upload.",
               "type": {
                 "kind": "SCALAR",
-                "name": "String",
+                "name": "Upload",
                 "ofType": null
               },
               "defaultValue": null
@@ -217060,390 +218399,6 @@
           "possibleTypes": null
         },
         {
-          "kind": "OBJECT",
-          "name": "UploadRegistry",
-          "description": "Represents the Geo replication and verification state of an upload.",
-          "fields": [
-            {
-              "name": "checksumMismatch",
-              "description": "Indicate if the checksums of the UploadRegistry do not match on the primary and secondary.",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Boolean",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "createdAt",
-              "description": "Timestamp when the UploadRegistry was created",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Time",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "dataManagementDetailsPath",
-              "description": "Path to the data management view for this UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "String",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "fileId",
-              "description": "ID of the Upload.",
-              "args": [],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "ID",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "id",
-              "description": "ID of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "ID",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "lastSyncFailure",
-              "description": "Error message during sync of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "String",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "lastSyncedAt",
-              "description": "Timestamp of the most recent successful sync of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Time",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "missingOnPrimary",
-              "description": "Indicate if the UploadRegistry is missing on primary.",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Boolean",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "modelRecordId",
-              "description": "ID of the UploadRegistry's model record.",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Int",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "retryAt",
-              "description": "Timestamp after which the UploadRegistry is resynced",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Time",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "retryCount",
-              "description": "Number of consecutive failed sync attempts of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Int",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "state",
-              "description": "Sync state of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "ENUM",
-                "name": "RegistryState",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verificationChecksum",
-              "description": "The local checksum of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "String",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verificationChecksumMismatched",
-              "description": "The expected checksum of the UploadRegistry in case of mismatch.",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "String",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verificationFailure",
-              "description": "Error message during verification of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "String",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verificationRetryAt",
-              "description": "Timestamp after which the UploadRegistry is reverified",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Time",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verificationRetryCount",
-              "description": "Number of consecutive failed verification attempts of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Int",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verificationStartedAt",
-              "description": "Timestamp when the verification of UploadRegistry started",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Time",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verificationState",
-              "description": "Verification state of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "ENUM",
-                "name": "VerificationStateEnum",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "verifiedAt",
-              "description": "Timestamp of the most recent successful verification of the UploadRegistry",
-              "args": [],
-              "type": {
-                "kind": "SCALAR",
-                "name": "Time",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            }
-          ],
-          "inputFields": null,
-          "interfaces": [],
-          "enumValues": null,
-          "possibleTypes": null
-        },
-        {
-          "kind": "OBJECT",
-          "name": "UploadRegistryConnection",
-          "description": "The connection type for UploadRegistry.",
-          "fields": [
-            {
-              "name": "count",
-              "description": "Returns the number of items in the connection up to a limit. If the number is greater than the limit, returns `limit + 1`.",
-              "args": [
-                {
-                  "name": "limit",
-                  "description": "Limit value to be applied to the count query. Default is 1000.",
-                  "type": {
-                    "kind": "SCALAR",
-                    "name": "Int",
-                    "ofType": null
-                  },
-                  "defaultValue": "1000"
-                }
-              ],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "Int",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "edges",
-              "description": "A list of edges.",
-              "args": [],
-              "type": {
-                "kind": "LIST",
-                "name": null,
-                "ofType": {
-                  "kind": "OBJECT",
-                  "name": "UploadRegistryEdge",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "nodes",
-              "description": "A list of nodes.",
-              "args": [],
-              "type": {
-                "kind": "LIST",
-                "name": null,
-                "ofType": {
-                  "kind": "OBJECT",
-                  "name": "UploadRegistry",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "pageInfo",
-              "description": "Information to aid in pagination.",
-              "args": [],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "OBJECT",
-                  "name": "PageInfo",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            }
-          ],
-          "inputFields": null,
-          "interfaces": [],
-          "enumValues": null,
-          "possibleTypes": null
-        },
-        {
-          "kind": "OBJECT",
-          "name": "UploadRegistryEdge",
-          "description": "An edge in a connection.",
-          "fields": [
-            {
-              "name": "cursor",
-              "description": "A cursor for use in pagination.",
-              "args": [],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "String",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "node",
-              "description": "The item at the end of the edge.",
-              "args": [],
-              "type": {
-                "kind": "OBJECT",
-                "name": "UploadRegistry",
-                "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            }
-          ],
-          "inputFields": null,
-          "interfaces": [],
-          "enumValues": null,
-          "possibleTypes": null
-        },
-        {
           "kind": "INPUT_OBJECT",
           "name": "UpsertFlatUserCapInput",
           "description": "Autogenerated input type of UpsertFlatUserCap",
@@ -217473,13 +218428,9 @@
               "name": "flatUserCap",
               "description": "Default per-user budget cap applied to all users.",
               "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "Float",
-                  "ofType": null
-                }
+                "kind": "SCALAR",
+                "name": "Float",
+                "ofType": null
               },
               "defaultValue": null
             },
@@ -217487,13 +218438,9 @@
               "name": "flatUserCapEnabled",
               "description": "Whether the flat per-user budget cap is enabled.",
               "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "Boolean",
-                  "ofType": null
-                }
+                "kind": "SCALAR",
+                "name": "Boolean",
+                "ofType": null
               },
               "defaultValue": null
             }
@@ -223277,12 +224224,6 @@
               "deprecationReason": null
             },
             {
-              "name": "WORK_ITEM_TICKET_MIGRATION",
-              "description": "Callout feature name for work_item_ticket_migration.",
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
               "name": "CI_CATALOG_RELEASE_ALERT",
               "description": "Callout feature name for ci_catalog_release_alert.",
               "isDeprecated": false,
@@ -223333,6 +224274,42 @@
             {
               "name": "SECURITY_INVENTORY_CAPABILITIES_NEW_LABEL",
               "description": "Callout feature name for security_inventory_capabilities_new_label.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "REBASED_2026_PROMO",
+              "description": "Callout feature name for rebased_2026_promo.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "ORGANIZATION_ROLLOUT_CALLOUT",
+              "description": "Callout feature name for organization_rollout_callout.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "DUO_CODE_REVIEW_STANDARD_PROMO",
+              "description": "Callout feature name for duo_code_review_standard_promo.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "WEB_HOOK_DELIVERY_LOGGING_CALLOUT",
+              "description": "Callout feature name for web_hook_delivery_logging_callout.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "WORK_ITEM_TEST_CASE_MIGRATION",
+              "description": "Callout feature name for work_item_test_case_migration.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "VULNERABILITY_MANAGEMENT_BUNDLE_TRIAL_BANNER",
+              "description": "Callout feature name for vulnerability_management_bundle_trial_banner.",
               "isDeprecated": false,
               "deprecationReason": null
             }
@@ -227600,12 +228577,6 @@
               "deprecationReason": null
             },
             {
-              "name": "BLSA_WHATS_NEW_SPOTLIGHT",
-              "description": "Callout feature name for blsa_whats_new_spotlight.",
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
               "name": "GITLAB_CREDITS_EXPIRING_ALERT",
               "description": "Callout feature name for gitlab_credits_expiring_alert.",
               "isDeprecated": false,
@@ -227614,6 +228585,24 @@
             {
               "name": "GITLAB_CREDITS_EXPIRED_ALERT",
               "description": "Callout feature name for gitlab_credits_expired_alert.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "BLSA_MYTHOS_ACCESS_SPOTLIGHT",
+              "description": "Callout feature name for blsa_mythos_access_spotlight.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "TRIAL_FIRST_STEPS_CHECKLIST",
+              "description": "Callout feature name for trial_first_steps_checklist.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "BLSA_FABLE_SELECTION_SPOTLIGHT",
+              "description": "Callout feature name for blsa_fable_selection_spotlight.",
               "isDeprecated": false,
               "deprecationReason": null
             }
@@ -229110,7 +230099,7 @@
             },
             {
               "name": "metrics",
-              "description": "Aggregated metrics for the given stage. When the `vsa_stage_metrics_validate_timeframe` feature flag is enabled, this field can only be resolved for 15 stages in any single request. When the `vsa_stage_metrics_rate_limit` feature flag is enabled, each user, or IP address for anonymous requests, can resolve this field for at most 150 stages per minute.",
+              "description": "Aggregated metrics for the given stage. When the `vsa_stage_metrics_validate_timeframe` feature flag is enabled, this field can only be resolved for 15 stages in any single request. When the `vsa_stage_metrics_rate_limit` feature flag is enabled, each user, or IP address for anonymous requests, can resolve this field for a limited number of stages per minute. The limit is set by the `value_stream_stage_metrics_limit` application setting, which is off (`0`) by default.",
               "args": [
                 {
                   "name": "timeframe",
@@ -230838,7 +231827,7 @@
             },
             {
               "name": "identifiers",
-              "description": "Identifiers of the vulnerability.",
+              "description": "Identifiers of the vulnerability, with the primary identifier first.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -235996,7 +236985,7 @@
             },
             {
               "name": "destroyVulnerabilityFeedback",
-              "description": "If `true`, the user can perform `destroy_vulnerability_feedback` on this resource",
+              "description": "If `true`, the user can perform `delete_vulnerability_feedback` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -236093,6 +237082,22 @@
             {
               "name": "updateVulnerabilityFeedback",
               "description": "If `true`, the user can perform `update_vulnerability_feedback` on this resource",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "updateVulnerabilityLabel",
+              "description": "If `true`, the user can perform `update_vulnerability_label` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -238950,6 +239955,38 @@
               "deprecationReason": null
             },
             {
+              "name": "blockedByCount",
+              "description": "Count of items blocking the work item.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "blockingCount",
+              "description": "Count of items the work item is blocking.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "closedAt",
               "description": "Timestamp of when the work item was closed.",
               "args": [],
@@ -239141,6 +240178,22 @@
               "deprecationReason": null
             },
             {
+              "name": "features",
+              "description": "Features of the work item.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "OBJECT",
+                  "name": "WorkItemFeatures",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "hidden",
               "description": "Indicates the work item is hidden because the author has been banned.",
               "args": [],
@@ -239202,7 +240255,7 @@
             },
             {
               "name": "lockVersion",
-              "description": "Lock version of the work item. Incremented each time the work item is updated.",
+              "description": "Version of the title and description of the work item, incremented when either changes. Pass it as `lockVersion` when updating the work item to detect concurrent edits.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -239403,63 +240456,6 @@
                 "kind": "SCALAR",
                 "name": "String",
                 "ofType": null
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "widgets",
-              "description": "Collection of widgets that belong to the work item.",
-              "args": [
-                {
-                  "name": "exceptTypes",
-                  "description": "Except widgets of the given types.",
-                  "type": {
-                    "kind": "LIST",
-                    "name": null,
-                    "ofType": {
-                      "kind": "NON_NULL",
-                      "name": null,
-                      "ofType": {
-                        "kind": "ENUM",
-                        "name": "WorkItemWidgetType",
-                        "ofType": null
-                      }
-                    }
-                  },
-                  "defaultValue": "null"
-                },
-                {
-                  "name": "onlyTypes",
-                  "description": "Only widgets of the given types.",
-                  "type": {
-                    "kind": "LIST",
-                    "name": null,
-                    "ofType": {
-                      "kind": "NON_NULL",
-                      "name": null,
-                      "ofType": {
-                        "kind": "ENUM",
-                        "name": "WorkItemWidgetType",
-                        "ofType": null
-                      }
-                    }
-                  },
-                  "defaultValue": "null"
-                }
-              ],
-              "type": {
-                "kind": "LIST",
-                "name": null,
-                "ofType": {
-                  "kind": "NON_NULL",
-                  "name": null,
-                  "ofType": {
-                    "kind": "INTERFACE",
-                    "name": "WorkItemWidget",
-                    "ofType": null
-                  }
-                }
               },
               "isDeprecated": false,
               "deprecationReason": null
@@ -239806,6 +240802,461 @@
           "possibleTypes": null
         },
         {
+          "kind": "OBJECT",
+          "name": "WorkItemFeatures",
+          "description": null,
+          "fields": [
+            {
+              "name": "agentPlan",
+              "description": "Agent plan widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetAgentPlan",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "aiSession",
+              "description": "Ai session widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetAiSession",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "assignees",
+              "description": "Assignees widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetAssignees",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "awardEmoji",
+              "description": "Award emoji widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetAwardEmoji",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "color",
+              "description": "Color widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetColor",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "crmContacts",
+              "description": "Crm contacts widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetCrmContacts",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "currentUserTodos",
+              "description": "Current user todos widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetCurrentUserTodos",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "customFields",
+              "description": "Custom fields widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetCustomFields",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "decisionLog",
+              "description": "Decision log widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetDecisionLog",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "description",
+              "description": "Description widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetDescription",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "designs",
+              "description": "Designs widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetDesigns",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "development",
+              "description": "Development widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetDevelopment",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "emailParticipants",
+              "description": "Email participants widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetEmailParticipants",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "errorTracking",
+              "description": "Error tracking widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetErrorTracking",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "escalationPolicy",
+              "description": "Escalation policy widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetEscalationPolicy",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "escalationStatus",
+              "description": "Escalation status widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetEscalationStatus",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "healthStatus",
+              "description": "Health status widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetHealthStatus",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "hierarchy",
+              "description": "Hierarchy widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetHierarchy",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "iteration",
+              "description": "Iteration widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetIteration",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "labels",
+              "description": "Labels widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetLabels",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "linkedItems",
+              "description": "Linked items widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetLinkedItems",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "linkedResources",
+              "description": "Linked resources widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetLinkedResources",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "milestone",
+              "description": "Milestone widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetMilestone",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "notes",
+              "description": "Notes widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetNotes",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "notifications",
+              "description": "Notifications widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetNotifications",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "participants",
+              "description": "Participants widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetParticipants",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "progress",
+              "description": "Progress widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetProgress",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "requester",
+              "description": "Requester widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetRequester",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "requirementLegacy",
+              "description": "Requirement legacy widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetRequirementLegacy",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "severity",
+              "description": "Severity widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetSeverity",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "startAndDueDate",
+              "description": "Start and due date widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetStartAndDueDate",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "status",
+              "description": "Status widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetStatus",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "testReports",
+              "description": "Test reports widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetTestReports",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "timeTracking",
+              "description": "Time tracking widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetTimeTracking",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "verificationStatus",
+              "description": "Verification status widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetVerificationStatus",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "vulnerabilities",
+              "description": "Vulnerabilities widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetVulnerabilities",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "weight",
+              "description": "Weight widget of the work item. Returns `null` if the widget is not available for the work item.",
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "WorkItemWidgetWeight",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
           "kind": "SCALAR",
           "name": "WorkItemID",
           "description": "A `WorkItemID` is a global ID. It is encoded as a string.\n\nAn example `WorkItemID` is: `\"gid://gitlab/WorkItem/1\"`.\n\nWhile we transition from Issues into Work Items this type will temporarily support\n`IssueID` like: `\"gid://gitlab/Issue/1\"`. This behavior will be removed without notice in the future.\n",
@@ -239945,22 +241396,6 @@
           "name": "WorkItemPermissions",
           "description": "Check permissions for the current user on a work item",
           "fields": [
-            {
-              "name": "adminParentLink",
-              "description": "If `true`, the user can perform `admin_parent_link` on this resource",
-              "args": [],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "Boolean",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
             {
               "name": "adminWorkItem",
               "description": "If `true`, the user can perform `admin_work_item` on this resource",
@@ -240152,6 +241587,22 @@
             {
               "name": "updateWorkItem",
               "description": "If `true`, the user can perform `update_work_item` on this resource",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "updateWorkItemHierarchy",
+              "description": "If `true`, the user can perform `update_work_item_hierarchy` on this resource",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -242363,7 +243814,7 @@
             },
             {
               "name": "descriptionHtml",
-              "description": "GitLab Flavored Markdown rendering of `description`",
+              "description": "GitLab Flavored Markdown rendering of `description`.",
               "args": [],
               "type": {
                 "kind": "SCALAR",
@@ -243728,7 +245179,7 @@
           "fields": [
             {
               "name": "subscribed",
-              "description": "Whether the current user is subscribed to notifications on the work item.",
+              "description": "Whether the current user is subscribed to notifications on the work item. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [],
               "type": {
                 "kind": "NON_NULL",
@@ -243773,7 +245224,7 @@
           "fields": [
             {
               "name": "participants",
-              "description": "Participants in the work item.",
+              "description": "Participants in the work item. Requests that resolve the `participants` and `subscribed` fields more than 20 times in total count toward a rate limit. When the `graphql_participant_fields_rate_limit` feature flag is disabled, requests over the limit are only logged.",
               "args": [
                 {
                   "name": "after",
@@ -244562,6 +246013,12 @@
               "deprecationReason": null
             },
             {
+              "name": "LINKED_RESOURCES",
+              "description": "Linked Resources widget.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "MILESTONE",
               "description": "Milestone widget.",
               "isDeprecated": false,
@@ -244592,6 +246049,12 @@
               "deprecationReason": null
             },
             {
+              "name": "STATUS",
+              "description": "Status widget.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "TIME_TRACKING",
               "description": "Time Tracking widget.",
               "isDeprecated": false,
@@ -244604,20 +246067,8 @@
               "deprecationReason": null
             },
             {
-              "name": "LINKED_RESOURCES",
-              "description": "Linked Resources widget.",
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
               "name": "WEIGHT",
               "description": "Weight widget.",
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "STATUS",
-              "description": "Status widget.",
               "isDeprecated": false,
               "deprecationReason": null
             },
@@ -247121,6 +248572,16 @@
               "type": {
                 "kind": "SCALAR",
                 "name": "String",
+                "ofType": null
+              },
+              "defaultValue": null
+            },
+            {
+              "name": "perTarget",
+              "description": "Whether the mutation checks the token on the project or group of each target while it resolves, instead of on one boundary read from its arguments.",
+              "type": {
+                "kind": "SCALAR",
+                "name": "Boolean",
                 "ofType": null
               },
               "defaultValue": null

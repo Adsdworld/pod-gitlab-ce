@@ -75,7 +75,6 @@ export default {
     },
   },
   i18n: {
-    alertType: __('Alert type:'),
     removeLabel: __('Remove alert'),
   },
   alertTypes,
@@ -91,7 +90,7 @@ export default {
     >
       <gl-button-group class="gl-flex gl-items-center">
         <span class="gl-whitespace-nowrap gl-px-3 gl-py-2 gl-text-subtle">
-          {{ $options.i18n.alertType }}
+          {{ __('Alert type:') }}
         </span>
         <gl-collapsible-listbox
           category="tertiary"

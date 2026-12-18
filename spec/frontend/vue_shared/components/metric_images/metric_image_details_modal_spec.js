@@ -27,7 +27,7 @@ describe('Metric image details modal', () => {
     store.updateImage.mockResolvedValue();
 
     wrapper = shallowMountExtended(MetricImageDetailsModal, {
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         GlFormGroup: stubComponent(GlFormGroup, {
           props: ['state', 'invalidFeedback'],
@@ -174,18 +174,22 @@ describe('Metric image details modal', () => {
       expect(urlInput.props('value')).toBe('');
     });
 
-    it('should send files, text and url when submitted', async () => {
-      setTextInputValue(testText);
-      setUrlInputValue(testUrl);
+    describe('when submitted', () => {
+      beforeEach(async () => {
+        setTextInputValue(testText);
+        setUrlInputValue(testUrl);
 
-      submitForm();
+        submitForm();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(store.uploadImage).toHaveBeenCalledWith({
-        files: fileList,
-        url: testUrl,
-        urlText: testText,
+      it('should send files, text and url', () => {
+        expect(store.uploadImage).toHaveBeenCalledWith({
+          files: fileList,
+          url: testUrl,
+          urlText: testText,
+        });
       });
     });
 
@@ -259,18 +263,22 @@ describe('Metric image details modal', () => {
       expect(findUrlInput().props('value')).toBe(testUrl);
     });
 
-    it('should update text and url when changed', async () => {
-      setTextInputValue(updatedText);
-      setUrlInputValue(updatedUrl);
+    describe('when the text and url are changed', () => {
+      beforeEach(async () => {
+        setTextInputValue(updatedText);
+        setUrlInputValue(updatedUrl);
 
-      submitForm();
+        submitForm();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(store.updateImage).toHaveBeenCalledWith({
-        imageId: 1,
-        url: updatedUrl,
-        urlText: updatedText,
+      it('should update text and url', () => {
+        expect(store.updateImage).toHaveBeenCalledWith({
+          imageId: 1,
+          url: updatedUrl,
+          urlText: updatedText,
+        });
       });
     });
 

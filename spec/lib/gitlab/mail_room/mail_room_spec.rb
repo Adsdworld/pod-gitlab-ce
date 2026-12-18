@@ -13,7 +13,9 @@ RSpec.describe Gitlab::MailRoom, feature_category: :build do
       sentinels: [{ host: 'localhost', port: 1234 }],
       sentinel_password: nil,
       sentinels?: true,
-      ssl_params: nil
+      ssl_params: nil,
+      username: nil,
+      credentials_provider: nil
     )
   end
 
@@ -150,6 +152,55 @@ RSpec.describe Gitlab::MailRoom, feature_category: :build do
         it 'does not include redis_ssl_params in the config' do
           config = first_value
           expect(config).not_to have_key(:redis_ssl_params)
+        end
+      end
+
+      context 'when a credentials provider is configured' do
+        before do
+          allow(fake_redis_queues).to receive_messages(
+            username: 'identity-object-id',
+            credentials_provider: { provider: 'azure', resource: 'https://redis.azure.com', object_id: 'oid' }
+          )
+        end
+
+        it 'includes redis_username and every provider key' do
+          expect(first_value).to include(
+            redis_username: 'identity-object-id',
+            redis_credentials_provider: { provider: 'azure', resource: 'https://redis.azure.com', object_id: 'oid' }
+          )
+        end
+      end
+
+      context 'when the credentials provider is only a provider name' do
+        before do
+          allow(fake_redis_queues).to receive(:credentials_provider)
+            .and_return('azure')
+        end
+
+        it 'expands it to a hash' do
+          expect(first_value).to include(redis_credentials_provider: { provider: 'azure' })
+          expect(first_value).not_to have_key(:redis_username)
+        end
+      end
+
+      context 'when the username is only in the credentials provider' do
+        before do
+          allow(fake_redis_queues).to receive(:credentials_provider)
+            .and_return({ provider: 'azure', username: 'identity-object-id' })
+        end
+
+        it 'moves it to redis_username' do
+          expect(first_value).to include(
+            redis_username: 'identity-object-id',
+            redis_credentials_provider: { provider: 'azure' }
+          )
+        end
+      end
+
+      context 'when a credentials provider is not configured' do
+        it 'does not include redis_username or redis_credentials_provider' do
+          expect(first_value).not_to have_key(:redis_username)
+          expect(first_value).not_to have_key(:redis_credentials_provider)
         end
       end
 

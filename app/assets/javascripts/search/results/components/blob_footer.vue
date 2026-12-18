@@ -1,6 +1,6 @@
 <script>
 import { GlSprintf, GlButton, GlLink } from '@gitlab/ui';
-import { s__, n__ } from '~/locale';
+import { n__ } from '~/locale';
 import { DEFAULT_FETCH_CHUNKS, DEFAULT_SHOW_CHUNKS } from '~/search/results/constants';
 import { EVENT_CLICK_BLOB_RESULTS_SHOW_MORE_LESS } from '~/search/results/tracking';
 import { InternalEvents } from '~/tracking';
@@ -16,12 +16,6 @@ export default {
     GlLink,
   },
   mixins: [trackingMixin],
-  i18n: {
-    showLess: s__('GlobalSearch|Show less'),
-    showMoreInFile: s__(
-      'GlobalSearch|%{lessButtonStart}Show less%{lessButtonEnd} - Showing %{showingMatches} of %{fileMatches} results. %{fileLinkStart}Open the file to view all results.%{fileLinkEnd}',
-    ),
-  },
   props: {
     file: {
       type: Object,
@@ -101,7 +95,13 @@ export default {
     </gl-button>
   </div>
   <div v-else-if="hasMoreWeCanShow" data-testid="has-more-we-show">
-    <gl-sprintf :message="$options.i18n.showMoreInFile">
+    <gl-sprintf
+      :message="
+        s__(
+          'GlobalSearch|%{lessButtonStart}Show less%{lessButtonEnd} - Showing %{showingMatches} of %{fileMatches} results. %{fileLinkStart}Open the file to view all results.%{fileLinkEnd}',
+        )
+      "
+    >
       <template #fileMatches
         ><span>{{ fileMatchCountTotal }}</span></template
       >
@@ -120,7 +120,7 @@ export default {
   </div>
   <div v-else data-testid="showing-all">
     <gl-button category="tertiary" size="medium" @click="toggleShowMore">
-      {{ $options.i18n.showLess }}
+      {{ s__('GlobalSearch|Show less') }}
     </gl-button>
   </div>
 </template>

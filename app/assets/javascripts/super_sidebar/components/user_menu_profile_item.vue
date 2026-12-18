@@ -32,7 +32,7 @@ export default {
     menuItem() {
       return {
         text: this.user.name,
-        href: userPath(this.user.username, { organizationPath: null }),
+        href: userPath(this.user.username),
         extraAttrs: {
           ...USER_MENU_TRACKING_DEFAULTS,
           'data-track-label': 'user_profile',
@@ -74,7 +74,6 @@ export default {
           <gl-tooltip
             v-if="user.status.message_html"
             :target="() => $refs.statusTooltipTarget"
-            boundary="viewport"
             placement="bottom"
           >
             <span v-safe-html="user.status.message_html"></span>

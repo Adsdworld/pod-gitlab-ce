@@ -80,7 +80,7 @@ describe QA::Support::Formatters::CoverbandFormatter do
         formatter.start(start_notification)
 
         expect(formatter).to have_received(:sleep).with(described_class::WAIT_FOR_COVERBAND_REPORTING_SECONDS).once
-        expect(logger).to have_received(:info).with("Cleared boot coverage data, 0 files remaining").once
+        expect(logger).to have_received(:info).with("Cleared boot coverage data on #{api_path}, 0 files remaining").once
       end
     end
 
@@ -105,7 +105,7 @@ describe QA::Support::Formatters::CoverbandFormatter do
 
         expect(::RestClient::Request).to have_received(:execute).twice
         expect(logger).to have_received(:warn)
-          .with("Coverage API is not available, no mapping will be produced by this job").once
+          .with("Coverage API is not available on #{api_path}, its coverage will not be mapped").once
         expect(logger).not_to have_received(:info).with(/Cleared boot coverage data/)
       end
     end
@@ -116,7 +116,7 @@ describe QA::Support::Formatters::CoverbandFormatter do
       it 'logs coverage cleared', :aggregate_failures do
         formatter.example_started(rspec_example_notification)
 
-        expect(logger).to have_received(:info).with("Cleared coverage data").once
+        expect(logger).to have_received(:info).with("Cleared coverage data on #{api_path}").once
       end
     end
 
@@ -132,7 +132,22 @@ describe QA::Support::Formatters::CoverbandFormatter do
       it 'logs error message' do
         formatter.example_started(rspec_example_notification)
 
-        expect(logger).to have_received(:error).with("Failed to clear coverage, code: #{code}, body: #{body}").once
+        expect(logger).to have_received(:error)
+          .with("Failed to clear coverage on #{api_path}, code: #{code}, body: #{body}").once
+      end
+    end
+
+    context 'when the request gets no response' do
+      before do
+        allow(::RestClient::Request).to receive(:execute).and_raise(Errno::ECONNREFUSED)
+        allow(QA::Support::Retrier).to receive(:retry_until).and_wrap_original do |method, *_args, &block|
+          method.call(max_attempts: 1, &block)
+        end
+      end
+
+      it 'logs the error without raising' do
+        expect { formatter.example_started(rspec_example_notification) }.not_to raise_error
+        expect(logger).to have_received(:error).with("Failed to clear coverage on #{api_path}, code: , body: ")
       end
     end
   end
@@ -158,7 +173,7 @@ describe QA::Support::Formatters::CoverbandFormatter do
         formatter.example_finished(rspec_example_notification)
 
         expect(logger).not_to have_received(:error)
-        expect(logger).to have_received(:info).with("Fetched coverage data").once
+        expect(logger).to have_received(:info).with("Fetched coverage data from #{api_path}, 2 files").once
       end
 
       it 'stores coverage under the spec file rather than the example location' do
@@ -204,8 +219,65 @@ describe QA::Support::Formatters::CoverbandFormatter do
         formatter.example_finished(rspec_example_notification)
 
         expect(logger).to have_received(:error)
-          .with("Failed to fetch coverage data, code: #{code}, body: #{body}")
+          .with("Failed to fetch coverage data from #{api_path}, code: #{code}, body: #{body}")
           .once
+      end
+    end
+
+    context 'when the request gets no response' do
+      let(:status) { :passed }
+
+      before do
+        allow(::RestClient::Request).to receive(:execute).and_raise(Errno::ECONNREFUSED)
+      end
+
+      it 'logs the error without raising' do
+        expect { formatter.example_finished(rspec_example_notification) }.not_to raise_error
+        expect(logger).to have_received(:error).with("Failed to fetch coverage data from #{api_path}, code: , body: ")
+      end
+    end
+  end
+
+  context 'with an OIDC consumer' do
+    let(:consumer_address) { 'http://consumer.test.com' }
+    let(:consumer_api_path) { "#{consumer_address}/api/v4/internal/coverage" }
+    let(:status) { :passed }
+    let(:body) { '{"app/models/user.rb":{"1":1}}' }
+    let(:consumer_code) { 200 }
+    let(:consumer_body) { '{"app/models/user.rb":{"1":2},"lib/gitlab/auth/o_auth/user.rb":{"3":1}}' }
+    let(:consumer_response) do
+      instance_double(::RestClient::Response, code: consumer_code, body: consumer_body)
+    end
+
+    before do
+      stub_env('QA_OIDC_CONSUMER_URL', consumer_address)
+      allow(formatter).to receive(:sleep)
+      allow(::RestClient::Request).to receive(:execute)
+        .with(hash_including(url: consumer_api_path)).and_return(consumer_response)
+    end
+
+    it 'adds the consumer coverage to the same spec file' do
+      formatter.example_finished(rspec_example_notification)
+
+      expect(formatter.send(:full_coverage_by_example)).to eq({
+        spec_file => {
+          "app/models/user.rb" => { "1" => 3 },
+          "lib/gitlab/auth/o_auth/user.rb" => { "3" => 1 }
+        }
+      })
+    end
+
+    context 'when the consumer has no coverage API' do
+      let(:consumer_code) { 404 }
+
+      it 'stops calling the consumer after start' do
+        formatter.start(instance_double(RSpec::Core::Notifications::StartNotification))
+        formatter.example_started(rspec_example_notification)
+
+        expect(::RestClient::Request).to have_received(:execute)
+          .with(hash_including(method: :delete, url: consumer_api_path)).once
+        expect(::RestClient::Request).to have_received(:execute)
+          .with(hash_including(method: :delete, url: api_path)).twice
       end
     end
   end
@@ -247,11 +319,12 @@ describe QA::Support::Formatters::CoverbandFormatter do
         allow(::File).to receive(:write)
       end
 
-      it 'does not write any files' do
+      it 'writes an empty mapping file only', :aggregate_failures do
         formatter.send(:save_coverage_data)
 
-        expect(::File).not_to have_received(:write)
-        expect(logger).not_to have_received(:info)
+        expect(::File).to have_received(:write).with(/#{mapping_file_pattern}-\h{12}\.json/, "{}").once
+        expect(::File).not_to have_received(:write).with(/#{coverage_file_pattern}/, anything)
+        expect(logger).to have_received(:info).with(/No coverage collected, saved empty test coverage mapping/).once
       end
     end
 

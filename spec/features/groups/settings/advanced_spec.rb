@@ -231,7 +231,7 @@ RSpec.describe 'Group settings > Advanced', :with_current_organization, feature_
           deletion_date = permanent_deletion_date_formatted(group)
           expect(page).not_to have_button('Delete permanently')
           expect(page).to have_content(
-            "The parent group is pending deletion. This group will be permanently deleted on #{deletion_date}."
+            "The #{group.name} group is pending deletion. This group will be permanently deleted on #{deletion_date}."
           )
         end
 
@@ -241,7 +241,7 @@ RSpec.describe 'Group settings > Advanced', :with_current_organization, feature_
           deletion_date = permanent_deletion_date_formatted(group)
           expect(page).not_to have_button('Delete permanently')
           expect(page).to have_content(
-            "The parent group is pending deletion. This project will be permanently deleted on #{deletion_date}."
+            "The #{group.name} group is pending deletion. This project will be permanently deleted on #{deletion_date}."
           )
         end
       end
@@ -350,7 +350,7 @@ RSpec.describe 'Group settings > Advanced', :with_current_organization, feature_
     within_testid('transfer-locations-dropdown') do
       click_button s_('NamespaceTransfer|Select namespace')
       fill_in _('Search'), with: destination&.name || ''
-      click_button(destination&.name || 'No parent group')
+      find('[role="option"]', text: destination&.name || 'No parent group').click
     end
 
     click_button s_('GroupSettings|Transfer group')

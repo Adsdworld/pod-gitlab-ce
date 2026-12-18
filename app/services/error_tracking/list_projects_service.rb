@@ -5,7 +5,9 @@ module ErrorTracking
     private
 
     def perform
-      return error('Access denied', :unauthorized) unless can?(current_user, :update_error_tracking_setting, project)
+      unless Ability.allowed?(current_user, :update_error_tracking_setting, project)
+        return error('Access denied', :unauthorized)
+      end
 
       unless project_error_tracking_setting.valid?
         return error(project_error_tracking_setting.errors.full_messages.join(', '), :bad_request)

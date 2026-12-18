@@ -120,7 +120,7 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_shared_state, :sid
       previous = create_pipeline
       child = create(:ci_pipeline, :running, child_of: previous)
       child_job = create(:ci_build, :pending, pipeline: child)
-      child_job.run!
+      child_job.start!
 
       push_commit
 
@@ -141,7 +141,7 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_shared_state, :sid
 
     it 'keeps the pipeline out of reach of auto-cancellation' do
       previous = create_pipeline
-      previous.builds.first.run!
+      previous.builds.first.start!
 
       push_commit
 
@@ -154,7 +154,7 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_shared_state, :sid
       allow(Ci::RedundantPipelines::ProtectPipelineWorker).to receive(:perform_async)
 
       previous = create_pipeline
-      previous.builds.first.run!
+      previous.builds.first.start!
 
       push_commit
 

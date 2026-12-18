@@ -21,7 +21,7 @@ RSpec.shared_context 'with build, pipeline and artifacts' do
   end
 
   let_it_be(:runner, freeze: false) { create(:ci_runner, :hosted_runner) }
-  let_it_be(:runner_manager, freeze: false) { create(:ci_runner_machine, runner: runner) }
+  let_it_be(:runner_manager, freeze: false) { create(:ci_runner_manager, runner: runner) }
   let_it_be(:id_token) { "jwt.jwt.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30" }
 
   let(:attest_method) { nil }

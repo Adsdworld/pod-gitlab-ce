@@ -18,7 +18,7 @@ module WithPagination
     if paginated? && (resource.respond_to?(:page) || resource.respond_to?(:cursor_for_next_page))
       super(paginator.paginate(resource), opts)
     else
-      super(resource, opts)
+      super
     end
   end
 end

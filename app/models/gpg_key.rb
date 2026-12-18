@@ -3,6 +3,7 @@
 class GpgKey < ApplicationRecord
   KEY_PREFIX = '-----BEGIN PGP PUBLIC KEY BLOCK-----'
   KEY_SUFFIX = '-----END PGP PUBLIC KEY BLOCK-----'
+  KEY_FORMAT = /\A#{KEY_PREFIX}((?!#{KEY_PREFIX})(?!#{KEY_SUFFIX}).)+#{KEY_SUFFIX}\Z/m
 
   include ShaAttribute
   include Cells::Claimable
@@ -27,7 +28,7 @@ class GpgKey < ApplicationRecord
     presence: true,
     uniqueness: true,
     format: {
-      with: /\A#{KEY_PREFIX}((?!#{KEY_PREFIX})(?!#{KEY_SUFFIX}).)+#{KEY_SUFFIX}\Z/mo,
+      with: KEY_FORMAT,
       message: "is invalid. A valid public GPG key begins with '#{KEY_PREFIX}' and ends with '#{KEY_SUFFIX}'"
     }
 
@@ -61,6 +62,7 @@ class GpgKey < ApplicationRecord
   end
 
   def key=(value)
+    @user_infos = nil
     super(value&.strip)
   end
 
@@ -92,7 +94,7 @@ class GpgKey < ApplicationRecord
   end
 
   def update_invalid_gpg_signatures
-    InvalidGpgSignatureUpdateWorker.perform_async(self.id)
+    InvalidGpgSignatureUpdateWorker.perform_async(id)
   end
 
   def revoke
@@ -107,6 +109,28 @@ class GpgKey < ApplicationRecord
       )
 
     destroy
+  end
+
+  # Creates the rows of the subkeys the key holds and has no row for yet, and
+  # returns them. Rows are never removed, since signatures link to them. Pass
+  # the subkeys, as Gitlab::Gpg.subkeys_from_key lists them, to skip GnuPG.
+  def generate_subkeys(gpg_subkeys = Gitlab::Gpg.subkeys_from_key(key)[primary_keyid])
+    stored_fingerprints = subkeys.map(&:fingerprint)
+
+    Array(gpg_subkeys).filter_map do |subkey_data|
+      next if stored_fingerprints.include?(subkey_data[:fingerprint])
+
+      subkeys.create!(keyid: subkey_data[:keyid], fingerprint: subkey_data[:fingerprint])
+    end
+  end
+
+  # When this key could not be saved only because its user already has the
+  # same key, returns that stored key, which this version can update.
+  def stored_duplicate
+    return if persisted? || fingerprint.blank?
+    return unless errors.of_kind?(:fingerprint, :taken) || errors.of_kind?(:key, :taken)
+
+    self.class.find_by(user_id: user_id, fingerprint: fingerprint)
   end
 
   private
@@ -149,21 +173,15 @@ class GpgKey < ApplicationRecord
   def extract_fingerprint
     # we can assume that the result only contains one item as the validation
     # only allows one key
-    self.fingerprint = Gitlab::Gpg.fingerprints_from_key(key).first
+    value = Gitlab::Gpg.fingerprints_from_key(key).first
+    self.fingerprint = value unless fingerprint == value
   end
 
   def extract_primary_keyid
     # we can assume that the result only contains one item as the validation
     # only allows one key
-    self.primary_keyid = Gitlab::Gpg.primary_keyids_from_key(key).first
-  end
-
-  def generate_subkeys
-    gpg_subkeys = Gitlab::Gpg.subkeys_from_key(key)
-
-    gpg_subkeys[primary_keyid]&.each do |subkey_data|
-      subkeys.create!(keyid: subkey_data[:keyid], fingerprint: subkey_data[:fingerprint])
-    end
+    value = Gitlab::Gpg.primary_keyids_from_key(key).first
+    self.primary_keyid = value unless primary_keyid == value
   end
 end
 

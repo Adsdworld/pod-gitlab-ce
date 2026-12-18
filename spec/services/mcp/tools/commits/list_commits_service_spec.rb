@@ -119,6 +119,19 @@ RSpec.describe Mcp::Tools::Commits::ListCommitsService, feature_category: :mcp_s
     let(:request) { Grape::Request.new(Rack::MockRequest.env_for('/api/v4/mcp')) }
     let(:params) { { arguments: { project_id: project.id.to_s } } }
 
+    it_behaves_like 'an MCP tool that avoids N+1 queries' do
+      let_it_be(:repository_project) { create(:project, :small_repo, developers: [user]) }
+      let(:arguments) { { project_id: repository_project.full_path } }
+
+      def create_additional_records
+        2.times do |i|
+          repository_project.repository.create_file(
+            user, "file-#{i}.txt", 'content', message: "Add file #{i}", branch_name: repository_project.default_branch
+          )
+        end
+      end
+    end
+
     it 'returns the commits connection', :aggregate_failures do
       result = service.execute(request: request, params: params)
 
@@ -150,6 +163,20 @@ RSpec.describe Mcp::Tools::Commits::ListCommitsService, feature_category: :mcp_s
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('current_user is not set')
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    def governed(arguments)
+      service.governed_containers(arguments.with_indifferent_access).containers
+    end
+
+    it 'governs by the project' do
+      expect(governed(project_id: project.id.to_s)).to contain_exactly(project)
+    end
+
+    it 'governs nothing for a project that does not exist, so the tool answers for itself' do
+      expect(governed(project_id: 'no-group/no-project')).to be_empty
     end
   end
 end

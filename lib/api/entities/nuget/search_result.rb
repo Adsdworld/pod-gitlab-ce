@@ -13,7 +13,7 @@ module API
         expose :versions, using: ::API::Entities::Nuget::SearchResultVersion, documentation: { is_array: true }
         expose :tags, documentation: { type: 'String', example: 'tag#1 tag#2' }
         expose :metadatum, using: ::API::Entities::Nuget::Metadatum, merge: true,
-          documentation: { is_array: true, type: 'API::Entities::Nuget::Metadatum' }
+          documentation: { type: 'API::Entities::Nuget::Metadatum' }
       end
     end
   end

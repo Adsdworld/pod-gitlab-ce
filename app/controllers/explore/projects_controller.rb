@@ -10,6 +10,7 @@ class Explore::ProjectsController < Explore::ApplicationController
   MIN_SEARCH_LENGTH = 3
   RSS_ENTRIES_LIMIT = 20
 
+  before_action :check_explore_listing_rate_limit!, only: [:topics, :topic]
   before_action :set_non_archived_param
   before_action :set_sorting
   before_action :show_alert_if_search_is_disabled, only: [:index]

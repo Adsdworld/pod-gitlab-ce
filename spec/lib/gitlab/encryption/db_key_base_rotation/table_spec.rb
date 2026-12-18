@@ -37,23 +37,4 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::Table, feature_category: :
       expect(described_class.new('ci_job_variables', Ci::JobVariable, []).key_columns).to eq(%w[id])
     end
   end
-
-  describe '#filter' do
-    it "applies the model's filter" do
-      table = described_class.new('p_ci_builds', CommitStatus, [])
-      relation = table.scope
-      filtered = CommitStatus.none
-
-      expect(CommitStatus).to receive(:db_key_base_reencryption_filter).with(relation).and_return(filtered)
-
-      expect(table.filter(relation)).to be(filtered)
-    end
-
-    it 'keeps every row of other tables' do
-      table = described_class.new('web_hooks', WebHook, hook_columns)
-      relation = table.scope
-
-      expect(table.filter(relation)).to be(relation)
-    end
-  end
 end

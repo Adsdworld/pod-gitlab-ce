@@ -6,16 +6,20 @@ module Mcp
       class SaveNoteService < Base::GraphqlService
         extend ::Gitlab::Utils::Override
 
+        container_arguments record: { discussion_id: ->(id) { container_from_discussion(id) } }
+
         IDENTIFICATION_PARAMS = %i[url project_id group_id merge_request_iid work_item_iid].freeze
 
         METHOD_PARAMS = {
-          'create_note' => { required: %i[body], optional: %i[internal] },
+          'create_note' => { required: %i[body], optional: %i[internal resolvable] },
           'reply_discussion' => { required: %i[body discussion_id], optional: %i[internal] },
           'resolve_discussion' => { required: %i[discussion_id resolved], optional: [] }
         }.freeze
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'Add a comment to a merge request or work item, or reply to or resolve ' \
+            'a discussion thread.',
           description: 'Add a comment to a GitLab merge request or work item, reply to an existing ' \
             'discussion thread, or resolve or unresolve a discussion thread. Identify the target with url, ' \
             'or with merge_request_iid or work_item_iid plus its project_id or group_id',
@@ -70,6 +74,11 @@ module Mcp
                   '"/" are rejected to avoid triggering quick actions such as /merge',
                 maxLength: Concerns::Constants::MARKDOWN_TEXT_MAX_LENGTH
               },
+              resolvable: {
+                type: 'boolean',
+                description: 'For create_note on merge requests only, set true to start a resolvable thread. ' \
+                  'Omit or set false to create a plain comment. True is rejected for other noteables.'
+              },
               internal: {
                 type: 'boolean',
                 description: 'Mark note as internal (visible only to members with at least the Reporter role)'
@@ -103,11 +112,6 @@ module Mcp
           validate_method_arguments!(arguments)
 
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
 
         private

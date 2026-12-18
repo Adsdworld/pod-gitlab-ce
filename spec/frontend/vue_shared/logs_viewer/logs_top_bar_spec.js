@@ -35,15 +35,27 @@ describe('logs_top_bar.vue', () => {
       expect(findButton(index).attributes('aria-label')).toBe(label);
     });
 
-    it.each([
-      ['scroll-to-bottom', 'scroll_down', 0],
-      ['scroll-to-top', 'scroll_up', 1],
-      ['toggle-full-screen', 'maximize', 2],
-    ])('emits %s event when user clicks on %s button', (event, button, index) => {
-      expect(wrapper.emitted(event)).toBeUndefined();
-      findButton(index).vm.$emit('click');
+    const buttonEvents = [
+      { event: 'scroll-to-bottom', button: 'scroll_down', index: 0 },
+      { event: 'scroll-to-top', button: 'scroll_up', index: 1 },
+      { event: 'toggle-full-screen', button: 'maximize', index: 2 },
+    ];
 
-      expect(wrapper.emitted(event)).toHaveLength(1);
+    it.each(buttonEvents)(
+      'does not emit $event event before $button button is clicked',
+      ({ event }) => {
+        expect(wrapper.emitted(event)).toBeUndefined();
+      },
+    );
+
+    describe.each(buttonEvents)('when the user clicks the $button button', ({ event, index }) => {
+      beforeEach(() => {
+        findButton(index).vm.$emit('click');
+      });
+
+      it(`emits ${event} event`, () => {
+        expect(wrapper.emitted(event)).toHaveLength(1);
+      });
     });
 
     it('renders default slot content', () => {

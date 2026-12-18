@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-# Requres:
+# Requires:
 #   * subject with a 'resolve' name
 #   * Defined expected timeline event via `let(:expected_timeline_event) { instance_double(...) }`
 RSpec.shared_examples 'creating an incident timeline event' do
@@ -25,7 +25,7 @@ RSpec.shared_examples 'creating an incident timeline event' do
   end
 end
 
-# Requres
+# Requires
 #   * subject with a 'resolve' name
 #   * a user factory with a 'current_user' name
 RSpec.shared_examples 'failing to create an incident timeline event' do
@@ -40,7 +40,7 @@ RSpec.shared_examples 'failing to create an incident timeline event' do
   end
 end
 
-# Requres:
+# Requires:
 #   * subject with a 'resolve' name
 RSpec.shared_examples 'responding with an incident timeline errors' do |errors:|
   it 'returns errors' do

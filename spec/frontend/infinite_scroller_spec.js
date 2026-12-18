@@ -137,25 +137,43 @@ describe('Infinite scroller', () => {
     expect(getContent().textContent).toBe('content');
   });
 
-  it('shows empty message when content is empty', async () => {
-    createScroller();
-    triggerNextPage();
-    await resolveLastPage();
-    expect(getContent().textContent).toBe('empty');
+  describe('when content is empty', () => {
+    beforeEach(async () => {
+      createScroller();
+      triggerNextPage();
+      await resolveLastPage();
+    });
+
+    it('shows empty message', () => {
+      expect(getContent().textContent).toBe('empty');
+    });
   });
 
-  it('shows loading element when loading starts', () => {
-    createScroller();
-    triggerNextPage();
-    expect(getLoading().style.visibility).toBe('');
-    resolveLastPage();
+  describe('when loading starts', () => {
+    beforeEach(() => {
+      createScroller();
+      triggerNextPage();
+    });
+
+    afterEach(() => {
+      resolveLastPage();
+    });
+
+    it('shows loading element', () => {
+      expect(getLoading().style.visibility).toBe('');
+    });
   });
 
-  it('hides loading element when loading ends', async () => {
-    createScroller();
-    triggerNextPage();
-    await resolveLastPage();
-    expect(getLoading().style.visibility).toBe('hidden');
+  describe('when loading ends', () => {
+    beforeEach(async () => {
+      createScroller();
+      triggerNextPage();
+      await resolveLastPage();
+    });
+
+    it('hides loading element', () => {
+      expect(getLoading().style.visibility).toBe('hidden');
+    });
   });
 
   describe('when loading fails', () => {

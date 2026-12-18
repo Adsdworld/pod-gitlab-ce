@@ -362,7 +362,7 @@ RSpec.describe 'Pipeline', :js, feature_category: :continuous_integration do
         end
 
         within('.js-pipeline-graph') do
-          within(all('[data-testid="stage-column"]')[0]) do
+          within(first('[data-testid="stage-column"]')) do
             expect(page).to have_content('test')
             expect(page).to have_css('[data-testid="status_pending_borderless-icon"]')
           end
@@ -387,7 +387,7 @@ RSpec.describe 'Pipeline', :js, feature_category: :continuous_integration do
           end
 
           within('.js-pipeline-graph') do
-            within(all('[data-testid="stage-column"]')[0]) do
+            within(first('[data-testid="stage-column"]')) do
               expect(page).to have_content('test')
               expect(page).to have_css('[data-testid="status_success_borderless-icon"]')
             end
@@ -471,6 +471,38 @@ RSpec.describe 'Pipeline', :js, feature_category: :continuous_integration do
           end
         end
       end
+    end
+  end
+
+  context 'when running all manual jobs in a stage whose name has a dot' do
+    let_it_be(:project, freeze: false) { create(:project, :small_repo) }
+
+    let(:pipeline) { create(:ci_pipeline, project: project, ref: 'master', sha: project.commit.id) }
+    let!(:manual_jobs) do
+      pre_stage = create(:ci_stage, pipeline: pipeline, name: '.pre', status: 'manual', position: 0)
+
+      %w[lint-config check-access].map do |name|
+        create(:ci_build, :manual, pipeline: pipeline, ci_stage: pre_stage, name: name)
+      end
+    end
+
+    before do
+      visit project_pipeline_path(project, pipeline)
+    end
+
+    it 'starts every manual job in the stage', :sidekiq_inline, :aggregate_failures do
+      # A click goes to a screen position, and the graph can still move while the page
+      # loads, so the click can land on a job's own play button. Enter goes to the button.
+      within_testid('stage-column-title', text: '.pre') do
+        find_by_testid('ci-action-button').send_keys(:enter)
+      end
+
+      within_testid('stage-column', text: '.pre') do
+        expect(page).to have_css('[data-testid="status_pending_borderless-icon"]', count: 2)
+      end
+
+      expect(page).to have_no_text(_('An error occurred while making the request.'))
+      expect(manual_jobs.map(&:reload)).to all(be_pending)
     end
   end
 

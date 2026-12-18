@@ -14,7 +14,7 @@ class TestReportSummaryEntity < Grape::Entity
     }
   }
 
-  expose :test_suites, using: TestSuiteSummaryEntity do |summary|
+  expose :test_suites, using: TestSuiteSummaryEntity, documentation: { is_array: true } do |summary|
     summary.test_suites.values
   end
 end

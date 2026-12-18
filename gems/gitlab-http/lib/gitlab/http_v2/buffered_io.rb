@@ -29,7 +29,6 @@ module Gitlab
       CHUNK_FRAMING_BYTES = 16
 
       # rubocop: disable Style/RedundantReturn
-      # rubocop: disable Cop/LineBreakAfterGuardClauses
       # rubocop: disable Layout/EmptyLineAfterGuardClause
 
       # Original method:
@@ -76,7 +75,6 @@ module Gitlab
         end
       end
       # rubocop: enable Style/RedundantReturn
-      # rubocop: enable Cop/LineBreakAfterGuardClauses
       # rubocop: enable Layout/EmptyLineAfterGuardClause
 
       # A body read gives back what it read, so the chunk-size lines of a long chunked body

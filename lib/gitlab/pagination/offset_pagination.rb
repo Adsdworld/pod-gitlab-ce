@@ -54,13 +54,16 @@ module Gitlab
 
         if reuse_cached_count?(paginated_data, cached_count)
           paginated_data.preset_total_count(cached_count)
-        elsif !count_cache_writes_throttled?
+        elsif !count_cache_writes_throttled?(peek: true)
           Rails.cache.write(cache_key, paginated_data.total_count_with_limit, expires_in: COUNT_CACHE_EXPIRES_IN)
+          # Charged after the write, so a count that times out doesn't use up the budget the endpoints share.
+          count_cache_writes_throttled?
         end
       end
 
-      def count_cache_writes_throttled?
-        Gitlab::ApplicationRateLimiter.throttled?(:offset_pagination_count_cache_write, scope: { scope: :global })
+      def count_cache_writes_throttled?(peek: false)
+        Gitlab::ApplicationRateLimiter.throttled?(:offset_pagination_count_cache_write, scope: { scope: :global },
+          peek: peek)
       end
 
       def reuse_cached_count?(paginated_data, cached_count)

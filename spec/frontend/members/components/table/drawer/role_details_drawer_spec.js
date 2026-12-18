@@ -65,10 +65,14 @@ describe('Role details drawer', () => {
     return nextTick;
   };
 
-  it('does not show the drawer when there is no member', () => {
-    createWrapper({ member: null });
+  describe('when there is no member', () => {
+    beforeEach(() => {
+      createWrapper({ member: null });
+    });
 
-    expect(findDrawer().exists()).toBe(false);
+    it('does not show the drawer', () => {
+      expect(findDrawer().exists()).toBe(false);
+    });
   });
 
   describe('when there is a member', () => {
@@ -128,43 +132,61 @@ describe('Role details drawer', () => {
   });
 
   describe('role name/selector', () => {
-    it('shows role name when the member cannot be edited', () => {
-      createWrapper({ member: memberData });
+    describe('when the member cannot be edited', () => {
+      beforeEach(() => {
+        createWrapper({ member: memberData });
+      });
 
-      expect(findRoleText().text()).toBe('Owner');
-      expect(findRoleSelector().exists()).toBe(false);
+      it('shows role name', () => {
+        expect(findRoleText().text()).toBe('Owner');
+        expect(findRoleSelector().exists()).toBe(false);
+      });
     });
 
-    it('shows role name when the current user cannot assign the role of the member', () => {
-      createWrapper({ member: { ...memberData, validRoles: { Guest: 10, Maintainer: 40 } } });
+    describe('when the current user cannot assign the role of the member', () => {
+      beforeEach(() => {
+        createWrapper({ member: { ...memberData, validRoles: { Guest: 10, Maintainer: 40 } } });
+      });
 
-      expect(findRoleText().text()).toBe('Owner');
+      it('shows role name', () => {
+        expect(findRoleText().text()).toBe('Owner');
+      });
     });
 
-    it('shows role name when the current user can assign no role', () => {
-      createWrapper({ member: { ...memberData, validRoles: {} } });
+    describe('when the current user can assign no role', () => {
+      beforeEach(() => {
+        createWrapper({ member: { ...memberData, validRoles: {} } });
+      });
 
-      expect(findRoleText().text()).toBe('Owner');
+      it('shows role name', () => {
+        expect(findRoleText().text()).toBe('Owner');
+      });
     });
 
     describe('when member has inherited access (canUpdate is false)', () => {
-      it('does not show the save button even when a role change is simulated', async () => {
+      beforeEach(async () => {
         createWrapper({ member: memberData });
         await nextTick();
+      });
 
+      it('does not show the save button even if a role change is simulated', () => {
         expect(findRoleUpdater().exists()).toBe(false);
         expect(findSaveButton().exists()).toBe(false);
       });
     });
 
-    it('shows role selector when member can be edited', () => {
-      createWrapper({ member: updateableMember });
+    describe('when member can be edited', () => {
+      beforeEach(() => {
+        createWrapper({ member: updateableMember });
+      });
 
-      expect(findRoleText().exists()).toBe(false);
-      expect(findRoleSelector().props()).toMatchObject({
-        roles: dropdownItems,
-        value: currentRole,
-        loading: false,
+      it('shows role selector', () => {
+        expect(findRoleText().exists()).toBe(false);
+        expect(findRoleSelector().props()).toMatchObject({
+          roles: dropdownItems,
+          value: currentRole,
+          loading: false,
+        });
       });
     });
   });
@@ -232,19 +254,23 @@ describe('Role details drawer', () => {
       });
     });
 
-    // This needs to be a separate test from the describe.each() block above because watchers aren't invoked if the
-    // value didn't change, so setting the busy state to false when it's already false will cause the test to fail.
-    // Here, we'll set it to true first, then false, which changes the value both times, thus invoking the watcher.
-    it('emits busy event when loading state is changed', async () => {
-      findRoleUpdater().vm.$emit('busy', true);
-      await nextTick();
+    describe('when loading state is changed', () => {
+      // This needs to be a separate test from the describe.each() block above because watchers aren't invoked if the
+      // value didn't change, so setting the busy state to false when it's already false will cause the test to fail.
+      // Here, we'll set it to true first, then false, which changes the value both times, thus invoking the watcher.
+      beforeEach(async () => {
+        findRoleUpdater().vm.$emit('busy', true);
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('busy')[0][0]).toBe(true);
+      it('emits busy event', async () => {
+        expect(wrapper.emitted('busy')[0][0]).toBe(true);
 
-      findRoleUpdater().vm.$emit('busy', false);
-      await nextTick();
+        findRoleUpdater().vm.$emit('busy', false);
+        await nextTick();
 
-      expect(wrapper.emitted('busy')[1][0]).toBe(false);
+        expect(wrapper.emitted('busy')[1][0]).toBe(false);
+      });
     });
 
     it('resets the selected role on a reset event', async () => {
@@ -266,32 +292,42 @@ describe('Role details drawer', () => {
       });
     });
 
-    it('shows an alert when role updater changes the alert', () => {
-      expect(findAlert().text()).toBe('alert message');
-      expect(findAlert().props()).toMatchObject({ variant: 'info', dismissible: false });
+    describe('when role updater changes the alert', () => {
+      it('shows an alert', () => {
+        expect(findAlert().text()).toBe('alert message');
+        expect(findAlert().props()).toMatchObject({ variant: 'info', dismissible: false });
+      });
     });
 
-    it('keeps alert when role updater resets selected role', async () => {
-      // Some workflows treat a role reset as a success. We shouldn't clear the alert in this case because it would
-      // clear out the success message.
-      findRoleUpdater().vm.$emit('reset');
-      await nextTick();
+    describe('when role updater resets selected role', () => {
+      beforeEach(async () => {
+        // Some workflows treat a role reset as a success. We shouldn't clear the alert in this case because it would
+        // clear out the success message.
+        findRoleUpdater().vm.$emit('reset');
+        await nextTick();
+      });
 
-      expect(findAlert().exists()).toBe(true);
+      it('keeps alert', () => {
+        expect(findAlert().exists()).toBe(true);
+      });
     });
 
-    it.each`
+    describe.each`
       phrase                                          | setupFn
       ${'when the role updater emits an empty alert'} | ${() => findRoleUpdater().vm.$emit('alert', null)}
       ${'when selected role is changed'}              | ${() => findRoleSelector().vm.$emit('input', currentRole)}
       ${'when drawer is closed'}                      | ${() => findDrawer().vm.$emit('close')}
       ${'when member is changed'}                     | ${() => wrapper.setProps({ member: memberData })}
       ${'when alert is dismissed'}                    | ${() => findAlert().vm.$emit('dismiss')}
-    `('clears alert when $phrase', async ({ setupFn }) => {
-      setupFn();
-      await nextTick();
+    `('$phrase', ({ setupFn }) => {
+      beforeEach(async () => {
+        setupFn();
+        await nextTick();
+      });
 
-      expect(findAlert().exists()).toBe(false);
+      it('clears alert', () => {
+        expect(findAlert().exists()).toBe(false);
+      });
     });
   });
 
@@ -303,13 +339,17 @@ describe('Role details drawer', () => {
       expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
-    it('does not allow the drawer to close when the role is saving', async () => {
-      await createWrapperAndChangeRole();
-      findRoleUpdater().vm.$emit('busy', true);
-      findDrawer().vm.$emit('close');
-      await nextTick();
+    describe('when the role is saving', () => {
+      beforeEach(async () => {
+        await createWrapperAndChangeRole();
+        findRoleUpdater().vm.$emit('busy', true);
+        findDrawer().vm.$emit('close');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('close')).toBeUndefined();
+      it('does not allow the drawer to close', () => {
+        expect(wrapper.emitted('close')).toBeUndefined();
+      });
     });
   });
 });

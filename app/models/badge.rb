@@ -16,10 +16,8 @@ class Badge < ApplicationRecord
     'gitlab_server' => proc { Gitlab.config.gitlab.host },
     'gitlab_pages_domain' => proc { Gitlab.config.pages.host },
     'default_branch' => :default_branch,
-    'commit_sha' => ->(project) { project.commit&.sha },
-    'latest_tag' => ->(project) do
-      TagsFinder.new(project.repository, per_page: 1, sort: 'updated_desc').execute.first&.name if project.repository
-    end
+    'commit_sha' => ->(project) { project.repository.root_ref_sha },
+    'latest_tag' => ->(project) { project.repository.latest_tag_name }
   }.freeze
 
   # This regex is built dynamically using the keys from the PLACEHOLDER struct.

@@ -4,6 +4,13 @@
 # trusted_cidrs_for_propagation = []
 # trusted_forwarded_hosts = []
 
+# Workhorse sends `X-Accel-Buffering: no` so NGINX streams its responses
+# instead of buffering them. Set to false when NGINX is not in front of
+# Workhorse: other proxies forward the header to clients, where an NGINX
+# cache honors it and stops caching. When false, Workhorse also strips
+# the header from responses Rails sets it on.
+# nginx_response_buffering_control = true
+
 [redis]
 URL = "unix:/home/git/gitlab/redis/redis.socket"
 # Optional: Redis 6+ ACL credentials for the primary instance. Username and
@@ -35,6 +42,7 @@ URL = "unix:/home/git/gitlab/redis/redis.socket"
 #   [redis.credentials_provider.azure]
 #     auth_type = "default" # Azure default credential chain (default); or "managed_identity"
 #     object_id = "00000000-0000-0000-0000-000000000000" # object (principal) ID of a user-assigned identity; omit for system-assigned
+#     client_id = "00000000-0000-0000-0000-000000000000" # client ID of a user-assigned or workload identity; cannot be combined with object_id
 #     scope = "https://redis.azure.com/.default"
 
 # Optional: TLS configuration for Sentinel connections
@@ -95,6 +103,12 @@ URL = "unix:/home/git/gitlab/redis/redis.socket"
   #   key = "/path/to/private/key"
   #   min_version = "tls1.2"
   #   max_version = "tls1.3"
+
+# Optional: proxy the repository API under /api/repository/ and
+# /api/repository.git/ to Gitway's HTTP listener without asking Rails first.
+# Without this section, those requests go to Rails.
+# [gitway]
+#   url = "http://gitway.internal:8181"
 
 [circuit_breaker]
   enabled = true

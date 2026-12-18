@@ -80,28 +80,6 @@ RSpec.describe Namespaces::Stateful::StatePreservation, feature_category: :group
       end
     end
 
-    describe '#should_restore_to?' do
-      subject { namespace.send(:should_restore_to?, event_key, target_state) }
-
-      where(:event_key, :stored_state, :target_state, :result) do
-        'schedule_deletion' | 'archived'           | :archived           | true
-        'schedule_deletion' | 'ancestor_inherited' | :archived           | false
-        'schedule_deletion' | 'ancestor_inherited' | :ancestor_inherited | true
-        'start_deletion'    | 'deletion_scheduled' | :archived           | false
-        'start_deletion'    | 'archived'           | :archived           | true
-      end
-
-      with_them do
-        before do
-          namespace.namespace_details.update!(
-            state_metadata: { preserved_states: { event_key => stored_state } }
-          )
-        end
-
-        it { is_expected.to eq(result) }
-      end
-    end
-
     describe 'restore_to helpers' do
       subject { namespace.send(restore_to_method) }
 
@@ -230,6 +208,285 @@ RSpec.describe Namespaces::Stateful::StatePreservation, feature_category: :group
 
           it 'clears preserved state entirely' do
             expect(metadata['preserved_states']).to be_nil
+          end
+        end
+      end
+
+      describe 'deriving the restored state from the parent' do
+        let_it_be_with_reload(:parent) { create(:group) }
+        let_it_be_with_reload(:child) { create(:group, parent: parent) }
+
+        def preserved(namespace, event)
+          namespace.reload.state_metadata.dig('preserved_states', event.to_s)
+        end
+
+        def save_preserved(namespace, event, state)
+          namespace.namespace_details.update!(state_metadata: { preserved_states: { event => state } })
+        end
+
+        describe 'scheduling deletion' do
+          where(:parent_state, :child_state, :saved_state) do
+            :archived           | :archived           | nil
+            :ancestor_inherited | :ancestor_inherited | nil
+            :ancestor_inherited | :archived           | 'archived'
+            :maintenance        | :archived           | 'archived'
+            :maintenance        | :ancestor_inherited | 'ancestor_inherited'
+          end
+
+          with_them do
+            before do
+              parent.update!(state: parent_state)
+              child.update!(state: child_state)
+            end
+
+            it 'saves the state only when it ranks higher than the parent state' do
+              child.schedule_deletion!(transition_user: user)
+
+              expect(preserved(child, :schedule_deletion)).to eq(saved_state)
+            end
+          end
+
+          context 'when the parent entered maintenance before propagation reached the archived child' do
+            before do
+              parent.update!(state: :maintenance)
+              child.update!(state: :archived)
+            end
+
+            it 'restores the child to archived when deletion is cancelled' do
+              child.schedule_deletion!(transition_user: user)
+              child.cancel_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(:archived)
+            end
+          end
+
+          context 'when the outbox flag is disabled' do
+            before do
+              stub_feature_flags(namespace_state_propagation_outbox: false)
+              parent.update!(state: :archived)
+              child.update!(state: :archived)
+            end
+
+            it 'saves the state' do
+              child.schedule_deletion!(transition_user: user)
+
+              expect(preserved(child, :schedule_deletion)).to eq('archived')
+            end
+          end
+        end
+
+        describe 'entering a non-propagated state' do
+          where(:event) do
+            %i[start_deletion schedule_transfer]
+          end
+
+          with_them do
+            before do
+              parent.update!(state: :archived)
+              child.update!(state: :archived)
+            end
+
+            it 'saves the state even when it does not rank higher than the parent state' do
+              child.public_send(:"#{event}!", transition_user: user)
+
+              expect(preserved(child, event)).to eq('archived')
+            end
+          end
+        end
+
+        describe 'cancelling deletion' do
+          where(:parent_state, :saved_state, :restored_state) do
+            :ancestor_inherited   | 'archived'           | :archived
+            :ancestor_inherited   | nil                  | :ancestor_inherited
+            :archived             | nil                  | :archived
+            :archived             | 'ancestor_inherited' | :archived
+            :deletion_scheduled   | 'archived'           | :archived
+            :maintenance          | 'archived'           | :archived
+            :maintenance          | nil                  | :ancestor_inherited
+          end
+
+          with_them do
+            before do
+              parent.update!(state: parent_state)
+              child.update!(state: :deletion_scheduled)
+              save_preserved(child, :schedule_deletion, saved_state) if saved_state
+            end
+
+            it 'restores the higher of the saved and the parent state' do
+              child.cancel_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(restored_state)
+            end
+          end
+
+          context 'when the child was never moved to deletion_scheduled' do
+            before do
+              parent.update!(state: :archived)
+              child.update!(state: :ancestor_inherited)
+            end
+
+            it 'moves the child to the archived parent state' do
+              child.cancel_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(:archived)
+            end
+          end
+
+          context 'when the parent deletion is in progress' do
+            before do
+              parent.update!(state: :deletion_in_progress)
+              save_preserved(parent, :start_deletion, 'archived')
+              child.update!(state: :deletion_scheduled)
+            end
+
+            it 'uses the state the parent saved before its deletion started' do
+              child.cancel_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(:archived)
+            end
+          end
+
+          context 'when the parent deletion is in progress without namespace details' do
+            before do
+              parent.update!(state: :deletion_in_progress)
+              Namespace::Detail.where(namespace_id: parent.id).delete_all
+              child.update!(state: :deletion_scheduled)
+            end
+
+            it 'restores without a parent floor' do
+              child.cancel_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(:ancestor_inherited)
+            end
+          end
+
+          context 'when the loaded parent is stale' do
+            before do
+              child.update!(state: :deletion_scheduled)
+              child.parent
+              Namespace.id_in(parent.id).update_all(state: Namespace.states[:archived])
+            end
+
+            it 'uses the parent state from the database' do
+              child.cancel_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(:archived)
+            end
+          end
+
+          context 'when the outbox flag is disabled' do
+            before do
+              stub_feature_flags(namespace_state_propagation_outbox: false)
+              parent.update!(state: :archived)
+              child.update!(state: :deletion_scheduled)
+            end
+
+            it 'ignores the parent state' do
+              child.cancel_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(:ancestor_inherited)
+            end
+          end
+        end
+
+        describe 'rescheduling deletion' do
+          where(:parent_state, :saved_state, :restored_state) do
+            :ancestor_inherited | 'archived'           | :archived
+            :archived           | 'ancestor_inherited' | :archived
+            :ancestor_inherited | 'deletion_scheduled' | :deletion_scheduled
+            :archived           | nil                  | :deletion_scheduled
+            :maintenance        | 'archived'           | :archived
+          end
+
+          with_them do
+            before do
+              parent.update!(state: parent_state)
+              child.update!(state: :deletion_in_progress)
+              save_preserved(child, :start_deletion, saved_state) if saved_state
+            end
+
+            it 'restores the higher of the saved and the parent state' do
+              child.reschedule_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(restored_state)
+            end
+          end
+
+          context 'when the parent deletion is in progress' do
+            before do
+              parent.update!(state: :deletion_in_progress)
+              save_preserved(parent, :start_deletion, 'archived')
+              child.update!(state: :deletion_in_progress)
+              save_preserved(child, :start_deletion, 'ancestor_inherited')
+            end
+
+            it 'uses the state the parent saved before its deletion started' do
+              child.reschedule_deletion!(transition_user: user)
+
+              expect(child.state_name).to eq(:archived)
+            end
+          end
+        end
+
+        describe 'leaving a transfer' do
+          # rubocop:disable Layout/LineLength -- table rows
+          where(:event, :from_state, :parent_state, :saved_state, :restored_state) do
+            :complete_transfer | :transfer_in_progress | :archived           | 'ancestor_inherited' | :archived
+            :complete_transfer | :transfer_in_progress | :ancestor_inherited | 'ancestor_inherited' | :ancestor_inherited
+            :complete_transfer | :transfer_in_progress | :ancestor_inherited | 'archived'           | :archived
+            :cancel_transfer   | :transfer_scheduled   | :archived           | 'ancestor_inherited' | :archived
+            :cancel_transfer   | :transfer_in_progress | :archived           | 'ancestor_inherited' | :archived
+          end
+          # rubocop:enable Layout/LineLength
+
+          with_them do
+            before do
+              parent.update!(state: parent_state)
+              child.update!(state: from_state)
+              save_preserved(child, :schedule_transfer, saved_state)
+            end
+
+            it 'restores the higher of the saved and the parent state' do
+              child.public_send(:"#{event}!")
+
+              expect(child.state_name).to eq(restored_state)
+            end
+          end
+
+          context 'when the event cannot reach the parent state' do
+            where(:event, :from_state, :parent_state) do
+              :complete_transfer | :transfer_in_progress | :deletion_scheduled
+              :cancel_transfer   | :transfer_in_progress | :maintenance
+            end
+
+            with_them do
+              before do
+                parent.update!(state: parent_state)
+                child.update!(state: from_state)
+                save_preserved(child, :schedule_transfer, 'ancestor_inherited')
+              end
+
+              it 'restores the saved state' do
+                child.public_send(:"#{event}!")
+
+                expect(child.state_name).to eq(:ancestor_inherited)
+              end
+            end
+          end
+
+          context 'when the outbox flag is disabled' do
+            before do
+              stub_feature_flags(namespace_state_propagation_outbox: false)
+              parent.update!(state: :archived)
+              child.update!(state: :transfer_in_progress)
+              save_preserved(child, :schedule_transfer, 'ancestor_inherited')
+            end
+
+            it 'ignores the parent state' do
+              child.complete_transfer!
+
+              expect(child.state_name).to eq(:ancestor_inherited)
+            end
           end
         end
       end

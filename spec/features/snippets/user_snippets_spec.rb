@@ -24,9 +24,9 @@ RSpec.describe 'User Snippets', feature_category: :source_code_management do
       click_link "Public"
     end
 
-    expect(page).to have_content(public_snippet.title)
-    expect(page).not_to have_content(internal_snippet.title)
-    expect(page).not_to have_content(private_snippet.title)
+    expect(page).to have_text(public_snippet.title)
+    expect(page).to have_no_text(internal_snippet.title)
+    expect(page).to have_no_text(private_snippet.title)
   end
 
   it 'view my internal snippets' do
@@ -34,9 +34,9 @@ RSpec.describe 'User Snippets', feature_category: :source_code_management do
       click_link "Internal"
     end
 
-    expect(page).not_to have_content(public_snippet.title)
-    expect(page).to have_content(internal_snippet.title)
-    expect(page).not_to have_content(private_snippet.title)
+    expect(page).to have_no_text(public_snippet.title)
+    expect(page).to have_text(internal_snippet.title)
+    expect(page).to have_no_text(private_snippet.title)
   end
 
   it 'view my private snippets' do
@@ -44,8 +44,8 @@ RSpec.describe 'User Snippets', feature_category: :source_code_management do
       click_link "Private"
     end
 
-    expect(page).not_to have_content(public_snippet.title)
-    expect(page).not_to have_content(internal_snippet.title)
-    expect(page).to have_content(private_snippet.title)
+    expect(page).to have_no_text(public_snippet.title)
+    expect(page).to have_no_text(internal_snippet.title)
+    expect(page).to have_text(private_snippet.title)
   end
 end

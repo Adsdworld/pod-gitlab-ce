@@ -87,6 +87,11 @@ class ProjectPolicy < BasePolicy
     end
   end
 
+  desc "Container registry protection rules are not readable"
+  condition(:container_registry_protection_rules_unreadable) do
+    container_registry_disabled? && !container_registry_protection_rules_access_allowed?
+  end
+
   desc "Project has an external wiki"
   condition(:has_external_wiki, scope: :subject, score: 0) { project.has_external_wiki? }
 
@@ -190,7 +195,7 @@ class ProjectPolicy < BasePolicy
 
   with_scope :subject
   condition(:design_management_disabled) do
-    !@subject.design_management_enabled?
+    !DesignManagement.enabled_for?(@subject)
   end
 
   with_scope :subject
@@ -375,13 +380,13 @@ class ProjectPolicy < BasePolicy
     prevent :read_environment
     prevent :create_environment
     prevent :update_environment
-    prevent :admin_environment
-    prevent :destroy_environment
+    prevent :create_environment_terminal
+    prevent :delete_environment
 
     prevent :read_deployment
     prevent :create_deployment
     prevent :update_deployment
-    prevent :destroy_deployment
+    prevent :delete_deployment
   end
 
   rule { feature_flags_disabled }.policy do
@@ -389,10 +394,13 @@ class ProjectPolicy < BasePolicy
     prevent :create_feature_flag
     prevent :update_feature_flag
     prevent :admin_feature_flag
-    prevent :destroy_feature_flag
+    prevent :delete_feature_flag
 
-    prevent(:admin_feature_flags_user_lists)
-    prevent(:admin_feature_flags_client)
+    prevent :create_feature_flag_user_list
+    prevent :read_feature_flag_user_list
+    prevent :update_feature_flag_user_list
+    prevent :delete_feature_flag_user_list
+    prevent(:reset_feature_flags_client_token)
   end
 
   # Restrict who can manage feature flags to the minimum role configured for
@@ -407,15 +415,18 @@ class ProjectPolicy < BasePolicy
     prevent :create_feature_flag
     prevent :update_feature_flag
     prevent :admin_feature_flag
-    prevent :destroy_feature_flag
-    prevent :admin_feature_flags_user_lists
+    prevent :delete_feature_flag
+    prevent :create_feature_flag_user_list
+    prevent :read_feature_flag_user_list
+    prevent :update_feature_flag_user_list
+    prevent :delete_feature_flag_user_list
   end
 
   rule { releases_disabled }.policy do
     prevent :read_release
     prevent :create_release
     prevent :update_release
-    prevent :destroy_release
+    prevent :delete_release
   end
 
   rule { monitor_disabled }.policy do
@@ -424,8 +435,12 @@ class ProjectPolicy < BasePolicy
     prevent :read_sentry_issue
     prevent :update_sentry_issue
 
-    prevent :read_alert_management_alert
-    prevent :update_alert_management_alert
+    prevent :read_alert
+    prevent :update_alert
+    prevent :read_alert_metric_image
+    prevent :create_alert_metric_image
+    prevent :update_alert_metric_image
+    prevent :delete_alert_metric_image
   end
 
   rule { infrastructure_disabled }.policy do
@@ -433,32 +448,23 @@ class ProjectPolicy < BasePolicy
     prevent :create_cluster
     prevent :update_cluster
     prevent :admin_cluster
-    prevent :destroy_cluster
 
     prevent(:read_pod_logs)
     prevent(:read_prometheus)
-    prevent(:admin_project_google_cloud)
-    prevent(:admin_project_aws)
+    prevent(:update_google_cloud_configuration)
+    prevent(:update_aws_configuration)
   end
 
   rule { infrastructure_disabled | terraform_state_disabled }.policy do
     prevent :read_terraform_state
     prevent :create_terraform_state
-    prevent :admin_terraform_state
+    prevent :lock_terraform_state
+    prevent :unlock_terraform_state
     prevent :restore_terraform_state
     prevent :delete_terraform_state
-    prevent :destroy_terraform_state
     prevent :create_terraform_state_protection_rule
     prevent :delete_terraform_state_protection_rule
     prevent :update_terraform_state_protection_rule
-  end
-
-  rule { can?(:admin_terraform_state) }.policy do
-    enable :restore_terraform_state
-    enable :delete_terraform_state
-    enable :create_terraform_state_protection_rule
-    enable :delete_terraform_state_protection_rule
-    enable :update_terraform_state_protection_rule
   end
 
   rule { can?(:metrics_dashboard) }.policy do
@@ -471,7 +477,8 @@ class ProjectPolicy < BasePolicy
     prevent :create_package
     prevent :update_package
     prevent :admin_package
-    prevent :destroy_package
+    prevent :delete_package
+    prevent :read_package_protection_rule
 
     prevent :read_composer_package
     prevent :read_go_module
@@ -480,6 +487,7 @@ class ProjectPolicy < BasePolicy
     prevent :read_nuget_package
     prevent :read_package_pipeline
     prevent :read_pypi_package
+    prevent :read_swift_package
 
     prevent :download_debian_package
     prevent :download_generic_package
@@ -500,7 +508,8 @@ class ProjectPolicy < BasePolicy
     prevent :create_package
     prevent :update_package
     prevent :admin_package
-    prevent :destroy_package
+    prevent :delete_package
+    prevent :read_package_protection_rule
   end
 
   rule { has_project_access_or_pending_request }.prevent :request_access
@@ -544,7 +553,7 @@ class ProjectPolicy < BasePolicy
     prevent :create_merge_request
     prevent :update_merge_request
     prevent :admin_merge_request
-    prevent :destroy_merge_request
+    prevent :delete_merge_request
     prevent :create_merge_request_review
 
     prevent :read_merge_request_approval_rule
@@ -572,7 +581,6 @@ class ProjectPolicy < BasePolicy
     prevent :read_pages
     prevent :create_pages
     prevent :update_pages
-    prevent :destroy_pages
   end
 
   rule { issues_disabled & merge_requests_disabled }.policy do
@@ -584,7 +592,6 @@ class ProjectPolicy < BasePolicy
     prevent :read_milestone
     prevent :create_milestone
     prevent :update_milestone
-    prevent :admin_milestone
     prevent :delete_milestone
     prevent :promote_milestone
     prevent :read_cycle_analytics
@@ -609,8 +616,9 @@ class ProjectPolicy < BasePolicy
     prevent :read_wiki
     prevent :create_wiki
     prevent :update_wiki
+    prevent :delete_wiki
     prevent :admin_wiki
-    prevent :destroy_wiki
+    prevent :delete_wiki
     prevent :download_wiki_code
   end
 
@@ -625,9 +633,14 @@ class ProjectPolicy < BasePolicy
     prevent :read_build
     prevent :create_build
     prevent :admin_build
-    prevent :destroy_build
-    prevent :manage_trigger
+    prevent :create_trigger
+    prevent :read_trigger
+    prevent :update_trigger
+    prevent :delete_trigger
     prevent :admin_cicd_variables
+    prevent :read_variable
+    prevent :read_job_inputs
+    prevent :read_manual_variables
     prevent :admin_protected_environments
 
     prevent :read_pipeline_schedule
@@ -639,13 +652,13 @@ class ProjectPolicy < BasePolicy
     prevent :read_environment
     prevent :create_environment
     prevent :update_environment
-    prevent :admin_environment
-    prevent :destroy_environment
+    prevent :create_environment_terminal
+    prevent :delete_environment
 
     prevent :read_deployment
     prevent :create_deployment
     prevent :update_deployment
-    prevent :destroy_deployment
+    prevent :delete_deployment
 
     prevent :read_resource_group
     prevent :update_resource_group
@@ -661,7 +674,7 @@ class ProjectPolicy < BasePolicy
     prevent :create_pipeline
     prevent :update_pipeline
     prevent :admin_pipeline
-    prevent :destroy_pipeline
+    prevent :delete_pipeline
     prevent :cancel_pipeline
 
     prevent :read_commit_status
@@ -707,18 +720,24 @@ class ProjectPolicy < BasePolicy
     prevent :read_repository_tag_signature
     prevent :read_repository_tree
 
+    prevent :create_agent_transcript
+    prevent :read_agent_transcript
+    prevent :delete_agent_transcript
+
     prevent :read_feature_flag
     prevent :create_feature_flag
     prevent :update_feature_flag
     prevent :admin_feature_flag
-    prevent :destroy_feature_flag
-    prevent :admin_feature_flags_user_lists
+    prevent :delete_feature_flag
+    prevent :create_feature_flag_user_list
+    prevent :read_feature_flag_user_list
+    prevent :update_feature_flag_user_list
+    prevent :delete_feature_flag_user_list
 
     prevent :read_cluster
     prevent :create_cluster
     prevent :update_cluster
     prevent :admin_cluster
-    prevent :destroy_cluster
   end
 
   rule { container_registry_disabled }.policy do
@@ -728,12 +747,18 @@ class ProjectPolicy < BasePolicy
     prevent :update_container_image
     prevent :admin_container_image
     prevent :create_container_repository_protection_rule
-    prevent :read_container_repository_protection_rule
     prevent :update_container_repository_protection_rule
     prevent :delete_container_repository_protection_rule
-    prevent :destroy_container_image
-    prevent :destroy_container_image_tag
-    prevent :destroy_container_registry_protection_tag_rule
+    prevent :delete_container_image
+    prevent :delete_container_repository_tag
+    prevent :create_container_registry_protection_tag_rule
+    prevent :update_container_registry_protection_tag_rule
+    prevent :delete_container_registry_protection_tag_rule
+  end
+
+  rule { container_registry_protection_rules_unreadable }.policy do
+    prevent :read_container_repository_protection_rule
+    prevent :read_container_registry_protection_tag_rule
   end
 
   rule { anonymous & ~public_project }.prevent_all do
@@ -768,7 +793,8 @@ class ProjectPolicy < BasePolicy
   rule { can?(:_read_public_pipeline_schedule) }.enable :read_pipeline_schedule
   rule { can?(:_read_public_ci_cd_analytics) }.enable :read_ci_cd_analytics
 
-  rule { ~can?(:read_build) }.prevent :read_pipeline_job, :read_pipeline_bridge
+  rule { ~can?(:read_build) }.prevent :read_pipeline_job, :read_pipeline_bridge, :read_pipeline_test_report,
+    :read_pipeline_test_report_summary
 
   # Allow upstream developers to create pipelines on a fork when the fork has
   # an open MR with "Allow commits from members who can merge to the target
@@ -820,7 +846,7 @@ class ProjectPolicy < BasePolicy
     prevent :read_design_activity
     prevent :create_design
     prevent :update_design
-    prevent :destroy_design
+    prevent :delete_design
     prevent :move_design
   end
 
@@ -853,7 +879,7 @@ class ProjectPolicy < BasePolicy
   rule { write_package_registry_deploy_token }.policy do
     enable :create_package
     enable :read_package
-    enable :destroy_package
+    enable :delete_package
     enable :read_project
     enable :_read_dependency_proxy_package
   end
@@ -877,20 +903,20 @@ class ProjectPolicy < BasePolicy
   rule { project_bot }.enable :project_bot_access
 
   rule { ~resource_access_token_feature_available }.policy do
-    prevent :read_resource_access_tokens
-    prevent :destroy_resource_access_tokens
-    prevent :create_resource_access_tokens
-    prevent :manage_resource_access_tokens
+    prevent :read_resource_access_token
+    prevent :delete_resource_access_token
+    prevent :create_resource_access_token
+    prevent :rotate_resource_access_token
   end
 
   rule { ~resource_access_token_creation_allowed }.policy do
-    prevent :create_resource_access_tokens
-    prevent :manage_resource_access_tokens
+    prevent :create_resource_access_token
+    prevent :rotate_resource_access_token
   end
 
   rule { can?(:project_bot_access) }.policy do
-    prevent :create_resource_access_tokens
-    prevent :manage_resource_access_tokens
+    prevent :create_resource_access_token
+    prevent :rotate_resource_access_token
   end
 
   rule { user_defined_variables_allowed }.policy do
@@ -907,14 +933,18 @@ class ProjectPolicy < BasePolicy
     prevent :revert_vulnerability
     prevent :_destroy_dismissal_vulnerability_feedback
     prevent :update_vulnerability_severity
+    prevent :update_vulnerability_label
+    prevent :update_finding_custom_risk_score
     prevent :read_vulnerability
+    prevent :read_vulnerability_duo_workflow
+    prevent :read_vulnerability_feedback
+    prevent :read_vulnerability_issue_link
     prevent :update_vulnerability_flag
     prevent :create_security_ai_flow_feedback
     prevent :read_security_configuration
     prevent :read_security_settings
     prevent :update_security_setting
     prevent :update_sec_ai_workflow_settings
-    prevent :read_project_security_dashboard
     prevent :read_security_resource
     prevent :read_security_inventory
     prevent :admin_security_attributes
@@ -927,7 +957,9 @@ class ProjectPolicy < BasePolicy
     prevent :read_compliance_violations_report
     prevent :update_compliance_violations_report
     prevent :read_project_security_exclusions
-    prevent :manage_project_security_exclusions
+    prevent :create_security_exclusion
+    prevent :update_security_exclusion
+    prevent :delete_security_exclusion
     prevent :read_security_scan_profiles
     prevent :apply_security_scan_profiles
     prevent :create_security_scan_profiles
@@ -946,7 +978,6 @@ class ProjectPolicy < BasePolicy
     prevent :admin_vulnerability_issue_link
     prevent :create_vulnerability_export
     prevent :create_vulnerability_archive_export
-    prevent :read_security_project_tracked_ref
     prevent :read_audit_event
     prevent :read_any_audit_event
   end
@@ -1067,6 +1098,10 @@ class ProjectPolicy < BasePolicy
 
   def container_registry_access_allowed?
     access_allowed_to?(:container_registry)
+  end
+
+  def container_registry_protection_rules_access_allowed?
+    false
   end
 
   def resource_access_token_feature_available?

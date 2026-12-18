@@ -7,7 +7,7 @@ module Gitlab
         include Gitlab::Utils::StrongMemoize
 
         JOB_CLASS_MODULE = 'Gitlab::BackgroundMigration'
-        BATCH_CLASS_MODULE = "#{JOB_CLASS_MODULE}::BatchingStrategies"
+        BATCH_CLASS_MODULE = "#{JOB_CLASS_MODULE}::BatchingStrategies".freeze
         MAXIMUM_FAILED_RATIO = 0.5
         MINIMUM_JOBS = 50
         FINISHED_PROGRESS_VALUE = 100
@@ -205,11 +205,11 @@ module Gitlab
                 is_cursor ? job.reset_attempts! : job.split_and_retry!
               end
 
-              self.execute!
+              execute!
             end
           end
 
-          self.execute!
+          execute!
         end
 
         def should_stop?
@@ -258,7 +258,7 @@ module Gitlab
         def prometheus_labels
           @prometheus_labels ||= {
             migration_id: id,
-            migration_identifier: "%s/%s.%s" % [job_class_name, table_name, column_name]
+            migration_identifier: format("%s/%s.%s", job_class_name, table_name, column_name)
           }
         end
 

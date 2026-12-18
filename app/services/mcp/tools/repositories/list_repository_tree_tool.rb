@@ -11,9 +11,12 @@ module Mcp
         ENTRY_CONNECTIONS = %w[trees blobs submodules].freeze
 
         register_version VERSIONS[:v0_1_0], {
-          graphql_operation: load_graphql('repositories/list_repository_tree.query.graphql'),
-          operation_name: 'project'
+          graphql_operation: load_graphql('repositories/list_repository_tree.query.graphql')
         }
+
+        def governed_containers
+          [project]
+        end
 
         def build_variables
           {

@@ -6,7 +6,10 @@ module API
       expose :access, documentation: { type: 'String', example: 'personal_projects' }
       expose :permissions, documentation: { type: 'Array', example: ['read_job'] }
 
-      expose :project_id, documentation: { type: 'Integer', format: 'int64', example: 3 } do |granular_scope, options|
+      expose :project_id, documentation: {
+        type: 'Integer', format: 'int64', example: 3,
+        desc: 'ID of the project when the scope targets a project, otherwise `null`.'
+      } do |granular_scope, options|
         next unless granular_scope.namespace.is_a?(::Namespaces::ProjectNamespace)
 
         # All render paths pass a prebuilt namespace_id => project_id map, so project_id is resolved
@@ -17,7 +20,10 @@ module API
         granular_scope.namespace.project&.id
       end
 
-      expose :group_id, documentation: { type: 'Integer', format: 'int64', example: 5 } do |granular_scope|
+      expose :group_id, documentation: {
+        type: 'Integer', format: 'int64', example: 5,
+        desc: 'ID of the group when the scope targets a group, otherwise `null`.'
+      } do |granular_scope|
         granular_scope.namespace_id if granular_scope.namespace.is_a?(::Group)
       end
     end

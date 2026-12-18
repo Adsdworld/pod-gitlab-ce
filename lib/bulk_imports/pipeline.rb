@@ -59,7 +59,7 @@ module BulkImports
       # If pipeline implements instance method `extract` - use it
       # and ignore class `extractor` method implementation.
       def extractor
-        @extractor ||= self.respond_to?(:extract) ? self : instantiate(self.class.get_extractor)
+        @extractor ||= respond_to?(:extract) ? self : instantiate(self.class.get_extractor)
       end
 
       # Fetch pipeline transformers.
@@ -117,7 +117,7 @@ module BulkImports
       # If pipeline implements instance method `load` - use it
       # and ignore class `loader` method implementation.
       def loader
-        @loader ||= self.respond_to?(:load) ? self : instantiate(self.class.get_loader)
+        @loader ||= respond_to?(:load) ? self : instantiate(self.class.get_loader)
       end
 
       def pipeline
@@ -189,7 +189,7 @@ module BulkImports
       end
 
       def default_relation
-        self.name.demodulize.chomp('Pipeline').underscore
+        name.demodulize.chomp('Pipeline').underscore
       end
 
       private

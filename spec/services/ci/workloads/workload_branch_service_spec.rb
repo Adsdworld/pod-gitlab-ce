@@ -46,14 +46,14 @@ RSpec.describe Ci::Workloads::WorkloadBranchService, feature_category: :continuo
         result = execute
 
         expect(result).to be_success
-        expect(result.payload[:ref]).to eq(workload_ref)
+        expect(result.payload).to eq(ref: workload_ref, source_branch: source_branch)
       end
     end
 
     context 'when source branch does not exist' do
       let(:source_branch) { 'non-existent-branch' }
 
-      it 'creates a new workload ref from the default branch' do
+      it 'creates a new workload ref from the default branch and names it' do
         workload_ref = 'refs/workloads/abcdef12345'
         default_sha = project.repository.commit(project.default_branch_or_main).sha
 
@@ -64,14 +64,14 @@ RSpec.describe Ci::Workloads::WorkloadBranchService, feature_category: :continuo
         result = execute
 
         expect(result).to be_success
-        expect(result.payload[:ref]).to eq(workload_ref)
+        expect(result.payload).to eq(ref: workload_ref, source_branch: project.default_branch_or_main)
       end
     end
 
     context 'when source branch is nil' do
       let(:source_branch) { nil }
 
-      it 'creates a new workload ref from the default branch' do
+      it 'creates a new workload ref from the default branch and names it' do
         workload_ref = 'refs/workloads/abcdef12345'
         default_sha = project.repository.commit(project.default_branch_or_main).sha
 
@@ -82,7 +82,7 @@ RSpec.describe Ci::Workloads::WorkloadBranchService, feature_category: :continuo
         result = execute
 
         expect(result).to be_success
-        expect(result.payload[:ref]).to eq(workload_ref)
+        expect(result.payload).to eq(ref: workload_ref, source_branch: project.default_branch_or_main)
       end
     end
 

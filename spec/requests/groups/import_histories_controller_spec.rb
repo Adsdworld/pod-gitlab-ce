@@ -3,16 +3,11 @@
 require 'spec_helper'
 
 RSpec.describe Groups::ImportHistoriesController, feature_category: :importers do
-  let_it_be(:owner) { create(:user) }
-  let_it_be(:developer) { create(:user) }
   let_it_be(:admin) { create(:admin) }
   let_it_be(:group) { create(:group, :public) }
+  let_it_be(:owner) { create(:user, owner_of: group) }
+  let_it_be(:developer) { create(:user, developer_of: group) }
   let_it_be(:project) { create(:project, :public, namespace: group) }
-
-  before_all do
-    group.add_developer(developer)
-    group.add_owner(owner)
-  end
 
   describe 'GET import_history' do
     let(:path) { group_import_history_path(group) }

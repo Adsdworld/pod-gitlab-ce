@@ -1,6 +1,7 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { BV_SHOW_MODAL } from '~/lib/utils/constants';
 import Translate from '~/vue_shared/translate';
 import createDefaultClient from '~/lib/graphql';
@@ -75,15 +76,13 @@ const initReassignedSourceUsers = () => {
     return false;
   }
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'ReassignedSourceUsersRoot',
     apolloProvider: new VueApollo({
       defaultClient: createDefaultClient(),
     }),
-    render(createElement) {
-      return createElement(ReassignedSourceUsers);
-    },
+    component: ReassignedSourceUsers,
   });
 };
 

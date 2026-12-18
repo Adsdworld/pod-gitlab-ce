@@ -1,4 +1,5 @@
 import { GlButton, GlForm } from '@gitlab/ui';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import VueApollo from 'vue-apollo';
 import Vue, { nextTick } from 'vue';
 
@@ -9,13 +10,12 @@ import ChangeUrl from '~/organizations/settings/general/components/change_url.vu
 import organizationUpdateMutation from '~/organizations/settings/general/graphql/mutations/organization_update.mutation.graphql';
 import FormErrorsAlert from '~/organizations/shared/components/errors_alert.vue';
 import { createAlert } from '~/alert';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 
 jest.mock('~/alert');
-jest.mock('~/lib/utils/url_utility', () => ({
-  ...jest.requireActual('~/lib/utils/url_utility'),
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
   visitUrlWithAlerts: jest.fn(),
 }));
 

@@ -22,8 +22,8 @@ module Gitlab
         end
 
         def each_test_case
-          @test_cases.each do |status, test_cases|
-            test_cases.values.each do |test_case|
+          @test_cases.each_value do |test_cases|
+            test_cases.each_value do |test_case|
               yield test_case
             end
           end
@@ -76,8 +76,8 @@ module Gitlab
         def +(other)
           self.class.new.tap do |test_suite|
             test_suite.name = other.name
-            test_suite.test_cases = self.test_cases.deep_merge(other.test_cases)
-            test_suite.total_time = self.total_time + other.total_time
+            test_suite.test_cases = test_cases.deep_merge(other.test_cases)
+            test_suite.total_time = total_time + other.total_time
           end
         end
 

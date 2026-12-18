@@ -911,6 +911,18 @@ RSpec.describe Ci::RetryJobService, :clean_gitlab_redis_shared_state, :clean_git
         end
       end
 
+      context 'when resetting one of several previously saved inputs' do
+        subject { service.execute(job, inputs: { debug: false }) }
+
+        it 'clears the previous overrides on the retried job' do
+          create(:ci_job_input, job: job, name: 'environment', value: 'production')
+          create(:ci_job_input, job: job, name: 'debug', value: true)
+
+          expect(subject).to be_success
+          expect(new_job.inputs).to be_empty
+        end
+      end
+
       context 'when inputs are invalid' do
         it 'returns a validation error' do
           result = service.execute(job, inputs: { environment: 'development' })

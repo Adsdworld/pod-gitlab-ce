@@ -7,6 +7,8 @@ module Types
       graphql_name 'PipelineManualVariable'
       description 'CI/CD variables added to a manual pipeline.'
 
+      authorize_granular_token permissions: :read_pipeline_variable, boundary: :project, boundary_type: :project
+
       field :id, GraphQL::Types::ID,
         null: false,
         description: 'ID of the variable.'

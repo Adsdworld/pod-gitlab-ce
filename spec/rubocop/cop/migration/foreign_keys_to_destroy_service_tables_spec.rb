@@ -8,12 +8,11 @@ RSpec.describe RuboCop::Cop::Migration::ForeignKeysToDestroyServiceTables, featu
   let(:namespaces_offense) { offense_for('namespaces', 'Groups::DestroyService') }
 
   def offense_for(table, service)
-    "Records of the `#{table}` table are deleted through #{service}, so the destroy service " \
-      "must be updated to handle these new dependent records. The ON DELETE CASCADE on this " \
-      "foreign key is only a backstop for a self-managed admin who manually deletes a `#{table}` " \
-      "row from the database. Once #{service} handles the cleanup, declare it there with " \
-      "`handles_removal_of` (see Gitlab::HandlesRemovalOf), then disable this cop on this line " \
-      "with a comment referencing that declaration."
+    "Records of the `#{table}` table are deleted through #{service}, so record how these new " \
+      "dependent records are removed. If #{service} removes them, declare the method that does it " \
+      "with `handles_removal_of :table, by:` (see Gitlab::HandlesRemovalOf). If the cascade is the " \
+      "intended cleanup, add the key to spec/support/database/destroy_service_foreign_keys_todo.yml " \
+      "with a reason. Then disable this cop on this line with a comment referencing that decision."
   end
 
   before do

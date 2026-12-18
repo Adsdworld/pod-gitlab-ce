@@ -18,7 +18,7 @@ endif
 GO_BUILD_GENERIC_LDFLAGS := -X main.Version=$(VERSION_STRING) -X main.BuildTime=$(BUILD_TIME)
 GITALY  := tmp/tests/gitaly/_build/bin/gitaly
 GITALY_PID_FILE := gitaly.pid
-EXE_ALL := gitlab-resize-image gitlab-zip-cat gitlab-zip-metadata gitlab-workhorse
+EXE_ALL := gitlab-exif-strip gitlab-resize-image gitlab-zip-cat gitlab-zip-metadata gitlab-workhorse
 INSTALL := install
 BUILD_TAGS := tracer_static tracer_static_jaeger continuous_profiler_stackdriver
 
@@ -65,8 +65,8 @@ endef
 .PHONY:	all
 all:	clean-build $(EXE_ALL)
 
-.PHONY: gitlab-resize-image gitlab-zip-cat gitlab-zip-metadata gitlab-workhorse
-gitlab-resize-image gitlab-zip-cat gitlab-zip-metadata gitlab-workhorse:
+.PHONY: gitlab-exif-strip gitlab-resize-image gitlab-zip-cat gitlab-zip-metadata gitlab-workhorse
+gitlab-exif-strip gitlab-resize-image gitlab-zip-cat gitlab-zip-metadata gitlab-workhorse:
 	$(call message,Building $@)
 	go build -ldflags "$(GO_BUILD_GENERIC_LDFLAGS) -B gobuildid" -tags "$(BUILD_TAGS)" -o $(BUILD_DIR)/$@ $(PKG)/cmd/$@
 

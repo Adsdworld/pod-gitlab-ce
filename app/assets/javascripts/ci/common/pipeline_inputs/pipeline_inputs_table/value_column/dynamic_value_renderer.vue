@@ -1,15 +1,10 @@
 <script>
-import {
-  GlCollapsibleListbox,
-  GlFormGroup,
-  GlFormInput,
-  GlFormTextarea,
-  GlSprintf,
-} from '@gitlab/ui';
+import { GlFormGroup, GlFormInput, GlFormTextarea, GlSprintf } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
-import { __, sprintf } from '~/locale';
+import { __ } from '~/locale';
 import validation, { initForm } from '~/vue_shared/directives/validation';
 import BooleanCell from './boolean_cell.vue';
+import DropdownCell from './dropdown_cell.vue';
 
 /**
  * DynamicValueRenderer
@@ -72,7 +67,7 @@ export default {
   MIN_NUMBER_VALUE,
   components: {
     BooleanCell,
-    GlCollapsibleListbox,
+    DropdownCell,
     GlFormGroup,
     GlFormInput,
     GlFormTextarea,
@@ -99,7 +94,6 @@ export default {
         },
         showValidation: true,
       }),
-      searchTerm: '',
     };
   },
   computed: {
@@ -114,17 +108,6 @@ export default {
         const value = this.item.type === INPUT_TYPES.NUMBER ? Number(newValue) : newValue;
         this.emitUpdate({ value });
       },
-    },
-    dropdownOptions() {
-      return this.item.options?.map((option) => ({ value: option, text: String(option) })) || [];
-    },
-    filteredDropdownOptions() {
-      if (!this.searchTerm) {
-        return this.dropdownOptions;
-      }
-
-      const term = this.searchTerm.toLowerCase();
-      return this.dropdownOptions.filter((item) => item.text.toLowerCase().includes(term));
     },
     hasArrayFormatError() {
       const field = this.form.fields[this.item.name];
@@ -151,26 +134,6 @@ export default {
     isDropdown() {
       return Boolean(this.item.options?.length);
     },
-    isMultiSelectDropdown() {
-      return this.isDropdown && this.item.type === INPUT_TYPES.ARRAY;
-    },
-    toggleText() {
-      const value = this.inputValue;
-      const isEmpty = value === '' || (Array.isArray(value) && !value.length);
-
-      if (isEmpty) {
-        return __('Select option');
-      }
-
-      if (this.item.type === INPUT_TYPES.ARRAY) {
-        return value.length > 1
-          ? sprintf(__('%{number} options selected'), { number: value.length })
-          : String(value[0]);
-      }
-
-      return String(value);
-    },
-
     validationFeedback() {
       return this.form.fields[this.item.name]?.feedback || '';
     },
@@ -191,9 +154,7 @@ export default {
         return '';
       }
 
-      return this.item.type === INPUT_TYPES.ARRAY &&
-        Array.isArray(value) &&
-        !this.isMultiSelectDropdown
+      return this.item.type === INPUT_TYPES.ARRAY && Array.isArray(value)
         ? JSON.stringify(value)
         : value;
     },
@@ -210,20 +171,7 @@ export default {
 <template>
   <gl-form-group class="gl-mb-0" :label-for="inputId" :state="validationState">
     <!-- Dropdown for any type with options -->
-    <gl-collapsible-listbox
-      v-if="isDropdown"
-      v-model="inputValue"
-      block
-      searchable
-      :multiple="isMultiSelectDropdown"
-      :aria-label="item.name"
-      :toggle-id="inputId"
-      toggle-class="!gl-pl-4"
-      :toggle-text="toggleText"
-      :header-text="__('Options')"
-      :items="filteredDropdownOptions"
-      @search="searchTerm = $event"
-    />
+    <dropdown-cell v-if="isDropdown" :input="item" :toggle-id="inputId" @update="emitUpdate" />
 
     <!-- Button cell for boolean types -->
     <boolean-cell v-else-if="isBooleanType" :input="item" @update="emitUpdate" />

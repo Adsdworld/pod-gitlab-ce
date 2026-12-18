@@ -93,20 +93,6 @@ RSpec.describe Gitlab::SlashCommands::GlobalSlackHandler, feature_category: :int
       expect(Gitlab::AuthLogger).to have_received(:error).with(log_entry).once
     end
 
-    context 'when the slack_app_workspace_rate_limit feature flag is disabled' do
-      before do
-        stub_feature_flags(slack_app_workspace_rate_limit: false)
-      end
-
-      it 'logs the would-be throttle but still runs the command' do
-        expect_next(Gitlab::SlashCommands::ApplicationHelp).to receive(:execute)
-
-        handler_with_valid_token(params).trigger
-
-        expect(Gitlab::AuthLogger).to have_received(:error).with(log_entry).once
-      end
-    end
-
     context 'when team_id is missing' do
       let(:params) { { text: 'help' } }
 

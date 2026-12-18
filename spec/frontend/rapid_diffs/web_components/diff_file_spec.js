@@ -58,7 +58,6 @@ describe('DiffFile Web Component', () => {
       appData,
       observe: jest.fn(),
       unobserve: jest.fn(),
-      setCurrentFile: jest.fn(),
     };
   };
 
@@ -143,7 +142,6 @@ describe('DiffFile Web Component', () => {
     const element = getWebComponentElement();
     const root = document.querySelector('[data-rapid-diffs]');
     element.selectFile();
-    expect(app.setCurrentFile).toHaveBeenCalledWith(element.id);
     expect(settledScrollIntoView).toHaveBeenCalledWith(element, root);
   });
 
@@ -249,6 +247,24 @@ describe('DiffFile Web Component', () => {
   describe('static methods', () => {
     it('#findByFileHash', () => {
       expect(DiffFile.findByFileHash('fileHash')).toBeInstanceOf(DiffFile);
+    });
+
+    describe('#findByPaths', () => {
+      const file = (oldPath, newPath) =>
+        `<diff-file data-file-data='${JSON.stringify({ old_path: oldPath, new_path: newPath })}'></diff-file>`;
+      const getFiles = () => Array.from(document.querySelectorAll('diff-file'));
+
+      beforeEach(() => {
+        document.body.innerHTML = file('a.js', 'b.js') + file('b.js', 'b.js');
+      });
+
+      it('finds the diff file matching both paths', () => {
+        expect(DiffFile.findByPaths({ oldPath: 'b.js', newPath: 'b.js' })).toBe(getFiles()[1]);
+      });
+
+      it('does not match on one path alone', () => {
+        expect(DiffFile.findByPaths({ oldPath: 'c.js', newPath: 'b.js' })).toBeUndefined();
+      });
     });
 
     it('#getAll', () => {

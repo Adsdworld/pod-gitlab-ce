@@ -55,7 +55,7 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::Commented, feature_catego
   end
 
   context 'with MergeRequest' do
-    let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+    let(:issuable) { create(:merge_request, :skip_diff_creation, source_project: project, target_project: project) }
 
     it_behaves_like 'new note'
   end

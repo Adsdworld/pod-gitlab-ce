@@ -312,11 +312,11 @@ RSpec.describe API::Issues, feature_category: :team_planning do
 
     context 'when adding labels past the work item labels limit' do
       before do
-        stub_const('Issue::MAX_NUMBER_OF_LABELS', 2)
+        stub_const('Issuable::MAX_NUMBER_OF_LABELS', 2)
       end
 
-      it 'returns 400 without persisting the labels', :aggregate_failures do
-        put api_for_user, params: { add_labels: 'one, two' }
+      it 'returns 400 without creating or persisting the labels', :aggregate_failures do
+        expect { put api_for_user, params: { add_labels: 'one, two, three' } }.not_to change { project.labels.count }
 
         expect(response).to have_gitlab_http_status(:bad_request)
         expect(json_response['message']).to include('Cannot add more than 2 labels')

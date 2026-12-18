@@ -6,8 +6,10 @@ module Ci
 
     RUNNER_REMOTE_TAG_PREFIX = 'refs/tags/'
     RUNNER_REMOTE_BRANCH_PREFIX = 'refs/remotes/origin/'
+    GIT_STRATEGIES = %w[clone fetch none empty].freeze
 
     attr_reader :queue_size, :queue_depth
+    attr_accessor :job_scoped_runner_token
 
     def set_queue_metrics(size:, depth:)
       @queue_size = [0, size.to_i].max
@@ -42,6 +44,17 @@ module Ci
       (git_depth_value || project.ci_default_git_depth).to_i
     end
 
+    def git_depth_source
+      git_depth_value.nil? ? 'project_setting' : 'variable'
+    end
+
+    def git_strategy
+      strategy = expanded_variables["GIT_STRATEGY"]&.value
+      return strategy if GIT_STRATEGIES.include?(strategy)
+
+      allow_git_fetch ? 'fetch' : 'clone'
+    end
+
     def repo_object_format
       project.repository_object_format.to_s
     end
@@ -71,9 +84,7 @@ module Ci
     end
 
     def runner_variables
-      variables
-        .sort_and_expand_all(keep_undefined: true, expand_file_refs: false, expand_raw_refs: false)
-        .to_runner_variables
+      expanded_variables.to_runner_variables
     end
 
     def refspecs
@@ -125,6 +136,11 @@ module Ci
 
     private
 
+    def expanded_variables
+      variables.sort_and_expand_all(keep_undefined: true, expand_file_refs: false, expand_raw_refs: false)
+    end
+    strong_memoize_attr :expanded_variables
+
     def create_archive(artifacts)
       return unless artifacts[:untracked] || artifacts[:paths]
 
@@ -141,7 +157,7 @@ module Ci
 
     BuildArtifact = Struct.new(:name, :untracked, :paths, :exclude, :when, :expire_in, :artifact_type, :artifact_format, keyword_init: true) do
       def self.for_archive(artifacts)
-        self.new(
+        new(
           artifact_type: :archive,
           artifact_format: :zip,
           name: artifacts[:name],
@@ -164,7 +180,7 @@ module Ci
           paths = params
         end
 
-        self.new(
+        new(
           artifact_type: artifact_type,
           artifact_format: ::Enums::Ci::JobArtifact.type_and_format_pairs.fetch(artifact_type),
           name: ::Enums::Ci::JobArtifact.default_file_names.fetch(artifact_type),

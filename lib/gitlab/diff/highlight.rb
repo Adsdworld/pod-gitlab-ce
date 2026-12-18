@@ -3,8 +3,6 @@
 module Gitlab
   module Diff
     class Highlight
-      include Gitlab::Utils::StrongMemoize
-
       PREFIX_REGEXP = /\A(.)/
       MAX_INLINE_DIFF_LINE_LENGTH = 500
       MAX_INLINE_DIFF_COST_PER_FILE = 6_000_000

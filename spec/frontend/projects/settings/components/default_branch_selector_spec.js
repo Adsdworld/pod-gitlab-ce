@@ -34,6 +34,7 @@ describe('projects/settings/components/default_branch_selector', () => {
       projectId,
       state: true,
       toggleButtonClass: null,
+      wrapperClass: 'gl-w-full',
       translations: {
         dropdownHeader: expect.any(String),
         searchPlaceholder: expect.any(String),
@@ -41,7 +42,5 @@ describe('projects/settings/components/default_branch_selector', () => {
       useSymbolicRefNames: false,
       name: 'project[default_branch]',
     });
-
-    expect(findRefSelector().classes()).toContain('gl-w-full');
   });
 });

@@ -19,6 +19,7 @@ title: Convert to GitLab CI/CD Flow
 - [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/585273) in GitLab 18.8.
 - Feature flags `duo_workflow_in_ci` and `duo_workflow` removed in GitLab 18.9.
 - Available on the Free tier on GitLab.com with GitLab Credits in GitLab 18.10.
+- Starts the Developer flow instead of a dedicated Convert to GitLab CI/CD flow in GitLab 19.5. The separate **Convert to GitLab CI/CD** foundational flow setting was [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/633595) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -35,7 +36,7 @@ This flow is available in the GitLab UI only.
 ## Prerequisites
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../user/duo_agent_platform/_index.md#prerequisites).
-- Turn on {{< ui text="DuoAgentPlatform|Allow foundational flows" >}} and {{< ui text="FoundationalFlow|Convert to GitLab CI/CD" >}} [for the top-level group](../../user/duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select {{< ui text="FoundationalFlow|Developer" >}} under {{< ui text="DuoAgentPlatform|Foundational flows" >}} [for the top-level group](../../user/duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 - Have the Developer, Maintainer, or Owner role for the target GitLab project.
 - Have access to your Jenkins pipeline configuration.
 - [Configure push rules to allow a service account](../../user/duo_agent_platform/troubleshooting.md#configure-push-rules-to-allow-a-service-account).

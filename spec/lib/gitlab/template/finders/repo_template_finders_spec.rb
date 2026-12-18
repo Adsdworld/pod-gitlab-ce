@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Template::Finders::RepoTemplateFinder do
+RSpec.describe Gitlab::Template::Finders::RepoTemplateFinder, feature_category: :source_code_management do
   let_it_be(:project) { create(:project, :repository) }
 
   let(:categories) { { 'HTML' => 'html' } }

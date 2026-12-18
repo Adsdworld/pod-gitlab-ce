@@ -2,8 +2,6 @@
 
 module Groups
   class CountService < BaseCountService
-    include Gitlab::Utils::StrongMemoize
-
     VERSION = 1
     CACHED_COUNT_THRESHOLD = 1000
     EXPIRATION_TIME = 24.hours

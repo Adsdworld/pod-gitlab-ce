@@ -21,7 +21,7 @@ RSpec.shared_examples 'returns true if project is dormant' do
     end
 
     it 'returns expected result' do
-      expect(project.dormant?).to eq(expected_result)
+      expect(Projects::Dormancy.new(project).dormant?).to eq(expected_result)
     end
   end
 end

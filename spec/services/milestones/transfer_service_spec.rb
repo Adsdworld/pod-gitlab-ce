@@ -16,8 +16,19 @@ RSpec.describe Milestones::TransferService, feature_category: :team_planning do
       let_it_be(:project_milestone) { create(:milestone, project: project) }
       let_it_be_with_reload(:issue_with_group_milestone) { create(:issue, project: project, milestone: group_milestone) }
       let_it_be_with_reload(:issue_with_project_milestone) { create(:issue, project: project, milestone: project_milestone) }
-      let_it_be_with_reload(:mr_with_group_milestone) { create(:merge_request, source_project: project, source_branch: 'branch-1', milestone: group_milestone) }
-      let_it_be_with_reload(:mr_with_project_milestone) { create(:merge_request, source_project: project, source_branch: 'branch-2', milestone: project_milestone) }
+      let_it_be_with_reload(:mr_with_group_milestone) do
+        create(
+          :merge_request, :skip_diff_creation,
+          source_project: project, source_branch: 'branch-1', milestone: group_milestone
+        )
+      end
+
+      let_it_be_with_reload(:mr_with_project_milestone) do
+        create(
+          :merge_request, :skip_diff_creation,
+          source_project: project, source_branch: 'branch-2', milestone: project_milestone
+        )
+      end
 
       before do
         # simulate project transfer
@@ -45,7 +56,12 @@ RSpec.describe Milestones::TransferService, feature_category: :team_planning do
           let_it_be(:group_milestone) { create(:milestone, group: old_group_ancestor) }
           let_it_be_with_reload(:project) { create(:project, namespace: old_group, maintainers: user) }
           let_it_be_with_reload(:issue_with_group_milestone) { create(:issue, project: project, milestone: group_milestone) }
-          let_it_be_with_reload(:mr_with_group_milestone) { create(:merge_request, source_project: project, source_branch: 'branch-3', milestone: group_milestone) }
+          let_it_be_with_reload(:mr_with_group_milestone) do
+            create(
+              :merge_request, :skip_diff_creation,
+              source_project: project, source_branch: 'branch-3', milestone: group_milestone
+            )
+          end
 
           it 'recreates the missing group milestones at project level' do
             expect { service.execute }.to change { project.milestones.count }.by(1)
@@ -120,6 +136,34 @@ RSpec.describe Milestones::TransferService, feature_category: :team_planning do
             expect(issue_with_group_milestone.reload.milestone).to be_nil
             expect(mr_with_group_milestone.reload.milestone).to be_nil
           end
+        end
+      end
+
+      context 'when the project moves within the same root and uses an ancestor group milestone' do
+        let_it_be(:root_group) { create(:group) }
+        let_it_be(:old_group) { create(:group, parent: root_group) }
+        let_it_be(:new_group) { create(:group, parent: root_group, maintainers: user) }
+        let_it_be(:group_milestone) { create(:milestone, group: root_group) }
+        let_it_be_with_reload(:project) { create(:project, namespace: old_group, maintainers: user) }
+        let_it_be_with_reload(:issue_with_group_milestone) { create(:issue, project: project, milestone: group_milestone) }
+        let_it_be_with_reload(:mr_with_group_milestone) do
+          create(
+            :merge_request, :skip_diff_creation,
+            source_project: project, source_branch: 'branch-3', milestone: group_milestone
+          )
+        end
+
+        it 'keeps the milestone without updating issuables or deleting caches' do
+          expect(Milestones::IssuesCountService).not_to receive(:new)
+          expect(Milestones::ClosedIssuesCountService).not_to receive(:new)
+          expect(Milestones::MergeRequestsCountService).not_to receive(:new)
+
+          recorder = ActiveRecord::QueryRecorder.new { service.execute }
+
+          expect(recorder.log).not_to include(/UPDATE "(issues|merge_requests)"/)
+          expect(issue_with_group_milestone.reload.milestone).to eq(group_milestone)
+          expect(mr_with_group_milestone.reload.milestone).to eq(group_milestone)
+          expect(project.milestones).to be_empty
         end
       end
 

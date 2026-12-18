@@ -7,6 +7,7 @@ import { SORT_DIRECTION_ASC, SORT_ITEM_NAME } from '~/organizations/shared/const
 import NewProjectButton from '~/organizations/shared/components/new_project_button.vue';
 import GroupsAndProjectsEmptyState from '~/organizations/shared/components/groups_and_projects_empty_state.vue';
 import projectsQuery from '~/organizations/shared/graphql/queries/projects.query.graphql';
+import projectsWithLinkedGroupQuery from '~/organizations/shared/graphql/queries/projects_with_linked_group.query.graphql';
 import ProjectsList from '~/vue_shared/components/projects_list/projects_list.vue';
 import { formatGraphQLProjects } from '~/vue_shared/components/projects_list/formatter';
 import { TIMESTAMP_TYPE_CREATED_AT } from '~/vue_shared/components/resource_lists/constants';
@@ -67,12 +68,24 @@ describe('ProjectsView', () => {
     },
   });
 
-  const createComponent = ({ handler = successHandler, propsData = {} } = {}) => {
-    mockApollo = createMockApollo([[projectsQuery, handler]]);
+  const linkedGroupSuccessHandler = jest.fn().mockResolvedValue({
+    data: {
+      organization: {
+        id: defaultProvide.organizationGid,
+        projects,
+      },
+    },
+  });
+
+  const createComponent = ({ handler = successHandler, propsData = {}, provide = {} } = {}) => {
+    mockApollo = createMockApollo([
+      [projectsQuery, handler],
+      [projectsWithLinkedGroupQuery, linkedGroupSuccessHandler],
+    ]);
 
     wrapper = shallowMountExtended(ProjectsView, {
       apolloProvider: mockApollo,
-      provide: defaultProvide,
+      provide: { ...defaultProvide, ...provide },
       propsData: {
         ...defaultPropsData,
         ...propsData,
@@ -88,6 +101,30 @@ describe('ProjectsView', () => {
 
   afterEach(() => {
     mockApollo = null;
+  });
+
+  describe('when the org_linked_group release is enabled', () => {
+    beforeEach(async () => {
+      createComponent({ provide: { glFeatures: { orgLinkedGroup: true } } });
+      await waitForPromises();
+    });
+
+    it('calls the query that includes the linked group', () => {
+      expect(linkedGroupSuccessHandler).toHaveBeenCalledWith({
+        id: defaultProvide.organizationGid,
+        search: defaultPropsData.search,
+        sort: 'name_asc',
+        last: null,
+        first: DEFAULT_PER_PAGE,
+        before: null,
+        after: null,
+      });
+      expect(successHandler).not.toHaveBeenCalled();
+    });
+
+    it('renders `ProjectsList` with the projects', () => {
+      expect(findProjectsList().props('items')).toHaveLength(nodes.length);
+    });
   });
 
   describe('when API call is loading', () => {
@@ -301,7 +338,7 @@ describe('ProjectsView', () => {
       await waitForPromises();
 
       expect(createAlert).toHaveBeenCalledWith({
-        message: ProjectsView.i18n.errorMessage,
+        message: 'An error occurred loading the projects. Please refresh the page to try again.',
         error,
         captureError: true,
       });

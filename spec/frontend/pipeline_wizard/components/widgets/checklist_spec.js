@@ -56,7 +56,7 @@ describe('Pipeline Wizard - Checklist Widget', () => {
 
   it('assigns the same non-null value to label-for and form id', () => {
     createComponent();
-    const formGroupLabelFor = getGlFormGroup().attributes('label-for');
+    const formGroupLabelFor = getGlFormGroup().props('labelFor');
     const formCheckboxGroupId = getGlFormCheckboxGroup().attributes('id');
 
     expect(formGroupLabelFor).not.toBeNull();

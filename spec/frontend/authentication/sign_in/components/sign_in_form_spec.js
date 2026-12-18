@@ -406,10 +406,14 @@ describe('SignInForm', () => {
         expect(findSubmitButton().text()).toBe('Continue');
       });
 
-      it('still renders passkeys form when showPasskeyImmediately is true', () => {
-        createComponent({ provide });
+      describe('when showPasskeyImmediately is true', () => {
+        beforeEach(() => {
+          createComponent({ provide });
+        });
 
-        expect(findPasskeysForm().exists()).toBe(true);
+        it('still renders passkeys form', () => {
+          expect(findPasskeysForm().exists()).toBe(true);
+        });
       });
 
       describe('when user enters login and clicks Continue', () => {

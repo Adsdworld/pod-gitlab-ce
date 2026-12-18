@@ -54,9 +54,9 @@ module Projects
 
         relation_export.retry! if relation_export.started?
 
-        if relation_export.queued?
-          Projects::ImportExport::RelationExportService.new(relation_export, user, jid, params.symbolize_keys).execute
-        end
+        return unless relation_export.queued?
+
+        Projects::ImportExport::RelationExportService.new(relation_export, user, jid, params.symbolize_keys).execute
       end
 
       def mark_relation_export_failed!(relation_export, message, exception: nil)

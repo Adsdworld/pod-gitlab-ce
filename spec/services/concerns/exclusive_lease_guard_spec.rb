@@ -28,7 +28,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
   end
 
   describe '#try_obtain_lease' do
-    let(:subject) { subject_class.new }
+    subject { subject_class.new }
 
     it 'obtains the lease, calls internal_method and releases the lease', :aggregate_failures do
       expect(subject).to receive(:internal_method).and_call_original
@@ -103,7 +103,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
       end
 
       context 'when the class overrides lease_taken_log_level to return :info' do
-        subject :overwritten_subject_class do
+        let(:overwritten_subject_class) do
           Class.new(subject_class) do
             def lease_taken_log_level
               :info
@@ -111,7 +111,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
           end
         end
 
-        let(:subject) { overwritten_subject_class.new }
+        subject { overwritten_subject_class.new }
 
         it 'logs info', :aggregate_failures do
           expect(Gitlab::AppJsonLogger).to receive(:info).with({ message: "Cannot obtain an exclusive lease. There must be another instance already in execution.", lease_key: 'exclusive_lease_guard_test_class', class_name: 'ExclusiveLeaseGuardTestClass', lease_timeout: 1.second })
@@ -121,7 +121,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
       end
 
       context 'when the class overrides lease_taken_log_level to return :debug' do
-        subject :overwritten_subject_class do
+        let(:overwritten_subject_class) do
           Class.new(subject_class) do
             def lease_taken_log_level
               :debug
@@ -129,7 +129,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
           end
         end
 
-        let(:subject) { overwritten_subject_class.new }
+        subject { overwritten_subject_class.new }
 
         it 'logs debug', :aggregate_failures do
           expect(Gitlab::AppJsonLogger).to receive(:debug).with({ message: "Cannot obtain an exclusive lease. There must be another instance already in execution.", lease_key: 'exclusive_lease_guard_test_class', class_name: 'ExclusiveLeaseGuardTestClass', lease_timeout: 1.second })
@@ -140,7 +140,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
     end
 
     context 'with overwritten lease_release?' do
-      subject :overwritten_subject_class do
+      let(:overwritten_subject_class) do
         Class.new(subject_class) do
           def lease_release?
             false
@@ -148,7 +148,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
         end
       end
 
-      let(:subject) { overwritten_subject_class.new }
+      subject { overwritten_subject_class.new }
 
       it 'does not release the lease after execution', :aggregate_failures do
         subject.call do
@@ -193,7 +193,7 @@ RSpec.describe ExclusiveLeaseGuard, :clean_gitlab_redis_shared_state, feature_ca
   end
 
   describe '#renew_lease!' do
-    let(:subject) { subject_class.new }
+    subject { subject_class.new }
 
     it 'sends a renew message to the exclusive_lease instance' do
       expect(subject.exclusive_lease).to receive(:renew)

@@ -11,9 +11,13 @@ import { globalAccessorPlugin } from '~/pinia/plugins';
 import { useNotes } from '~/notes/store/legacy_notes';
 import { useDiscussions } from '~/notes/store/discussions';
 import { useMrNotes } from '~/mr_notes/store/legacy_mr_notes';
+import { openAgentSessionInPanel } from 'ee_else_ce/notes/utils/open_agent_session';
 import { noteableDataMock, notesDataMock, note } from '../mock_data';
 
 jest.mock('~/autosave');
+jest.mock('ee_else_ce/notes/utils/open_agent_session', () => ({
+  openAgentSessionInPanel: jest.fn(),
+}));
 
 Vue.use(PiniaVuePlugin);
 
@@ -23,7 +27,7 @@ describe('issue_note_body component', () => {
 
   const createComponent = (props = {}) => {
     wrapper = shallowMountExtended(NoteBody, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         note,
         canEdit: true,
@@ -173,6 +177,21 @@ describe('issue_note_body component', () => {
       expect(wrapper.findByTestId('code-review-feedback').exists()).toBe(false);
       expect(wrapper.findByTestId('code-review-feedback-link').exists()).toBe(false);
     });
+
+    it('passes the review level to the feedback link', () => {
+      const duoNote = {
+        ...createDuoNote(null, 'duo_code_review_bot'),
+        duo_code_review_level: 'standard',
+      };
+
+      useDiscussions().discussions = [{ id: 'discussion1', notes: [duoNote] }];
+
+      createComponent({ note: duoNote });
+
+      expect(wrapper.findByTestId('code-review-feedback-link').attributes('level')).toBe(
+        'standard',
+      );
+    });
   });
 
   describe('duo code review feedback text', () => {
@@ -285,6 +304,70 @@ describe('issue_note_body component', () => {
         expect(result).toContain('Mention');
         expect(result).toContain('@GitLabDuo');
         expect(result).toContain('to continue the conversation.');
+      });
+    });
+  });
+
+  describe('agent session links', () => {
+    const sessionPath = '/group/project/-/automate/agent-sessions/123';
+    let defaultPrevented;
+
+    const clickLink = (href, eventInit = {}) => {
+      createComponent({ note: { ...note, note_html: `<p><a href="${href}">here</a></p>` } });
+      wrapper.element.addEventListener('click', (event) => {
+        defaultPrevented = event.defaultPrevented;
+        event.preventDefault();
+      });
+      wrapper
+        .findByRole('link', { name: 'here' })
+        .element.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, ...eventInit }),
+        );
+    };
+
+    describe('when the page has a Duo panel', () => {
+      beforeEach(() => {
+        openAgentSessionInPanel.mockReturnValue(true);
+        clickLink(sessionPath);
+      });
+
+      it('opens the session in the panel', () => {
+        expect(openAgentSessionInPanel).toHaveBeenCalledWith(123);
+      });
+
+      it('does not navigate', () => {
+        expect(defaultPrevented).toBe(true);
+      });
+    });
+
+    describe('when the page has no Duo panel', () => {
+      beforeEach(() => {
+        openAgentSessionInPanel.mockReturnValue(false);
+        clickLink(sessionPath);
+      });
+
+      it('navigates', () => {
+        expect(defaultPrevented).toBe(false);
+      });
+    });
+
+    describe.each`
+      description                          | href                                   | eventInit
+      ${'with a modifier click'}           | ${sessionPath}                         | ${{ metaKey: true }}
+      ${'with a non-session link'}         | ${'/group/project/-/merge_requests/1'} | ${{}}
+      ${'with a link to another instance'} | ${`https://example.com${sessionPath}`} | ${{}}
+    `('$description', ({ href, eventInit }) => {
+      beforeEach(() => {
+        openAgentSessionInPanel.mockReturnValue(true);
+        clickLink(href, eventInit);
+      });
+
+      it('does not open the panel', () => {
+        expect(openAgentSessionInPanel).not.toHaveBeenCalled();
+      });
+
+      it('navigates', () => {
+        expect(defaultPrevented).toBe(false);
       });
     });
   });

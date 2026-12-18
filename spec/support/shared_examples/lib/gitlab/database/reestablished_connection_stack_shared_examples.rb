@@ -3,7 +3,7 @@
 RSpec.shared_context 'reconfigures connection stack' do |db_config_name|
   before do
     skip_if_multiple_databases_not_setup
-    Gitlab::Database.database_base_models.each do |_, model_class|
+    Gitlab::Database.database_base_models.each_value do |model_class|
       allow(model_class.load_balancer.configuration).to receive(:use_dedicated_connection?).and_return(true)
     end
 

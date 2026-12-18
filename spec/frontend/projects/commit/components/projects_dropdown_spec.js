@@ -26,7 +26,7 @@ describe('ProjectsDropdown', () => {
 
     wrapper = extendedWrapper(
       shallowMount(ProjectsDropdown, {
-        pinia,
+        global: { plugins: [pinia] },
         provide: {
           modalStore: store,
         },

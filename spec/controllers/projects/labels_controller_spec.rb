@@ -117,7 +117,7 @@ RSpec.describe Projects::LabelsController, feature_category: :team_planning do
         list_labels
       end
 
-      it 'avoids N+1 queries', :use_clean_rails_redis_caching do
+      it 'avoids N+1 queries', :use_clean_rails_redis_caching, :request_store do
         control = ActiveRecord::QueryRecorder.new(skip_cached: false) { list_labels }
 
         create_list(:label, 3, project: project)
@@ -125,7 +125,7 @@ RSpec.describe Projects::LabelsController, feature_category: :team_planning do
 
         # some n+1 queries still exist
         # calls to get max project authorization access level
-        # 25 -> 40: resolve_project_access_from_memberships looks up memberships and shares per call (!263759).
+        # 25 -> 40: resolving project access looks up memberships and shares per call (!263759).
         expect { list_labels }.not_to exceed_all_query_limit(control).with_threshold(40)
         expect(assigns(:labels).count).to eq(10)
       end

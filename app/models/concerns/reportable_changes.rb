@@ -17,7 +17,7 @@ module ReportableChanges
     # Rails 8 may pass a frozen hash; dup before mutating.
     options = options.dup
     options[:except] = [*options[:except], "reportable_changes"]
-    super(options)
+    super
   end
 
   # Maintains a hash of cumulative changes to attributes between when the object

@@ -1,18 +1,29 @@
 <script>
-import { GlAlert, GlFormCheckbox } from '@gitlab/ui';
+import { createOfflineImport } from '~/api/offline_transfer_api';
+import {
+  HTTP_STATUS_TOO_MANY_REQUESTS,
+  HTTP_STATUS_UNPROCESSABLE_ENTITY,
+} from '~/lib/utils/http_status';
+import { s__ } from '~/locale';
+import { captureException } from '~/sentry/sentry_browser_wrapper';
 import FormStepper from '~/import/offline_transfer/components/form_stepper.vue';
 import ImportConfigTab from '~/import/offline_transfer/import/import_config_tab.vue';
+import ReviewImportTab from '~/import/offline_transfer/import/review_import_tab.vue';
 import SelectDestinationTab from '~/import/offline_transfer/import/select_destination_tab.vue';
-import { OFFLINE_IMPORT_TAB_HEADINGS, DESTINATION_TOP_LEVEL } from '../constants';
+import {
+  OFFLINE_IMPORT_TAB_HEADINGS,
+  DESTINATION_TOP_LEVEL,
+  DESTINATION_EXISTING_GROUP,
+} from '../constants';
 import { isImportStorageConfigValid } from '../storage_config_validation';
+import { extractServerMessage } from '../utils';
 
 export default {
   name: 'OfflineTransferImportApp',
   components: {
     FormStepper,
-    GlAlert,
-    GlFormCheckbox,
     ImportConfigTab,
+    ReviewImportTab,
     SelectDestinationTab,
   },
   data() {
@@ -31,8 +42,10 @@ export default {
         exportPrefix: '',
       },
       showStorageConfigTabError: false,
-      isReviewComplete: false,
       hasSubmitSucceeded: false,
+      submissionError: '',
+      isSubmitting: false,
+      isRetryBlocked: false,
     };
   },
   computed: {
@@ -41,6 +54,24 @@ export default {
         this.destinationConfig.type === DESTINATION_TOP_LEVEL ||
         Boolean(this.destinationConfig.parentGroup)
       );
+    },
+    destinationNamespace() {
+      return this.destinationConfig.type === DESTINATION_EXISTING_GROUP
+        ? this.destinationConfig.parentGroup.fullPath
+        : '';
+    },
+    importPayload() {
+      return {
+        bucket: this.storageConfig.bucketName.trim(),
+        export_prefix: this.storageConfig.exportPrefix.trim(),
+        aws_s3_configuration: {
+          aws_access_key_id: this.storageConfig.accessKeyId.trim(),
+          aws_secret_access_key: this.storageConfig.secretAccessKey.trim(),
+          region: this.storageConfig.region.trim(),
+          path_style: this.storageConfig.pathStyle,
+        },
+        import_all: { destination_namespace: this.destinationNamespace },
+      };
     },
   },
   methods: {
@@ -51,7 +82,7 @@ export default {
         case 1:
           return isImportStorageConfigValid(this.storageConfig);
         case 2:
-          return this.isReviewComplete;
+          return true;
         default:
           return false;
       }
@@ -68,10 +99,40 @@ export default {
         this.showDestinationConfigTabError = false;
       } else if (previousTabIndex === 1) {
         this.showStorageConfigTabError = false;
+      } else if (previousTabIndex === 2) {
+        this.submissionError = '';
+        this.isRetryBlocked = false;
       }
     },
-    submitForm() {
-      this.hasSubmitSucceeded = true;
+    async submitForm() {
+      this.isSubmitting = true;
+      this.submissionError = '';
+
+      try {
+        await createOfflineImport(this.importPayload);
+        this.hasSubmitSucceeded = true;
+      } catch (error) {
+        const status = error.response?.status;
+        const serverMessage = extractServerMessage(error);
+
+        const isUserActionableError =
+          (status === HTTP_STATUS_UNPROCESSABLE_ENTITY ||
+            status === HTTP_STATUS_TOO_MANY_REQUESTS) &&
+          Boolean(serverMessage);
+
+        if (isUserActionableError) {
+          this.submissionError = serverMessage;
+          // block retry until user steps back
+          this.isRetryBlocked = true;
+        } else {
+          this.submissionError = s__(
+            'OfflineTransferImport|Something went wrong. Try again later.',
+          );
+          captureException(error);
+        }
+      } finally {
+        this.isSubmitting = false;
+      }
     },
   },
   STEPS: OFFLINE_IMPORT_TAB_HEADINGS,
@@ -80,16 +141,6 @@ export default {
 
 <template>
   <div>
-    <gl-alert
-      v-if="hasSubmitSucceeded"
-      :title="__('Complete')"
-      :dismiss-label="__('Dismiss')"
-      dismissible
-      variant="info"
-      data-testid="completion-alert"
-      @dismiss="hasSubmitSucceeded = false"
-    />
-
     <header class="gl-my-5">
       <h1 class="gl-heading-display">
         {{ s__('OfflineTransferImport|Import for offline transfer') }}
@@ -108,6 +159,8 @@ export default {
       :validate-step="validateStep"
       :completion-button-text="s__('OfflineTransferImport|Start import')"
       :is-form-complete="hasSubmitSucceeded"
+      :is-submitting="isSubmitting"
+      :is-completion-disabled="isRetryBlocked"
       @complete="submitForm"
       @validation-failed="onValidationFailed"
       @stepped-back="onStepChanged"
@@ -128,14 +181,15 @@ export default {
         />
       </template>
       <template #step-2>
-        <div data-testid="review-import-tab">
-          <h2 v-if="hasSubmitSucceeded" class="gl-heading-3">
-            {{ s__('OfflineTransferImport|Import has started.') }}
-          </h2>
-          <gl-form-checkbox v-else v-model="isReviewComplete">
-            {{ s__('OfflineTransferImport|Review and import') }}
-          </gl-form-checkbox>
-        </div>
+        <h2 v-if="!hasSubmitSucceeded" class="gl-heading-3">
+          {{ s__('OfflineTransferImport|Review and import') }}
+        </h2>
+        <review-import-tab
+          :destination-config="destinationConfig"
+          :storage-config="storageConfig"
+          :has-submit-succeeded="hasSubmitSucceeded"
+          :submission-error="submissionError"
+        />
       </template>
     </form-stepper>
   </div>

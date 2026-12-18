@@ -11,6 +11,9 @@ require 'gitlab/rspec/next_instance_of'
 
 require_relative 'rubocop/support_workaround'
 
+# Parse cop specs with Prism at Ruby 3.3, as RuboCop does for our TargetRubyVersion.
+ENV['PARSER_ENGINE'] ||= 'parser_prism'
+
 RSpec.configure do |config|
   config.define_derived_metadata(file_path: %r{spec/rubocop}) do |metadata|
     metadata[:type] = :rubocop

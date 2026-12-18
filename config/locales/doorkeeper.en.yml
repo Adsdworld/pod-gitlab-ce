@@ -38,6 +38,7 @@ en:
         unconfirmed_email: 'Verify the email address in your account profile before you sign in.'
         granular_consent_failed: 'Your consent for this application could not be recorded. Try again.'
         pkce_required_for_dynamic_applications: 'PKCE code_challenge is required for dynamic OAuth applications.'
+        pkce_required_for_client_id_metadata_document_applications: 'PKCE code_challenge is required for OAuth applications that use a Client ID Metadata Document.'
         temporarily_unavailable: 'The authorization server is currently unable to handle the request due to a temporary overloading or maintenance of the server.'
 
         #configuration error messages
@@ -110,7 +111,7 @@ en:
       admin_mode: Grants permission to perform API actions as an administrator, when Admin Mode is enabled.
       create_runner: Grants create access to the runners.
       manage_runner: Grants access to manage the runners.
-      mcp: Grants read-write access to remote Model Context Protocol (MCP) server for tools execution.
+      mcp: Grants read-write access to remote Model Context Protocol (MCP) server for tools execution. Does not grant direct access to the REST API endpoints behind MCP tools.
       mcp_orbit: Grants access to the Orbit Knowledge Graph MCP server for graph queries and schema retrieval.
       k8s_proxy: Grants permission to perform Kubernetes API calls using the agent for Kubernetes.
       read_service_ping: Grants access to download Service Ping payloads through the API when authenticated as an administrator user.
@@ -163,3 +164,6 @@ en:
       authorized_applications:
         destroy:
           notice: 'The application was revoked access.'
+      device_codes:
+        authorize:
+          granular_consent_failed: 'Your consent for this application could not be recorded. Try again.'

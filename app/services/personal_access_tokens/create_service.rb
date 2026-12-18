@@ -29,8 +29,11 @@ module PersonalAccessTokens
         log_event(token)
         track_event(token)
 
-        token.run_after_commit_or_now do
-          NotificationService.new.access_token_created(token.user, token.name)
+        # Impersonation tokens are not shown to the user, so the user is not notified.
+        unless token.impersonation?
+          token.run_after_commit_or_now do
+            NotificationService.new.access_token_created(token.user, token.name)
+          end
         end
 
         ServiceResponse.success(payload: { personal_access_token: token })

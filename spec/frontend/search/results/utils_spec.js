@@ -64,7 +64,12 @@ describe('Global Search Results Utils', () => {
         fileUrl: 'test.gleam',
       });
 
-      expect(highlight).toHaveBeenCalledWith(null, 'const test = true;', 'gleam');
+      expect(highlight).toHaveBeenCalledWith(
+        null,
+        'const test = true;',
+        'gleam',
+        'Potentially unwanted character detected: Unicode BiDi Control',
+      );
     });
 
     it('calls highlight with correct parameters', async () => {
@@ -83,6 +88,7 @@ describe('Global Search Results Utils', () => {
         [...expected].map((c) => c.charCodeAt(0)),
       );
       expect(call[2]).toBe('javascript');
+      expect(call[3]).toBe('Potentially unwanted character detected: Unicode BiDi Control');
     });
   });
 
@@ -91,7 +97,7 @@ describe('Global Search Results Utils', () => {
       expect(highlightSearchTerm('')).toBe('');
     });
 
-    it('returns original string when no highlights present', () => {
+    it('returns original string if no highlights are present', () => {
       expect(highlightSearchTerm('test string')).toBe('test string');
     });
 
@@ -187,8 +193,8 @@ describe('Global Search Results Utils', () => {
       expect(result.length).toBeLessThan(html.length);
     });
 
-    it('adds ellipsis at both ends when truncating middle', () => {
-      const prefix = `PREFIX${'A'.repeat(300)}`;
+    it('adds ellipsis at both ends if the highlight is in the middle of the text', () => {
+      const prefix = `PREFIX${'A'.repeat(2000)}`;
       const middle = 'HIGHLIGHT';
       const suffix = `${'B'.repeat(3000)}SUFFIX`;
       const longText = prefix + middle + suffix;
@@ -197,14 +203,15 @@ describe('Global Search Results Utils', () => {
 
       const result = truncateHtml(html, longText, highlights);
 
-      expect(result).toContain('…');
+      expect(result).toContain('<span>…');
+      expect(result).toContain('…</span>');
       expect(result).toContain('HIGHLIGHT');
     });
 
-    it.each(HIGHLIGHT_CLASSES)('preserves HTML structure when truncating', (highlightClass) => {
-      const longText = `${'A'.repeat(500)}HIGHLIGHT${'B'.repeat(500)}`;
+    it.each(HIGHLIGHT_CLASSES)('preserves HTML structure while truncating', (highlightClass) => {
+      const longText = `${'A'.repeat(3500)}HIGHLIGHT${'B'.repeat(500)}`;
       const html = `<div><span class="${highlightClass}1">${longText}</span></div>`;
-      const highlights = [[500, 508]];
+      const highlights = [[3500, 3508]];
 
       const result = truncateHtml(html, longText, highlights);
 
@@ -217,7 +224,7 @@ describe('Global Search Results Utils', () => {
       expect(truncateHtml(null, '', [])).toBe(null);
     });
 
-    it('maintains all highlight clusters when possible', () => {
+    it('maintains all highlight clusters if possible', () => {
       const text1 = `${'A'.repeat(100)}FIRST${'B'.repeat(100)}`;
       const text2 = `${'C'.repeat(100)}'SECOND${'D'.repeat(100)}`;
       const longText = text1 + text2;

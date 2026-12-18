@@ -24,7 +24,6 @@ import {
   SEARCH_DESCRIBED_BY_DEFAULT,
   SEARCH_DESCRIBED_BY_UPDATED,
   SEARCH_RESULTS_LOADING,
-  COMMAND_PALETTE_TIP,
   EVENT_OPEN_GLOBAL_SEARCH,
 } from '~/vue_shared/global_search/constants';
 import modalKeyboardNavigationMixin from '~/vue_shared/mixins/modal_keyboard_navigation_mixin';
@@ -85,8 +84,6 @@ export default {
     SEARCH_OR_COMMAND_MODE_PLACEHOLDER: s__('GlobalSearch|Type to search…'),
     SEARCH_RESULTS_LOADING,
     MIN_SEARCH_TERM,
-    COMMAND_PALETTE_TIP,
-    COMMON_HANDLES,
   },
   components: {
     GlSearchBoxByType,
@@ -175,7 +172,7 @@ export default {
   mounted() {
     document.addEventListener(EVENT_OPEN_GLOBAL_SEARCH, this.showModal);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener(EVENT_OPEN_GLOBAL_SEARCH, this.showModal);
   },
   methods: {

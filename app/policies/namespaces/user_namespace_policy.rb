@@ -19,7 +19,6 @@ module Namespaces
       enable :read_statistics
       enable :create_jira_connect_subscription
       enable :admin_package
-      enable :read_billing
       enable :edit_billing
       enable :transfer_projects
     end

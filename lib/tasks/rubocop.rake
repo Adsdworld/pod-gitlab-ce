@@ -159,9 +159,14 @@ unless Rails.env.production?
         [cop_class, location]
       end
 
+      # Look the gem up by its install path, which also works for gems from a git source.
+      gem_paths = Gem.loaded_specs.values.to_h { |spec| ["#{spec.full_gem_path}/", spec.name] }
+
       @cops_by_location = cops.group_by do |_, location|
-        # The regex extracts the gem name from a path like .../gems/3.3.0/rubocop-1.71.1/lib...
-        location.start_with?(gitlab_rubocop_path) ? :gitlab : location[%r{/gems/([^/]+)-[\d.].+?/}, 1]
+        next :gitlab if location.start_with?(gitlab_rubocop_path)
+
+        gem_path = gem_paths.each_key.find { |path| location.start_with?(path) }
+        gem_paths[gem_path]
       end
     end
   end

@@ -18,6 +18,7 @@ RSpec.shared_examples 'an SSH certificate record' do |factory_name:|
     it 'format of the key' do
       is_expected.to allow_value(build(:rsa_key_4096).key).for(:key)
       is_expected.not_to allow_value('unsupported-ssh-rsa key').for(:key)
+      is_expected.to allow_value(build(:mldsa44_ed25519_key_512).key).for(:key)
     end
 
     it_behaves_like 'meets ssh key restrictions'

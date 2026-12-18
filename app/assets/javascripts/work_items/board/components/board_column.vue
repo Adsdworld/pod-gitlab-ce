@@ -3,14 +3,13 @@ import { GlButton, GlIcon } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
 import { s__, sprintf } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import glFeatureFlagMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import DraggableCompat from '~/lib/utils/vue3compat/draggable_compat.vue';
 import { defaultSortableOptions, DRAG_DELAY } from '~/sortable/constants';
 import { sortableStart, sortableEnd } from '~/sortable/utils';
 import { DEFAULT_PAGE_SIZE_BOARD_COLUMN_SUBSEQUENT } from '~/work_items/constants';
-import { getWorkItemsConnection } from '~/work_items/utils';
 
-import { boardColumnQuery, boardColumnQueryVariables } from '../utils';
+import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
+import { boardColumnQueryVariables } from '../utils';
 import {
   BOARD_DND_GROUP,
   BOARD_CARD_CLASS,
@@ -40,16 +39,6 @@ export default {
     delay: DRAG_DELAY,
     delayOnTouchOnly: true,
   },
-  i18n: {
-    emptyText: s__('WorkItemBoard|No items'),
-    dropText: s__('WorkItemBoard|Drop here to move item.'),
-    fetchError: s__('WorkItemBoard|An error occurred while fetching work items for this column.'),
-    loadMoreError: s__('WorkItemBoard|An error occurred while fetching more work items.'),
-    loadMoreLabel: s__('WorkItemBoard|Load more %{listName} list items'),
-    keyboardHint: s__(
-      'WorkItemBoard|Use the left and right arrow keys to move between lists. Press Tab to move into the cards, and Escape on a card to return to its list.',
-    ),
-  },
   components: {
     ColumnHeader,
     DraggableCompat,
@@ -58,7 +47,6 @@ export default {
     WorkItemCard,
     WorkItemCardSkeleton,
   },
-  mixins: [glFeatureFlagMixin()],
   props: {
     value: {
       type: Object,
@@ -78,7 +66,13 @@ export default {
     },
     count: {
       type: Number,
-      required: true,
+      required: false,
+      default: null,
+    },
+    weight: {
+      type: Number,
+      required: false,
+      default: null,
     },
     includeAiSessions: {
       type: Boolean,
@@ -205,9 +199,6 @@ export default {
     };
   },
   computed: {
-    useRestApi() {
-      return this.glFeatures.workItemRestApiFrontendUsers;
-    },
     isLoading() {
       // Initial load only; once items exist the load-more component owns the
       // in-progress indicator, so the column spinner never replaces the list.
@@ -234,7 +225,11 @@ export default {
       });
     },
     loadMoreLabel() {
-      return sprintf(this.$options.i18n.loadMoreLabel, { listName: this.value.name }, false);
+      return sprintf(
+        s__('WorkItemBoard|Load more %{listName} list items'),
+        { listName: this.value.name },
+        false,
+      );
     },
     decoration() {
       return this.strategy.headerDecoration(this.value);
@@ -264,23 +259,19 @@ export default {
   },
   apollo: {
     workItemsConnection() {
-      const query = boardColumnQuery(this.glFeatures);
       return {
-        query,
+        query: getWorkItemsRestQuery,
         skip() {
           return this.collapsed;
         },
         update(data) {
-          return getWorkItemsConnection(data, this.useRestApi) ?? { nodes: [], pageInfo: {} };
+          return data?.restWorkItems ?? { nodes: [], pageInfo: {} };
         },
         result({ data, error }) {
           if (!error) {
             this.error = null;
           }
-          this.$emit(
-            'check-board-params',
-            getWorkItemsConnection(data, this.useRestApi)?.nodes ?? [],
-          );
+          this.$emit('check-board-params', data?.restWorkItems?.nodes ?? []);
         },
         variables() {
           return this.queryVariables;
@@ -292,7 +283,9 @@ export default {
           if (this.fetchNextPageInProgress) {
             return;
           }
-          this.error = this.$options.i18n.fetchError;
+          this.error = s__(
+            'WorkItemBoard|An error occurred while fetching work items for this column.',
+          );
           Sentry.captureException(error);
         },
       };
@@ -307,7 +300,7 @@ export default {
     });
     this.dropTargetObserver.observe(this.$refs.columnBody, { childList: true, subtree: true });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.dropTargetObserver.disconnect();
   },
   methods: {
@@ -357,8 +350,8 @@ export default {
             afterCursor: this.pageInfo.endCursor,
           },
           updateQuery: (previousResult, { fetchMoreResult }) => {
-            const previousConnection = getWorkItemsConnection(previousResult, this.useRestApi);
-            const newConnection = getWorkItemsConnection(fetchMoreResult, this.useRestApi);
+            const previousConnection = previousResult?.restWorkItems;
+            const newConnection = fetchMoreResult?.restWorkItems;
 
             if (!newConnection) {
               return previousResult;
@@ -367,24 +360,11 @@ export default {
             firstNewId = newConnection.nodes[0]?.id ?? null;
             loadedCount = newConnection.nodes.length;
 
-            if (this.useRestApi) {
-              return {
-                ...fetchMoreResult,
-                restWorkItems: {
-                  ...newConnection,
-                  nodes: [...(previousConnection?.nodes ?? []), ...newConnection.nodes],
-                },
-              };
-            }
-
             return {
               ...fetchMoreResult,
-              namespace: {
-                ...fetchMoreResult.namespace,
-                workItems: {
-                  ...newConnection,
-                  nodes: [...(previousConnection?.nodes ?? []), ...newConnection.nodes],
-                },
+              restWorkItems: {
+                ...newConnection,
+                nodes: [...(previousConnection?.nodes ?? []), ...newConnection.nodes],
               },
             };
           },
@@ -451,6 +431,7 @@ export default {
       :value="value"
       :decoration="decoration"
       :count="count"
+      :weight="weight"
       :collapsed="collapsed"
       :controls-id="columnBodyId"
       :reorderable="reorderable"
@@ -465,7 +446,9 @@ export default {
       @create-item="$emit('create-item', value)"
     />
     <span :id="keyboardHintId" class="gl-sr-only" data-testid="column-keyboard-hint">{{
-      $options.i18n.keyboardHint
+      s__(
+        'WorkItemBoard|Use the left and right arrow keys to move between lists. Press Tab to move into the cards, and Escape on a card to return to its list.',
+      )
     }}</span>
     <div
       v-show="!collapsed"
@@ -546,11 +529,11 @@ export default {
           <li
             v-if="showEmptyState"
             data-testid="empty-state"
-            :data-drop-text="$options.i18n.dropText"
+            :data-drop-text="s__('WorkItemBoard|Drop here to move item.')"
             class="board-column-empty-state gl-flex gl-flex-1 gl-list-none gl-flex-col gl-items-center gl-justify-center gl-gap-3 gl-text-subtle"
           >
             <gl-icon name="work-items" :size="24" />
-            <span>{{ $options.i18n.emptyText }}</span>
+            <span>{{ s__('WorkItemBoard|No items') }}</span>
           </li>
           <li v-if="hasNextPage" ref="loadMoreItem" class="gl-flex gl-list-none gl-justify-center">
             <gl-button
@@ -575,7 +558,7 @@ export default {
               :tabindex="loadMoreErrorFocusable ? -1 : null"
               @blur="loadMoreErrorFocusable = false"
             >
-              {{ $options.i18n.loadMoreError }}
+              {{ s__('WorkItemBoard|An error occurred while fetching more work items.') }}
             </div>
           </li>
         </template>

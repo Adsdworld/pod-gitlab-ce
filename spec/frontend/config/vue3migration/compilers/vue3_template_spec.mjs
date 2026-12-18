@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { compileTemplate, parse as parseSfc } from '@vue/compiler-sfc';
+import { compileTemplate, parse as parseSfc } from 'vue/compiler-sfc';
 import vue3Template from '../../../../../config/vue3migration/compilers/vue3_template';
 
 describe('vue3_template compiler', () => {

@@ -162,6 +162,10 @@ RSpec.describe Mcp::Tools::WorkItems::SaveWorkItemService, feature_category: :mc
               description: 'Title of the milestone to assign, resolved among the milestones of ' \
                 'the project or group and its ancestor groups.'
             },
+            clear_milestone: {
+              type: 'boolean',
+              description: 'Update only. Removes the milestone. Cannot be used with milestone or milestone_id.'
+            },
             confidential: {
               type: 'boolean',
               description: 'Sets the work item confidentiality.'
@@ -202,6 +206,139 @@ RSpec.describe Mcp::Tools::WorkItems::SaveWorkItemService, feature_category: :mc
   end
 
   describe '#execute' do
+    context 'with a write-only granular token on a private project' do
+      let_it_be(:private_project) { create(:project, :private, developers: [user]) }
+      let_it_be_with_reload(:private_work_item) do
+        create(:work_item, :issue, project: private_project, title: 'Original')
+      end
+
+      let(:token) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(private_project),
+          permissions: token_permissions)
+      end
+
+      before do
+        service.set_cred(current_user: user, access_token: token)
+      end
+
+      context 'when creating a work item' do
+        let(:token_permissions) { [:create_work_item] }
+        let(:params) do
+          { arguments: { project_id: private_project.full_path, title: 'Created via MCP', type_name: 'Issue' } }
+        end
+
+        it 'reports the completed write and warns against repeating it', :aggregate_failures do
+          result = nil
+
+          expect { result = service.execute(request: request, params: params) }
+            .to change { private_project.work_items.count }.by(1)
+
+          expect(result[:isError]).to be(false)
+          expect(result[:content].first[:text]).to eq(
+            'Operation completed successfully. ' \
+              'The token needs these permissions to read the result: [Work Item: Read]. ' \
+              'Do not repeat this operation: it has already succeeded.'
+          )
+          expect(result[:structuredContent]).to be_empty
+        end
+
+        context 'when the token can also read the result' do
+          let(:token_permissions) { %i[create_work_item read_work_item] }
+
+          it 'returns the created work item reference', :aggregate_failures do
+            result = service.execute(request: request, params: params)
+            created = private_project.work_items.find_by!(title: 'Created via MCP')
+
+            expect(result[:isError]).to be(false)
+            expect(result[:structuredContent]).to include(
+              'id' => created.to_global_id.to_s, 'iid' => created.iid.to_s, 'title' => created.title
+            )
+            expect(result[:structuredContent].keys).to match_array(%w[id iid type title state confidential web_url])
+          end
+        end
+      end
+
+      context 'when updating a work item' do
+        let(:token_permissions) { [:update_work_item] }
+        let(:params) do
+          { arguments: { project_id: private_project.full_path, work_item_iid: private_work_item.iid,
+                         title: 'Updated' } }
+        end
+
+        it 'reports success after updating the work item', :aggregate_failures do
+          result = nil
+
+          expect { result = service.execute(request: request, params: params) }
+            .to change { private_work_item.reload.title }.from('Original').to('Updated')
+
+          expect(result[:isError]).to be(false)
+          expect(result[:content].first[:text]).to eq(
+            'Operation completed successfully. ' \
+              'The token needs these permissions to read the result: [Work Item: Read].'
+          )
+          expect(result[:structuredContent]).to be_empty
+        end
+
+        context 'when the token can also read the result' do
+          let(:token_permissions) { %i[update_work_item read_work_item] }
+
+          it 'returns the updated work item reference', :aggregate_failures do
+            result = service.execute(request: request, params: params)
+
+            expect(result[:isError]).to be(false)
+            expect(result[:structuredContent]).to include(
+              'id' => private_work_item.to_global_id.to_s, 'iid' => private_work_item.iid.to_s, 'title' => 'Updated'
+            )
+            expect(result[:structuredContent].keys).to match_array(%w[id iid type title state confidential web_url])
+          end
+        end
+      end
+    end
+
+    context 'when the mutation returns no work item without denied permissions' do
+      where(:operation, :arguments) do
+        [
+          ['workItemCreate', { title: 'New item', type_name: 'Issue' }],
+          ['workItemUpdate', { title: 'Updated' }]
+        ]
+      end
+
+      with_them do
+        let(:update_iid) { work_item.iid if operation == 'workItemUpdate' }
+
+        before do
+          allow(GitlabSchema).to receive(:execute).and_return(
+            'data' => { operation => { 'workItem' => nil, 'errors' => [] } }
+          )
+        end
+
+        it 'preserves the existing error', :aggregate_failures do
+          result = service.execute(request: request,
+            params: { arguments: arguments.merge(project_id: project.id.to_s, work_item_iid: update_iid).compact })
+
+          expect(result[:isError]).to be(true)
+          expect(result[:content].first[:text]).to eq('Operation returned no data')
+        end
+
+        context 'when the mutation fails and a read permission was denied' do
+          before do
+            allow(GitlabSchema).to receive(:execute) do
+              ::Current.add_granular_denied_permissions([:read_work_item])
+              { 'data' => { operation => { 'workItem' => nil, 'errors' => ['Mutation failed'] } } }
+            end
+          end
+
+          it 'returns the mutation error', :aggregate_failures do
+            result = service.execute(request: request,
+              params: { arguments: arguments.merge(project_id: project.id.to_s, work_item_iid: update_iid).compact })
+
+            expect(result[:isError]).to be(true)
+            expect(result[:content].first[:text]).to eq('Mutation failed')
+          end
+        end
+      end
+    end
+
     context 'without work_item_iid' do
       let(:params) do
         { arguments: { project_id: project.id.to_s, title: 'Created via MCP', type_name: 'Issue' } }
@@ -364,6 +501,77 @@ RSpec.describe Mcp::Tools::WorkItems::SaveWorkItemService, feature_category: :mc
 
         expect(result[:isError]).to be(false)
         expect(target.reload.milestone).to eq(milestone)
+      end
+
+      it 'rejects clear_milestone on create', :aggregate_failures do
+        result = nil
+
+        expect do
+          result = service.execute(
+            request: request,
+            params: { arguments: create_arguments.merge(clear_milestone: true) }
+          )
+        end.not_to change { labeled_project.work_items.count }
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include('clear_milestone can only be used when updating')
+      end
+
+      context 'when clearing the milestone on update' do
+        let_it_be(:other_milestone) { create(:milestone, project: labeled_project, title: 'other') }
+
+        let(:update_arguments) { { project_id: labeled_project.id.to_s, work_item_iid: target.iid } }
+        let(:extra_arguments) { { clear_milestone: true } }
+        let(:result) do
+          service.execute(request: request, params: { arguments: update_arguments.merge(extra_arguments) })
+        end
+
+        before do
+          target.update!(milestone: other_milestone)
+        end
+
+        it 'removes the milestone', :aggregate_failures do
+          expect { result }.to change { target.reload.milestone }.from(other_milestone).to(nil)
+          expect(result[:isError]).to be(false)
+        end
+
+        context 'when the work item has no milestone' do
+          before do
+            target.update!(milestone: nil)
+          end
+
+          it 'succeeds and leaves the milestone empty', :aggregate_failures do
+            expect(result[:isError]).to be(false)
+            expect(target.reload.milestone).to be_nil
+          end
+        end
+
+        where(:conflicting_argument) do
+          [
+            [{ milestone: '19.4' }],
+            [{ milestone_id: 'gid://gitlab/Milestone/1' }]
+          ]
+        end
+
+        with_them do
+          let(:extra_arguments) { { clear_milestone: true, **conflicting_argument } }
+
+          it 'returns an error and keeps the milestone', :aggregate_failures do
+            expect(result[:isError]).to be(true)
+            expect(result[:content].first[:text])
+              .to include('clear_milestone cannot be used with milestone or milestone_id')
+            expect(target.reload.milestone).to eq(other_milestone)
+          end
+        end
+
+        context 'when clear_milestone is false' do
+          let(:extra_arguments) { { clear_milestone: false, milestone: '19.4' } }
+
+          it 'assigns the milestone as usual', :aggregate_failures do
+            expect(result[:isError]).to be(false)
+            expect(target.reload.milestone).to eq(milestone)
+          end
+        end
       end
 
       it 'saves an edited description on update', :aggregate_failures do
@@ -615,35 +823,35 @@ RSpec.describe Mcp::Tools::WorkItems::SaveWorkItemService, feature_category: :mc
   end
 
   describe '#governed_containers' do
-    it 'governs by the container holding the parent work item', :aggregate_failures do
-      arguments = { parent_id: work_item.to_global_id.to_s }.with_indifferent_access
-      resolved = service.governed_containers(arguments)
+    let_it_be(:other_project) { create(:project, :public) }
+    let_it_be(:other_parent) { create(:work_item, :issue, project: other_project) }
 
-      expect(resolved.containers).to contain_exactly(project)
-      expect(resolved.named).to eq(1)
+    def governed(parent_id)
+      service.governed_containers(
+        { project_id: project.id.to_s, title: 'New', type_name: 'Issue', parent_id: parent_id }.with_indifferent_access
+      )
+    end
+
+    it 'governs by the project the tool creates in and the container holding the parent work item' do
+      expect(governed(other_parent.to_global_id.to_s).containers).to contain_exactly(project, other_project)
     end
 
     it 'reads an Issue Global ID, which the WorkItemID type accepts' do
-      resolved = service.governed_containers({ parent_id: "gid://gitlab/Issue/#{work_item.id}" }
-        .with_indifferent_access)
-
-      expect(resolved.containers).to contain_exactly(project)
+      expect(governed("gid://gitlab/Issue/#{other_parent.id}").containers).to contain_exactly(project, other_project)
     end
 
-    it 'does not read the id out of a Global ID naming another model, so the call is refused',
-      :aggregate_failures do
-      resolved = service.governed_containers({ parent_id: "gid://gitlab/Project/#{work_item.id}" }
-        .with_indifferent_access)
-
-      expect(resolved.containers).to be_empty
-      expect(resolved.named).to eq(1)
+    it 'does not read the id out of a Global ID naming another model' do
+      expect(governed("gid://gitlab/Project/#{work_item.id}").containers).to contain_exactly(project)
     end
 
-    it 'counts an unknown parent as named so the call is refused', :aggregate_failures do
-      resolved = service.governed_containers({ parent_id: non_existing_record_id.to_s }.with_indifferent_access)
+    it 'governs only the project the tool creates in for an unknown parent' do
+      expect(governed(non_existing_record_id.to_s).containers).to contain_exactly(project)
+    end
 
-      expect(resolved.containers).to be_empty
-      expect(resolved.named).to eq(1)
+    it 'governs by the project holding the work item a url updates' do
+      arguments = { url: Gitlab::UrlBuilder.build(work_item) }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
     end
   end
 end

@@ -19,6 +19,15 @@ fragment Todo on Todo {
   note {
     id
     bodyFirstLineHtml
+    systemNoteMetadata {
+      id
+      action
+    }
+    author {
+      id
+      name
+      webPath
+    }
   }
   group {
     id

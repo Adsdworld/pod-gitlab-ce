@@ -2,6 +2,9 @@
 
 module Packages
   module Npm
+    # No-op: nothing enqueues this worker since
+    # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/215599. Remove in
+    # https://gitlab.com/gitlab-org/gitlab/-/issues/483495.
     class DeprecatePackageWorker
       include ApplicationWorker
 
@@ -12,11 +15,7 @@ module Packages
       urgency :low
       idempotent!
 
-      def perform(project_id, params)
-        project = Project.find(project_id)
-
-        ::Packages::Npm::DeprecatePackageService.new(project, params).execute
-      end
+      def perform(_project_id, _params); end
     end
   end
 end

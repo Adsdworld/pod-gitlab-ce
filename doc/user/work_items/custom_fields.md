@@ -21,12 +21,11 @@ title: Custom fields
 - Custom fields for tickets [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/580397) in GitLab 19.5 [with a feature flag](../../administration/feature_flags/_index.md) named
   `work_item_ticket_migration`. Disabled by default.
 - Custom fields for tickets [enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/630485) in GitLab 19.6.
+- Custom fields for tickets [generally available](https://gitlab.com/groups/gitlab-org/-/work_items/10772) in GitLab 19.7.
+  Feature flag `work_item_ticket_migration` removed.
+- Date field type [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/510518) in GitLab 19.7.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of custom fields for tickets is controlled by a feature flag.
-> For more information, see the history.
 
 Custom fields add specialized information to work items, such as issues and epics, that match your specific planning needs.
 Configure custom fields for a group to track data points like business value, risk assessment, priority ranking, or team attributes.
@@ -40,6 +39,7 @@ Choose from various field types to accommodate different data requirements and p
 - Multi-select
 - Number
 - Text
+- Date
 
 ## Configure custom fields for a group
 
@@ -73,6 +73,7 @@ To create a custom field:
      - Multi-select
      - Number
      - Text field
+     - Date
 
      The field type cannot be changed after you create the field.
    - In {{< ui text="WorkItemCustomField|Use on" >}}, select the work item types where you want this field to be available.
@@ -217,6 +218,20 @@ Text fields work well for:
 - Contact information
 - Brief notes or comments
 - URLs or links
+
+### Date fields
+
+Use date fields when:
+
+- You need to record a single date that the start date and due date do not cover.
+- You want each value to be a date instead of free-form text.
+
+Date fields work well for:
+
+- Launch or release dates
+- Customer commitment dates
+- Review or audit dates
+- Contract or renewal dates
 
 ## Naming conventions for custom fields
 

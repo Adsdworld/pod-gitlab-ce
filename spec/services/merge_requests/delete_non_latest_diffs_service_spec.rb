@@ -6,7 +6,7 @@ RSpec.describe MergeRequests::DeleteNonLatestDiffsService, :clean_gitlab_redis_s
   feature_category: :code_review_workflow do
   let(:merge_request) { create(:merge_request) }
 
-  let!(:subject) { described_class.new(merge_request) }
+  subject! { described_class.new(merge_request) }
 
   describe '#execute' do
     before do

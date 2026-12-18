@@ -4,6 +4,7 @@ import axios from '~/lib/utils/axios_utils';
 import { HTTP_STATUS_NOT_FOUND } from '~/lib/utils/http_status';
 import { __, s__, sprintf } from '~/locale';
 import { localeDateFormat } from '~/lib/utils/datetime_utility';
+import { isResultOfJob, severityVariant } from '../utils';
 import LfkBacklogResults from './lfk_backlog_results.vue';
 
 export default {
@@ -16,6 +17,15 @@ export default {
   },
   retryIntervalMs: 5000, // 5 seconds
   maxRetryAttempts: 60, // 5 minutes total (60 × 5 seconds)
+  // Keyed by the finding codes of Gitlab::Database::LooseForeignKeysBacklogChecker.
+  findingMessages: {
+    lfk_backlog_stale: s__(
+      'DatabaseDiagnostics|Cleanup of records deleted from %{table} on the %{database} database is more than a day behind. Before you upgrade, contact GitLab Support.',
+    ),
+    lfk_backlog_incomplete: s__(
+      'DatabaseDiagnostics|Some backlog queries on the %{database} database timed out, so the result for this database is incomplete. Run the check again. If the queries keep timing out, contact GitLab Support.',
+    ),
+  },
   inject: ['runLfkBacklogCheckUrl', 'lfkBacklogCheckResultsUrl'],
   data() {
     return {
@@ -24,6 +34,8 @@ export default {
       error: null,
       fetchRetryIds: [],
       retryAttempts: 0,
+      jobId: null,
+      previousJobId: null,
     };
   },
   computed: {
@@ -39,11 +51,15 @@ export default {
     hasDbDiagnostics() {
       return Boolean(this.dbDiagnostics?.connections);
     },
+    // During an upgrade, a node on the previous version can answer with a result that has no findings.
+    findings() {
+      return this.dbDiagnostics?.findings ?? [];
+    },
   },
   created() {
     this.fetchDbDiagnostics();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.clearFetchRetries();
   },
   methods: {
@@ -53,6 +69,14 @@ export default {
 
       try {
         const { data } = await axios.get(this.lfkBacklogCheckResultsUrl);
+
+        if (!isResultOfJob(data, this.jobId, this.previousJobId)) {
+          this.retryFetchDbDiagnostics();
+          return;
+        }
+
+        this.jobId = null;
+        this.previousJobId = null;
 
         if (data?.error) {
           // The worker caches a { error, message } payload on failure, served with a 200.
@@ -92,9 +116,12 @@ export default {
     async runDatabaseDiagnostics() {
       this.isLoading = true;
       this.error = null;
+      this.retryAttempts = 0;
 
       try {
-        await axios.post(this.runLfkBacklogCheckUrl);
+        const { data } = await axios.post(this.runLfkBacklogCheckUrl);
+        this.jobId = data?.job_id ?? null;
+        this.previousJobId = data?.previous_job_id ?? null;
         await this.fetchDbDiagnostics({ retry: true });
       } catch (error) {
         this.clearFetchRetries();
@@ -103,12 +130,25 @@ export default {
           s__('DatabaseDiagnostics|An error occurred while starting diagnostics');
       }
     },
+    severityVariant,
+    // The backend sorts findings worst first, so the first one for the database is its worst.
+    connectionSeverity(connectionName) {
+      return this.findings.find((finding) => finding.database === connectionName)?.severity ?? null;
+    },
+    // During an upgrade, a node on the next version can answer with a code that has no message here.
+    findingMessage({ code, database, parent_table: table }) {
+      const message = this.$options.findingMessages[code];
+
+      return message ? sprintf(message, { table, database }) : code;
+    },
     clearFetchRetries() {
       this.fetchRetryIds.forEach(clearTimeout);
 
       this.fetchRetryIds = [];
       this.isLoading = false;
       this.retryAttempts = 0;
+      this.jobId = null;
+      this.previousJobId = null;
     },
   },
 };
@@ -154,11 +194,23 @@ export default {
     </gl-alert>
 
     <template v-else-if="hasDbDiagnostics">
+      <gl-alert
+        v-for="(finding, index) in findings"
+        :key="`${finding.code}-${index}`"
+        :variant="severityVariant(finding.severity)"
+        :dismissible="false"
+        class="gl-mb-4"
+        :data-testid="`lfk-finding-${finding.code}`"
+      >
+        {{ findingMessage(finding) }}
+      </gl-alert>
+
       <lfk-backlog-results
         v-for="(backlog, connectionName) in dbDiagnostics.connections"
         :key="connectionName"
         :connection-name="connectionName"
         :backlog="backlog"
+        :severity="connectionSeverity(connectionName)"
       />
     </template>
   </main>

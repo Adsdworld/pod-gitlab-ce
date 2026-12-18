@@ -96,6 +96,22 @@ RSpec.describe Observability::GroupO11ySettingsUpdateService, feature_category: 
           expect(result.message).to eq('O11y service name is invalid')
         end
       end
+
+      context 'when persisted setting has a non-gitlab-o11y.com url' do
+        it 'keeps the stored url when o11y_service_name is blank' do
+          params = {
+            o11y_service_name: '',
+            o11y_service_user_email: 'new@example.com'
+          }
+
+          expect(settings).to receive(:update)
+            .with({ o11y_service_user_email: 'new@example.com' })
+            .and_return(true)
+
+          result = service.execute(settings, params)
+          expect(result).to be_success
+        end
+      end
     end
 
     context 'when o11y_service_url is provided' do

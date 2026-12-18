@@ -51,9 +51,7 @@ class LabelNote < SyntheticNote
 
   def update_outdated_reference
     events.each do |event|
-      if event.outdated_reference?
-        event.refresh_invalid_reference
-      end
+      event.refresh_invalid_reference if event.outdated_reference?
     end
   end
 

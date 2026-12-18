@@ -157,6 +157,51 @@ RSpec.describe Gitlab::UntrustedRegexp do
 
       it { is_expected.to be(false) }
     end
+
+    it 'stops at the first match instead of collecting every match' do
+      regex = described_class.new('a')
+
+      expect(regex).not_to receive(:scan)
+
+      expect(regex.match?('a' * 100)).to be(true)
+    end
+
+    context 'when compared with scan' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:pattern, :text, :expected) do
+        '/a/'                  | ''            | false
+        '//'                   | ''            | true
+        '/a*/'                 | ''            | true
+        '/a*/'                 | 'bbb'         | true
+        '/^/'                  | ''            | true
+        '/$/'                  | 'abc'         | true
+        '/^$/'                 | 'abc'         | false
+        '/b(c)/'               | 'abcd'        | true
+        '/x(c)/'               | 'abcd'        | false
+        '/(a)?/'               | 'b'           | true
+        '/(?P<word>b+)/'       | 'abbc'        | true
+        '/(?P<word>x+)/'       | 'abbc'        | false
+        '/ABC/i'               | 'xabcx'       | true
+        '/ABC/'                | 'xabcx'       | false
+        '/^b$/m'               | "a\nb\nc"     | true
+        '/^b$/'                | "a\nb\nc"     | false
+        '/é+/'                 | 'café'        | true
+        '/\p{Greek}/'          | 'abc λ'       | true
+        '/^.$/'                | 'é'           | true
+        '/\Qa.b\E/'            | 'xa.bx'       | true
+        '/\Qa.b/'              | 'xa.b'        | false
+      end
+
+      with_them do
+        let(:regex) { Gitlab::UntrustedRegexp::RubySyntax.fabricate!(pattern) }
+
+        it 'returns the same result as scan', :aggregate_failures do
+          expect(regex.match?(text)).to be(expected)
+          expect(regex.match?(text)).to eq(regex.scan(text).present?)
+        end
+      end
+    end
   end
 
   describe '#full_match?' do

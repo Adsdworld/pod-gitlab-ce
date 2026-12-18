@@ -103,7 +103,18 @@ RSpec.describe WorkItems::DatesSource, feature_category: :portfolio_management d
   context 'on database triggers' do
     let_it_be_with_reload(:work_item) { create(:work_item) }
 
+    let(:issue_row) { Issue.where(id: work_item.id) }
+    let(:source_start_date) { Date.new(2026, 12, 8) }
+    let(:source_due_date) { Date.new(2026, 12, 15) }
+
     context 'on create' do
+      it 'does not rewrite the issue when its dates already match' do
+        work_item.update_columns(due_date: source_due_date)
+
+        expect { described_class.create!(work_item: work_item, due_date: source_due_date) }
+          .not_to change { issue_row.pick(Arel.sql('ctid::text')) }
+      end
+
       it 'ensures to keep the issues table start_date and due_date columns updated' do
         date_source = described_class.new(
           work_item: work_item,
@@ -118,6 +129,43 @@ RSpec.describe WorkItems::DatesSource, feature_category: :portfolio_management d
     end
 
     context 'on update' do
+      let(:dates_source) do
+        described_class.create!(work_item: work_item, start_date: source_start_date, due_date: source_due_date)
+      end
+
+      it 'does not rewrite the issue when its dates still match' do
+        dates_source.update!(start_date: nil)
+
+        expect { dates_source.update_columns(due_date: source_due_date) }
+          .not_to change { issue_row.pick(Arel.sql('ctid::text')) }
+      end
+
+      it 'keeps the other date when changing or clearing either date', :aggregate_failures do
+        later_start_date = source_start_date + 1.day
+        later_due_date = source_due_date + 2.days
+
+        dates_source.update!(start_date: later_start_date)
+        expect(issue_row.pick(:start_date, :due_date)).to eq([later_start_date, source_due_date])
+
+        dates_source.update!(due_date: later_due_date)
+        expect(issue_row.pick(:start_date, :due_date)).to eq([later_start_date, later_due_date])
+
+        dates_source.update!(start_date: nil)
+        expect(issue_row.pick(:start_date, :due_date)).to eq([nil, later_due_date])
+
+        dates_source.update!(due_date: nil)
+        expect(issue_row.pick(:start_date, :due_date)).to eq([nil, nil])
+      end
+
+      it 'resynchronizes issue dates when the dates source is written with the same value' do
+        source = dates_source
+        work_item.update_columns(start_date: nil, due_date: nil)
+
+        expect { source.update_columns(start_date: source_start_date) }
+          .to change { issue_row.pick(:start_date, :due_date) }
+          .from([nil, nil]).to([source_start_date, source_due_date])
+      end
+
       it 'ensures to keep the issues table start_date and due_date columns updated' do
         start_date = 2.days.ago.to_date
         due_date = 2.days.from_now.to_date

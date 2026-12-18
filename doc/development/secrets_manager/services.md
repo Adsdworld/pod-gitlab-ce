@@ -19,10 +19,17 @@ The sections below cover the base service classes, the shared concerns, the secr
 | `SecretsManagement::BaseDeprovisionService` | `ee/app/services/secrets_management/base_deprovision_service.rb` | The shared async deprovision flow. See [Secrets Manager states and side effects](states_and_side_effects.md) |
 
 Both base services include `Gitlab::Utils::StrongMemoize`, `Helpers::ExclusiveLeaseHelper`, `Helpers::ErrorResponseHelper`, and `EntitlementGate`.
-Both also take the project or group in their constructor.
+Both also take the project or group in their constructor, and an optional `openbao_timeout:` that every client they build uses as its per-request `timeout:`.
+It defaults to `SecretsManagerClient::DEFAULT_TIMEOUT_SECONDS`.
+A background caller can pass a shorter one, so a stalled OpenBao call doesn't hold the 30-second lease on its own.
+The create services pass it on to the read metadata and count services they build.
 Each client method builds a JWT (`ProjectSecretsManagerJwt`, `GroupSecretsManagerJwt`, or a user JWT) and wraps it in a `SecretsManagerClient`.
 `user_client` authenticates with a user JWT and CEL (Common Expression Language) auth. It is the client that secret CRUD services use.
 Create is the one exception: it writes metadata with the application client, so a `create` grant can finish a creation without `update`.
+
+A permission can hold `create` (add new secrets), `update` (change existing secrets), or `write` (both).
+An `update` grant needs `update` on both the data and metadata paths, because an update writes both, and it does not need `create`.
+
 For entitlement checks and billing states, see [Secrets Manager fulfillment](fulfillment.md).
 
 ## Service concerns
@@ -43,6 +50,7 @@ Shared logic lives in `ee/app/services/concerns/secrets_management/`.
 | `SecretsPermissions::UpdateServiceHelpers` | `secrets_permissions/update_service_helpers.rb` | Permissions update services |
 | `SecretsPermissions::DeleteServiceHelpers` | `secrets_permissions/delete_service_helpers.rb` | Permissions delete services |
 | `SecretsPermissions::ListServiceHelpers` | `secrets_permissions/list_service_helpers.rb` | Permissions list services |
+| `CiVariablesMigration::RunChecks` | `ci_variables_migration/run_checks.rb` | Whole-run checks shared by the migration start and process next item services |
 
 The group refresher helper is not under this directory.
 It lives at `ee/app/services/secrets_management/group_secrets/secret_refresher_helper.rb`, next to the group secret services themselves.
@@ -91,6 +99,7 @@ For the provision and deprovision flow they drive, see [Side effects on state tr
 | `user_client` | From the base service |
 | `read_secret(name)` | Read the secret before deleting it |
 | `refresh_secret_ci_policies(secret, delete_operation: true)` | Remove the secret from its policy |
+| `delete_rotation_infos(name)` | Delete every rotation information row for that secret name, at any metadata version |
 
 `SecretsManagers::DefaultRolePoliciesHelper` expects `secrets_manager`, `client` (an OpenBao client scoped to the secrets manager's namespace), `permission_class`, and `default_roles` (access levels to grant a default policy to, a subset of `ROLE_ACTIONS` keys).
 
@@ -109,13 +118,17 @@ File: `ee/app/services/secrets_management/project_secrets/create_service.rb` (gr
 1. Builds the secret model (`ProjectSecret` or `GroupSecret`) and, if `rotation_interval_days` is given, a rotation information record.
 1. Returns early if the secrets manager is not active, or if the secrets count limit is exceeded.
 1. Validates the secret model. Checks whether the secret already exists by calling `ReadMetadataService`.
-1. Validates the secret value size (maximum 10,000 bytes, `Secrets::CreateServiceHelpers::MAX_SECRET_SIZE`).
+1. Validates the secret value size (maximum 10,000 bytes, `Secrets::ValueSizeHelpers::MAX_SECRET_SIZE`).
 1. Upserts the rotation information record before any OpenBao write. This way, if the OpenBao write fails later, it leaves an orphan row that the rotation reminder cron cleans up, instead of a secret with no rotation tracking.
 1. `start_secret_creation!`. Writes the value with `cas: 0`, then writes metadata with `metadata_cas: 0`.
 1. `refresh_secret_ci_policies`. Updates the OpenBao ACL policy for pipeline read access.
 1. `complete_secret_creation!`. Sets `create_completed_at` and writes metadata again with `metadata_cas: 1`.
 1. Sets `secret.metadata_version = 2` in memory, so the GraphQL response and the next update call use the correct version.
 1. Enqueues a namespace secret count refresh.
+
+A caller can pass `migrated_from_variable_id:` to record the CI/CD variable a secret was created from.
+It's stored in the secret's custom metadata, so the CI/CD variable migration can tell which variables already have a secret.
+The create and update mutations don't accept it, so users can't set or change it.
 
 The value and metadata writes happen before the policy refresh by design: if policy creation fails, the secret exists in OpenBao but no pipeline can read it yet.
 A retry then finds the secret already exists and returns "Secret already exists." The stale, incomplete secret needs manual or maintenance-job cleanup.
@@ -127,12 +140,15 @@ File: `ee/app/services/secrets_management/project_secrets/update_service.rb` (gr
 1. Acquires the exclusive lease.
 1. Reads the current secret through `ReadMetadataService`.
 1. Applies the given attribute changes and validates `valid_for_update?`.
+1. Validates the new value size if a value was given (maximum 10,000 bytes, the same limit as create).
 1. Builds or upserts rotation information if `rotation_interval_days` changed.
 1. Returns early if the secrets manager is not active.
 1. Writes metadata first, with `metadata_cas` for optimistic locking. This runs before the value write so a CAS mismatch is caught before any value write happens.
 1. Writes the value, if one was given.
 1. Calls `refresh_policies_after_update`, after the value write. Both the project and the group update service now implement this same method name and run it after the writes, not before.
 1. Writes completion metadata (`update_completed_at`) with an incremented `metadata_cas`.
+
+Both metadata writes rebuild custom metadata from the secret model, so `Secrets::UpdateServiceHelpers` copies `migrated_from_variable_id` from the secret it read.
 
 If the metadata write raises `SecretsManagerClient::ApiError` with a check-and-set mismatch, `Secrets::UpdateServiceHelpers` catches it and returns "This secret has been modified recently. Please refresh the page and try again."
 
@@ -145,6 +161,7 @@ File: `ee/app/services/secrets_management/project_secrets/delete_service.rb` (gr
 1. Reads the current secret through `read_secret`. Returns the read error if the secret does not exist.
 1. Deletes the value and metadata from OpenBao (`delete_kv_secret`).
 1. Calls `refresh_secret_ci_policies(secret, delete_operation: true)` to remove the secret from its policy.
+1. Deletes every rotation information row for that secret name, at any metadata version. This runs after the OpenBao delete and the policy refresh, so a failure in either step leaves the rows for the reminder cron to reap.
 1. Enqueues a namespace secret count refresh.
 
 ### List
@@ -153,7 +170,7 @@ File: `ee/app/services/secrets_management/project_secrets/list_service.rb` (grou
 
 - Returns early if the secrets manager is not active.
 - Calls `user_client.list_secrets` against the detailed metadata endpoint.
-- Builds one secret model per entry from the OpenBao response.
+- Builds one secret model per entry from the OpenBao response, including `migrated_from_variable_id` when the secret has one.
 - Accepts `include_rotation_info:` (default `true`). When set, batch-loads the referenced `ProjectSecretRotationInfo` or `GroupSecretRotationInfo` records by ID in a single query, instead of one query per secret.
 
 ### Read metadata
@@ -161,6 +178,7 @@ File: `ee/app/services/secrets_management/project_secrets/list_service.rb` (grou
 File: `ee/app/services/secrets_management/project_secrets/read_metadata_service.rb` (group equivalent under `group_secrets/`).
 
 - Validates the secret name against `/\A[a-zA-Z0-9_]+\z/` before calling OpenBao.
+- Sets `migrated_from_variable_id` on the secret model when the custom metadata has one.
 - Returns `ServiceResponse.error(reason: :not_found)` if OpenBao has no metadata at that path.
 - With `include_rotation_info: true` (the default), looks up rotation information for the current `metadata_version`, and falls back to `metadata_version - 1` if not found. This covers the race between the metadata write and the rotation information upsert landing.
 - Accepts `write_capability:` (default `nil`). Create, update, and delete pass the OpenBao capability they are about to use. The service reads as the user first. If OpenBao denies the read and `capabilities-self` shows the user holds `write_capability` on that secret, it reads again with the application client. The write itself still runs as the user, so a grant can hold `create`, `update`, `write`, or `delete` without `read_metadata`.
@@ -186,7 +204,7 @@ For the naming scheme and how ACL policies and capabilities are structured, see 
 ## Exclusive leases
 
 Create, update, and delete acquire an exclusive lease through `Helpers::ExclusiveLeaseHelper#with_exclusive_lease_for`, keyed to the project or group.
-A second operation on the same project or group fails immediately with "Another secret operation in progress" instead of waiting.
+A second operation on the same project or group fails immediately with "Another secret operation in progress" and reason `:secret_operation_in_progress` instead of waiting.
 Provision and deprovision share this same lease. For the lease rules, see [States that can combine](states_and_side_effects.md#states-that-can-combine).
 
 ## Permissions services
@@ -239,6 +257,128 @@ Each service subclasses its scope's `ListService` and includes the concern, whic
 1. Filters to secrets where `rotation_info.needs_attention?` is true.
 1. Sorts by urgency: overdue secrets first, ordered oldest-created first, then approaching secrets, ordered by soonest `next_reminder_at`.
 
+## CI/CD variable migration candidates
+
+File: `ee/lib/secrets_management/ci_variables_migration/analysis.rb`.
+
+`CiVariablesMigration::Analysis#candidates` returns, as a relation, the potential secrets (masked and hidden variables, and the ones a Secret Detection rule matched) that can become a secret, so callers page and count them in the database.
+It also returns the names of the project's secrets, so a caller can check capacity and secret names without another OpenBao call.
+It calls `ProjectSecrets::ListService` once. The list service's error response is returned as is, and an OpenBao error is raised, so a failed list never reports a variable as a candidate.
+
+A potential secret is left out when:
+
+- Its environment scope is a wildcard pattern (`*` alone is fine).
+- It's protected and the project has no exact protected branch, its own or its group's (wildcard rules and protected tags don't count).
+- A secret already has its key as its name, or records it in `migrated_from_variable_id`.
+- A rule matched it, it isn't raw, and its value contains `$` or `%`, which a job could expand while a secret gets the value unchanged.
+
+The key and environment scope rules are the `Ci::Variable.migratable_to_secrets` scope, in `EE::Ci::Variable`.
+Rows that share a key are all listed, and the user gives each its own secret name when the migration starts, such as `KEY` and `KEY_2`.
+Round 1 has no list of the variables left out, so a variable whose key a secret already has stays hidden. To migrate it, rename the variable or delete the secret.
+`candidates` reads no variable values: a masked, expanded value can't refer to other variables, because `Ci::Maskable` limits it to characters without `$`, `%`, or `{`.
+For a value a rule matched, the scan records whether it can, and `candidates` uses that record.
+
+`branch_options` returns the branches any variable's secret can be limited to: the exact names of the project's protected branches, including the group's, sorted by name.
+`branch_allowed?(branch)` accepts those and `*`, all branches, for any variable, protected or not.
+`default_branch_option(variable)` returns `*` for an unprotected variable. For a protected one, it returns the project's default branch when it's one of the branch options, and the first one otherwise.
+
+The migration worker re-checks each variable just before its create. See [Secrets Manager workers and policies](workers_and_policies.md#cicd-variable-migration-worker).
+
+## CI/CD variable migration start
+
+File: `ee/app/services/secrets_management/ci_variables_migration/start_service.rb`.
+
+`StartService` first runs the whole-run checks of `CiVariablesMigration::RunChecks`, the same ones the worker runs, without a cache TTL on the entitlement.
+The project must be active, the user must be active and have `read_variable` and `create_project_secrets`, the secrets manager must be `active`, and the entitlement must permit writes.
+OpenBao must also let the user create secrets (`Analysis#allowed?`, the check that gates the list), so a user who can't see the list can't start a run whose creates would all fail.
+A failed check returns its reason (`project_inactive`, `access_lost`, `secrets_manager_inactive`, or `entitlement_blocked`).
+It then checks the project's run: a `running` run that isn't stale returns `run_in_progress`.
+A run is stale after 15 minutes without a heartbeat, which usually means its jobs died, so it's replaced like a finished one.
+Until then, a delayed job can still resume it.
+
+`StartService#execute(rows)` takes one row per variable: `variable_id`, `secret_name`, and `branch`, which defaults to the variable's default branch.
+It calls `Analysis#candidates` once, so it accepts exactly the variables the list offers.
+It returns `invalid_variables` when no row is given, or when a variable isn't offered (it's gone, another project's, not a potential secret, can't migrate, or already migrated), is selected twice, or has a branch that `Analysis#branch_allowed?` rejects: neither `*` nor one of the branch options.
+Rule matches come from the cached scan, so a variable a rule matched can drop out between listing and starting, for example when the scan result expires, and the start then returns `invalid_variables`.
+It returns `invalid_secret_names` when a secret name has characters other than letters, digits, and `_`, is longer than 255 characters, is given twice, or is already the name of a secret that `Analysis#candidates` lists.
+The names are checked before the insert, because `insert_all` skips the item validations.
+A name that a secret takes after the start fails its item as `secret_exists`.
+A selection larger than `Analysis#remaining_secrets`, the limit minus the number of secrets that `Analysis#candidates` returns, gives `secrets_limit_exceeded`, with no other OpenBao call.
+Each row counts, because each row becomes its own secret.
+Start reads no variable values, and loads only the columns its items need.
+The worker checks each value before its create.
+On success, one transaction locks and deletes the project's previous run, finished or stale (its items go with it), creates the run, and inserts the items with `insert_all`.
+The worker is queued after the commit.
+With `update_job_references: true`, the job that finishes or closes the run starts a GitLab Duo session that updates the jobs.
+A start that loses a race with another start returns `run_in_progress`.
+
+A variable whose secret wasn't created has no secret recording it, so it's listed again and a new start migrates it.
+There are two exceptions, both described with [the worker](workers_and_policies.md#cicd-variable-migration-worker): a variable whose key another secret now has stays hidden, and a partly created secret can keep its variable out of the list or block its name.
+
+## CI/CD variable migration job updates
+
+Files: `ee/app/services/secrets_management/ci_variables_migration/jobs_using_variables.rb` and `update_jobs_with_duo_service.rb` in the same directory.
+
+`CiVariablesMigration::JobsUsingVariables#for(keys)` returns, for each key, the names of the default branch's jobs that reference it as `$KEY`, `${KEY}`, or `%KEY%`.
+It expands the CI/CD configuration once, with includes, `extends:`, anchors, and `!reference` resolved, and skips each job's `secrets:`.
+A job also references the key through a top-level `variables:` entry that it inherits and references, directly or through other top-level entries.
+It caches the result in `Rails.cache` for 10 minutes, keyed by the project, the default branch's commit, the user, and the keys, so page loads don't expand the configuration again.
+An invalid configuration gives no jobs.
+A timeout returns `nil` instead, which isn't cached, so the caller can tell it apart from no jobs and try again.
+It misses a variable that only a script file or a tool reads from the environment.
+
+`CiVariablesMigration::UpdateJobsWithDuoService` starts a GitLab Duo Developer flow session (`developer/v1`) that opens a draft merge request, so the jobs that use the migrated variables read the matching secrets.
+It takes `migrated:`, the `variable_key` and `secret_name` of each created secret, and `failed_keys:`, the keys whose secret wasn't created.
+`available?` checks the `secrets_manager_ci_variables_migration_phase1` feature flag, GitLab Duo Agent Platform, and an enabled Developer flow the user can run (`execute_ai_catalog_item`).
+`execute` first runs `RunChecks#access_failure_reason`, so the user must still read CI/CD variables of an active project with an active secrets manager.
+It runs `available?` before it expands the configuration, and returns `no_secrets_created`, `flow_not_enabled`, or `no_job_references` when it has nothing to start.
+It returns `config_timeout` when expanding the CI/CD configuration timed out, so the user can try again.
+It returns `multiple_environment_scopes` when only variables migrated for more than one environment scope have jobs, because those jobs need updating by hand.
+It returns `unsupported_job_names` when only jobs with names that don't match `SAFE_JOB_NAME` use the migrated variables.
+It returns `too_many_jobs` when the prompt is longer than `Ai::DuoWorkflows::Workflow` accepts.
+Rails finds the jobs and writes the merge request description into the prompt, so GitLab Duo only edits the jobs.
+Each job gets a `secrets:` entry for each migrated variable it uses, and the entry keeps the variable name, so the scripts stay unchanged.
+The jobs of `failed_keys` are listed under "Not included", because they keep reading the CI/CD variable.
+A job declares each variable once, so a key that was migrated for more than one environment scope, or migrated for one and failed for another, is also listed there.
+Variable keys, secret names, and job names are code spans in the prompt and the description.
+Job names go into the prompt only when they match `SAFE_JOB_NAME`, because anyone who can edit `.gitlab-ci.yml` or a file it includes sets them and the flow can write to the repository.
+`SAFE_JOB_NAME` allows no spaces, backticks, pipes, or `~~~`, so a job name can't break the code spans, the table, or the description in the prompt.
+It doesn't stop a name that reads as an instruction, so the review of the draft merge request is the control for what GitLab Duo changes.
+The merge request leaves out jobs with other names, and lists their variables with the count of those jobs under "Not included".
+A variable that is listed there because it failed or has more than one environment scope shows the count after its job names.
+The session's branch is `migrate-to-secrets-manager-` with a random suffix, and the payload has the `workflow` and the `branch`.
+
+## CI/CD variable migration retry
+
+File: `ee/app/services/secrets_management/ci_variables_migration/retry_service.rb`.
+
+`RetryService.new(project, user, item_ids:, update_job_references:).execute` creates the secrets of failed items again in the project's run, and keeps its other items.
+It runs the checks of `StartService` that apply: access, writes, OpenBao's create capability (`Analysis#allowed?`), and `Analysis#remaining_secrets`, which returns `secrets_limit_exceeded` for more items than the project can add.
+With the run locked, it returns `run_in_progress` for a `running` run that isn't stale, and `invalid_items` unless every ID is a `failed` item of the run.
+On a stale run, whose jobs died, `Run#retry_failed_items!` first fails the items left `waiting` or `creating` as `interrupted` with `Run#close!`, so the retry creates only the selected ones.
+It then moves the selected items back to `waiting` with `Run#retry_failed_items!`, one `update_all`, and gives the run to the retrying user, so the secrets and the GitLab Duo session act as them.
+The worker is queued after the lock is released, with the retried item IDs, so a GitLab Duo session covers only those items and the run's other items of the same variables.
+A variable migrated for more than one environment scope then stays out of the session's merge request, as it did in the first session.
+
+## GitLab Duo sessions of a migration run
+
+File: `ee/app/services/secrets_management/ci_variables_migration/duo_sessions.rb`.
+
+`CiVariablesMigration::DuoSessions` keeps the GitLab Duo sessions of a run in `Gitlab::Redis::SharedState` for an hour, in the order they started, so the import page can poll them.
+No table records them, so they're gone after the hour.
+Each session is a field of one hash, so the job that adds a session and a retry that replaces another don't overwrite each other.
+Each session has its `session_id`, the `migrated` secrets and `failed_keys` it was given, and either the `workflow_id` and `branch` of the started session or the `error` and `error_reason` of a session that didn't start.
+The worker job that finishes the run adds one when the run was asked to update the jobs.
+`with_progress` and `progress_for` add the workflow's `status` and the merge request opened from the session's branch in the project, so a fork's branch of the same name doesn't match.
+`retryable?` is true when the session didn't start, its workflow failed or was stopped, or it finished or rests idle without opening its merge request.
+`replace` swaps a session that starts again in place, so it keeps its position in the list.
+
+`RetryDuoSessionService`, in `ee/app/services/secrets_management/ci_variables_migration/retry_duo_session_service.rb`, starts a session again for the retry mutation.
+It checks the project, the user, the secrets manager, and the entitlement first, as `RetryService` does, so a caller other than the mutation gets the same refusal.
+It holds an exclusive lease on the session while it starts, and replaces the session with the result.
+An error that `UpdateJobsWithDuoService` raises is tracked and recorded as a session that didn't start, so the user sees it on the session instead of an internal server error.
+The session stays retryable, so a raise after the workflow was created can still lead to a second workflow.
+
 ## Group vs project service differences
 
 | Item | Project | Group |
@@ -252,7 +392,7 @@ Each service subclasses its scope's `ListService` and includes the concern, whic
 ## Error handling
 
 Services return `ServiceResponse.success(payload: ...)` or `ServiceResponse.error(message:, reason:, payload:)`.
-A few reasons are used consistently enough to check in callers: `:not_found`, `:entitlement_blocked`, `:secrets_limit_exceeded`, `:already_initialized`.
+A few reasons are used consistently enough to check in callers: `:not_found`, `:entitlement_blocked`, `:secrets_limit_exceeded`, `:already_initialized`, `:secret_operation_in_progress` (the lease is held), `:secret_exists` (a create found a secret with that name), and `:secrets_manager_inactive` (from `secrets_manager_inactive_response`).
 
 The OpenBao client raises `SecretsManagement::SecretsManagerClient::ApiError` with the raw OpenBao error text.
 Services rescue this in the specific spots where they can turn it into a user-facing message, for example the CAS mismatch rescue in `Secrets::UpdateServiceHelpers`.
@@ -264,6 +404,10 @@ It is applied by the mutation and resolver error handling concerns, not by the s
 For how those concerns wire it in, see [Secrets Manager GraphQL](graphql.md).
 
 ## New service checklist
+
+This checklist is for the secret services under `project_secrets/` and `group_secrets/`.
+`CiVariablesMigration::VariableScanService` is a `ReactiveCaching` service shaped like `Ci::ListConfigVariablesService`, so its `execute` returns the cached result, or `nil` until one exists, not a `ServiceResponse`.
+It makes no OpenBao calls, so it inherits no base service.
 
 1. Choose the scope: `project_secrets/` or `group_secrets/`.
 1. Create the file at `ee/app/services/secrets_management/{scope}/{action}_service.rb`.

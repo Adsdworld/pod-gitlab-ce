@@ -99,7 +99,7 @@ export default {
     data-testid="value-wrapper"
   >
     <div
-      v-gl-tooltip.left.viewport
+      v-gl-tooltip.left
       :title="labelsList"
       class="sidebar-collapsed-icon"
       @click="handleCollapsedClick"

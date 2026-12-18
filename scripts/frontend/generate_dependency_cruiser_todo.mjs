@@ -51,7 +51,7 @@ async function collectViolations() {
   // applied, and we need them ignored so every current violation is reported.
   process.env.REVEAL_DEPS_TODO = '1';
   const { default: depcruiseConfig } = await import('../../config/dependency_cruiser.mjs');
-  const resolveOptions = await extractWebpackResolveConfig('./config/webpack.config.js');
+  const resolveOptions = await extractWebpackResolveConfig('./config/rspack/resolve.js');
 
   // `webpackConfig` is how the CLI derives resolve options; we pass them explicitly instead.
   const { webpackConfig, ...options } = depcruiseConfig.options;

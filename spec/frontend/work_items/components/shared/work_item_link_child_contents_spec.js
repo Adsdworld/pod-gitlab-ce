@@ -31,7 +31,7 @@ describe('WorkItemLinkChildContents', () => {
   Vue.use(VueApollo);
 
   let wrapper;
-  const { LABELS, ASSIGNEES } = workItemObjectiveMetadataWidgets;
+  const { LABELS, ASSIGNEES, MILESTONE } = workItemObjectiveMetadataWidgets;
   const mockAssignees = ASSIGNEES.assignees.nodes;
   const mockLabels = LABELS.labels.nodes;
 
@@ -136,7 +136,7 @@ describe('WorkItemLinkChildContents', () => {
     });
   });
 
-  it('uses features.assignees over widgets assignees', () => {
+  it('renders the assignees from `features.assignees`', () => {
     const [firstAssignee] = mockAssigneesFromMockData;
     createComponent({
       childItem: {
@@ -232,12 +232,12 @@ describe('WorkItemLinkChildContents', () => {
 
       expect(findMetadataComponent().props()).toMatchObject({
         reference: '#12',
-        metadataWidgets: workItemObjectiveMetadataWidgets,
+        metadataWidgets: { LABELS, ASSIGNEES, MILESTONE },
         namespacePath: workItemObjectiveWithoutChild.namespace.fullPath,
       });
     });
 
-    describe('when the hierarchy is only available on `features`', () => {
+    describe('when the hierarchy has rolled-up counts', () => {
       const rolledUpCountsByType = [
         { countsByState: { all: 1, closed: 0 }, workItemType: { name: 'Task' } },
       ];
@@ -246,7 +246,6 @@ describe('WorkItemLinkChildContents', () => {
         createComponent({
           childItem: {
             ...workItemTask,
-            widgets: [],
             features: { hierarchy: { rolledUpCountsByType } },
           },
         });
@@ -279,6 +278,19 @@ describe('WorkItemLinkChildContents', () => {
 
     it('renders relationship icons', () => {
       expect(findRelationshipIconsComponent().exists()).toBe(true);
+    });
+
+    it.each`
+      source                      | childItem
+      ${'the work item'}          | ${{ ...workItemTask, features: {}, blockingCount: 2, blockedByCount: 1 }}
+      ${'`features.linkedItems`'} | ${{ ...workItemTask, features: { linkedItems: { blockingCount: 2, blockedByCount: 1 } } }}
+    `('passes the blocked counts from $source to relationship icons', ({ childItem }) => {
+      createComponent({ childItem });
+
+      expect(findRelationshipIconsComponent().props()).toMatchObject({
+        blockingCount: 2,
+        blockedByCount: 1,
+      });
     });
 
     it('does not render relationship icons when item is closed', () => {

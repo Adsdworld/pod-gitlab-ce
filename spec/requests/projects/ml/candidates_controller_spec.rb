@@ -68,6 +68,10 @@ RSpec.describe Projects::Ml::CandidatesController, feature_category: :mlops do
       expect { show_candidate }.not_to exceed_all_query_limit(control_count)
     end
 
+    it 'pushes the ml_candidate_metrics_pagination feature flag to the page' do
+      expect(response.body).to have_pushed_frontend_feature_flags(mlCandidateMetricsPagination: true)
+    end
+
     it_behaves_like '404 if candidate does not exist'
     it_behaves_like 'requires read_model_experiments'
   end
@@ -93,6 +97,7 @@ RSpec.describe Projects::Ml::CandidatesController, feature_category: :mlops do
 
     before do
       sign_out(user)
+      stub_feature_flags(ml_candidate_metrics_pagination: false)
       stub_const("#{Ml::CandidateDetailsPresenter}::MAX_EMBEDDED_METRICS", 4)
     end
 

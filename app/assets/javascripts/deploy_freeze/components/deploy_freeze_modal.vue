@@ -29,7 +29,12 @@ export default {
     cronPlaceholder: '* * * * *',
   },
   computed: {
-    ...mapState(useDeployFreeze, ['selectedId', 'selectedTimezone', 'timezoneData']),
+    ...mapState(useDeployFreeze, [
+      'selectedId',
+      'selectedTimezone',
+      'selectedTimezoneIdentifier',
+      'timezoneData',
+    ]),
     ...mapWritableState(useDeployFreeze, ['freezeStartCron', 'freezeEndCron']),
     addDeployFreezeButton() {
       return {
@@ -57,7 +62,7 @@ export default {
     },
     timezone: {
       get() {
-        return this.selectedTimezone;
+        return this.selectedTimezoneIdentifier;
       },
       set(selectedTimezone) {
         this.setSelectedTimezone(selectedTimezone);

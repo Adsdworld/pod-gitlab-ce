@@ -6,6 +6,16 @@ module GpgHelpers
   DIFFERING_EMAIL_SHA     = 'a17a9f66543673edf0a3d1c6b93bdda3fe600f32'
   MULTIPLE_SIGNATURES_SHA = 'c7794c14268d67ad8a2d5f066d706539afc75a96'
 
+  # One armor block holding every given key, as `gpg --armor --export`
+  # writes it for several keys.
+  def self.public_keys_in_one_block(*keys)
+    Gitlab::Gpg.using_tmp_keychain do
+      keys.each { |key| GPGME::Key.import(key) }
+
+      GPGME::Key.export('', armor: true).to_s.strip
+    end
+  end
+
   module User1
     extend self
 
@@ -135,6 +145,123 @@ module GpgHelpers
         =RB1y
         -----END PGP PUBLIC KEY BLOCK-----
       KEY
+    end
+
+    # The key with its revocation certificate imported (gpg --gen-revoke).
+    def revoked_public_key
+      <<~KEY.strip
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+        mI0EWK7VJwEEANSFayuVYenl7sBKUjmIxwDRc3jd+K+FWUZgknLgiLcevaLh/mxV
+        98dLxDKGDHHNKc/B7Y4qdlZYv1wfNQVuIbd8dqUQFOOkH7ukbgcGBTxH+2IM67y+
+        QBH618luS5Gz1d4bd0YoFf/xZGEh9G5xicz7TiXYzLKjnMjHu2EmbFePABEBAAGI
+        tgQgAQoAIBYhBF9+o5gaWEWxQavVIsz74Z8ArIsdBQJq32HXAh0AAAoJEMz74Z8A
+        rIsdrZcD/0tJ/nNdQBTsoLJ4goINncTmuOizW/emU8rt9FFG8QzmP7Q8ImBf6X+S
+        A2k87BuA8lV2VrLolTNRDCujxmfgO3xDxRVC8tVyELmXrEr6kBAldBHDtxBmYwPU
+        m2P36l0aGSTKdWJBc4Z5VxhXA8zD0woRtaQbmcPpcD1rXM6uqmuttC1OYW5uaWUg
+        QmVybmhhcmQgPG5hbm5pZS5iZXJuaGFyZEBleGFtcGxlLmNvbT6IuAQTAQIAIgUC
+        WK7VJwIbAwYLCQgHAwIGFQgCCQoLBBYCAwECHgECF4AACgkQzPvhnwCsix2nkgP/
+        faFFqW9Nj5X5AC3MeUZ3G6DB5IHM2BFPcDhSIL1yEXrME4QjDrz2WqYroviLciX1
+        d4oyXzvCL22xXL1O44xgNO9wW+7W8wBDkCwNeploAS0JRmkVmxw1uLsBcb5CSgNB
+        sxLGnRF3p4hEmmT3OKzlyjzt/vzEkFktm5r7xrAUxLq4jQRYrtUnAQQAyF5CE3/p
+        CgpA/p/LTLHUyyJ3n7vCqyfKe2EWAgmmxF51kbA2+c8VABtlVwlVIWJekF0Mm5DY
+        gWnbkvrsYpc+4LWGVDBSb0NPfn1ew9jfQe7v9WxnSGM/nAxSZxCYrS2OMP547tkp
+        6OQi+RGnfLGbrJSnrUlz2B0f5G1uOthDsOcAEQEAAYifBBgBAgAJBQJYrtUnAhsM
+        AAoJEMz74Z8ArIsdlkUEALTl6QUutJsqwVF4ZXKmmw0IEk8PkqW4G+tYRDHJMs6Z
+        O0nzDS89BG2DL4/UlOs5wRvERnlJYz01TMTxq/ciKaBTEjygFIv9CgIEZh97VacZ
+        TIqcF40k9SbpJNnh3JLf94xsNxNRJTEhbVC3uruaeILue/IR7pBMEyCs49Gcguwy
+        =G5iT
+        -----END PGP PUBLIC KEY BLOCK-----
+      KEY
+    end
+
+    # The key with a self-signature made on 2018-01-01 that sets it to
+    # expire on 2019-01-01 (gpg --faked-system-time --quick-set-expire).
+    def expired_public_key
+      <<~KEY.strip
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+        mI0EWK7VJwEEANSFayuVYenl7sBKUjmIxwDRc3jd+K+FWUZgknLgiLcevaLh/mxV
+        98dLxDKGDHHNKc/B7Y4qdlZYv1wfNQVuIbd8dqUQFOOkH7ukbgcGBTxH+2IM67y+
+        QBH618luS5Gz1d4bd0YoFf/xZGEh9G5xicz7TiXYzLKjnMjHu2EmbFePABEBAAG0
+        LU5hbm5pZSBCZXJuaGFyZCA8bmFubmllLmJlcm5oYXJkQGV4YW1wbGUuY29tPojV
+        BBMBCgA/AhsDBgsJCAcDAgYVCAIJCgsEFgIDAQIeAQIXgBYhBF9+o5gaWEWxQavV
+        Isz74Z8ArIsdBQJaSXoABQkDfHMJAAoJEMz74Z8ArIsdvHYD/RUkgIb8AE+Fxadd
+        Q1YKNABtiMZV6aGLCkraB3jVm3+umOVrstWne+GCACoAsu+bfwK6VgKYnYjjv6EB
+        sxH249AAt6x0rHSgnnTz19XaobjIn8jN42w1ZHjhsnn+Od3Ikkqg5ZIPAlBNYv24
+        ZGcLHZNgP+iluWYIcYBD/argN9aZuI0EWK7VJwEEAMheQhN/6QoKQP6fy0yx1Msi
+        d5+7wqsnynthFgIJpsRedZGwNvnPFQAbZVcJVSFiXpBdDJuQ2IFp25L67GKXPuC1
+        hlQwUm9DT359XsPY30Hu7/VsZ0hjP5wMUmcQmK0tjjD+eO7ZKejkIvkRp3yxm6yU
+        p61Jc9gdH+RtbjrYQ7DnABEBAAGInwQYAQIACQUCWK7VJwIbDAAKCRDM++GfAKyL
+        HZZFBAC05ekFLrSbKsFReGVyppsNCBJPD5KluBvrWEQxyTLOmTtJ8w0vPQRtgy+P
+        1JTrOcEbxEZ5SWM9NUzE8av3IimgUxI8oBSL/QoCBGYfe1WnGUyKnBeNJPUm6STZ
+        4dyS3/eMbDcTUSUxIW1Qt7q7mniC7nvyEe6QTBMgrOPRnILsMg==
+        =P7D/
+        -----END PGP PUBLIC KEY BLOCK-----
+      KEY
+    end
+
+    # The key after expired_public_key, with a self-signature made on
+    # 2019-06-01 that removes the expiration (gpg --faked-system-time
+    # --quick-set-expire <fingerprint> 0).
+    def public_key_with_extended_expiration
+      <<~KEY.strip
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+        mI0EWK7VJwEEANSFayuVYenl7sBKUjmIxwDRc3jd+K+FWUZgknLgiLcevaLh/mxV
+        98dLxDKGDHHNKc/B7Y4qdlZYv1wfNQVuIbd8dqUQFOOkH7ukbgcGBTxH+2IM67y+
+        QBH618luS5Gz1d4bd0YoFf/xZGEh9G5xicz7TiXYzLKjnMjHu2EmbFePABEBAAG0
+        LU5hbm5pZSBCZXJuaGFyZCA8bmFubmllLmJlcm5oYXJkQGV4YW1wbGUuY29tPojP
+        BBMBCgA5AhsDBgsJCAcDAgYVCAIJCgsEFgIDAQIeAQIXgBYhBF9+o5gaWEWxQavV
+        Isz74Z8ArIsdBQJc8cAAAAoJEMz74Z8ArIsdPZwEAJXfIf8JRshvzDY15GPswybB
+        3Y4KgerbnR8vDeC4GOVaFFaqiFxnH4eqPfbqL9yiq915WnYAStighPWI9Phig/t8
+        2UJHICnGhha+4IgTdysRvjXFVdLLlzLuoKVPvtptso5EgVWBIYQQRqzFMDsix7g2
+        doeaQ7c0HNsVNqW7DoEduI0EWK7VJwEEAMheQhN/6QoKQP6fy0yx1Msid5+7wqsn
+        ynthFgIJpsRedZGwNvnPFQAbZVcJVSFiXpBdDJuQ2IFp25L67GKXPuC1hlQwUm9D
+        T359XsPY30Hu7/VsZ0hjP5wMUmcQmK0tjjD+eO7ZKejkIvkRp3yxm6yUp61Jc9gd
+        H+RtbjrYQ7DnABEBAAGInwQYAQIACQUCWK7VJwIbDAAKCRDM++GfAKyLHZZFBAC0
+        5ekFLrSbKsFReGVyppsNCBJPD5KluBvrWEQxyTLOmTtJ8w0vPQRtgy+P1JTrOcEb
+        xEZ5SWM9NUzE8av3IimgUxI8oBSL/QoCBGYfe1WnGUyKnBeNJPUm6STZ4dyS3/eM
+        bDcTUSUxIW1Qt7q7mniC7nvyEe6QTBMgrOPRnILsMg==
+        =gXaH
+        -----END PGP PUBLIC KEY BLOCK-----
+      KEY
+    end
+
+    # The key with a second user ID (gpg --quick-add-uid).
+    def public_key_with_extra_uid
+      <<~KEY.strip
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+        mI0EWK7VJwEEANSFayuVYenl7sBKUjmIxwDRc3jd+K+FWUZgknLgiLcevaLh/mxV
+        98dLxDKGDHHNKc/B7Y4qdlZYv1wfNQVuIbd8dqUQFOOkH7ukbgcGBTxH+2IM67y+
+        QBH618luS5Gz1d4bd0YoFf/xZGEh9G5xicz7TiXYzLKjnMjHu2EmbFePABEBAAG0
+        LU5hbm5pZSBCZXJuaGFyZCA8bmFubmllLmJlcm5oYXJkQGV4YW1wbGUuY29tPoi4
+        BBMBAgAiBQJYrtUnAhsDBgsJCAcDAgYVCAIJCgsEFgIDAQIeAQIXgAAKCRDM++Gf
+        AKyLHaeSA/99oUWpb02PlfkALcx5RncboMHkgczYEU9wOFIgvXIReswThCMOvPZa
+        piui+ItyJfV3ijJfO8IvbbFcvU7jjGA073Bb7tbzAEOQLA16mWgBLQlGaRWbHDW4
+        uwFxvkJKA0GzEsadEXeniESaZPc4rOXKPO3+/MSQWS2bmvvGsBTEurQtTmFubmll
+        IEJlcm5oYXJkIDxuYW5uaWUuYmVybmhhcmRAZXhhbXBsZS5vcmc+iM4EEwEKADgW
+        IQRffqOYGlhFsUGr1SLM++GfAKyLHQUCat9irwIbAwULCQgHAgYVCgkICwIEFgID
+        AQIeAQIXgAAKCRDM++GfAKyLHXZWA/43p3EcVDWxfLZ2aSiCFCeGJY4Ppq3W0OLs
+        TDzGmUhZ3rrcUHa5VUKgDQ41sRqGZkH2h/2yVmlYmvcxFBurCRZV/rH8i4wUjvwM
+        Rt/6PM11RBP3QC6ZhPRyA72vAwsl0bO30C9Vka9iquAowpxs4NM2Co/YfOgXQ9hK
+        hB1sQACnCLiNBFiu1ScBBADIXkITf+kKCkD+n8tMsdTLInefu8KrJ8p7YRYCCabE
+        XnWRsDb5zxUAG2VXCVUhYl6QXQybkNiBaduS+uxilz7gtYZUMFJvQ09+fV7D2N9B
+        7u/1bGdIYz+cDFJnEJitLY4w/nju2Sno5CL5Ead8sZuslKetSXPYHR/kbW462EOw
+        5wARAQABiJ8EGAECAAkFAliu1ScCGwwACgkQzPvhnwCsix2WRQQAtOXpBS60myrB
+        UXhlcqabDQgSTw+Spbgb61hEMckyzpk7SfMNLz0EbYMvj9SU6znBG8RGeUljPTVM
+        xPGr9yIpoFMSPKAUi/0KAgRmH3tVpxlMipwXjST1Jukk2eHckt/3jGw3E1ElMSFt
+        ULe6u5p4gu578hHukEwTIKzj0ZyC7DI=
+        =wtrk
+        -----END PGP PUBLIC KEY BLOCK-----
+      KEY
+    end
+
+    # The secret key under a public key block's armor labels, which the
+    # format check of GpgKey accepts.
+    def secret_key_labelled_public
+      secret_key.gsub('PGP PRIVATE KEY BLOCK', 'PGP PUBLIC KEY BLOCK')
     end
 
     def primary_keyid
@@ -902,6 +1029,206 @@ module GpgHelpers
       KEY
     end
 
+    # The key with its signing subkey revoked (gpg --edit-key, key 1, revkey).
+    def public_key_with_revoked_subkey
+      <<~KEY.strip
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+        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
+        SYYFsx/CabjLfAxl+5oLwz4E9pU=
+        =C/im
+        -----END PGP PUBLIC KEY BLOCK-----
+      KEY
+    end
+
+    # The key with its signing subkey expired on 2026-10-01, after the commit
+    # it signed (gpg --faked-system-time 20260920T000000! --quick-set-expire
+    # with the subkey's fingerprint).
+    def public_key_with_expired_subkey
+      <<~KEY.strip
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+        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
+        KA==
+        =mROT
+        -----END PGP PUBLIC KEY BLOCK-----
+      KEY
+    end
+
+    # The key with a second signing subkey, added and then revoked (gpg
+    # --quick-add-key, then gpg --edit-key, key 2, revkey). Its first subkey
+    # is still valid.
+    def public_key_with_revoked_second_subkey
+      <<~KEY.strip
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+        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
+        HMw+zOxnEb4nDyGVpLdUtj73RVf7dH9RWQ==
+        =N5UB
+        -----END PGP PUBLIC KEY BLOCK-----
+      KEY
+    end
+
     def secret_key
       <<~KEY.strip
         -----BEGIN PGP PRIVATE KEY BLOCK-----
@@ -995,6 +1322,11 @@ module GpgHelpers
 
     def subkey_fingerprints
       %w[D52D0B27B825C51070955D05DEFEBCBE3592700F]
+    end
+
+    # The subkey that public_key_with_revoked_second_subkey adds and revokes.
+    def revoked_second_subkey_fingerprint
+      '961B80797785DFC6C7BC2CCACB3DA5646A147F49'
     end
 
     def names

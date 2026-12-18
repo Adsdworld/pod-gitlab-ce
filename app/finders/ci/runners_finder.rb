@@ -2,8 +2,6 @@
 
 module Ci
   class RunnersFinder < UnionFinder
-    include Gitlab::Allowable
-
     DEFAULT_SORT = 'created_at_desc'
 
     def initialize(current_user:, params:)
@@ -72,13 +70,13 @@ module Ci
     end
 
     def all_runners
-      raise Gitlab::Access::AccessDeniedError unless can?(@current_user, :read_admin_cicd)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(@current_user, :read_admin_cicd)
 
       Ci::Runner.all
     end
 
     def group_runners
-      raise Gitlab::Access::AccessDeniedError unless can?(@current_user, :read_runners, @group)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(@current_user, :read_runners, @group)
 
       case membership
       when :direct
@@ -86,7 +84,8 @@ module Ci
       when :descendants, nil
         Ci::Runner.belonging_to_group_or_project_descendants(@group.id)
       when :all_available
-        raise Gitlab::Access::AccessDeniedError unless can?(@current_user, :read_group_all_available_runners, @group)
+        raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(@current_user,
+          :read_group_all_available_runners, @group)
 
         Ci::Runner.usable_from_scope(@group)
       else
@@ -95,7 +94,7 @@ module Ci
     end
 
     def project_runners
-      raise Gitlab::Access::AccessDeniedError unless can?(@current_user, :read_runners, @project)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(@current_user, :read_runners, @project)
 
       ::Ci::Runner.owned_or_instance_wide(@project.id)
     end

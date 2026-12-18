@@ -162,10 +162,17 @@ module QA
         end
 
         def switch_to_branch(branch_name)
+          previous_url = page.current_url
+
           within_element('ref-dropdown-container') do
             expand_select_list
             select_item(branch_name)
           end
+
+          wait_until(reload: false, message: "Wait for navigation to branch #{branch_name}") do
+            page.current_url != previous_url
+          end
+          find_element('file-name-link', match: :first, wait: QA::Support::Repeater::DEFAULT_MAX_WAIT_TIME)
         end
 
         def has_visible_badge_image_link?(link_url)

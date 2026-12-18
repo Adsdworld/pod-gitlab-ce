@@ -16,7 +16,7 @@ RSpec.describe Redactable do
 
   context 'when model is a merge request' do
     it_behaves_like 'model with redactable field' do
-      let(:model) { create(:merge_request) }
+      let(:model) { create(:merge_request, :skip_diff_creation) }
       let(:field) { :description }
     end
   end

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Notifications::MobilePush::WorkingHoursResumeWorker, feature_category: :notifications do
+RSpec.describe Notifications::MobilePush::WorkingHoursResumeWorker, feature_category: :mobile do
   let(:service) { instance_double(::Notifications::MobilePush::SendWorkingHoursSummariesService) }
 
   subject(:worker) { described_class.new }

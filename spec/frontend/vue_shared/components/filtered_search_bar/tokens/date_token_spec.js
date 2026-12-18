@@ -37,7 +37,7 @@ describe('DateToken', () => {
     expect(findGlFilteredSearchToken().exists()).toBe(true);
   });
 
-  it('emits `complete` and `select` with the formatted date when a value is selected', () => {
+  it('emits `complete` and `select` with the formatted date after a value is selected', () => {
     findDatepicker().vm.$emit('input', new Date('October 13, 2014 11:13:00'));
     findDatepicker().vm.$emit('close');
 
@@ -46,13 +46,18 @@ describe('DateToken', () => {
       select: [['2014-10-13']],
     });
   });
-  it('submits the date when Tab key is pressed', () => {
-    findDatepicker().vm.$emit('input', new Date('October 13, 2014 11:13:00'));
-    findDatepicker().vm.$emit('keydown', { key: 'Tab', target: { value: '2014-10-13' } });
 
-    expect(findGlFilteredSearchToken().emitted()).toMatchObject({
-      complete: [['2014-10-13']],
-      select: [['2014-10-13']],
+  describe('when Tab key is pressed', () => {
+    beforeEach(() => {
+      findDatepicker().vm.$emit('input', new Date('October 13, 2014 11:13:00'));
+      findDatepicker().vm.$emit('keydown', { key: 'Tab', target: { value: '2014-10-13' } });
+    });
+
+    it('submits the date', () => {
+      expect(findGlFilteredSearchToken().emitted()).toMatchObject({
+        complete: [['2014-10-13']],
+        select: [['2014-10-13']],
+      });
     });
   });
 
@@ -73,14 +78,18 @@ describe('DateToken', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('clears the date when Backspace is pressed on datepicker input', () => {
-    findDatepicker().vm.$emit('input', new Date('October 13, 2014 11:13:00'));
-    const input = wrapper.element.querySelector('#glfs-datepicker');
-    const event = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true });
-    input.dispatchEvent(event);
-    findDatepicker().vm.$emit('close');
+  describe('when Backspace is pressed on datepicker input', () => {
+    beforeEach(() => {
+      findDatepicker().vm.$emit('input', new Date('October 13, 2014 11:13:00'));
+      const input = wrapper.element.querySelector('#glfs-datepicker');
+      const event = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true });
+      input.dispatchEvent(event);
+      findDatepicker().vm.$emit('close');
+    });
 
-    expect(findGlFilteredSearchToken().emitted('complete')).toBeUndefined();
-    expect(findGlFilteredSearchToken().emitted('select')).toBeUndefined();
+    it('clears the date', () => {
+      expect(findGlFilteredSearchToken().emitted('complete')).toBeUndefined();
+      expect(findGlFilteredSearchToken().emitted('select')).toBeUndefined();
+    });
   });
 });

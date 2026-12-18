@@ -137,7 +137,7 @@ module Projects
 
     def schedule_namespace_aggregation_worker
       run_after_commit do
-        Namespaces::ScheduleAggregationWorker.perform_async(project.namespace_id)
+        Namespaces::ScheduleAggregationWorker.schedule_for(project.namespace)
       end
     end
   end

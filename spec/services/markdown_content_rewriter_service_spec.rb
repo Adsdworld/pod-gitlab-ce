@@ -8,7 +8,7 @@ RSpec.describe MarkdownContentRewriterService, feature_category: :markdown do
   let_it_be(:target_parent) { create(:project, :public) }
 
   let(:content) { 'My content' }
-  let(:issue) { create(:issue, project: source_parent, description: content) }
+  let(:issue) { build_stubbed(:issue, project: source_parent, description: content).tap(&:refresh_markdown_cache) }
 
   describe '#initialize' do
     it 'raises an error if field does not have cached markdown' do

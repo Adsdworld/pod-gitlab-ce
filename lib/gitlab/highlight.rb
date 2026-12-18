@@ -14,7 +14,7 @@ module Gitlab
     end
 
     def self.too_large?(size)
-      size.to_i > self.file_size_limit
+      size.to_i > file_size_limit
     end
 
     attr_reader :blob_name
@@ -146,7 +146,7 @@ module Gitlab
       end || highlighted_text
     end
 
-    # Returns nil on timeout, so only callers that opted in are bounded.
+    # @note Returns nil on timeout, so only callers that opted in are bounded.
     def with_render_timeout(text, **log_payload)
       return yield unless @refuse_on_timeout
 

@@ -1,14 +1,33 @@
+import { uniqueId } from 'lodash-es';
 import {
   LEGACY_FALLBACKS,
   LINES_PER_CHUNK,
   ROUGE_TO_HLJS_LANGUAGE_MAP,
 } from '~/highlight_js/constants';
 import { EVENT_ACTION, EVENT_LABEL_FALLBACK } from '~/blob/components/source_viewer/constants';
-import { splitIntoChunks } from '~/highlight_js/workers/highlight_utils';
+import { splitByLineBreaks, splitIntoChunks } from '~/highlight_js/workers/highlight_utils';
 import languageLoader from '~/content_editor/services/highlight_js_language_loader';
 import Tracking from '~/tracking';
+import { __ } from '~/locale';
 import axios from '~/lib/utils/axios_utils';
 import { TEXT_FILE_TYPE, FILE_EXTENSION_MAPPING_HLJS } from '../constants';
+
+const PLAINTEXT_LANGUAGE = 'plaintext';
+
+// Browsers don't draw elements wider than about 17.9M px (Firefox) or 33.5M px (Chrome),
+// so longer lines render blank. This leaves margin for wider fonts.
+const MAX_LINE_LENGTH = 1000000;
+
+const hasLineLongerThan = (text, maxLength) => {
+  let lineStart = 0;
+  while (lineStart < text.length) {
+    const newline = text.indexOf('\n', lineStart);
+    const lineEnd = newline === -1 ? text.length : newline;
+    if (lineEnd - lineStart > maxLength) return true;
+    lineStart = lineEnd + 1;
+  }
+  return false;
+};
 
 /*
  * This mixin is intended to be used as an interface between our highlight worker and Vue components
@@ -22,7 +41,16 @@ export default {
   data() {
     return {
       chunks: [],
+      hasTooLongLine: false,
+      fullContentLineCount: 0,
+      highlightRequestId: null,
     };
+  },
+  beforeUnmount() {
+    this.highlightRequestId = null;
+    if (this.highlightWorker?.onmessage === this.handleWorkerMessage) {
+      this.highlightWorker.onmessage = null;
+    }
   },
   methods: {
     trackViewSource(label, language) {
@@ -39,14 +67,29 @@ export default {
       this.trackViewSource(EVENT_LABEL_FALLBACK, language);
       this?.onError();
     },
-    async handleLFSBlob(externalStorageUrl, rawPath, language) {
+    async handleLFSBlob({ externalStorageUrl, rawPath, rawSize }, language) {
+      const requestId = this.highlightRequestId;
       await axios
         .get(externalStorageUrl || rawPath)
-        .then(({ data }) => this.instructWorker(data, language))
-        .catch(() => this.$emit('error'));
+        .then(({ data }) => {
+          if (requestId !== this.highlightRequestId) return;
+          if (this.checkLineLength(data, rawSize)) return;
+          this.fullContentLineCount = splitByLineBreaks(data).length;
+          this.instructWorker(data, language);
+        })
+        .catch(() => {
+          if (requestId === this.highlightRequestId) this.$emit('error');
+        });
+    },
+    // Smaller files still draw their longest line, so they keep rendering as before
+    checkLineLength(content, rawSize) {
+      this.hasTooLongLine =
+        rawSize >= this.$options.HLJS_MAX_SIZE && hasLineLongerThan(content, MAX_LINE_LENGTH);
+      return this.hasTooLongLine;
     },
     initHighlightWorker(blob, isUsingLfs) {
-      const { rawTextBlob, name, fileType, externalStorageUrl, rawPath, simpleViewer } = blob;
+      this.highlightRequestId = uniqueId('highlight-');
+      const { rawTextBlob, name, fileType, simpleViewer, rawSize } = blob;
       let { language } = blob;
 
       const fileExtensionOverride = name
@@ -72,12 +115,19 @@ export default {
         return;
       }
 
+      // Files this large only render after "Load it anyway". Token spans for that much content
+      // freeze the tab when sanitized and laid out, so only wrap lines, like Rouge's plain fallback.
+      // `rawSize` is the LFS object's size, where `size` would be the pointer's.
+      if (rawSize >= this.$options.HLJS_MAX_SIZE) language = PLAINTEXT_LANGUAGE;
+
       this.highlightWorker.onmessage = this.handleWorkerMessage;
 
       if (isUsingLfs) {
-        this.handleLFSBlob(externalStorageUrl, rawPath, language);
+        this.handleLFSBlob(blob, language);
         return;
       }
+
+      if (this.checkLineLength(rawTextBlob, rawSize)) return;
 
       /*
        * We want to start rendering content as soon as possible, but highlighting large amounts of
@@ -94,8 +144,11 @@ export default {
        *     lines are already rendered, this can happen in the background.
        */
 
+      const lines = splitByLineBreaks(rawTextBlob);
+      this.fullContentLineCount = lines.length;
+
       // Render the first 70 lines (raw text) ASAP, this improves perceived performance and LCP.
-      const firstSeventyLines = rawTextBlob.split(/\r?\n/).slice(0, LINES_PER_CHUNK).join('\n');
+      const firstSeventyLines = lines.slice(0, LINES_PER_CHUNK).join('\n');
 
       this.chunks = splitIntoChunks(language, firstSeventyLines);
 
@@ -105,14 +158,33 @@ export default {
       // Instruct the worker to start highlighting all lines in the background.
       this.instructWorker(rawTextBlob, language, fileType);
     },
-    handleWorkerMessage({ data }) {
+    handleWorkerMessage({ data: { requestId, chunks } }) {
+      if (!this.highlightRequestId || requestId !== this.highlightRequestId) return;
       // If the current length of chunks is bigger, it means we've highlighted the whole file already, so nothing to be done here
-      if (data.length < this.chunks.length) return;
-      this.chunks = data;
+      if (chunks.length < this.chunks.length) return;
+      this.chunks = chunks;
       this.highlightHash(); // highlight the line if a line number hash is present in the URL
+
+      // Files of 70 lines or fewer get the same chunk count from both replies, so compare lines
+      if (this.isFullContent(chunks)) {
+        this.$nextTick(() => {
+          if (requestId === this.highlightRequestId) this.onFullContentHighlighted?.();
+        });
+      }
+    },
+    isFullContent(chunks) {
+      const totalLines = chunks.reduce((sum, chunk) => sum + chunk.totalLines, 0);
+      return totalLines === this.fullContentLineCount;
     },
     instructWorker(content, language, fileType) {
-      this.highlightWorker.postMessage({ content, language, fileType });
+      this.highlightWorker.postMessage({
+        requestId: this.highlightRequestId,
+        content,
+        language,
+        fileType,
+        // The worker cannot load translations, so translate the tooltip here.
+        bidiTooltip: __('Potentially unwanted character detected: Unicode BiDi Control'),
+      });
     },
     highlightHash() {
       const { hash } = this.$route;

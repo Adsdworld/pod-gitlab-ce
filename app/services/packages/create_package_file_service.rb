@@ -22,7 +22,9 @@ module Packages
       )
 
       if params[:build].present?
-        package_file.package_file_build_infos << package_file.package_file_build_infos.build(pipeline: params[:build].pipeline)
+        package_file.package_file_build_infos.append(
+          package_file.package_file_build_infos.build(pipeline: params[:build].pipeline)
+        )
       end
 
       package_file.save!

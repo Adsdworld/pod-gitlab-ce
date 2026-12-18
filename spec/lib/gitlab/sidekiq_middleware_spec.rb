@@ -223,7 +223,8 @@ RSpec.describe Gitlab::SidekiqMiddleware, feature_category: :shared do
         [
           Gitlab::SidekiqMiddleware::ServerMetrics,
           Gitlab::SidekiqMiddleware::ArgumentsLogger,
-          Gitlab::SidekiqMiddleware::SkipJobs
+          Gitlab::SidekiqMiddleware::SkipJobs,
+          Gitlab::SidekiqMiddleware::EventStoreMetrics
         ]
       end
 
@@ -446,6 +447,21 @@ RSpec.describe Gitlab::SidekiqMiddleware, feature_category: :shared do
         expect(::Gitlab::SidekiqMiddleware::PauseControl::Server)
           .not_to come_before(::Gitlab::SidekiqMiddleware::DuplicateJobs::Server)
                 .in(middlewares)
+      end
+    end
+
+    context 'EventStoreMetrics' do
+      it 'comes after every middleware that can defer, drop, or block a job' do
+        expect([
+          ::Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server,
+          ::Gitlab::SidekiqMiddleware::DuplicateJobs::Server,
+          ::Gitlab::SidekiqMiddleware::PauseControl::Server,
+          ::Gitlab::SidekiqMiddleware::Throttling::Server,
+          ::Gitlab::SidekiqMiddleware::SkipJobs,
+          ::Gitlab::Database::LoadBalancing::SidekiqServerMiddleware,
+          ::Gitlab::SidekiqMiddleware::ResourceUsageLimit::Server,
+          ::Gitlab::SidekiqMiddleware::SilentMode
+        ]).to all(come_before(::Gitlab::SidekiqMiddleware::EventStoreMetrics).in(middlewares))
       end
     end
   end

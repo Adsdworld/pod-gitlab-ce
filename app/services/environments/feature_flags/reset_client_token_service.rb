@@ -21,7 +21,7 @@ module Environments
       attr_reader :feature_flags_client
 
       def reset_permitted?
-        Ability.allowed?(current_user, :admin_feature_flags_client, feature_flags_client.project)
+        Ability.allowed?(current_user, :reset_feature_flags_client_token, feature_flags_client.project)
       end
     end
   end

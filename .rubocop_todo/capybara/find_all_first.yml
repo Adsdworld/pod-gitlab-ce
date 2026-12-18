@@ -1,0 +1,8 @@
+---
+# Cop supports --autocorrect.
+Capybara/FindAllFirst:
+  Exclude:
+    - 'ee/spec/features/boards/swimlanes/epics_swimlanes_drag_drop_spec.rb'
+    - 'ee/spec/features/groups/security/compliance_dashboards_spec.rb'
+    - 'spec/support/helpers/rapid_diffs_discussion_helpers.rb'
+    - 'spec/support/shared_examples/features/navbar_shared_examples.rb'

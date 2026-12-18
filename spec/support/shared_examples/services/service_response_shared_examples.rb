@@ -6,7 +6,7 @@ RSpec.shared_examples 'returning an error service response' do |message: nil, re
 
     expect(result).to be_error
 
-    expect(result.message).to eq(message) if message
+    expect(result).to have_attributes(message: message) if message
     expect(result.reason).to eq(reason) if reason
   end
 end

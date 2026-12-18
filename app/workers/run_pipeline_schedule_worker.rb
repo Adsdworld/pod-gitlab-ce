@@ -104,7 +104,7 @@ class RunPipelineScheduleWorker
 
   def log_error(schedule_id, message)
     Gitlab::AppLogger.error "Failed to create a scheduled pipeline. " \
-                              "schedule_id: #{schedule_id} message: #{message}"
+      "schedule_id: #{schedule_id} message: #{message}"
   end
 
   def track_error(schedule, error)

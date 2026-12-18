@@ -253,36 +253,48 @@ describe('content_editor/extensions/copy_paste', () => {
   });
 
   describe('when copying content with a single table cell', () => {
-    it('sets the clipboard data properly', () => {
-      const event = buildClipboardEvent({ eventName: 'copy' });
+    describe.each`
+      condition                         | html
+      ${'with no attributes'}           | ${'<table><tr><td>Cell 1</td></tr></table>'}
+      ${'with a header cell'}           | ${'<table><tr><th>Cell 1</th></tr></table>'}
+      ${'with attributes on the cell'}  | ${'<table><tr><td dir="ltr" lang="en">Cell 1</td></tr></table>'}
+      ${'with attributes on the row'}   | ${'<table><tr dir="rtl"><td>Cell 1</td></tr></table>'}
+      ${'with attributes on the table'} | ${'<table lang="ar"><tr><td>Cell 1</td></tr></table>'}
+    `('$condition', ({ html }) => {
+      it('sets the cell content as the GFM clipboard data', () => {
+        const event = buildClipboardEvent({ eventName: 'copy' });
 
-      tiptapEditor.commands.insertContent('<table><tr><td>Cell 1</td></tr></table>');
-      tiptapEditor.commands.selectAll();
-      tiptapEditor.view.dispatchEvent(event);
+        tiptapEditor.commands.insertContent(html);
+        tiptapEditor.commands.selectAll();
+        tiptapEditor.view.dispatchEvent(event);
 
-      expect(event.clipboardData.setData).toHaveBeenCalledWith('text/x-gfm', 'Cell 1');
+        expect(event.clipboardData.setData).toHaveBeenCalledWith('text/x-gfm', 'Cell 1');
+      });
     });
   });
 
   describe('when copying content with a table with multiple cells', () => {
-    it('sets the clipboard data properly', () => {
-      const event = buildClipboardEvent({ eventName: 'copy' });
+    describe.each([
+      {
+        condition: 'with no attributes',
+        html: '<table><tr><td>Cell 1</td><td>Cell 2</td></tr></table>',
+        gfm: '<table>\n<tr>\n<td>Cell 1</td>\n<td>Cell 2</td>\n</tr>\n</table>\n\n',
+      },
+      {
+        condition: 'with attributes on a cell after the first',
+        html: '<table><tr><td>Cell 1</td><td dir="ltr">Cell 2</td></tr></table>',
+        gfm: '<table>\n<tr>\n<td>Cell 1</td>\n<td dir="ltr">Cell 2</td>\n</tr>\n</table>\n\n',
+      },
+    ])('$condition', ({ html, gfm }) => {
+      it('sets the whole table as the GFM clipboard data', () => {
+        const event = buildClipboardEvent({ eventName: 'copy' });
 
-      tiptapEditor.commands.insertContent('<table><tr><td>Cell 1</td><td>Cell 2</td></tr></table>');
-      tiptapEditor.commands.selectAll();
-      tiptapEditor.view.dispatchEvent(event);
+        tiptapEditor.commands.insertContent(html);
+        tiptapEditor.commands.selectAll();
+        tiptapEditor.view.dispatchEvent(event);
 
-      expect(event.clipboardData.setData).toHaveBeenCalledWith(
-        'text/x-gfm',
-        `<table>
-<tr>
-<td>Cell 1</td>
-<td>Cell 2</td>
-</tr>
-</table>
-
-`,
-      );
+        expect(event.clipboardData.setData).toHaveBeenCalledWith('text/x-gfm', gfm);
+      });
     });
   });
 
@@ -1479,7 +1491,6 @@ describe('content_editor/extensions/copy_paste', () => {
     beforeEach(() => {
       window.gon = {
         iframe_rendering_providers: iframeProviders(),
-        features: { allowIframesInMarkdown: true },
       };
     });
 

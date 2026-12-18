@@ -79,9 +79,11 @@ describe('Sidebar detail row', () => {
   });
 
   describe('when helpUrl is not provided', () => {
-    it('should not render the help link', () => {
+    beforeEach(() => {
       createWrapper({ title, value });
+    });
 
+    it('should not render the help link', () => {
       expect(findHelpLink().exists()).toBe(false);
     });
   });
@@ -133,10 +135,14 @@ describe('Sidebar detail row', () => {
   });
 
   describe('GlLink usage', () => {
-    it('renders no links when neither path nor helpUrl are provided', () => {
-      createWrapper({ title, value });
+    describe('when neither path nor helpUrl are provided', () => {
+      beforeEach(() => {
+        createWrapper({ title, value });
+      });
 
-      expect(wrapper.findAllComponents(GlLink)).toHaveLength(0);
+      it('renders no links', () => {
+        expect(wrapper.findAllComponents(GlLink)).toHaveLength(0);
+      });
     });
   });
 });

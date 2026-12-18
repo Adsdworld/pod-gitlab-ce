@@ -778,6 +778,48 @@ RSpec.describe Groups::DependencyProxyForContainersController, feature_category:
           end
         end
 
+        context 'when remote object storage has Google CDN enabled' do
+          let(:cdn_url) { 'https://cdn.example.com' }
+
+          before do
+            stub_dependency_proxy_object_storage(
+              cdn: {
+                provider: 'Google',
+                url: cdn_url,
+                key_name: 'test-key',
+                key: Base64.urlsafe_encode64('12345')
+              }
+            )
+
+            allow_next_instance_of(::DependencyProxy::FileUploader) do |instance|
+              allow(instance).to receive(:file_storage?).and_return(false)
+            end
+
+            request.env['REMOTE_ADDR'] = '18.245.0.1'
+          end
+
+          it 'redirects to a signed CDN URL', :aggregate_failures do
+            subject
+
+            expect(response).to have_gitlab_http_status(:redirect)
+            expect(response.location).to start_with("#{cdn_url}/")
+            expect(response.location).to include('KeyName=test-key', 'Signature=')
+          end
+
+          context 'when the request comes from a Google IP' do
+            before do
+              allow(ObjectStorage::CDN::GoogleIpCache).to receive(:google_ip?).and_return(true)
+            end
+
+            it 'redirects to object storage' do
+              subject
+
+              expect(response).to have_gitlab_http_status(:redirect)
+              expect(response.location).not_to start_with(cdn_url)
+            end
+          end
+        end
+
         context 'when cache entry does not exist' do
           let(:blob_sha) { 'a3ed95caeb02ffe68cdd9fd84406680ae93d633cb16422d00e8a7c22955b46d4' }
 

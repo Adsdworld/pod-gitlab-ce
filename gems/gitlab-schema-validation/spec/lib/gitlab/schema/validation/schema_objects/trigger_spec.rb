@@ -7,7 +7,7 @@ RSpec.describe Gitlab::Schema::Validation::SchemaObjects::Trigger, feature_categ
   let(:name) { 'my_trigger' }
   let(:table_name) { 'todos' }
 
-  include_examples 'schema objects assertions for', 'create_trig_stmt'
+  it_behaves_like 'schema objects assertions for', 'create_trig_stmt'
 
   describe '#function_body' do
     let(:stmt) { PgQuery.parse(statement).tree.stmts.first.stmt.create_trig_stmt }

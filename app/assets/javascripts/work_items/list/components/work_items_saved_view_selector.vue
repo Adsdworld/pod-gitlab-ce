@@ -124,7 +124,7 @@ export default {
   <div data-testid="selector-wrapper">
     <gl-disclosure-dropdown
       v-if="isViewActive"
-      v-gl-tooltip.top.viewport="dropdownTooltip"
+      v-gl-tooltip.top="dropdownTooltip"
       category="tertiary"
       :toggle-text="savedView.name"
       auto-close
@@ -164,7 +164,7 @@ export default {
     </gl-disclosure-dropdown>
     <gl-button
       v-else
-      v-gl-tooltip.top.viewport="savedView.name"
+      v-gl-tooltip.top="savedView.name"
       category="tertiary"
       :to="viewLink"
       class="saved-view-selector gl-h-full gl-max-w-15 gl-truncate !gl-rounded-none md:gl-max-w-none"

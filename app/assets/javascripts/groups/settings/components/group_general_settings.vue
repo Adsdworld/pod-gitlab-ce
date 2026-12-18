@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import {
   GlFormGroup,
   GlFormInput,
@@ -15,6 +16,8 @@ import VisibilityLevelRadioButtons from '~/visibility_level/components/visibilit
 import {
   GROUP_VISIBILITY_LEVEL_DESCRIPTIONS,
   VISIBILITY_LEVEL_LABELS,
+  VISIBILITY_LEVEL_PRIVATE_INTEGER,
+  VISIBILITY_LEVEL_INTERNAL_INTEGER,
   VISIBILITY_LEVEL_PUBLIC_INTEGER,
   VISIBILITY_LEVELS_INTEGER_TO_STRING,
   VISIBILITY_TYPE_ICON,
@@ -26,6 +29,27 @@ import GroupSettingsReadme from './group_settings_readme.vue';
 
 // Matches `Namespace` name validation.
 const MAX_NAME_LENGTH = 255;
+
+// Keyed by the reasons from `group_disabled_visibility_level_reason` in `GroupsHelper`.
+const DISABLED_VISIBILITY_LEVEL_REASONS = {
+  restricted: s__(
+    'VisibilityLevel|This visibility level has been restricted by your administrator.',
+  ),
+  parent: s__(
+    'VisibilityLevel|This visibility level is not allowed because the parent group has a more restrictive visibility level.',
+  ),
+  organization: s__(
+    'VisibilityLevel|This visibility level is not allowed because the organization has a more restrictive visibility level.',
+  ),
+  child: s__(
+    'VisibilityLevel|This visibility level is not allowed because a child of %{groupName} has a less restrictive visibility level. %{linkStart}Learn more%{linkEnd}.',
+  ),
+};
+
+// Shown when the backend sends a reason key without a matching entry above.
+const DEFAULT_DISABLED_VISIBILITY_LEVEL_REASON = s__(
+  'VisibilityLevel|This visibility level is not available.',
+);
 
 // An empty input and an unset limit both mean "no limit", so treat `''`,
 // `null` and `undefined` the same when deciding whether the value changed.
@@ -47,11 +71,19 @@ export default {
     RepositorySizeLimitRegistrationCta,
     GroupSettingsReadme,
     VisibilityLevelRadioButtons,
-    RepositorySizeLimitField: () =>
-      import('ee_component/groups_projects/components/repository_size_limit_field.vue'),
+    RepositorySizeLimitField: defineAsyncComponent(
+      () => import('ee_component/groups_projects/components/repository_size_limit_field.vue'),
+    ),
   },
   MAX_NAME_LENGTH,
   GROUP_VISIBILITY_LEVEL_DESCRIPTIONS,
+  VISIBILITY_LEVELS: [
+    VISIBILITY_LEVEL_PRIVATE_INTEGER,
+    VISIBILITY_LEVEL_INTERNAL_INTEGER,
+    VISIBILITY_LEVEL_PUBLIC_INTEGER,
+  ],
+  DISABLED_VISIBILITY_LEVEL_REASONS,
+  DEFAULT_DISABLED_VISIBILITY_LEVEL_REASON,
   i18n: {
     saasPublicVisibilityDescription: s__(
       'VisibilityLevel|The group, any public projects, and any of their members, issues, and merge requests can be viewed without authentication. Public groups and projects will be indexed by search engines. Read more about %{helpLinkStart}free user limits%{helpLinkEnd}, or %{billingLinkStart}upgrade to a paid tier%{billingLinkEnd}.',
@@ -113,10 +145,10 @@ export default {
       required: false,
       default: null,
     },
-    repositorySizeLimitHelpText: {
-      type: String,
+    repositorySizeLimitLfsEnabled: {
+      type: Boolean,
       required: false,
-      default: '',
+      default: false,
     },
     showRepositorySizeLimitCta: {
       type: Boolean,
@@ -137,17 +169,13 @@ export default {
       required: false,
       default: false,
     },
-    visibilityLevels: {
-      type: Array,
-      required: false,
-      default: () => [],
-    },
     publicVisibilityBillingPath: {
       type: String,
       required: false,
       default: '',
     },
-    // Disabled visibility levels mapped to the reason they are disabled.
+    // Disabled visibility levels mapped to the reason they are disabled, for
+    // example `{ 0: 'child' }`.
     disabledVisibilityLevels: {
       type: Object,
       required: false,
@@ -346,7 +374,7 @@ export default {
       <repository-size-limit-field
         v-model.number="repositorySizeLimit"
         field-name-prefix="group"
-        :help-text="repositorySizeLimitHelpText"
+        :lfs-enabled="repositorySizeLimitLfsEnabled"
       />
     </div>
 
@@ -385,7 +413,7 @@ export default {
         v-if="canChangeVisibilityLevel"
         :checked="visibility"
         name="group[visibility_level]"
-        :visibility-levels="visibilityLevels"
+        :visibility-levels="$options.VISIBILITY_LEVELS"
         :visibility-level-descriptions="$options.GROUP_VISIBILITY_LEVEL_DESCRIPTIONS"
         :disabled-visibility-levels="disabledVisibilityLevels"
         @input="visibility = $event"
@@ -407,7 +435,13 @@ export default {
           <template v-else>{{ levelDescription }}</template>
         </template>
         <template #disabled-reason="{ reason }">
-          <gl-sprintf v-if="reason" :message="reason">
+          <gl-sprintf
+            :message="
+              $options.DISABLED_VISIBILITY_LEVEL_REASONS[reason] ??
+              $options.DEFAULT_DISABLED_VISIBILITY_LEVEL_REASON
+            "
+          >
+            <template #groupName>{{ groupName }}</template>
             <template #link="{ content }">
               <help-page-link href="user/public_access" target="_blank">{{
                 content

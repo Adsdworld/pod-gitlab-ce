@@ -24,13 +24,6 @@ const containerEl = document.querySelector('.layout-page');
 
 export default {
   name: 'AlertDetails',
-  i18n: {
-    errorMsg: s__(
-      'AlertManagement|There was an error displaying the alert. Please refresh the page to try again.',
-    ),
-    reportedAt: s__('AlertManagement|Reported %{when}'),
-    reportedAtWithTool: s__('AlertManagement|Reported %{when} by %{tool}'),
-  },
   directives: {
     SafeHtml,
   },
@@ -119,8 +112,8 @@ export default {
     },
     reportedAtMessage() {
       return this.alert?.monitoringTool
-        ? this.$options.i18n.reportedAtWithTool
-        : this.$options.i18n.reportedAt;
+        ? s__('AlertManagement|Reported %{when} by %{tool}')
+        : s__('AlertManagement|Reported %{when}');
     },
     showErrorMsg() {
       return this.errored && !this.isErrorDismissed;
@@ -253,7 +246,14 @@ export default {
 
     <template v-if="showErrorMsg || createIncidentError" #alerts>
       <gl-alert v-if="showErrorMsg" variant="danger" @dismiss="dismissError">
-        <p v-safe-html="sidebarErrorMessage || $options.i18n.errorMsg"></p>
+        <p
+          v-safe-html="
+            sidebarErrorMessage ||
+            s__(
+              'AlertManagement|There was an error displaying the alert. Please refresh the page to try again.',
+            )
+          "
+        ></p>
       </gl-alert>
       <gl-alert
         v-if="createIncidentError"

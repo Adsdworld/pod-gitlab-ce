@@ -178,10 +178,15 @@ The `rules` definitions for full Jest tests are defined at `.frontend:rules:jest
 
 #### Frontend integration tests
 
-The frontend integration suite (`ee/spec/frontend/integration/`) follows the same scheme. Tier-1 and
-tier-2 merge request pipelines run `jest-integration predictive` and `jest-integration vue3 predictive`
-with `--findRelatedTests`. Tier-3 pipelines and `master` run the full suite in `jest-integration` and
-`jest-integration vue3`. The exceptional cases above apply, plus changes to files that
+The frontend integration suite (`ee/spec/frontend/integration/`) runs predictively on every merge
+request tier. Merge request pipelines run `jest-integration predictive` with `--findRelatedTests`.
+`master` runs the full suite in `jest-integration`.
+
+Tier-3 pipelines also run the full suite when a merge request changes GraphQL types
+(`{,ee/}app/graphql/`), JSON schemas (`{,ee/}app/validators/json_schemas/`), vendored JavaScript
+(`vendor/assets/javascripts/`), or `babel.config.js`. Predictive selection cannot trace these files.
+
+On every tier, the exceptional cases above apply, plus changes to files that
 `--findRelatedTests` cannot trace:
 
 - The suite's shared setup: `ee/spec/frontend/integration/{server,test_setup}.js` and `core/`.
@@ -285,15 +290,20 @@ graph LR
 
 [We started using merge trains in June 2024](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/154540).
 
-At the moment, merge train pipelines don't run any tests: they only enforce the
+At the moment, merge train pipelines don't run a full test pipeline: they mainly enforce the
 ["Merging a merge request" guidelines](../code_review.md#merging-a-merge-request)
 that already existed before the enablement of merge trains, but that we couldn't easily enforce.
 
-Merge train pipelines run a single `pre-merge-checks` job which ensures the latest pipeline before merge is:
+Merge train pipelines always run a `pre-merge-checks` job which ensures the latest pipeline before merge is:
 
 1. A [Merged Results pipeline](../../ci/pipelines/merged_results_pipelines.md)
 1. A [`tier-3` pipeline](#pipeline-tiers) (a full pipeline, not a predictive one)
 1. Created at most 16 hours ago (72 hours for stable branches)
+
+A few checks also run when the merge request changes the files they check.
+For example, when a merge request changes the Cells routing snapshot or its generator,
+the `cells-routes:up-to-date-merge-train` job checks the snapshot again on the merge train ref.
+This ref includes every change that merges ahead of the merge request.
 
 We opened [a feedback issue](https://gitlab.com/gitlab-org/quality/engineering-productivity/team/-/issues/513)
 to iterate on this solution.
@@ -333,6 +343,52 @@ When this label is assigned, the following steps of the CI/CD pipeline are skipp
 - The `rspec:coverage` job, which includes the undercoverage check.
 
 Apply the label to the merge request, and run a new pipeline for the MR.
+
+## Pipeline structure experiments
+
+To try a pipeline change on some merge requests before all of them, put the change in
+`.gitlab/ci/experiments/active.gitlab-ci.yml`. The file is included on top of the normal
+configuration, so it can add jobs or override existing ones.
+
+The file is included only in merge request pipelines that target the default branch, and never in
+merge train pipelines. A merge request is in the experiment when:
+
+- It has the `pipeline:experiment-opt-in` label.
+- Its IID matches the regular expression in the `GLCI_PIPELINE_EXPERIMENT_IID_PATTERN` project CI/CD
+  variable. For example, `/[05]$/` selects about 20% of merge requests.
+
+To keep a merge request out of the experiment, add the `pipeline:experiment-opt-out` label. To turn
+off all experiments without a code change, set the `GLCI_DISABLE_PIPELINE_EXPERIMENTS` project CI/CD
+variable to `true`. Removing `GLCI_PIPELINE_EXPERIMENT_IID_PATTERN` stops only the selection by IID:
+merge requests with the `pipeline:experiment-opt-in` label stay in the experiment.
+
+The file sets `GLCI_PIPELINE_EXPERIMENT` to the experiment name. The `set-pipeline-name` job adds it
+to the pipeline name, for example `[tier:3, types:code, opts:, experiment:baseline]`. Use this to
+compare the pipelines in the experiment with the others.
+
+The experiment name can use only lowercase letters, digits, `-`, and `_`. It must not contain
+`spec-only`. The `pre-merge-checks` job reads the pipeline name, so other names could change its
+result. `set-pipeline-name` ignores a name that breaks this rule and prints a warning in its job log.
+
+The `baseline` experiment changes nothing. Run it first to check that the selected merge requests
+are comparable to the rest.
+
+The `no-tier-2` experiment changes the tier, not the jobs. When the latest pipeline with a tier in
+its name is tagged `experiment:no-tier-2`, [triage-ops](https://gitlab.com/gitlab-org/quality/triage-ops)
+gives the merge request the `pipeline::tier-3` label at its first approval, so it skips tier 2.
+When a tier-3 merge request with the tag on one of its recent pipelines gets all its approvals and
+its newest pipeline is more than four hours old, triage-ops starts a new pipeline, so
+`pre-merge-checks` finds a recent one.
+
+The previous settings stop this experiment for new pipelines only.
+A merge request keeps its current tag until its next pipeline.
+
+To end an experiment, remove its jobs and overrides from `.gitlab/ci/experiments/active.gitlab-ci.yml`,
+set `GLCI_PIPELINE_EXPERIMENT` in the file back to `baseline`, and remove the
+`GLCI_PIPELINE_EXPERIMENT_IID_PATTERN` project CI/CD variable.
+Do not empty the file. GitLab rejects an empty included file, so every merge request pipeline that
+includes it would fail. `spec/scripts/pipeline/set_pipeline_name_spec.rb` also checks the experiment
+name in the file.
 
 ## Test jobs
 
@@ -680,12 +736,6 @@ If these commands return `undercover: ✅ No coverage is missing in latest chang
 
 If you have to use `pipeline:skip-undercoverage` to bypass unrelated pipeline failures, please open a follow up MR to add the required test coverage. This leaves the system in a better state for others.
 
-### `pajamas_adoption` job
-
-The `pajamas_adoption` job runs the [Pajamas Adoption Scanner](https://gitlab-org.gitlab.io/frontend/pajamas-adoption-scanner/) in merge requests to prevent regressions in the adoption of the [Pajamas Design System](https://design.gitlab.com/).
-
-The job fails if the scanner detects regressions caused by a merge request. If the regressions cannot be fixed in the merge request, add the `pipeline:skip-pajamas-adoption` label to the merge request, then retry the job.
-
 ## Test suite parallelization
 
 Our current RSpec tests parallelization setup is as follows:
@@ -913,17 +963,20 @@ If you want to force tests to run with a single database, you can add the `pipel
 
 ### Elasticsearch and OpenSearch versions testing
 
-GitLab.com runs on Elasticsearch 9. The full EE test suite runs against Elasticsearch 7 in the regular `rspec-ee` jobs.
-The `rspec-ee * es9` jobs run only the specs that have
-[Elasticsearch metadata](../testing_guide/best_practices.md#elasticsearch-specs) against Elasticsearch 9.
+GitLab.com runs on Elasticsearch 9. The regular `rspec-ee` jobs do not start an Elasticsearch service, and skip the specs
+that have [Elasticsearch metadata](../testing_guide/best_practices.md#elasticsearch-specs).
+The `rspec-ee * es9` jobs run those specs against Elasticsearch 9 in every pipeline that runs the full EE test suite.
+In merge request pipelines that select tests, the `rspec-ee * es9 predictive` jobs run the selected specs
+that have Elasticsearch metadata against Elasticsearch 9.
 
 We run our test suite against Elasticsearch 8, 9 and OpenSearch 1, 2 on scheduled pipelines. All
 test suites use PostgreSQL 17 because there is no dependency between the database and search backend.
 
 | Where?                                                                                          | Elasticsearch version | OpenSearch Version   | PostgreSQL version   |
 |-------------------------------------------------------------------------------------------------|-----------------------|----------------------|----------------------|
-| Merge requests with label `~group::global search` or `~pipeline:run-search-tests`               | 7.X, 9.X (production, tagged specs only) |                      | 17 (default version) |
-| `nightly` scheduled pipelines for the `master` branch                                           | 7.X, 9.X (production, tagged specs only) | 1.X, 2.X             | 17 (default version) |
+| Pipelines that run the full EE test suite                                                       | 9.X (production, tagged specs only) |                      | 17 (default version) |
+| Merge requests with label `~group::global search` or `~pipeline:run-search-tests`               | 9.X (production, tagged specs only) |                      | 17 (default version) |
+| `nightly` scheduled pipelines for the `master` branch                                           | 9.X (production, tagged specs only) | 1.X, 2.X             | 17 (default version) |
 | `weekly` scheduled pipelines for the `master` branch                                            | 8.X                   | latest               | 17 (default version) |
 
 ## Monitoring

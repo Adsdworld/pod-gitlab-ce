@@ -74,6 +74,17 @@ RSpec.describe API::Databases, feature_category: :database do
         table_names = json_response.pluck('table_name')
         expect(table_names).to include('achievements')
       end
+
+      it 'lists the PMDB tables under pm, not main', :aggregate_failures do
+        get api("/databases/pm/dictionary/tables", user)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.pluck('table_name')).to include('pm_licenses')
+
+        get api(path, user)
+
+        expect(json_response.pluck('table_name')).not_to include('pm_licenses')
+      end
     end
   end
 end

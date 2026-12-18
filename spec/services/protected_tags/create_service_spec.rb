@@ -46,5 +46,16 @@ RSpec.describe ProtectedTags::CreateService, feature_category: :compliance_manag
         expect(protected_tag.errors.full_messages).to contain_exactly('Name has already been taken')
       end
     end
+
+    context 'when only create_protected_tag is denied' do
+      before do
+        stub_ability(user, project, create_protected_tag: false)
+      end
+
+      it 'raises error and does not create the protected tag' do
+        expect { service.execute }.to raise_error(Gitlab::Access::AccessDeniedError)
+        expect(ProtectedTag.count).to eq(0)
+      end
+    end
   end
 end

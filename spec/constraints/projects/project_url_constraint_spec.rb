@@ -11,6 +11,22 @@ RSpec.describe Projects::ProjectUrlConstraint do
       let(:request) { build_request(namespace.full_path, project.path) }
 
       it { expect(subject.matches?(request)).to be_truthy }
+
+      it 'hands the project over to the controller' do
+        subject.matches?(request)
+
+        expect(Gitlab::Routing::ConstraintLookup.fetch(request, Project, project.full_path, true)).to eq(project)
+      end
+
+      context 'with a non-GET request' do
+        let(:request) { build_request(namespace.full_path, project.path, 'POST') }
+
+        it 'hands the project over with follow_redirects: false' do
+          subject.matches?(request)
+
+          expect(Gitlab::Routing::ConstraintLookup.fetch(request, Project, project.full_path, false)).to eq(project)
+        end
+      end
     end
 
     context 'invalid request' do
@@ -66,6 +82,7 @@ RSpec.describe Projects::ProjectUrlConstraint do
   def build_request(namespace, project, method = 'GET')
     double(:request,
       get?: (method == 'GET'),
+      env: {},
       params: { namespace_id: namespace, id: project })
   end
 end

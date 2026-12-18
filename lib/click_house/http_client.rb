@@ -26,6 +26,8 @@ module ClickHouse # rubocop:disable Gitlab/BoundedContexts -- existing module
         options = DEFAULT_OPTIONS.merge(headers: headers, **additional_options)
         options[body.is_a?(IO) ? :body_stream : :body] = body
 
+        ClickHouse::QueryLimiting::UserBudget.check_current_user! if ClickHouse::ReadOnlyMarker.active?
+
         rule = select_rule
         response = Gitlab::HTTP.post(with_query_settings(url, rule), options)
         build_response(response, rule)

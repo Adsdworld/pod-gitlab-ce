@@ -6,6 +6,7 @@ module Mutations
       class Destroy < Base
         graphql_name 'TimelineEventDestroy'
 
+        authorize :delete_timeline_event
         authorize_granular_token permissions: :delete_timeline_event,
           boundary_argument: :id, boundary: :project, boundary_type: :project
 

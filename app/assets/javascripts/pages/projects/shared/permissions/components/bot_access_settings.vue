@@ -1,7 +1,6 @@
 <script>
 import { GlFormCheckbox, GlFormInput } from '@gitlab/ui';
 import GroupSelect from '~/vue_shared/components/entity_select/group_select.vue';
-import { s__ } from '~/locale';
 import ProjectSettingRow from '~/projects/settings/components/project_setting_row.vue';
 
 export default {
@@ -11,24 +10,6 @@ export default {
     GlFormInput,
     GroupSelect,
     ProjectSettingRow,
-  },
-  i18n: {
-    botAccessLabel: s__('ProjectSettings|Pipeline execution policies'),
-    botAccessEnabledLabel: s__(
-      'ProjectSettings|Allow access to CI/CD configuration files in this project.',
-    ),
-    botAccessEnabledHelpText: s__(
-      'ProjectSettings|When enabled, users running pipelines with pipeline execution policies from projects in the same group hierarchy can access files matching the specified patterns.',
-    ),
-    botAccessFilePatternsLabel: s__('ProjectSettings|Allowed file patterns'),
-    botAccessFilePatternsHelpText: s__(
-      'ProjectSettings|Comma-separated glob patterns for files that can be accessed (for example, ci/**/*.yml).',
-    ),
-    botAccessGroupLabel: s__('ProjectSettings|Allowed group'),
-    botAccessGroupDescription: s__(
-      'ProjectSettings|Restrict access to users from projects in this group. If not set, defaults to the root ancestor group.',
-    ),
-    botAccessGroupEmptyText: s__('ProjectSettings|Use default (root ancestor group)'),
   },
   props: {
     enabled: {
@@ -83,18 +64,22 @@ export default {
 <template>
   <project-setting-row data-testid="bot-access-settings">
     <label>
-      <h5>{{ $options.i18n.botAccessLabel }}</h5>
+      <h5>{{ s__('ProjectSettings|Pipeline execution policies') }}</h5>
       <input :value="botAccessEnabled" type="hidden" :name="botAccessEnabledInputName" />
       <gl-form-checkbox v-model="botAccessEnabled">
-        {{ $options.i18n.botAccessEnabledLabel }}
+        {{ s__('ProjectSettings|Allow access to CI/CD configuration files in this project.') }}
         <template #help>
-          {{ $options.i18n.botAccessEnabledHelpText }}
+          {{
+            s__(
+              'ProjectSettings|When enabled, users running pipelines with pipeline execution policies from projects in the same group hierarchy can access files matching the specified patterns.',
+            )
+          }}
         </template>
       </gl-form-checkbox>
     </label>
     <div v-if="botAccessEnabled" class="gl-mt-3">
       <label for="bot-access-file-patterns">
-        {{ $options.i18n.botAccessFilePatternsLabel }}
+        {{ s__('ProjectSettings|Allowed file patterns') }}
       </label>
       <input
         v-for="(pattern, index) in botAccessFilePatterns"
@@ -109,15 +94,23 @@ export default {
         data-testid="bot-access-file-patterns-input"
       />
       <p class="gl-mt-2 gl-text-secondary">
-        {{ $options.i18n.botAccessFilePatternsHelpText }}
+        {{
+          s__(
+            'ProjectSettings|Comma-separated glob patterns for files that can be accessed (for example, ci/**/*.yml).',
+          )
+        }}
       </p>
       <group-select
         class="gl-mt-3"
-        :label="$options.i18n.botAccessGroupLabel"
-        :description="$options.i18n.botAccessGroupDescription"
+        :label="s__('ProjectSettings|Allowed group')"
+        :description="
+          s__(
+            'ProjectSettings|Restrict access to users from projects in this group. If not set, defaults to the root ancestor group.',
+          )
+        "
         :clearable="true"
         :initial-selection="groupId"
-        :empty-text="$options.i18n.botAccessGroupEmptyText"
+        :empty-text="s__('ProjectSettings|Use default (root ancestor group)')"
         :parent-group-i-d="rootGroupId ? String(rootGroupId) : null"
         :groups-filter="rootGroupId ? 'descendant_groups' : null"
         input-name="project[project_setting_attributes][pipeline_execution_policy_bot_access_group_id]"

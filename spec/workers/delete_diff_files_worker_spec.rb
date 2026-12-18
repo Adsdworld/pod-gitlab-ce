@@ -33,6 +33,12 @@ RSpec.describe DeleteDiffFilesWorker, feature_category: :code_review_workflow do
       described_class.new.perform(merge_request_diff.id)
     end
 
+    it 'does nothing if the diff no longer exists' do
+      expect(MergeRequestDiffFile).not_to receive(:where)
+
+      expect { described_class.new.perform(non_existing_record_id) }.not_to raise_error
+    end
+
     it 'rollsback if something goes wrong' do
       error = RuntimeError.new('something went wrong')
 

@@ -1,6 +1,7 @@
 <script>
 import { GlTooltipDirective } from '@gitlab/ui';
 import { sprintf, n__ } from '~/locale';
+import { MAX_RENDERED_DOWNSTREAM_PIPELINES } from './constants';
 import DownstreamPipelineDropdown from './downstream_pipeline_dropdown.vue';
 
 /**
@@ -34,7 +35,7 @@ export default {
   emits: ['job-action-executed'],
   data() {
     return {
-      maxRenderedPipelines: 3,
+      maxRenderedPipelines: MAX_RENDERED_DOWNSTREAM_PIPELINES,
     };
   },
   computed: {

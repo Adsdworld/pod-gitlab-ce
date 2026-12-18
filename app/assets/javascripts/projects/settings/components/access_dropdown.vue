@@ -188,24 +188,24 @@ export default {
         if (this.isAccessesLevelNoneSelected) {
           labelPieces.push(this.$options.i18n.noRole);
         } else {
-          labelPieces.push(n__('1 role', '%d roles', counts[LEVEL_TYPES.ROLE]));
+          labelPieces.push(n__('%d role', '%d roles', counts[LEVEL_TYPES.ROLE]));
         }
       }
 
       if (counts[LEVEL_TYPES.USER] > 0) {
-        labelPieces.push(n__('1 user', '%d users', counts[LEVEL_TYPES.USER]));
+        labelPieces.push(n__('%d user', '%d users', counts[LEVEL_TYPES.USER]));
       }
 
       if (counts[LEVEL_TYPES.DEPLOY_KEY] > 0) {
-        labelPieces.push(n__('1 deploy key', '%d deploy keys', counts[LEVEL_TYPES.DEPLOY_KEY]));
+        labelPieces.push(n__('%d deploy key', '%d deploy keys', counts[LEVEL_TYPES.DEPLOY_KEY]));
       }
 
       if (counts[LEVEL_TYPES.GROUP] > 0) {
-        labelPieces.push(n__('1 group', '%d groups', counts[LEVEL_TYPES.GROUP]));
+        labelPieces.push(n__('%d group', '%d groups', counts[LEVEL_TYPES.GROUP]));
       }
 
       if (counts[LEVEL_TYPES.MEMBER_ROLE] > 0) {
-        labelPieces.push(n__('1 custom role', '%d custom roles', counts[LEVEL_TYPES.MEMBER_ROLE]));
+        labelPieces.push(n__('%d custom role', '%d custom roles', counts[LEVEL_TYPES.MEMBER_ROLE]));
       }
 
       return labelPieces.join(', ') || this.label;
@@ -324,7 +324,7 @@ export default {
               this.loading = false;
             });
         } else if (
-          this.glAbilities.adminProtectedBranch ||
+          this.glAbilities.updateProtectedBranch ||
           this.glAbilities.adminProtectedEnvironments
         ) {
           Promise.all([getUsers(this.query), this.getGroups(), this.getCustomRoles()])

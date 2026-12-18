@@ -5,9 +5,9 @@ require 'spec_helper'
 RSpec.describe 'Resend notification to the reassigned user of an import source user', feature_category: :importers do
   include GraphqlHelpers
 
-  let_it_be(:owner) { create(:user) }
-  let_it_be(:maintainer) { create(:user) }
   let_it_be(:group) { create(:group) }
+  let_it_be(:owner) { create(:user, owner_of: group) }
+  let_it_be(:maintainer) { create(:user, maintainer_of: group) }
   let(:current_user) { owner }
   let(:import_source_user) { create(:import_source_user, :awaiting_approval, namespace: group) }
 
@@ -33,11 +33,6 @@ RSpec.describe 'Resend notification to the reassigned user of an import source u
   end
 
   let(:mutation_response) { graphql_mutation_response(:import_source_user_resend_notification) }
-
-  before_all do
-    group.add_owner(owner)
-    group.add_maintainer(maintainer)
-  end
 
   context 'when user is authorized' do
     it 'resends notification and does not change status', :aggregate_failures do

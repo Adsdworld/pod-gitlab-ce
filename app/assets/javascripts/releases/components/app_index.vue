@@ -8,7 +8,6 @@ import { setUrlParams, getParameterByName } from '~/lib/utils/url_utility';
 import { projectComparePath } from '~/lib/utils/path_helpers/repository';
 import { i18n, PAGE_SIZE, DEFAULT_SORT } from '~/releases/constants';
 import { convertAllReleasesGraphQLResponse } from '~/releases/util';
-import { popDeleteReleaseNotification } from '~/releases/release_notification_service';
 
 import UserCalloutDismisser from '~/vue_shared/components/user_callout_dismisser.vue';
 import allReleasesQuery from '../graphql/queries/all_releases.query.graphql';
@@ -226,15 +225,12 @@ export default {
       });
     },
   },
-  mounted() {
-    popDeleteReleaseNotification(this.projectPath);
-  },
   created() {
     this.updateQueryParamsFromUrl();
 
     window.addEventListener('popstate', this.updateQueryParamsFromUrl);
   },
-  destroyed() {
+  unmounted() {
     window.removeEventListener('popstate', this.updateQueryParamsFromUrl);
   },
   methods: {

@@ -6,8 +6,8 @@ RSpec.describe Ci::Preloaders::RunnerManagerPolicyPreloader, feature_category: :
   let_it_be(:user) { create(:user) }
   let_it_be(:runner1) { create(:ci_runner) }
   let_it_be(:runner2) { create(:ci_runner) }
-  let_it_be(:runner_manager1) { create(:ci_runner_machine, runner: runner1) }
-  let_it_be(:runner_manager2) { create(:ci_runner_machine, runner: runner2) }
+  let_it_be(:runner_manager1) { create(:ci_runner_manager, runner: runner1) }
+  let_it_be(:runner_manager2) { create(:ci_runner_manager, runner: runner2) }
 
   let(:base_runner_managers) do
     Project.where(id: [runner_manager1, runner_manager2])
@@ -19,8 +19,8 @@ RSpec.describe Ci::Preloaders::RunnerManagerPolicyPreloader, feature_category: :
 
     new_runner1 = create(:ci_runner)
     new_runner2 = create(:ci_runner)
-    new_runner_manager1 = create(:ci_runner_machine, runner: new_runner1)
-    new_runner_manager2 = create(:ci_runner_machine, runner: new_runner2)
+    new_runner_manager1 = create(:ci_runner_manager, runner: new_runner1)
+    new_runner_manager2 = create(:ci_runner_manager, runner: new_runner2)
 
     pristine_runner_managers = Project.where(id: base_runner_managers + [new_runner_manager1, new_runner_manager2])
 

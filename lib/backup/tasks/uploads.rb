@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class Uploads < Task
-      def self.id = 'uploads'
+      def self.id
+        'uploads'
+      end
 
       def human_name
         _('uploads')

@@ -451,10 +451,35 @@ RSpec.describe API::ProjectExport, :aggregate_failures, :clean_gitlab_redis_cach
             expect(response).to have_gitlab_http_status(:bad_request)
             expect(json_response["message"]).to include('The project size exceeds the export limit.')
           end
+
+          context 'when the size exceeds the limit only because of lfs_objects' do
+            before do
+              project.statistics.update!(lfs_objects_size: 2.megabytes, repository_size: 0)
+              project.statistics.refresh_storage_size!
+            end
+
+            it 'starts if lfs_objects is excluded' do
+              params[:excluded_relations] = %w[lfs_objects]
+
+              request
+
+              expect(response).to have_gitlab_http_status(:accepted)
+            end
+
+            it '400 response if lfs_objects is not excluded' do
+              params[:excluded_relations] = %w[merge_requests]
+
+              request
+
+              expect(response).to have_gitlab_http_status(:bad_request)
+              expect(json_response["message"]).to include('The project size exceeds the export limit.')
+            end
+          end
         end
 
         context 'when export is already in progress' do
           before do
+            allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
             allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
               .with(:project_export, scope: { user: user }).and_return(false)
           end
@@ -518,6 +543,107 @@ RSpec.describe API::ProjectExport, :aggregate_failures, :clean_gitlab_redis_cach
           end
         end
 
+        context 'with the per top-level namespace limit' do
+          let_it_be(:group) { create(:group, maintainers: user) }
+          let_it_be(:group_project) { create(:project, group: group) }
+          let_it_be(:subgroup_project) { create(:project, group: create(:group, parent: group)) }
+          let_it_be(:other_group_project) { create(:project, group: create(:group, maintainers: user)) }
+
+          before do
+            stub_application_setting(project_export_limit: 100)
+          end
+
+          def request_export(target)
+            post api("/projects/#{target.id}/export", user)
+          end
+
+          context 'when a limit is set and the flag is disabled' do
+            before do
+              stub_application_setting(project_export_limit_per_root_namespace: 1)
+              stub_feature_flags(project_export_by_root_namespace_rate_limit: false)
+            end
+
+            it 'logs the second export in the same top-level group without rejecting it' do
+              rate_limit_state = []
+              allow(Gitlab::Instrumentation::RateLimitState).to receive(:track).and_wrap_original do |original, *args|
+                original.call(*args)
+                rate_limit_state.concat(Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, []))
+              end
+
+              request_export(group_project)
+              expect(response).to have_gitlab_http_status(:accepted)
+
+              request_export(subgroup_project)
+              expect(response).to have_gitlab_http_status(:accepted)
+              expect(rate_limit_state)
+                .to include('applimiter_project_export_by_root_namespace:limit_project_exports_by_root_namespace_log:log')
+            end
+          end
+
+          context 'when a limit is set' do
+            before do
+              stub_application_setting(project_export_limit_per_root_namespace: 1)
+              stub_feature_flags(project_export_by_root_namespace_rate_limit: true)
+            end
+
+            it 'returns 429 for a project in the same top-level group, including subgroups' do
+              request_export(group_project)
+              expect(response).to have_gitlab_http_status(:accepted)
+
+              request_export(subgroup_project)
+              expect(response).to have_gitlab_http_status(:too_many_requests)
+              expect(response.headers['RateLimit-Name']).to eq('project_export_by_root_namespace')
+            end
+
+            it 'does not throttle a project in a different top-level group' do
+              request_export(group_project)
+              request_export(other_group_project)
+
+              expect(response).to have_gitlab_http_status(:accepted)
+            end
+
+            it 'returns 429 for a project in the same personal namespace' do
+              owner = create(:user, :with_namespace)
+              personal_projects = create_list(:project, 2, namespace: owner.namespace)
+
+              post api("/projects/#{personal_projects.first.id}/export", owner)
+              expect(response).to have_gitlab_http_status(:accepted)
+
+              post api("/projects/#{personal_projects.second.id}/export", owner)
+              expect(response).to have_gitlab_http_status(:too_many_requests)
+            end
+          end
+
+          context 'when a limit is set and the namespace has no traversal_ids' do
+            before do
+              stub_application_setting(project_export_limit_per_root_namespace: 1)
+              stub_feature_flags(project_export_by_root_namespace_rate_limit: true)
+              Namespace.where(id: [group_project.project_namespace.id, other_group_project.project_namespace.id])
+                .update_all(traversal_ids: [])
+            end
+
+            it 'keys on namespace_id so projects in different groups are not throttled together' do
+              request_export(group_project)
+              request_export(other_group_project)
+
+              expect(response).to have_gitlab_http_status(:accepted)
+            end
+          end
+
+          context 'when the limit is 0' do
+            before do
+              stub_application_setting(project_export_limit_per_root_namespace: 0)
+            end
+
+            it 'does not throttle' do
+              request_export(group_project)
+              request_export(subgroup_project)
+
+              expect(response).to have_gitlab_http_status(:accepted)
+            end
+          end
+        end
+
         context 'with excluded_relations param' do
           using RSpec::Parameterized::TableSyntax
 
@@ -532,6 +658,7 @@ RSpec.describe API::ProjectExport, :aggregate_failures, :clean_gitlab_redis_cach
           end
 
           before do
+            allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
             allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
               .with(:project_export, scope: { user: user }).and_return(false)
           end
@@ -1064,11 +1191,7 @@ RSpec.describe API::ProjectExport, :aggregate_failures, :clean_gitlab_redis_cach
         end
 
         context 'when the export was started by another user' do
-          let_it_be(:other_user) { create(:user) }
-
-          before_all do
-            project.add_maintainer(other_user)
-          end
+          let_it_be(:other_user) { create(:user, maintainer_of: project) }
 
           it 'returns not_found when a relation was specified' do
             get api(status_path, other_user), params: { relation: 'labels' }
@@ -1149,11 +1272,7 @@ RSpec.describe API::ProjectExport, :aggregate_failures, :clean_gitlab_redis_cach
     end
 
     context 'when user is a developer' do
-      let_it_be(:developer) { create(:user) }
-
-      before do
-        project.add_developer(developer)
-      end
+      let_it_be(:developer) { create(:user, developer_of: project) }
 
       describe 'POST /projects/:id/export_relations' do
         it_behaves_like '403 response' do

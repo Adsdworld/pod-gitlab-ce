@@ -25,7 +25,8 @@ module Mutations
             'Only present if operation was performed synchronously.'
 
         def resolve(**runner_attrs)
-          if ids = runner_attrs[:ids]
+          ids = runner_attrs[:ids]
+          if ids
             runner_ids = model_ids_of(ids)
             runners = find_all_runners_by_ids(runner_ids)
 

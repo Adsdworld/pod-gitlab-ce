@@ -27,34 +27,6 @@ unless @organization_scoped_routes
         get :activity
         get :groups_and_projects
         get :users
-
-        resource :groups, only: [:new, :create], as: :groups_organization
-
-        scope(
-          path: 'groups/*id',
-          constraints: { id: Gitlab::PathRegex.full_namespace_route_regex }
-        ) do
-          resource(
-            :groups,
-            path: '/',
-            only: [:edit],
-            as: :groups_organization
-          )
-        end
-
-        scope(
-          path: 'projects/*namespace_id',
-          as: :namespace,
-          constraints: { namespace_id: Gitlab::PathRegex.full_namespace_route_regex }
-        ) do
-          resources(
-            :projects,
-            path: '/',
-            constraints: { id: Gitlab::PathRegex.project_route_regex },
-            only: [:edit],
-            as: :projects_organization
-          )
-        end
       end
     end
   end

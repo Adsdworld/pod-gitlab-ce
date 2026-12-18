@@ -141,6 +141,9 @@ func handleUploadError(ctx context.Context, err error, hlr *hardLimitReader, fh 
 			}).Error("upload size limit exceeded during LSIF file upload")
 			return fmt.Errorf("upload exceeded maximum size of %d bytes (LSIF processing may have increased file size): %w", opts.MaximumSize, ErrEntityTooLarge)
 		}
+		if opts.MaximumSize > 0 {
+			return fmt.Errorf("upload exceeded maximum size of %d bytes: %w", opts.MaximumSize, ErrEntityTooLarge)
+		}
 		return ErrEntityTooLarge
 	}
 	return err

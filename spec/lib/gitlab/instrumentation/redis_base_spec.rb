@@ -75,6 +75,45 @@ RSpec.describe Gitlab::Instrumentation::RedisBase, :request_store, feature_categ
     end
   end
 
+  describe 'request store key memoization' do
+    # The keys are per-class constants, so reading one must not allocate after the
+    # first call. The bounds are generous: before the fix every read allocated the
+    # name of the memoizing instance variable, 9 per payload and 12 per call.
+    def allocations
+      GC.start
+      GC.disable
+      before = GC.stat(:total_allocated_objects)
+      yield
+      GC.stat(:total_allocated_objects) - before
+    ensure
+      GC.enable
+    end
+
+    it 'does not allocate per key read when building the payload' do
+      instrumentation_class_a.payload
+
+      expect(allocations { 1_000.times { instrumentation_class_a.payload } }).to be < 4_000
+    end
+
+    it 'does not allocate per key read when instrumenting a call' do
+      instrumentation_class_a.increment_request_count
+      instrumentation_class_a.increment_read_bytes(1)
+      instrumentation_class_a.increment_write_bytes(1)
+      instrumentation_class_a.add_duration(0.1)
+
+      count = allocations do
+        1_000.times do
+          instrumentation_class_a.increment_request_count
+          instrumentation_class_a.increment_read_bytes(1)
+          instrumentation_class_a.increment_write_bytes(1)
+          instrumentation_class_a.add_duration(0.1)
+        end
+      end
+
+      expect(count).to be < 6_000
+    end
+  end
+
   describe '.add_duration' do
     it 'does not lose precision while adding' do
       precision = 1.0 / (10**::Gitlab::InstrumentationHelper::DURATION_PRECISION)

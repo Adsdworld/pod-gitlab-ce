@@ -49,12 +49,29 @@ RSpec.describe 'Session expiry modal deadline', :clean_gitlab_redis_sessions, fe
       expect(response.body).not_to include('js-session-expire-modal')
     end
 
-    it 'renders no modal when SAML is not configured' do
+    it 'renders no modal when SAML is not configured and session_expire_modal_on_inactivity is disabled' do
       allow(Gitlab::Auth::Saml::Config).to receive(:enabled?).and_return(false)
+      stub_feature_flags(session_expire_modal_on_inactivity: false)
 
       get root_path
 
       expect(response.body).not_to include('js-session-expire-modal')
+    end
+  end
+
+  context 'when SAML is not configured and session_expire_modal_on_inactivity is enabled for the user' do
+    before do
+      allow(Gitlab::Auth::Saml::Config).to receive(:enabled?).and_return(false)
+      stub_feature_flags(session_expire_modal_on_inactivity: user)
+    end
+
+    it 'matches the header', :aggregate_failures do
+      travel_to(2.hours.from_now) do
+        get root_path
+
+        expect(header_deadline_ms).to be_positive
+        expect(page_deadline_ms).to eq(header_deadline_ms)
+      end
     end
   end
 

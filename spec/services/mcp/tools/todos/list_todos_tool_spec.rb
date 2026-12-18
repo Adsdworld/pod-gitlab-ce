@@ -35,11 +35,7 @@ RSpec.describe Mcp::Tools::Todos::ListTodosTool, feature_category: :mcp_server d
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
-    end
-
-    it 'reads the currentUser root field' do
-      expect(tool.operation_name).to eq('currentUser')
+      expect(tool.version).to eq('0.1.0')
     end
   end
 
@@ -158,6 +154,35 @@ RSpec.describe Mcp::Tools::Todos::ListTodosTool, feature_category: :mcp_server d
         todo = tool.execute[:structuredContent]['nodes'].find { |node| node['id'] == group_todo.id }
 
         expect(todo).to include('project' => nil, 'group' => include('id' => group.id, 'fullPath' => group.full_path))
+      end
+    end
+
+    context 'when the current Organization is isolated' do
+      include_context 'with to-dos in two organizations', isolated: true
+
+      let(:tool) { described_class.new(current_user: todos_user, params: params, access_token: nil) }
+
+      before do
+        stub_current_organization(organization_a)
+        stub_current_data_context(organization: organization_a)
+      end
+
+      it 'returns only the to-do items of the current Organization' do
+        expect(result_ids(tool.execute)).to match_array(organization_a_todos.map(&:id))
+      end
+    end
+
+    context 'when the current Organization is not isolated' do
+      include_context 'with to-dos in two organizations'
+
+      let(:tool) { described_class.new(current_user: todos_user, params: params, access_token: nil) }
+
+      before do
+        stub_current_organization(organization_a)
+      end
+
+      it 'returns the to-do items of all Organizations' do
+        expect(result_ids(tool.execute)).to match_array((organization_a_todos + organization_b_todos).map(&:id))
       end
     end
 

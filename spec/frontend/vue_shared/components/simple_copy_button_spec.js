@@ -1,18 +1,15 @@
-import { GlButton } from '@gitlab/ui';
+import { GlButton, hideGlTooltip } from '@gitlab/ui';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
 import waitForPromises from 'helpers/wait_for_promises';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 
 import SimpleCopyButton from '~/vue_shared/components/simple_copy_button.vue';
 
 jest.mock('~/lib/utils/copy_to_clipboard');
 jest.mock('~/sentry/sentry_browser_wrapper');
-jest.mock('~/vue_shared/utils/tooltips');
-
 describe('clipboard button', () => {
   let wrapper;
 
@@ -97,21 +94,25 @@ describe('clipboard button', () => {
       it('emits "copied" event', () => {
         expect(wrapper.emitted('copied')).toEqual([[]]);
       });
-    });
 
-    it('restarts the 2 seconds when copying again', async () => {
-      await clickButton();
-      jest.advanceTimersByTime(1500);
-      await clickButton();
-      jest.advanceTimersByTime(1500);
-      await nextTick();
+      describe('when copying again', () => {
+        beforeEach(async () => {
+          jest.advanceTimersByTime(1500);
+          await clickButton();
+        });
 
-      expect(findButton().props('icon')).toBe('check');
+        it('restarts the 2 second feedback', async () => {
+          jest.advanceTimersByTime(1500);
+          await nextTick();
 
-      jest.advanceTimersByTime(500);
-      await nextTick();
+          expect(findButton().props('icon')).toBe('check');
 
-      expect(findButton().props('icon')).toBe('copy-to-clipboard');
+          jest.advanceTimersByTime(500);
+          await nextTick();
+
+          expect(findButton().props('icon')).toBe('copy-to-clipboard');
+        });
+      });
     });
 
     describe('when the pointer leaves', () => {
@@ -120,7 +121,7 @@ describe('clipboard button', () => {
       });
 
       it('hides tooltip', () => {
-        expect(hideGlTooltip).toHaveBeenCalledWith(expect.anything(), wrapper.element.id);
+        expect(hideGlTooltip).toHaveBeenCalledWith(wrapper.element.id);
       });
     });
   });
@@ -174,7 +175,7 @@ describe('clipboard button', () => {
         await clickButton();
       });
 
-      it('tries to copy', () => {
+      it('calls copyToClipboard', () => {
         expect(copyToClipboard).toHaveBeenCalledWith('copy me', wrapper.element);
       });
 

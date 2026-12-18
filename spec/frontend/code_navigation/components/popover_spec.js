@@ -72,7 +72,7 @@ describe('Code navigation popover component', () => {
     expect(wrapper.element).toMatchSnapshot();
   });
 
-  it('srender references tab with empty text when no references exist', () => {
+  it('renders references tab with empty text when no references exist', () => {
     factory({
       position: { x: 0, y: 0, height: 0 },
       data: MOCK_CODE_DATA,

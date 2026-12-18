@@ -11,7 +11,7 @@ module Banzai
       prepend Concerns::PipelineTimingCheck
       include Gitlab::Utils::StrongMemoize
       include Concerns::ContextAccessors
-      include Concerns::ReferenceResolving
+      prepend Concerns::ReferenceScoping
 
       NUMBER_OF_SUMMARY_ASSIGNEES = 2
       VISIBLE_STATES = %w[closed merged].freeze

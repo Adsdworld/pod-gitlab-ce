@@ -40,6 +40,9 @@ module Gitlab
       # @param resource [ActiveRecord] An ActiveRecord model to count an action
       #     for (e.g. limit unique project (resource) downloads (action) to five
       #     per user (scope)). Only for keys whose rule has count_distinct.
+      # @param distinct_value [String, nil] Optional. The value counted by a
+      #     set-mode (count_distinct) key when it is not an ActiveRecord model,
+      #     for example a digest. Mutually exclusive with resource.
       # @param threshold [Integer] Optional threshold value to override default
       #     one registered in the labkit rate-limit registry
       # @param interval [Integer] Optional interval value to override default
@@ -62,14 +65,15 @@ module Gitlab
       #
       # @return [Boolean] Whether or not a request should be throttled
       def throttled?( # rubocop:disable Metrics/ParameterLists -- all optional keyword overrides on an established public API
-        key, scope:, resource: nil, threshold: nil, interval: nil, users_allowlist: nil, peek: false,
-        bypass_header: nil, cost: nil)
+        key, scope:, resource: nil, distinct_value: nil, threshold: nil, interval: nil, users_allowlist: nil,
+        peek: false, bypass_header: nil, cost: nil)
         raise InvalidKeyError, key unless LabkitAdapter.handled?(key)
+        raise ArgumentError, 'pass either resource or distinct_value, not both' if resource && distinct_value
 
         scope = validate_scope!(key, scope)
 
         rule_context = {
-          resource_id: resource&.id,
+          resource_id: resource&.id || distinct_value,
           threshold: threshold,
           interval: interval,
           bypass_header: bypass_header
@@ -83,6 +87,31 @@ module Gitlab
           peek: peek,
           cost: cost
         )
+      end
+
+      # @note Charge and read are one atomic call, so concurrent callers each see a distinct count.
+      def charge_and_count(key, scope:, threshold:, cost:)
+        raise InvalidKeyError, key unless LabkitAdapter.handled?(key)
+
+        scope = validate_scope!(key, scope)
+        rule_context = { threshold: threshold }
+
+        return unless enforceable?(key, scope, rule_context, users_allowlist: nil, cost: cost)
+
+        LabkitAdapter.run_count!(key, scope: scope, context: rule_context, cost: cost)
+      end
+
+      # @note Returns the count charged so far without charging, not the room left.
+      #   Returns nil when the limit does not apply or labkit errors.
+      def peek_count(key, scope:, threshold:)
+        raise InvalidKeyError, key unless LabkitAdapter.handled?(key)
+
+        scope = validate_scope!(key, scope)
+        rule_context = { threshold: threshold }
+
+        return unless enforceable?(key, scope, rule_context, users_allowlist: nil, cost: nil)
+
+        LabkitAdapter.peek_count!(key, scope: scope, context: rule_context)
       end
 
       # Increments the resource usage for a given key and returns true if the action should
@@ -244,6 +273,17 @@ module Gitlab
       private
 
       def _throttled?(key, scope:, rule_context:, cost: nil, users_allowlist: nil, peek: false)
+        return false unless enforceable?(key, scope, rule_context, users_allowlist: users_allowlist, cost: cost)
+
+        if peek
+          LabkitAdapter.run_peek!(key, scope: scope, context: rule_context)
+        else
+          LabkitAdapter.run!(key, scope: scope, context: rule_context, cost: cost)
+        end
+      end
+
+      # @note Shared by _throttled?, charge_and_count and peek_count so the guards cannot drift apart.
+      def enforceable?(key, scope, rule_context, users_allowlist:, cost:)
         ::Gitlab::Instrumentation::RateLimitingGates.track(key)
         validate_overrides!(key, rule_context)
 
@@ -256,24 +296,16 @@ module Gitlab
         resource_id = rule_context[:resource_id]
         if resource_id && !LabkitAdapter.set_mode?(key)
           # Only count_distinct rules can count a resource, so this call is never limited.
-          if report_skipped_limits?
-            report_skipped_limit(
-              key, :resource, InvalidResourceError.new("resource: is not supported for #{key}, its rule has no count_distinct")
-            )
-          end
+          report_skipped_limit(
+            key, :resource, InvalidResourceError.new("resource: is not supported for #{key}, its rule has no count_distinct")
+          )
 
           return false
         end
 
         validate_scope_values!(key, scope)
 
-        return false if cost && LabkitAdapter.set_mode?(key)
-
-        if peek
-          LabkitAdapter.run_peek!(key, scope: scope, context: rule_context)
-        else
-          LabkitAdapter.run!(key, scope: scope, context: rule_context, cost: cost)
-        end
+        !(cost && LabkitAdapter.set_mode?(key))
       end
 
       # Whether +key+ can block +scope+ at all: the scoped user is not allowlisted, the adapter
@@ -394,7 +426,6 @@ module Gitlab
       def validate_scope_values!(key, scope)
         identifier = LabkitAdapter.identifier_for(scope)
         return if identifier.values.any? { |value| !value.to_s.empty? }
-        return unless report_skipped_limits? && LabkitAdapter.handled?(key)
 
         characteristics = LabkitAdapter::SupportedRateLimits.rule_for(key).characteristics
         return unless (scope.keys - characteristics).empty?
@@ -412,10 +443,6 @@ module Gitlab
         return if !Gitlab.dev_or_test_env? && !REPORTED_SKIPPED_LIMITS.add?([key, kind])
 
         ::Gitlab::ErrorTracking.track_and_raise_for_dev_exception(exception, rate_limit_key: key)
-      end
-
-      def report_skipped_limits?
-        ::Feature.enabled?(:rate_limiter_report_shared_or_skipped_limits, :instance, type: :ops)
       end
     end
   end

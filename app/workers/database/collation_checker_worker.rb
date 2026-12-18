@@ -18,13 +18,25 @@ module Database # rubocop:disable Gitlab/BoundedContexts -- This is the best pla
 
       result_with_metadata = {
         'metadata' => {
-          'last_run_at' => Time.current.iso8601
+          'last_run_at' => Time.current.iso8601,
+          'job_id' => jid
         },
         'databases' => result
       }
       Rails.cache.write(COLLATION_CHECK_CACHE_KEY, result_with_metadata.to_json, expires_in: COLLATION_CHECK_CACHE_TTL)
     rescue StandardError => e
       Gitlab::AppLogger.error("CollationCheckerWorker failed: #{e.message}")
+
+      error_result = {
+        'error' => true,
+        'message' => e.message,
+        'metadata' => {
+          'last_run_at' => Time.current.iso8601,
+          'job_id' => jid
+        }
+      }
+      Rails.cache.write(COLLATION_CHECK_CACHE_KEY, error_result.to_json, expires_in: 1.hour)
+
       raise
     end
   end

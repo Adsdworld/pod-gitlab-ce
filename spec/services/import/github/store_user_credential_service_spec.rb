@@ -28,6 +28,7 @@ RSpec.describe Import::Github::StoreUserCredentialService, :freeze_time, feature
 
   it 'stores the whole token for the GitHub account' do
     expect(execute).to be_success
+    expect(execute.payload).to eq(login: 'octocat', user_credential_id: Import::UserCredential.last.id)
 
     expect(Import::UserCredential.sole).to have_attributes(
       user: user,
@@ -69,6 +70,40 @@ RSpec.describe Import::Github::StoreUserCredentialService, :freeze_time, feature
 
       expect(execute).to be_error
       expect(Import::UserCredential.count).to eq(0)
+    end
+  end
+
+  context 'when the GitHub user is already known' do
+    subject(:execute) do
+      described_class.new(user, token, provider_host: 'github.com', github_user: { id: 999, login: 'hubot' }).execute
+    end
+
+    it 'stores the token without looking up the user' do
+      expect(Gitlab::GithubImport::Client).not_to receive(:new)
+
+      expect(execute).to be_success
+      expect(execute.payload).to eq(login: 'hubot', user_credential_id: Import::UserCredential.last.id)
+      expect(Import::UserCredential.sole.provider_account_xid).to eq(999)
+    end
+  end
+
+  context 'when the GitHub host is given' do
+    subject(:execute) do
+      described_class.new(
+        user, token, provider_host: 'ghe.example.com', host: 'https://ghe.example.com/api/v3'
+      ).execute
+    end
+
+    before do
+      stub_request(:get, 'https://ghe.example.com/api/v3/user')
+        .to_return(status: 200, body: { id: 583231, login: 'octocat' }.to_json,
+          headers: { 'Content-Type' => 'application/json' })
+    end
+
+    it 'looks up the user on that host and stores the row for it' do
+      expect(execute).to be_success
+      expect(a_request(:get, 'https://ghe.example.com/api/v3/user')).to have_been_made
+      expect(Import::UserCredential.sole.provider_host).to eq('ghe.example.com')
     end
   end
 

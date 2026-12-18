@@ -4,8 +4,7 @@
  * Used in environments table.
  */
 
-import { GlTooltipDirective, GlButton, GlModalDirective } from '@gitlab/ui';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
+import { GlTooltipDirective, GlButton, GlModalDirective, hideGlTooltip } from '@gitlab/ui';
 import { s__, sprintf } from '~/locale';
 import setEnvironmentToStopMutation from '../graphql/mutations/set_environment_to_stop.mutation.graphql';
 import isEnvironmentStoppingQuery from '../graphql/queries/is_environment_stopping.query.graphql';
@@ -56,7 +55,7 @@ export default {
   },
   methods: {
     onClick() {
-      hideGlTooltip(this, this.$options.stopEnvironmentTooltipId);
+      hideGlTooltip(this.$options.stopEnvironmentTooltipId);
       this.$apollo.mutate({
         mutation: setEnvironmentToStopMutation,
         variables: { environment: this.environment },

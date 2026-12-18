@@ -109,7 +109,7 @@ RSpec.describe API::WorkItems::CurrentUserTodos, feature_category: :portfolio_ma
     end
 
     it 'returns 404 when the work item does not exist' do
-      get api(api_request_path.sub("/#{work_item.iid}/", "/#{non_existing_record_iid}/"), user)
+      get api(work_item_path_with_iid(api_request_path, from: work_item.iid), user)
 
       expect(response).to have_gitlab_http_status(:not_found)
     end
@@ -172,6 +172,40 @@ RSpec.describe API::WorkItems::CurrentUserTodos, feature_category: :portfolio_ma
       get api(api_request_path, other_user)
 
       expect(response).to have_gitlab_http_status(:not_found)
+    end
+  end
+
+  context 'with organization isolation' do
+    include_context 'with to-dos in two organizations'
+
+    let_it_be(:other_organization_todo) do
+      create(:todo, user: todos_user, author: todos_user, group: group_b, target: issue_a)
+    end
+
+    let(:api_request_path) { "/projects/#{project_a.id}/-/work_items/#{issue_a.iid}/current_user_todos" }
+
+    before do
+      stub_current_organization(organization_a)
+    end
+
+    it 'returns only the to-do items of an isolated current Organization', :aggregate_failures do
+      allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(organization_a)
+
+      get api(api_request_path, todos_user)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response.pluck('id')).to contain_exactly(project_todo_a.id, group_todo_a.id)
+    end
+
+    it 'returns the to-do items of all Organizations when the current Organization is not isolated',
+      :aggregate_failures do
+      allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(nil)
+
+      get api(api_request_path, todos_user)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response.pluck('id')).to contain_exactly(project_todo_a.id, group_todo_a.id,
+        other_organization_todo.id)
     end
   end
 

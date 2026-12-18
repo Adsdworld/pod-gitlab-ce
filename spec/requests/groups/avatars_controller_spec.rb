@@ -5,11 +5,10 @@ require 'spec_helper'
 RSpec.describe Groups::AvatarsController, feature_category: :groups_and_projects do
   include ExternalAuthorizationServiceHelpers
 
-  let(:user)  { create(:user) }
+  let(:user)  { create(:user, owner_of: group) }
   let(:group) { create(:group, avatar: fixture_file_upload("spec/fixtures/dk.png", "image/png")) }
 
   before do
-    group.add_owner(user)
     sign_in(user)
   end
 

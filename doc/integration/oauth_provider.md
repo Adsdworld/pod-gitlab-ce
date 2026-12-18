@@ -67,6 +67,9 @@ To create a new application for a group:
 
 1. [Configure your client application](#configure-your-client-application).
 
+To limit the tokens of a group-owned application to specific permissions, see
+[declare fine-grained permissions for a group-owned application](#declare-fine-grained-permissions-for-a-group-owned-application).
+
 ## Create an instance-wide application
 
 {{< details >}}
@@ -89,6 +92,127 @@ To create an application for your GitLab instance:
 
 When creating an application in the **Admin** area, mark it as **trusted**.
 The user authorization step is automatically skipped for this application.
+
+## Fine-grained permissions for OAuth applications
+
+{{< details >}}
+
+- Tier: Free, Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/633740) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `granular_oauth_tokens`. Disabled by default.
+- Device authorization grant flow [changed](https://gitlab.com/gitlab-org/gitlab/-/work_items/634644) to issue tokens limited to fine-grained permissions in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+> This feature is available for testing, but not ready for production use.
+
+An OAuth application can declare a set of fine-grained permissions.
+Every token the application issues is limited to that set.
+The set is a limit, not an extra grant. A token can perform an action only when both of the
+following are true:
+
+- The declared set includes a permission for the action.
+- The user who authorized the application can perform the action.
+
+The set has two parts:
+
+- User permissions, which apply to the user who authorizes the application. For example,
+  the [MCP tool resource with the Execute permission](../auth/tokens/fine_grained_access_tokens_rest.md#mcp-tool)
+  lets tokens use the [GitLab MCP server](../user/model_context_protocol/mcp_server.md).
+- Group and project permissions, which apply only to the groups and projects that you select.
+
+Tokens from an application with fine-grained permissions have only the `granular` scope.
+The scopes selected on the application are not added to the tokens.
+In the authorization code flow, GitLab ignores the scopes that the client requests.
+In the device authorization grant flow, the client must request a scope that the application has,
+such as `granular`.
+An application without fine-grained permissions is a legacy application, and its tokens have
+the scopes that the client requests.
+
+You can declare fine-grained permissions when you create the following types of applications:
+
+- Group-owned applications, in the UI.
+- Instance-wide applications, with the [Applications API](../api/applications.md#create-an-application).
+
+You cannot declare fine-grained permissions for user-owned applications or for applications that
+MCP clients create with dynamic client registration.
+After you create an application, you cannot change its fine-grained permissions.
+
+GitLab checks the feature flag for each user. If the flag is disabled for the user who authorizes,
+the application works like a legacy application for that user.
+
+### Declare fine-grained permissions for a group-owned application
+
+Prerequisites:
+
+- The Owner role for the group.
+
+To create a group-owned application with fine-grained permissions:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your group.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Applications" >}}.
+1. Select {{< ui text="Add new application" >}}.
+1. Enter a {{< ui text="Name" >}} and **Redirect URI**.
+1. Optional. Select {{< ui text="Scopes" >}}. Tokens do not use these scopes while the application
+   has fine-grained permissions.
+1. Under {{< ui text="OAuthApplication|Fine-grained permissions" >}}, select the permissions:
+   - To add user permissions, in the resource and permission selector, select the
+     {{< ui text="AccessTokens|User" >}} tab. Select one or more resources, then select a
+     permission for each resource. For example, to let tokens use the GitLab MCP server,
+     expand **Duo**, select **MCP tool**, and select **Execute**.
+   - To add group and project permissions, select {{< ui text="AccessTokens|Add group or project" >}}
+     and select the groups and projects. You can select only the group that owns the application
+     and the subgroups and projects in that group. Then, in the resource and permission selector, select the
+     {{< ui text="AccessTokens|Group and project" >}} tab, select one or more resources, and
+     select a permission for each resource. The permissions apply to every group and project
+     that you select.
+1. Select {{< ui text="Save application" >}}.
+
+The application page lists the declared permissions under
+{{< ui text="OAuthApplication|Fine-grained permissions" >}}.
+
+To create a legacy application instead, leave everything under
+{{< ui text="OAuthApplication|Fine-grained permissions" >}} cleared.
+
+### Authorization for applications with fine-grained permissions
+
+Every user who uses the application authorizes it and receives their own token.
+When a user authorizes the application, GitLab records their consent to the declared
+permissions. The authorization page shows the `granular` scope instead of the scopes that the
+client requested.
+
+If the application has {{< ui text="Device authorization grant" >}} turned on, the
+[device authorization grant flow](../api/oauth2.md#device-authorization-grant-flow) works the same way.
+The device confirmation page shows the `granular` scope, and the device receives a token with
+only the `granular` scope.
+
+If GitLab cannot record the consent, authorization fails with the message
+`Your consent for this application could not be recorded. Try again.`
+
+Trusted instance-wide applications skip the authorization page,
+and GitLab records the consent automatically.
+
+### Revoke an application with fine-grained permissions
+
+When you revoke an application, GitLab revokes your tokens for the application and your consent
+to its fine-grained permissions.
+The next time a client uses the application, you must authorize the application again.
+
+To revoke an application:
+
+1. In the upper-right corner, select your avatar.
+1. Select {{< ui text="CurrentUser|Edit profile" >}}.
+1. In the left sidebar, select {{< ui text="Access" >}} > {{< ui text="Applications" >}}.
+1. In the {{< ui text="Authorized applications" >}} section, next to the application,
+   select {{< ui text="Revoke" >}} and confirm.
 
 ## GitLab-provided applications
 

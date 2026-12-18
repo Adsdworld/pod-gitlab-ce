@@ -14,7 +14,7 @@ RSpec.describe Discussion, ResolvableDiscussion, feature_category: :code_review_
   let_it_be(:noteable, freeze: false) { first_note.noteable }
   let_it_be_with_reload(:project) { first_note.project }
   let_it_be_with_reload(:second_note) { create(:discussion_note_on_merge_request, noteable: noteable, project: project, in_reply_to: first_note) }
-  let_it_be_with_reload(:third_note) { create(:discussion_note_on_merge_request, noteable: noteable, project: project) }
+  let_it_be_with_reload(:third_note) { create(:discussion_note_on_merge_request, noteable: noteable, project: project, in_reply_to: first_note) }
 
   let_it_be(:current_user) { create(:user) }
 
@@ -315,8 +315,8 @@ RSpec.describe Discussion, ResolvableDiscussion, feature_category: :code_review_
 
       context "when all resolvable notes are resolved" do
         before do
-          first_note.resolve!(user)
-          third_note.resolve!(user)
+          # Also resolves the reply that this context's `second_note` hides, so the whole thread is resolved.
+          noteable.notes.with_discussion_ids(first_note.discussion_id).resolve!(user)
 
           first_note.reload
           third_note.reload
@@ -598,6 +598,103 @@ RSpec.describe Discussion, ResolvableDiscussion, feature_category: :code_review_
 
           expect(subject.first_note.resolved?).to be false
         end
+      end
+    end
+  end
+
+  describe "updating the whole thread" do
+    let_it_be(:same_id_on_other_noteable) do
+      other_merge_request = create(:merge_request, :unique_branches, source_project: project)
+      create(:discussion_note_on_merge_request, noteable: other_merge_request, project: project,
+        discussion_id: first_note.discussion_id)
+    end
+
+    # Saved after `subject` was built from the other three notes.
+    let!(:late_reply) do
+      create(:discussion_note_on_merge_request, noteable: noteable, project: project, in_reply_to: first_note)
+    end
+
+    it "resolves a reply saved after the thread was loaded" do
+      subject.resolve!(current_user)
+
+      expect(late_reply.reload).to be_resolved
+      expect(subject.notes).to include(late_reply)
+      expect(subject).to be_resolved
+    end
+
+    it "reopens a reply saved after the thread was loaded" do
+      [first_note, second_note, third_note, late_reply].each { |note| note.resolve!(current_user) }
+
+      subject.unresolve!
+
+      expect(late_reply.reload).not_to be_resolved
+      expect(subject.notes).to include(late_reply)
+    end
+
+    it "leaves a note with the same discussion_id on another noteable alone" do
+      subject.resolve!(current_user)
+
+      expect(same_id_on_other_noteable.reload).not_to be_resolved
+    end
+
+    context "when the loaded notes span several noteables" do
+      subject { described_class.new([first_note, second_note, third_note, same_id_on_other_noteable]) }
+
+      it "updates only the first note's noteable" do
+        subject.resolve!(current_user)
+
+        expect(late_reply.reload).to be_resolved
+        expect(same_id_on_other_noteable.reload).not_to be_resolved
+      end
+    end
+
+    context "when the thread is on an issue" do
+      subject { described_class.new([issue_note]) }
+
+      let_it_be(:issue_note) { create(:discussion_note_on_issue, project: project) }
+      let_it_be(:same_id_on_other_issue) do
+        create(:discussion_note_on_issue, project: project, discussion_id: issue_note.discussion_id)
+      end
+
+      it "leaves a note with the same discussion_id on another issue alone" do
+        subject.resolve!(current_user)
+
+        expect(issue_note.reload).to be_resolved
+        expect(same_id_on_other_issue.reload).not_to be_resolved
+      end
+    end
+
+    it "leaves a note with the same discussion_id and noteable_id on another noteable type alone" do
+      issue_note = create(:discussion_note_on_issue, project: project, discussion_id: first_note.discussion_id)
+      # Only `noteable_type` tells this note apart from the thread.
+      issue_note.update_columns(noteable_id: noteable.id)
+
+      subject.resolve!(current_user)
+
+      expect(issue_note.reload.resolved_at).to be_nil
+    end
+
+    it "leaves a system note in the thread open and reads the thread as resolved" do
+      system_note = create(:discussion_note_on_merge_request, :system, noteable: noteable, project: project,
+        discussion_id: first_note.discussion_id)
+
+      subject.resolve!(current_user)
+
+      expect(system_note.reload.resolved_at).to be_nil
+      expect(subject.notes).to include(system_note)
+      expect(subject).to be_resolved
+    end
+
+    context "when resolve_thread_by_discussion_id is disabled" do
+      before do
+        stub_feature_flags(resolve_thread_by_discussion_id: false)
+      end
+
+      it "leaves a reply saved after the thread was loaded open" do
+        subject.resolve!(current_user)
+
+        expect(late_reply.reload).not_to be_resolved
+        expect(subject.notes).not_to include(late_reply)
       end
     end
   end

@@ -5,25 +5,9 @@ require 'spec_helper'
 RSpec.describe 'Dropdown hint', :js, feature_category: :planning_views do
   include FilteredSearchHelpers
 
-  let_it_be(:project) { create(:project, :public) }
-  let_it_be(:user) { create(:user) }
+  let_it_be(:project) { create(:project) }
+  let_it_be(:user) { create(:user, maintainer_of: project) }
   let_it_be(:issue) { create(:issue, project: project) }
-
-  before do
-    project.add_maintainer(user)
-  end
-
-  context 'when user not logged in' do
-    before do
-      visit project_work_items_path(project)
-    end
-
-    it 'does not exist my-reaction dropdown item' do
-      click_filtered_search_bar
-
-      expect(page).not_to have_link 'My reaction'
-    end
-  end
 
   context 'when user logged in' do
     before do

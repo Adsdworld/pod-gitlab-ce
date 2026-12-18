@@ -66,9 +66,7 @@ module Sidebars
         end
 
         def pipelines_editor_menu_item
-          unless context.can_view_pipeline_editor
-            return ::Sidebars::NilMenuItem.new(item_id: :pipelines_editor)
-          end
+          return ::Sidebars::NilMenuItem.new(item_id: :pipelines_editor) unless context.can_view_pipeline_editor
 
           params = {
             branch_name: context.current_ref || context.project.default_branch

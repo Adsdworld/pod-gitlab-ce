@@ -41,59 +41,63 @@ RSpec.describe Gitlab::RspecFlaky::Example do
     end
   end
 
-  subject { described_class.new(rspec_example) }
+  subject(:rspec_flaky_example) { described_class.new(rspec_example) }
 
   describe '#uid' do
     it 'returns a hash of the full description' do
-      expect(subject.uid).to eq(Digest::MD5.hexdigest("#{subject.description}-#{subject.file}")) # rubocop:disable Fips/MD5
+      expected_uid = Digest::MD5.hexdigest( # rubocop:disable Fips/MD5 -- Matches Example#uid for backwards compatibility
+        "#{rspec_flaky_example.description}-#{rspec_flaky_example.file}"
+      )
+
+      expect(rspec_flaky_example.uid).to eq(expected_uid)
     end
   end
 
   describe '#example_id' do
     it 'returns the ID of the RSpec::Core::Example' do
-      expect(subject.example_id).to eq(rspec_example.id)
+      expect(rspec_flaky_example.example_id).to eq(rspec_example.id)
     end
   end
 
   describe '#attempts' do
     it 'returns the attempts of the RSpec::Core::Example' do
-      expect(subject.attempts).to eq(rspec_example.attempts)
+      expect(rspec_flaky_example.attempts).to eq(rspec_example.attempts)
     end
   end
 
   describe '#file' do
     it 'returns the metadata[:file_path] of the RSpec::Core::Example' do
-      expect(subject.file).to eq(rspec_example.metadata[:file_path])
+      expect(rspec_flaky_example.file).to eq(rspec_example.metadata[:file_path])
     end
   end
 
   describe '#line' do
     it 'returns the metadata[:line_number] of the RSpec::Core::Example' do
-      expect(subject.line).to eq(rspec_example.metadata[:line_number])
+      expect(rspec_flaky_example.line).to eq(rspec_example.metadata[:line_number])
     end
   end
 
   describe '#description' do
     it 'returns the metadata[:full_description] of the RSpec::Core::Example' do
-      expect(subject.description).to eq(rspec_example.metadata[:full_description])
+      expect(rspec_flaky_example.description).to eq(rspec_example.metadata[:full_description])
     end
   end
 
   describe '#status' do
     it 'returns the execution_result.status of the RSpec::Core::Example' do
-      expect(subject.status).to eq(rspec_example.execution_result.status)
+      expect(rspec_flaky_example.status).to eq(rspec_example.execution_result.status)
     end
   end
 
   describe '#exception' do
     it 'returns the execution_result.exception of the RSpec::Core::Example' do
-      expect(subject.exception).to eq(rspec_example.execution_result.exception)
+      expect(rspec_flaky_example.exception).to eq(rspec_example.execution_result.exception)
     end
   end
 
   describe '#feature_category' do
     it 'returns the metadata[:feature_category] of the RSpec::Core::Example' do
-      expect(subject.feature_category).to eq(rspec_example.metadata[:feature_category])
+      expect(rspec_flaky_example.feature_category).to eq(rspec_example.metadata[:feature_category])
     end
   end
 end

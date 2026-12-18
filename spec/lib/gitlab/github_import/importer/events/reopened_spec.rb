@@ -133,7 +133,7 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::Reopened, :clean_gitlab_r
     end
 
     context 'with MergeRequest' do
-      let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+      let(:issuable) { create(:merge_request, :skip_diff_creation, source_project: project, target_project: project) }
       let(:expected_state_event_attrs) do
         {
           user_id: mapped_user_id,

@@ -109,12 +109,14 @@ export default {
   apollo: {
     hierarchyWidget: {
       query: getWorkItemTreeQuery,
+      // Merge refetch results into the cache. With Apollo's default `overwrite`, `features`
+      // would drop `features.notes`, which another query stores under the same work item.
+      refetchWritePolicy: 'merge',
       variables() {
         return {
           id: this.childItemId,
           pageSize: getDefaultHierarchyChildrenCount(),
           endCursor: '',
-          useWorkItemFeatures: true,
         };
       },
       skip() {

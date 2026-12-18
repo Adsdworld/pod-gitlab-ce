@@ -1,6 +1,6 @@
 <script>
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import GroupListItemActions from '~/vue_shared/components/groups_list/group_list_item_actions.vue';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import { __, sprintf } from '~/locale';
 import { buildRedirectConfig } from '~/groups_projects/actions';
 

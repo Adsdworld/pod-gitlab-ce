@@ -15,20 +15,15 @@ module Types
       null: false,
       method: :itself
 
-    field :id,
-      type: Types::GlobalIDType[::User],
-      null: false,
-      description: 'Global ID of the user.'
     field :bot,
       type: GraphQL::Types::Boolean,
       null: false,
       description: 'Indicates if the user is a bot.',
       method: :bot?
-    field :username,
-      type: GraphQL::Types::String,
+    field :id,
+      type: Types::GlobalIDType[::User],
       null: false,
-      scopes: [:api, :read_api, :ai_workflows],
-      description: 'Username of the user. Unique within the instance of GitLab.'
+      description: 'Global ID of the user.'
     field :name,
       type: GraphQL::Types::String,
       null: false,
@@ -36,11 +31,29 @@ module Types
       resolver_method: :redacted_name,
       description: 'Human-readable name of the user. ' \
         'Returns `****` if the user is a project bot and the requester does not have permission to view the project.'
-
-    field :state,
-      type: Types::UserStateEnum,
+    field :username,
+      type: GraphQL::Types::String,
       null: false,
-      description: 'State of the user.'
+      scopes: [:api, :read_api, :ai_workflows],
+      description: 'Username of the user. Unique within the instance of GitLab.'
+
+    field :avatar_url,
+      type: GraphQL::Types::String,
+      null: true,
+      description: "URL of the user's avatar."
+    field :commit_email,
+      type: GraphQL::Types::String,
+      null: true,
+      description: "User's default commit email.",
+      authorize: :read_user_email_address
+    field :contributed_projects,
+      description: 'Projects the user has contributed to.',
+      resolver: Resolvers::Projects::UserContributedProjectsResolver
+    field :contribution_calendar,
+      description: 'Contribution calendar of the user: the profile page activity heatmap for the past year. ' \
+        'Null when the current user cannot read the profile.',
+      resolver: Resolvers::Users::ContributionCalendarResolver,
+      experiment: { milestone: '19.5' }
     field :email,
       type: GraphQL::Types::String,
       null: true,
@@ -50,36 +63,12 @@ module Types
       type: Types::Users::EmailType.connection_type,
       null: true,
       description: "User's email addresses."
-    field :public_email,
-      type: GraphQL::Types::String,
-      null: true,
-      description: "User's public email."
-    field :commit_email,
-      type: GraphQL::Types::String,
-      null: true,
-      description: "User's default commit email.",
-      authorize: :read_user_email_address
-    field :namespace_commit_emails,
-      type: Types::Users::NamespaceCommitEmailType.connection_type,
-      null: true,
-      description: "User's custom namespace commit emails."
-    field :avatar_url,
-      type: GraphQL::Types::String,
-      null: true,
-      description: "URL of the user's avatar."
-    field :web_url,
-      type: GraphQL::Types::String,
-      null: false,
-      description: 'Web URL of the user.'
-    field :web_path,
-      type: GraphQL::Types::String,
-      null: false,
-      description: 'Web path of the user.'
-    field :organizations,
-      resolver: Resolvers::Users::OrganizationsResolver,
-      null: true,
-      experiment: { milestone: '16.6' },
-      description: 'Organizations where the user has access.'
+    field :events,
+      description: 'Activity events visible to the current user, most recent first.',
+      resolver: Resolvers::Users::EventsResolver
+    field :group_count,
+      resolver: Resolvers::Users::GroupCountResolver,
+      description: 'Group count for the user.'
     field :group_memberships,
       type: Types::GroupMemberType.connection_type,
       null: true,
@@ -87,43 +76,54 @@ module Types
     field :groups,
       resolver: Resolvers::Users::GroupsResolver,
       description: 'Groups where the user has access.'
-    field :group_count,
-      resolver: Resolvers::Users::GroupCountResolver,
-      description: 'Group count for the user.'
-    field :project_count,
-      resolver: Resolvers::Users::ProjectCountResolver,
-      description: 'Project count for the user.'
-    field :status,
-      type: Types::UserStatusType,
-      null: true,
-      description: 'User status.'
     field :location,
       type: ::GraphQL::Types::String,
       null: true,
       description: 'Location of the user.'
-    field :project_memberships,
-      type: Types::ProjectMemberType.connection_type,
-      null: true,
-      description: 'Project memberships of the user.'
-    field :starred_projects,
-      description: 'Projects starred by the user.',
-      resolver: Resolvers::UserStarredProjectsResolver
-    field :contributed_projects,
-      description: 'Projects the user has contributed to.',
-      resolver: Resolvers::Projects::UserContributedProjectsResolver
-    field :events,
-      description: 'Activity events visible to the current user, most recent first.',
-      resolver: Resolvers::Users::EventsResolver
-    field :contribution_calendar,
-      description: 'Contribution calendar of the user: the profile page activity heatmap for the past year. ' \
-        'Null when the current user cannot read the profile.',
-      resolver: Resolvers::Users::ContributionCalendarResolver,
-      experiment: { milestone: '19.5' }
     field :namespace,
       type: Types::NamespaceType,
       null: true,
       description: 'Personal namespace of the user.',
       resolver_method: :resolve_user_namespace
+    field :namespace_commit_emails,
+      type: Types::Users::NamespaceCommitEmailType.connection_type,
+      null: true,
+      description: "User's custom namespace commit emails."
+    field :organizations,
+      resolver: Resolvers::Users::OrganizationsResolver,
+      null: true,
+      experiment: { milestone: '16.6' },
+      description: 'Organizations where the user has access.'
+    field :project_count,
+      resolver: Resolvers::Users::ProjectCountResolver,
+      description: 'Project count for the user.'
+    field :project_memberships,
+      type: Types::ProjectMemberType.connection_type,
+      null: true,
+      description: 'Project memberships of the user.'
+    field :public_email,
+      type: GraphQL::Types::String,
+      null: true,
+      description: "User's public email."
+    field :starred_projects,
+      description: 'Projects starred by the user.',
+      resolver: Resolvers::UserStarredProjectsResolver
+    field :state,
+      type: Types::UserStateEnum,
+      null: false,
+      description: 'State of the user.'
+    field :status,
+      type: Types::UserStatusType,
+      null: true,
+      description: 'User status.'
+    field :web_path,
+      type: GraphQL::Types::String,
+      null: false,
+      description: 'Web path of the user.'
+    field :web_url,
+      type: GraphQL::Types::String,
+      null: false,
+      description: 'Web URL of the user.'
 
     field :todos,
       Types::TodoType.connection_type,
@@ -131,19 +131,16 @@ module Types
       resolver: Resolvers::TodosResolver
 
     # Merge request field: MRs can be authored, assigned, or assigned-for-review:
-    field :authored_merge_requests,
-      resolver: Resolvers::AuthoredMergeRequestsResolver,
-      description: 'Merge requests authored by the user.'
     field :assigned_merge_requests,
       resolver: Resolvers::AssignedMergeRequestsResolver,
       description: 'Merge requests assigned to the user.'
+    field :authored_merge_requests,
+      resolver: Resolvers::AuthoredMergeRequestsResolver,
+      description: 'Merge requests authored by the user.'
     field :review_requested_merge_requests,
       resolver: Resolvers::ReviewRequestedMergeRequestsResolver,
       description: 'Merge requests assigned to the user for review.'
 
-    field :snippets,
-      description: 'Snippets authored by the user.',
-      resolver: Resolvers::Users::SnippetsResolver
     field :callouts,
       Types::UserCalloutType.connection_type,
       null: true,
@@ -152,6 +149,12 @@ module Types
       Types::Users::GroupCalloutType.connection_type,
       null: true,
       description: 'User callouts that belong to the user per group.'
+    field :saved_replies,
+      resolver: Resolvers::Users::SavedRepliesResolver,
+      description: 'Saved replies authored by the user.'
+    field :snippets,
+      description: 'Snippets authored by the user.',
+      resolver: Resolvers::Users::SnippetsResolver
     field :timelogs,
       Types::TimelogType.connection_type,
       null: true,
@@ -159,9 +162,6 @@ module Types
       extras: [:lookahead],
       complexity: 5,
       resolver: ::Resolvers::TimelogResolver
-    field :saved_replies,
-      resolver: Resolvers::Users::SavedRepliesResolver,
-      description: 'Saved replies authored by the user.'
 
     field :saved_reply,
       resolver: Resolvers::SavedReplyResolver,
@@ -211,6 +211,7 @@ module Types
       type: ::GraphQL::Types::Boolean,
       null: true,
       method: :human?,
+      scopes: [:api, :read_api, :ai_workflows],
       description: 'Indicates if the user is a regular user.'
 
     field :linkedin,

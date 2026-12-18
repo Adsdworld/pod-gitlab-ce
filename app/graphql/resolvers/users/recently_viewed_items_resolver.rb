@@ -15,7 +15,7 @@ module Resolvers
         all_items = []
 
         available_types.each do |klass|
-          recent_items_service = klass.new(user: current_user)
+          recent_items_service = klass.new(user: current_user, **recent_items_params)
 
           # Authorization is handled by each Search class (RecentWorkItems, RecentIssues, etc.)
           recent_items_service.latest_with_timestamps.each do |item, timestamp|
@@ -28,6 +28,13 @@ module Resolvers
       end
 
       private
+
+      def recent_items_params
+        organization = ::Gitlab::Organizations::Isolation.isolated_organization
+        return {} unless organization
+
+        { organization_id: organization.id }
+      end
 
       def available_types
         [::Gitlab::Search::RecentWorkItems, ::Gitlab::Search::RecentMergeRequests, ::Gitlab::Search::RecentWikiPages]

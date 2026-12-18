@@ -254,9 +254,7 @@ module API
           response = service.execute
           http_status = Helpers::Snippets::HttpResponseMap.status_for(response.reason)
 
-          if response.error?
-            render_api_error!({ error: response.message }, http_status)
-          end
+          render_api_error!({ error: response.message }, http_status) if response.error?
         end
       end
 
@@ -265,6 +263,7 @@ module API
         failure [
           { code: 404, message: 'Not found' }
         ]
+        success code: 200
         tags %w[snippets]
       end
       params do
@@ -283,6 +282,7 @@ module API
         failure [
           { code: 404, message: 'Not found' }
         ]
+        success code: 200
         tags %w[snippets]
       end
       params do

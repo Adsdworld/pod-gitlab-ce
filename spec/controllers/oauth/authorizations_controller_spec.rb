@@ -64,6 +64,16 @@ RSpec.describe Oauth::AuthorizationsController, feature_category: :system_access
   describe 'GET #new' do
     subject { get :new, params: params }
 
+    context 'when X-GitLab-Organization-ID names no organization', :without_current_organization do
+      it 'returns 404' do
+        request.headers['X-GitLab-Organization-ID'] = non_existing_record_id.to_s
+
+        subject
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
+
     context 'when the user is confirmed' do
       context 'when there is already an access token for the application with a matching scope' do
         before do

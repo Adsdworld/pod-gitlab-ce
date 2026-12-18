@@ -2,8 +2,6 @@
 
 module Users
   class SetStatusService
-    include Gitlab::Allowable
-
     attr_reader :current_user, :target_user, :params
 
     def initialize(current_user, params)
@@ -13,7 +11,7 @@ module Users
     end
 
     def execute
-      return false unless can?(current_user, :update_user_status, target_user)
+      return false unless Ability.allowed?(current_user, :update_user_status, target_user)
 
       if status_cleared?
         remove_status

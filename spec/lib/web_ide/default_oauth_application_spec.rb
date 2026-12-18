@@ -113,6 +113,6 @@ RSpec.describe WebIde::DefaultOauthApplication, feature_category: :web_ide do
   end
 
   def application_settings
-    ::Gitlab::CurrentSettings.current_application_settings
+    ::Gitlab::CurrentSettings.writable_application_settings
   end
 end

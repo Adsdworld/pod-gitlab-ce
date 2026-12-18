@@ -856,6 +856,14 @@ describe('WorkItemDescription', () => {
     });
   });
 
+  describe('when hideFullscreenMarkdownButton is false', () => {
+    it('shows full screen button on markdown editor', async () => {
+      await createComponent({ isEditing: true });
+
+      expect(findMarkdownEditor().props('restrictedToolBarItems')).toEqual([]);
+    });
+  });
+
   describe('when hideFullscreenMarkdownButton is true', () => {
     it('does not show full screen button on markdown editor', async () => {
       await createComponent({ hideFullscreenMarkdownButton: true, isEditing: true });

@@ -250,7 +250,7 @@ RSpec.describe ProjectStatistics, feature_category: :source_code_management do
       context 'when arguments are passed' do
         it 'schedules the aggregation worker' do
           expect(Namespaces::ScheduleAggregationWorker)
-            .to receive(:perform_async)
+            .to receive(:schedule_for)
 
           statistics.refresh!(only: [:lfs_objects_size])
         end
@@ -259,7 +259,7 @@ RSpec.describe ProjectStatistics, feature_category: :source_code_management do
       context 'when no argument is passed' do
         it 'schedules the aggregation worker' do
           expect(Namespaces::ScheduleAggregationWorker)
-            .to receive(:perform_async)
+            .to receive(:schedule_for)
 
           refresh_statistics
         end
@@ -269,7 +269,7 @@ RSpec.describe ProjectStatistics, feature_category: :source_code_management do
     context 'when the column is not namespace relatable' do
       it 'does not schedules an aggregation worker' do
         expect(Namespaces::ScheduleAggregationWorker)
-          .not_to receive(:perform_async)
+          .not_to receive(:schedule_for)
 
         statistics.refresh!(only: [:commit_count])
       end
@@ -288,7 +288,7 @@ RSpec.describe ProjectStatistics, feature_category: :source_code_management do
         expect(statistics).not_to receive(:update_container_registry_size)
         expect(statistics).not_to receive(:save!)
         expect(Namespaces::ScheduleAggregationWorker)
-          .not_to receive(:perform_async)
+          .not_to receive(:schedule_for)
 
         refresh_statistics
       end
@@ -458,8 +458,8 @@ RSpec.describe ProjectStatistics, feature_category: :source_code_management do
       end
 
       it 'schedules a namespace aggregation worker' do
-        expect(Namespaces::ScheduleAggregationWorker).to receive(:perform_async)
-         .with(statistics.project.namespace.id)
+        expect(Namespaces::ScheduleAggregationWorker).to receive(:schedule_for)
+         .with(statistics.project.namespace)
 
         described_class.increment_statistic(project, stat, increment)
       end
@@ -566,8 +566,8 @@ RSpec.describe ProjectStatistics, feature_category: :source_code_management do
       end
 
       it 'schedules a namespace aggregation worker' do
-        expect(Namespaces::ScheduleAggregationWorker).to receive(:perform_async)
-                                                           .with(statistics.project.namespace.id)
+        expect(Namespaces::ScheduleAggregationWorker).to receive(:schedule_for)
+                                                           .with(statistics.project.namespace)
 
         described_class.bulk_increment_statistic(project, stat, increments)
       end
@@ -659,6 +659,34 @@ RSpec.describe ProjectStatistics, feature_category: :source_code_management do
       statistics.refresh_storage_size!
 
       expect(statistics.reload.export_size).to eq(15.gigabytes)
+    end
+
+    context 'with excluded_relations' do
+      before do
+        statistics.update!(repository_size: 1.gigabyte, lfs_objects_size: 2.gigabytes, uploads_size: 3.gigabytes)
+        statistics.refresh_storage_size!
+        statistics.reload
+      end
+
+      it 'subtracts lfs_objects_size when lfs_objects is excluded' do
+        expect(statistics.export_size(excluded_relations: ['lfs_objects'])).to eq(4.gigabytes)
+      end
+
+      it 'subtracts uploads_size when uploads is excluded and uploads are counted' do
+        expect(statistics.export_size(excluded_relations: ['uploads'])).to eq(3.gigabytes)
+      end
+
+      it 'subtracts both when lfs_objects and uploads are excluded' do
+        expect(statistics.export_size(excluded_relations: %w[lfs_objects uploads])).to eq(1.gigabyte)
+      end
+
+      it 'accepts symbol relation names' do
+        expect(statistics.export_size(excluded_relations: [:lfs_objects])).to eq(4.gigabytes)
+      end
+
+      it 'does not change the size for other excluded relations' do
+        expect(statistics.export_size(excluded_relations: %w[merge_requests issues])).to eq(6.gigabytes)
+      end
     end
   end
 end

@@ -38,7 +38,7 @@
               = render Pajamas::ButtonComponent.new(href: clean_certificate_project_pages_domain_path(@project, domain_presenter),
                 icon: 'remove',
                 category: :tertiary,
-                button_options: { title: s_('GitLabPages|Remove certificate'), "aria-label": s_('GitLabPages|Remove certificate'), data: { method: :delete, confirm: _('Are you sure?'), 'confirm-btn-variant': 'danger', toggle: 'tooltip', container: 'body', testid: 'remove-certificate' } })
+                button_options: { title: s_('GitLabPages|Remove certificate'), "aria-label": s_('GitLabPages|Remove certificate'), data: { method: :delete, confirm: _('Are you sure?'), 'confirm-btn-variant': 'danger', toggle: 'tooltip', testid: 'remove-certificate' } })
   - else
     .row.gl-mt-5
       .gl-col-12
@@ -47,7 +47,7 @@
           rows: 5,
           class: "form-control js-enabled-unless-auto-ssl",
           disabled: auto_ssl_available_and_enabled
-        %span.help-inline.gl-text-subtle= _("Upload a certificate for your domain with all intermediates")
+        %span.gl-text-subtle= _("Upload a certificate for your domain with all intermediates")
     .row
       .gl-col-12
         = f.label :user_provided_key, _("Key (PEM)")
@@ -55,6 +55,6 @@
           rows: 5,
           class: "form-control js-enabled-unless-auto-ssl",
           disabled: auto_ssl_available_and_enabled
-        %span.help-inline.gl-text-subtle= _("Upload a private key for your certificate")
+        %span.gl-text-subtle= _("Upload a private key for your certificate")
 
 = render 'lets_encrypt_callout', auto_ssl_available_and_enabled: auto_ssl_available_and_enabled

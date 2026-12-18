@@ -54,20 +54,21 @@ module Authn
           end
         end
 
-        # The record is gone by drain time, so the payload is built per record, unlike the upsert one.
+        # @note The record is gone by drain time, so the payload is built per record. Each batch
+        #   goes to IAM in one call, so the replicator of the entity type must implement #bulk_deliver.
         def record_iam_outbox_deletes(relation)
           return unless IamReplication.enabled?
 
-          relation.each_batch do |batch|
+          relation.each_batch(of: ::Authn::IamReplication::BulkDrainWorker::BATCH_SIZE) do |batch|
             now = Time.current
             rows = iam_replicable_scope(batch).map do |record|
               iam_outbox_row(record.id, record.organization_id, :delete, record.iam_outbox_delete_payload, now)
             end
             next if rows.empty?
 
-            result = ::Authn::IamOutbox.insert_all!(rows, returning: [:entity_id])
+            result = ::Authn::IamOutbox.insert_all!(rows, returning: [:id, :organization_id])
 
-            enqueue_drains_after_commit(result.rows.flatten, :delete)
+            enqueue_bulk_drains_after_commit(result.rows)
           end
         end
 
@@ -104,6 +105,23 @@ module Authn
             created_at: now,
             updated_at: now
           }
+        end
+
+        def enqueue_bulk_drains_after_commit(outbox_rows)
+          ids_by_organization_id = outbox_rows.group_by(&:last).transform_values { |rows| rows.map(&:first) }
+
+          entity_type = iam_outbox_entity_type
+
+          ::ActiveRecord.after_all_transactions_commit do
+            organizations = ::Organizations::Organization.id_in(ids_by_organization_id.keys)
+
+            ::Authn::IamReplication::BulkDrainWorker.bulk_perform_in_with_contexts(
+              ::Authn::IamReplication::DrainWorker::SCHEDULE_DELAY,
+              organizations,
+              arguments_proc: ->(organization) { [entity_type, ids_by_organization_id.fetch(organization.id)] },
+              context_proc: ->(organization) { { organization: organization } }
+            )
+          end
         end
       end
 

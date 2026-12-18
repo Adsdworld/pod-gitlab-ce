@@ -3,8 +3,6 @@
 module ContainerRegistry
   module Protection
     class UpdateRuleService
-      include Gitlab::Allowable
-
       ALLOWED_ATTRIBUTES = %i[
         repository_path_pattern
         minimum_access_level_for_delete
@@ -23,7 +21,7 @@ module ContainerRegistry
       end
 
       def execute
-        unless can?(current_user, :update_container_repository_protection_rule,
+        unless Ability.allowed?(current_user, :update_container_repository_protection_rule,
           container_registry_protection_rule.project)
           error_message = _('Unauthorized to update a container registry protection rule')
           return service_response_error(message: error_message)

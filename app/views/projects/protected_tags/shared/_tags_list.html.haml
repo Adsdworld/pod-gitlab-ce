@@ -3,14 +3,14 @@
     .gl-text-subtle
       = s_('ProtectedBranch|No tags are protected.')
   - else
-    - can_admin_project = can?(current_user, :admin_project, @project)
+    - can_delete_protected_tag = can?(current_user, :delete_protected_tag, @project)
 
     %table.table.b-table.gl-table.b-table-stacked-md
       %colgroup
         %col{ width: "25%" }
         %col{ width: "25%" }
         %col{ width: "50%" }
-        - if can_admin_project
+        - if can_delete_protected_tag
           %col
       %thead.gl-hidden{ class: "@md/panel:gl-table-header-group" }
         %tr
@@ -20,7 +20,7 @@
             = s_('ProtectedBranch|Last commit')
           %th
             = s_('ProtectedBranch|Allowed to create')
-          - if can_admin_project
+          - if can_delete_protected_tag
             %th
       %tbody= yield
 

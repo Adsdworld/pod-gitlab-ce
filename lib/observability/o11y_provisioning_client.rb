@@ -4,23 +4,18 @@ module Observability
   class O11yProvisioningClient
     include Gitlab::Utils::StrongMemoize
 
-    def provision_namespace(namespace, user)
-      return { success: false, error: 'Observability provisioner is not configured' } unless configured?
+    API_FAILED_MESSAGE = 'API call failed for observability group setting'
 
-      api_request_data = build_api_request_data(namespace, user)
-      api_success = make_api_request(api_request_data)
+    PERMANENT_REQUEST_ERRORS = [Gitlab::HTTP_V2::BlockedUrlError, Gitlab::HTTP_V2::RedirectionTooDeep].freeze
 
-      if api_success
-        {
-          success: true,
-          settings_params: build_settings_params(api_request_data)
-        }
-      else
-        {
-          success: false,
-          error: 'API call failed for observability group setting'
-        }
-      end
+    def provision_namespace(namespace, user, credentials: nil)
+      return failure(:not_configured, 'Observability provisioner is not configured') unless configured?
+
+      api_request_data = build_api_request_data(namespace, user, credentials)
+      result = make_api_request(api_request_data)
+      return result unless result[:success]
+
+      { success: true, settings_params: build_settings_params(api_request_data) }
     end
 
     private
@@ -39,12 +34,12 @@ module Observability
     end
     strong_memoize_attr :api_key
 
-    def build_api_request_data(namespace, user)
+    def build_api_request_data(namespace, user, credentials)
       {
         group_id: namespace.id,
         email: user.email,
-        password: SecureRandom.hex(16),
-        encryption_key: SecureRandom.hex(32),
+        password: credentials&.dig(:password) || SecureRandom.hex(16),
+        encryption_key: credentials&.dig(:encryption_key) || SecureRandom.hex(32),
         user_name: user.name,
         group_path: namespace.full_path,
         is_user: namespace.user_namespace?
@@ -72,15 +67,22 @@ module Observability
         timeout: 30
       )
 
-      response.success?
+      return { success: true } if response.success?
+
+      transient = response.code >= 500 || response.code == 429
+      failure(:http_error, API_FAILED_MESSAGE, transient: transient, http_status: response.code)
     rescue *Gitlab::HTTP::HTTP_ERRORS => e
       handle_api_error(e, api_request_data[:group_id])
-      false
+      failure(:request_error, API_FAILED_MESSAGE, transient: PERMANENT_REQUEST_ERRORS.none? { |klass| e.is_a?(klass) })
+    end
+
+    def failure(reason, error, transient: false, http_status: nil)
+      { success: false, error: error, reason: reason, transient: transient, http_status: http_status }.compact
     end
 
     def handle_api_error(error, group_id)
       filtered_message = case error
-                         when Gitlab::HTTP_V2::BlockedUrlError, Gitlab::HTTP_V2::RedirectionTooDeep
+                         when *PERMANENT_REQUEST_ERRORS
                            Gitlab::UrlSanitizer.sanitize(error.message)
                          else
                            error.message

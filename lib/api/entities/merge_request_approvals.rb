@@ -15,9 +15,11 @@ module API
         merge_request.approvals.present?
       end
 
+      # rubocop:disable Style/SymbolProc -- Keep the original FOSS callback; EE replaces this exposure.
       expose :approved_by, using: ::API::Entities::Approvals, documentation: { is_array: true } do |merge_request|
         merge_request.approvals
       end
+      # rubocop:enable Style/SymbolProc
     end
   end
 end

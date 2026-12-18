@@ -748,6 +748,7 @@ func secureCipherSuites() []uint16 {
     tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
     tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
   }
+}
 ```
 
 And then use `secureCipherSuites()` in `tls.Config`:
@@ -921,16 +922,15 @@ No other tokens should have configurable token prefixes.
 
 Add the new prefix to:
 
-- [`gitlab/app/assets/javascripts/lib/utils/secret_detection.js`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/assets/javascripts/lib/utils/secret_detection.js)
+- [`gitlab/app/assets/javascripts/lib/utils/secret_detection_patterns.js`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/assets/javascripts/lib/utils/secret_detection_patterns.js)
 - The [GitLab secret detection rules](https://gitlab.com/gitlab-org/security-products/secret-detection/secret-detection-rules)
 - GitLab [secrets SAST analyzer](https://gitlab.com/gitlab-org/security-products/analyzers/secrets)
 - [Tokinator](https://gitlab.com/gitlab-com/gl-security/appsec/tokinator/-/blob/main/CONTRIBUTING.md?ref_type=heads) (internal tool / team members only)
 - [Token Overview](../../security/tokens/_index.md) documentation
 
-Note that the token prefix is distinct to the proposed
-[instance token prefix](https://gitlab.com/gitlab-org/gitlab/-/issues/388379),
-which is an optional, extra prefix that GitLab instances can prepend in front of
-the token prefix.
+The token prefix is distinct from the
+[instance token prefix](../../administration/settings/account_and_limit_settings.md#instance-token-prefix),
+which is an optional, extra prefix that GitLab instances can prepend to the token prefix.
 
 ### Examples
 

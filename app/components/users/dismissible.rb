@@ -6,8 +6,8 @@ module Users
 
     attr_reader :wrapper_options, :dismiss_options
 
-    # Lives in a module, not the base dismissible class, because there each class in the
-    # chain runs a parent render in the controller/rack context and nests parent in parent.
+    # @note Keep `call` in this module, which each component includes. In a shared superclass,
+    #   each class in the chain renders its parent, so the parent renders inside itself.
     def call
       if wrapper_options?
         render_with_wrapper_options(wrapper_options)

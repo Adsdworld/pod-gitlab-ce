@@ -20,7 +20,6 @@ describe('Tiptap Vue compatibility', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
 
-    // Spy on console.warn to detect Vue warnings
     warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -30,61 +29,60 @@ describe('Tiptap Vue compatibility', () => {
   });
 
   describe('VueRenderer.updateProps', () => {
-    it('successfully mutates props when __GITLAB_VUE3_MIGRATION_MUTABLE_PROPS__ is set', async () => {
-      const watcherCalls = [];
+    describe('when __GITLAB_VUE3_MIGRATION_MUTABLE_PROPS__ is set', () => {
+      let watcherCalls;
+      let renderer;
 
-      // Component that tracks prop changes
-      const TestComponent = Vue.extend({
-        props: { selected: { type: Boolean, required: false } },
-        watch: {
-          selected: {
-            immediate: true,
-            handler(val) {
-              watcherCalls.push(val);
+      beforeEach(async () => {
+        watcherCalls = [];
+
+        const TestComponent = Vue.extend({
+          props: { selected: { type: Boolean, required: false } },
+          watch: {
+            selected: {
+              immediate: true,
+              handler(val) {
+                watcherCalls.push(val);
+              },
             },
           },
-        },
-        render(h) {
-          return h('div', String(this.selected));
-        },
+          render(h) {
+            return h('div', String(this.selected));
+          },
+        });
+
+        const props = { selected: false };
+        Object.defineProperty(props, '__GITLAB_VUE3_MIGRATION_MUTABLE_PROPS__', {
+          value: true,
+          enumerable: true,
+          configurable: true,
+        });
+
+        renderer = new VueRenderer(TestComponent, {
+          propsData: props,
+        });
+
+        container.appendChild(renderer.element);
+        await nextTick();
       });
 
-      // Create props with the magic property (like our patched Tiptap does)
-      const props = { selected: false };
-      Object.defineProperty(props, '__GITLAB_VUE3_MIGRATION_MUTABLE_PROPS__', {
-        value: true,
-        enumerable: true,
-        configurable: true,
+      it('mutates props without readonly warnings', async () => {
+        expect(watcherCalls).toContain(false);
+
+        warnSpy.mockClear();
+
+        renderer.updateProps({ selected: true });
+        await nextTick();
+
+        expect(watcherCalls).toContain(true);
+
+        const readonlyWarnings = warnSpy.mock.calls.filter((call) =>
+          call[0]?.includes?.('target is readonly'),
+        );
+        expect(readonlyWarnings).toHaveLength(0);
+
+        renderer.destroy();
       });
-
-      // Create VueRenderer (this is what Tiptap does internally)
-      const renderer = new VueRenderer(TestComponent, {
-        propsData: props,
-      });
-
-      container.appendChild(renderer.element);
-      await nextTick();
-
-      // Verify initial state
-      expect(watcherCalls).toContain(false);
-
-      // Clear warnings from initialization
-      warnSpy.mockClear();
-
-      // Call updateProps (this is what Tiptap does when selecting a node)
-      renderer.updateProps({ selected: true });
-      await nextTick();
-
-      // Verify prop was mutated successfully
-      expect(watcherCalls).toContain(true);
-
-      // Verify no readonly warnings
-      const readonlyWarnings = warnSpy.mock.calls.filter((call) =>
-        call[0]?.includes?.('target is readonly'),
-      );
-      expect(readonlyWarnings).toHaveLength(0);
-
-      renderer.destroy();
     });
   });
 });

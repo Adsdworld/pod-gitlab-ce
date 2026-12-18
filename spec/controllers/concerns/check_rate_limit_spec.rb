@@ -71,4 +71,31 @@ RSpec.describe CheckRateLimit, feature_category: :rate_limiting do
       end
     end
   end
+
+  describe '#check_rate_limit_by_user_or_ip!' do
+    it 'scopes the check to the current user when signed in' do
+      expect(subject).to receive(:check_rate_limit!).with(key, scope: { user: user }, redirect_back: true)
+
+      subject.check_rate_limit_by_user_or_ip!(key, redirect_back: true)
+    end
+
+    context 'when the request is anonymous' do
+      subject { controller_class.new(request, nil) }
+
+      it 'scopes the check to the request IP address' do
+        allow(request).to receive(:ip).and_return('1.2.3.4')
+
+        expect(subject).to receive(:check_rate_limit!).with(key, scope: { ip: '1.2.3.4' })
+
+        subject.check_rate_limit_by_user_or_ip!(key)
+      end
+    end
+
+    it 'passes the block to #check_rate_limit!' do
+      expect(::Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_return(true)
+      expect(subject).not_to receive(:render)
+
+      expect { |block| subject.check_rate_limit_by_user_or_ip!(key, &block) }.to yield_control
+    end
+  end
 end

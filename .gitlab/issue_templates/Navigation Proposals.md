@@ -1,74 +1,67 @@
-<!-- This template is used for proposing changes to the left sidebar contextual navigation. This could include additions, removals, or general changes to overall hierarchy.-->
+<!-- Use this template to propose any change to the left sidebar navigation. Read https://handbook.gitlab.com/handbook/product/ux/navigation/ first. Proposals missing the problem or an alternative stay in Nav request::Start until they're complete. Add your own group:: label so the proposal routes to your team. Design Strategy reviews it, but the work belongs to the requesting team. -->
 
-# Summary
+## What's changing
 
-_Please summarize the navigation changes you are hoping to make._
+<!-- One or two sentences. Include the proposed label for a new or renamed item: one or two words. Ask the technical writer for your stage group to review it. -->
 
-# Background
+| Item | Context (project, group, Your work, Admin area) | Current location and level | Proposed location and level |
+| --- | --- | --- | --- |
+|  |  |  |  |
 
-<!-- Use this section to explain the proposed changes, including details around usage and business drivers. -->
+## Type of request
 
-Link to epic / issue with overall feature proposal: _issue link_
+<!-- Check the one that best fits. Design Strategy confirms it during review. -->
 
-Does this navigation proposal facilitate one of our primary JTBDs? Which job?
+- [ ] **Placement:** a destination users return to, placed at sub-level next to related items, or a rename, removal, or reorder that brings consistency.
+- [ ] **Prominence:** a top-level addition, an item enabled by default, an item moved up the sort order, or a promotional treatment such as a badge or hotspot.
+- [ ] **Structural:** a change to how the navigation works, a new pattern, or a change to a region of the sidebar.
 
+## The user's job
 
-How does this change improve the workflow for users attempting to complete that job?
+<!-- Which job does this support (https://handbook.gitlab.com/handbook/product/ux/jobs-to-be-done/), who does it, and how often? Where would someone doing that job look for this, and why is this the right place? -->
 
+## Business case
 
-How many users will be impacted by this proposed change?
+<!-- The problem the business has and the outcome you expect. Adoption or usage goals on their own do not qualify. -->
 
-- [ ] Limited
-- [ ] Moderate
-- [ ] All users
+## Alternatives considered
 
-What is the product maturity stage of the associated feature?
+<!-- At least one alternative outside the navigation, such as an empty state, a page-level entry point, or a contextual link (https://design.gitlab.com/patterns/feature-discovery/). Say why it isn't enough. -->
 
-- [ ] Experimental
-- [ ] Beta
-- [ ] General availability
+## For prominence requests
 
-How often do you expect an average GitLab user (_not_ just your target persona) to reach for this functionality?
+<!-- Prominence is earned. Link the in-context entry points that already shipped, and show evidence that users go looking for this in the navigation, such as search queries, direct URL visits, docs traffic, or support questions. Clicks on an in-context entry point show people found it there, not that they need it in the navigation. -->
 
-- [ ] Several times a day
-- [ ] Once a day
-- [ ] A few times a week
-- [ ] Once a week
-- [ ] Less than once a week
+## UX review and counterpart support
 
-# Approaches considered
+<!-- Link the UX review with your stage group's design DRI. Mention your product, design, and research counterparts to confirm their support. Research support is needed on the full validation path only. -->
 
-_Please describe the alternative designs you considered._
+## Rollout
 
-# Justification
+<!-- Note any feature flag, whether the item will live in two places during rollout and for how long, and how users will learn about the change (https://design.gitlab.com/patterns/navigation-sidebar/#communicating-changes-to-users). -->
 
-_Provide your justification for this change. See https://handbook.gitlab.com/handbook/product/ux/navigation/ for the minimum validation we request based on the scope of access of your proposed change._
+---
 
-# Review checklist
+## Review
 
-#### Requester
+**Design Strategy** confirms the request type, moves the issue to `~"Nav request::In review"`, and shares feedback within two weeks.
 
-- [ ] Review the [handbook page for navigation](https://handbook.gitlab.com/handbook/product/ux/navigation/).
-- [ ] Add relevant information to the issue description detailing your proposal, including usage and business drivers.
-- [ ] List at least two other places you considered to introduce your feature.
-- [ ] Add relevant designs to the Design Management area of the issue.
-- [ ] Ensure your UI suggestion align with the [Documentation Style Guide](https://docs.gitlab.com/development/documentation/styleguide/).
-- [ ] Engage ~"Technical Writing". They can help craft a term that best describes the feature(s) you’re proposing.
-- [ ] Follow the [product development workflow](https://handbook.gitlab.com/handbook/product-development-flow/#validation-phase-2-problem-validation) validation process to ensure you are solving a well understood problem and that the proposed change is understandable and non-disruptive to users. Navigation-specific research is mandatory for additions or when restructuring.
-- [ ] Engage the [Foundations Product Manager](https://handbook.gitlab.com/handbook/product/categories/#foundations-group) for approval. The Foundations DRI (@jtucker_gl) will work with UX partners in product design, research, and technical writing, as applicable.
-- [ ] Consider whether you need to [communicate the change somehow](https://design.gitlab.com/patterns/navigation#messaging-changes-to-users), or if you will have an interim period in the UI where your item will live in more than one place.
-- [ ] Ensure engineers are familiar with the [implementation steps for navigation](https://docs.gitlab.com/development/navigation_sidebar/#navigation-sidebar).
+Placement requests that follow existing patterns take the [limited validation path](https://handbook.gitlab.com/handbook/product/ux/navigation/#limited-validation-path), and either Valerie Karnes (`@valeriek`) or Emily Sybrant (`@esybrant`) can approve. Prominence and structural requests take the [full validation path](https://handbook.gitlab.com/handbook/product/ux/navigation/#full-validation-path), including research, and both approve. Design Strategy brings in Design System for structural requests. If the approvers disagree, the Chief Design Officer decides. To dispute a decision, follow the [reconciliation process](https://handbook.gitlab.com/handbook/product/ux/navigation/#reconciliation-process).
 
-#### Foundations Product Manager
+| Decision record | |
+| --- | --- |
+| Request type and path |  |
+| Decision |  |
+| Decided by and date |  |
+| Rationale |  |
 
-- [ ] Confirm proposal has necessary information
-- [ ] Schedule design review for next milestone
+### After approval
 
-#### Foundations Product Designer
+- [ ] Implement using the [navigation sidebar development guidelines](https://docs.gitlab.com/development/navigation_sidebar/), including Snowplow tracking.
+- [ ] Describe the change in the release notes.
+- [ ] Put user communication in place before the change reaches users.
+- [ ] Set a removal date for any interim duplicate location.
 
-- [ ] Confirm Pajamas guidelines are followed
-- [ ] Confirm a11y needs are addressed
-- [ ] Confirm burden of proof supplied for stated scope of access
+<!-- Nav request:: labels: Start → In review → Problem validation or Solution validation → Approved or Rejected. Design Strategy moves the label during review. Approvers set the final label. -->
 
-/label ~UX ~"UI text" ~"documentation" ~"Category:Navigation & Settings"  ~navigation ~type::ignore
-/label ~"Nav request::Start"  
+/label ~UX ~"UI text" ~navigation ~"Design Strategy" ~"type::ignore" ~"Nav request::Start"

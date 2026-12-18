@@ -73,20 +73,25 @@ describe('Workload details drawer component', () => {
       expect(findDrawer().text()).toContain(mockPodsTableItems[0].name);
     });
 
-    it('is closed when clicked on a cross button', async () => {
-      expect(findDrawer().props('open')).toBe(true);
+    describe('when clicked on a cross button', () => {
+      beforeEach(async () => {
+        await findDrawer().vm.$emit('close');
+      });
 
-      await findDrawer().vm.$emit('close');
-      expect(findDrawer().props('open')).toBe(false);
+      it('is closed', () => {
+        expect(findDrawer().props('open')).toBe(false);
+      });
     });
 
-    it('is closed when receives the same item for the second time', async () => {
-      expect(findDrawer().props('open')).toBe(true);
+    describe('when receives the same item for the second time', () => {
+      beforeEach(async () => {
+        wrapper.vm.toggle(mockPodsTableItems[0]);
+        await nextTick();
+      });
 
-      wrapper.vm.toggle(mockPodsTableItems[0]);
-      await nextTick();
-
-      expect(findDrawer().props('open')).toBe(false);
+      it('is closed', () => {
+        expect(findDrawer().props('open')).toBe(false);
+      });
     });
   });
 

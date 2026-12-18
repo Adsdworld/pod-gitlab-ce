@@ -9,9 +9,6 @@ module Gitlab
       # labels that potentially contain sensitive information and will be filtered
       FILTERED_LABEL_KEYS = %i[branch path].freeze
 
-      # The series to store events (e.g. Git pushes) in.
-      EVENT_SERIES = 'events'
-
       attr_reader :method
 
       def initialize
@@ -105,8 +102,17 @@ module Gitlab
         histogram.observe(filter_labels(labels), value)
       end
 
-      def filter_labels(labels)
-        labels.empty? ? self.labels : labels.without(*FILTERED_LABEL_KEYS).merge(self.labels)
+      def filter_labels(user_labels)
+        return labels if user_labels.empty?
+
+        transaction_labels = labels
+
+        # Copy only when we change the keys; the copy from #except is ours to merge! into.
+        return user_labels if transaction_labels.empty? && FILTERED_LABEL_KEYS.none? { |key| user_labels.key?(key) }
+
+        user_labels
+          .except(*FILTERED_LABEL_KEYS)
+          .merge!(transaction_labels)
       end
     end
   end

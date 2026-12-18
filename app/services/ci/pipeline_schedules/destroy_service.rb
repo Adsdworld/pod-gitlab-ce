@@ -8,7 +8,7 @@ module Ci
 
       # Ci::PipelineSchedule#destroy nullifies the schedule's pipelines in
       # batches before the row is deleted.
-      handles_removal_of :p_ci_pipelines
+      handles_removal_of :p_ci_pipelines, by: :dependent
 
       def initialize(schedule, user)
         @schedule = schedule

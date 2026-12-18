@@ -32,7 +32,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
 
@@ -48,7 +48,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(wrapped_job, 'test_queue') {}
+          call_subject(wrapped_job, 'test_queue') { nil }
         end
       end
 
@@ -183,7 +183,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
 
@@ -196,7 +196,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(job.except("created_at", "enqueued_at"), 'test_queue') {}
+          call_subject(job.except("created_at", "enqueued_at"), 'test_queue') { nil }
         end
       end
     end
@@ -213,7 +213,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
     end
@@ -236,7 +236,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(logger).to receive(:info).with(expected_start_payload).ordered
           expect(logger).to receive(:info).with(expected_end_payload).ordered
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
     end
@@ -259,7 +259,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(logger).to receive(:info).with(expected_start_payload).ordered
           expect(logger).to receive(:info).with(expected_end_payload).ordered
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
     end
@@ -288,7 +288,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
     end
@@ -319,7 +319,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(logger).to receive(:info).with(start_payload).ordered
           expect(logger).to receive(:info).with(expected_end_payload).ordered
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
     end
@@ -380,7 +380,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
 
           Gitlab::SafeRequestStore.clear!
 
-          call_subject(job.dup, 'test_queue') {}
+          call_subject(job.dup, 'test_queue') { nil }
         end
       end
 
@@ -438,7 +438,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
       end
 
       it 'does not raise exception' do
-        expect { subject.call(job.dup, 'test_queue') {} }.not_to raise_error
+        expect { subject.call(job.dup, 'test_queue') { nil } }.not_to raise_error
       end
     end
 
@@ -490,6 +490,20 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           end
         end
       end
+
+      it 'logs the deferred mailer' do
+        travel_to(timestamp) do
+          expect(logger).to receive(:info).with(start_payload).ordered
+          expect(logger).to receive(:info).with(deferred_payload.merge('deferred_mailer' => 'Notify:test_email')).ordered
+
+          call_subject(job, 'test_queue') do
+            job['deferred'] = true
+            job['deferred_by'] = :feature_flag
+            job['deferred_count'] = 1
+            job['deferred_mailer'] = 'Notify:test_email'
+          end
+        end
+      end
     end
 
     context 'when the job is dropped' do
@@ -532,7 +546,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(buffered_job, 'test_queue') {}
+          call_subject(buffered_job, 'test_queue') { nil }
         end
       end
     end
@@ -555,7 +569,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
           expect(subject).to receive(:log_job_start).and_call_original
           expect(subject).to receive(:log_job_done).and_call_original
 
-          call_subject(job, 'test_queue') {}
+          call_subject(job, 'test_queue') { nil }
         end
       end
     end
@@ -567,7 +581,7 @@ RSpec.describe Gitlab::SidekiqLogging::StructuredLogger, feature_category: :shar
         expect(logger).to receive(:info).with(a_hash_including('sidekiq_thread_name' => 'sidekiq-worker')).ordered
         expect(logger).to receive(:info).with(a_hash_including('sidekiq_thread_name' => 'sidekiq-worker')).ordered
 
-        call_subject(job, 'test_queue') {}
+        call_subject(job, 'test_queue') { nil }
       end
     end
   end

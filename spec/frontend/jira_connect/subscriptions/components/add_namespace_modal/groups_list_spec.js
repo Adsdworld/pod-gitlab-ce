@@ -62,7 +62,7 @@ describe('GroupsList', () => {
 
     wrapper = extendedWrapper(
       shallowMount(GroupsList, {
-        pinia,
+        global: { plugins: [pinia] },
         provide: {
           groupsPath: mockGroupsPath,
         },

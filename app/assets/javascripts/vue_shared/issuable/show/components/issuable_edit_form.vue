@@ -89,7 +89,7 @@ export default {
     // eslint-disable-next-line no-new
     if (this.enableZenMode) new ZenMode();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('update-issuable', this.resetAutosave);
     eventHub.$off('close-form', this.resetAutosave);
   },

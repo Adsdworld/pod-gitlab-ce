@@ -1,6 +1,7 @@
 <script>
 import { GlKeysetPagination, GlSkeletonLoader } from '@gitlab/ui';
 import { s__, sprintf } from '~/locale';
+import { PANEL_FITTED_DISPLAY_TYPES } from '~/glql/constants';
 import { dimensionValueCount, dimensionsOf, metricsOf } from '../../../utils/chart_data';
 import { dimensionMetricValidationError } from '../../../utils/chart_validation';
 import { pageOf } from '../bar_list/fold_tail';
@@ -17,6 +18,9 @@ export default {
   components: {
     GlKeysetPagination,
     GlSkeletonLoader,
+  },
+  inject: {
+    fitChartToPanel: { default: false },
   },
   props: {
     displayType: {
@@ -78,6 +82,9 @@ export default {
     };
   },
   computed: {
+    fitsPanel() {
+      return this.fitChartToPanel && PANEL_FITTED_DISPLAY_TYPES.has(this.displayType);
+    },
     dimensions() {
       return dimensionsOf(this.fields);
     },
@@ -161,10 +168,13 @@ export default {
 </script>
 
 <template>
-  <div>
+  <div :class="{ 'gl-flex gl-min-h-31 gl-grow gl-flex-col': fitsPanel }">
     <gl-skeleton-loader v-if="loading" />
     <!-- With no rows ECharts can't give the chart an accessible name. Hosts should show their own empty state. -->
-    <template v-else-if="!validationError && nodes.length">
+    <div
+      v-else-if="!validationError && nodes.length"
+      :class="{ 'gl-flex gl-min-h-0 gl-grow gl-flex-col': fitsPanel }"
+    >
       <slot
         v-if="dimensions.length === 1"
         name="one-dimension"
@@ -181,7 +191,7 @@ export default {
         :metric="metrics[0]"
         :page="page"
       ></slot>
-    </template>
+    </div>
     <div v-if="showPagination" class="gl-mt-6 gl-flex gl-items-center gl-justify-between">
       <gl-keyset-pagination
         :has-previous-page="hasPreviousPage"

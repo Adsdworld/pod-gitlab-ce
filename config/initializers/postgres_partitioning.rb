@@ -30,6 +30,7 @@ Gitlab::Application.config.to_prepare do
       Ci::JobDefinition,
       Ci::JobDefinitionInstance,
       Ci::JobInput,
+      Ci::JobIntervention,
       Ci::JobMessage,
       Ci::JobRuntimeEnvironment,
       Ci::Pipeline,
@@ -102,7 +103,9 @@ Gitlab::Application.config.to_prepare do
         Ai::DuoWorkflows::CheckpointHeader,
         Analytics::KnowledgeGraph::CodeIndexingTask,
         AuditEvents::AiAuditEvent,
-        MergeRequests::AiSuggestedReviewer
+        MergeRequests::AiSuggestedReviewer,
+        MergeRequests::FinalRiskAssessment,
+        MergeRequests::RiskAssessment
       ])
   else
     Gitlab::Database::Partitioning.register_tables(

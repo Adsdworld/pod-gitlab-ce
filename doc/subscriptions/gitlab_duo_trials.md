@@ -33,7 +33,7 @@ Prerequisites:
 
 - An active [GitLab Enterprise Edition (EE)](../administration/license.md).
 - GitLab 18.0 or later.
-- Access to [GitLab Duo Core](subscription-add-ons.md#gitlab-duo-self-hosted).
+- Access to [GitLab Duo Core](subscription-add-ons.md#gitlab-duo-core).
 - Administrator access.
 
 To start an Ultimate trial with GitLab Duo Core and get access to AI-native features,
@@ -52,7 +52,7 @@ You can get a trial of GitLab Duo Pro if you have the Premium tier on GitLab.com
 
 Prerequisites:
 
-- You must have the Owner role for a top-level group that has an active paid Premium subscription. Indirect ownership through group membership is not sufficient.
+- The Owner role for a top-level group that has an active paid Premium subscription. Indirect ownership through group membership is not sufficient.
 
 To start a GitLab Duo Pro trial on GitLab.com, reach out to your Sales contact.
 
@@ -64,8 +64,8 @@ After the trial starts, [assign seats](subscription-add-ons.md#assign-gitlab-duo
 
 Prerequisites:
 
-- You must have an active paid Premium subscription.
-- You must have GitLab 16.8 or later and your instance must be able to [synchronize your subscription data](manage_subscription.md#subscription-data-synchronization) with GitLab.
+- An active paid Premium subscription.
+- GitLab 16.8 or later, and an instance that [synchronizes your subscription data](manage_subscription.md#subscription-data-synchronization) with GitLab.
 - GitLab Duo requires GitLab 17.2 and later for the best user experience and results. Earlier versions might continue to work. However, the experience may be degraded.
 
 To start a GitLab Duo Pro trial on GitLab Self-Managed or GitLab Dedicated, reach out to your Sales contact.
@@ -96,7 +96,7 @@ To try GitLab Duo Agent Platform features, you can start an [Ultimate trial](fre
 
 Prerequisites:
 
-- You must have the Owner role for a top-level group that has an active paid Ultimate subscription.
+- The Owner role for a top-level group that has an active paid Ultimate subscription.
 
 To start a GitLab Duo Enterprise trial on GitLab.com, reach out to your Sales contact.
 
@@ -108,8 +108,8 @@ After the trial starts, [assign seats](subscription-add-ons.md#assign-gitlab-duo
 
 Prerequisites:
 
-- You must have an active paid Ultimate subscription.
-- You must have GitLab 17.3 or later and your instance must [synchronize your subscription data](manage_subscription.md#subscription-data-synchronization) with GitLab.
+- An active paid Ultimate subscription.
+- GitLab 17.3 or later, and an instance that [synchronizes your subscription data](manage_subscription.md#subscription-data-synchronization) with GitLab.
 
 To start a GitLab Duo Enterprise trial on GitLab Self-Managed or GitLab Dedicated, reach out to your Sales contact.
 

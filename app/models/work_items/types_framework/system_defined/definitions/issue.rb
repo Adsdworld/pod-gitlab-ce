@@ -26,16 +26,16 @@ module WorkItems
                 iteration
                 labels
                 linked_items
+                linked_resources
                 milestone
                 notes
                 notifications
                 participants
                 start_and_due_date
+                status
                 time_tracking
                 vulnerabilities
-                linked_resources
                 weight
-                status
               ]
             end
 

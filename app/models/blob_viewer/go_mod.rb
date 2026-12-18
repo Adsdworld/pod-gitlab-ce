@@ -28,13 +28,12 @@ module BlobViewer
     end
 
     def package_name
-      strong_memoize(:package_name) do
-        next if blob.name != 'go.mod'
-        next unless match = MODULE_REGEX.match(blob.data)
+      return if blob.name != 'go.mod'
+      return unless match = MODULE_REGEX.match(blob.data)
 
-        match[:name]
-      end
+      match[:name]
     end
+    strong_memoize_attr :package_name
 
     def package_url
       Gitlab::Golang.package_url(package_name)

@@ -90,14 +90,14 @@ RSpec.describe 'User searches for issues', :js, feature_category: :global_search
       search_for_work_items('issue')
 
       page.within('.results') do
-        expect(page.all('.search-result-row').first).to have_link(issue2.title)
+        expect(page.first('.search-result-row')).to have_link(issue2.title)
         expect(page.all('.search-result-row').last).to have_link(issue1.title)
       end
 
       find_by_testid('sort-highest-icon').click
 
       page.within('.results') do
-        expect(page.all('.search-result-row').first).to have_link(issue1.title)
+        expect(page.first('.search-result-row')).to have_link(issue1.title)
         expect(page.all('.search-result-row').last).to have_link(issue2.title)
       end
     end

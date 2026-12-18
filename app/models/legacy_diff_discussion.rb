@@ -38,13 +38,9 @@ class LegacyDiffDiscussion < Discussion
   end
 
   def merge_request_version_params
-    return unless for_merge_request?
+    return unless for_merge_request? && active?
 
-    if active?
-      {}
-    else
-      nil
-    end
+    {}
   end
 
   def reply_attributes

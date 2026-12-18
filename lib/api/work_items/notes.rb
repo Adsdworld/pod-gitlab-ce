@@ -49,9 +49,9 @@ module API
           requires :body, type: String, allow_blank: false, desc: 'The content of a note'
         end
 
-        # Scoped to the work item's own notes, so a note id belonging to another noteable 404s.
-        # Deliberately not NotesHelpers#get_note: its EE override presents epics with the legacy
-        # LegacyEpicNote entity, whereas this API renders every scope with Entities::Note.
+        # @note Deliberately not {API::Helpers::NotesHelpers#get_note}: its EE override of
+        #   {API::Helpers::NotesHelpers#present_single_note} renders epics with {API::Entities::LegacyEpicNote},
+        #   whereas this API renders every scope with {API::Entities::Note}.
         def find_work_item_note!(parent_work_item, preload: true)
           notes = parent_work_item.notes
           # The entity preloads are wasted when the note is not presented, as on delete.
@@ -114,7 +114,7 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -122,7 +122,6 @@ module API
             detail 'This feature was introduced in GitLab 19.1. ' \
               'Get a paginated list of notes for a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             is_array true
@@ -133,7 +132,7 @@ module API
             use :notes_filter_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -148,7 +147,6 @@ module API
           desc 'Get a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a single note for a work item in a namespace. Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -158,7 +156,7 @@ module API
             use :work_item_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -171,7 +169,6 @@ module API
           desc 'Update a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.6. ' \
               'Update an existing note on a work item in a namespace. Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -181,7 +178,7 @@ module API
             use :note_update_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_note,
             boundary: -> { namespace_path_boundary },
@@ -194,7 +191,6 @@ module API
           desc 'Delete a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.6. ' \
               'Delete a note from a work item in a namespace. Project and group namespaces are supported.'
-            hidden true
             success code: 204
             failure DELETE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -204,7 +200,7 @@ module API
             use :work_item_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_note,
             boundary: -> { namespace_path_boundary },
@@ -217,7 +213,6 @@ module API
           desc 'Create a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Create a new note on a work item in a namespace. Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -227,7 +222,7 @@ module API
             use :note_create_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary: -> { namespace_path_boundary },
@@ -248,7 +243,6 @@ module API
           desc 'List notes on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.1. ' \
               'Get a paginated list of notes for a work item in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             is_array true
@@ -259,7 +253,7 @@ module API
             use :notes_filter_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -272,7 +266,6 @@ module API
           desc 'Get a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a single note for a work item in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -282,7 +275,7 @@ module API
             use :work_item_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -295,7 +288,6 @@ module API
           desc 'Update a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.6. ' \
               'Update an existing note on a work item in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -305,7 +297,7 @@ module API
             use :note_update_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_note,
             boundary_type: :project,
@@ -318,7 +310,6 @@ module API
           desc 'Delete a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.6. ' \
               'Delete a note from a work item in a project.'
-            hidden true
             success code: 204
             failure DELETE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -328,7 +319,7 @@ module API
             use :work_item_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_note,
             boundary_type: :project,
@@ -341,7 +332,6 @@ module API
           desc 'Create a note on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Create a new note on a work item in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -351,7 +341,7 @@ module API
             use :note_create_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary_type: :project,
@@ -372,7 +362,6 @@ module API
           desc 'List notes on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.1. ' \
               'Get a paginated list of notes for a work item in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             is_array true
@@ -383,7 +372,7 @@ module API
             use :notes_filter_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,
@@ -396,7 +385,6 @@ module API
           desc 'Get a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a single note for a work item in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -406,7 +394,7 @@ module API
             use :work_item_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,
@@ -419,7 +407,6 @@ module API
           desc 'Update a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.6. ' \
               'Update an existing note on a work item in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -429,7 +416,7 @@ module API
             use :note_update_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_note,
             boundary_type: :group,
@@ -442,7 +429,6 @@ module API
           desc 'Delete a note on a work item.' do
             detail 'This feature was introduced in GitLab 19.6. ' \
               'Delete a note from a work item in a group.'
-            hidden true
             success code: 204
             failure DELETE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -452,7 +438,7 @@ module API
             use :work_item_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_note,
             boundary_type: :group,
@@ -465,7 +451,6 @@ module API
           desc 'Create a note on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Create a new note on a work item in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -475,7 +460,7 @@ module API
             use :note_create_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary_type: :group,

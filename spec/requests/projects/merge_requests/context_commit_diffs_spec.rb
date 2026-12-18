@@ -5,12 +5,11 @@ require 'spec_helper'
 RSpec.describe 'Merge Requests Context Commit Diffs', feature_category: :code_review_workflow do
   let_it_be(:sha1) { "33f3729a45c02fc67d00adb1b8bca394b0e761d9" }
   let_it_be(:project) { create(:project, :repository) }
-  let_it_be(:user) { create(:user) }
+  let_it_be(:user) { create(:user, maintainer_of: project) }
   let_it_be(:merge_request) { create(:merge_request, target_project: project, source_project: project) }
   let_it_be(:merge_request_context_commit) { create(:merge_request_context_commit, merge_request: merge_request, sha: sha1) }
 
   before do
-    project.add_maintainer(user)
     sign_in(user)
   end
 
@@ -91,10 +90,9 @@ RSpec.describe 'Merge Requests Context Commit Diffs', feature_category: :code_re
         end
 
         context 'with the different user' do
-          let(:another_user) { create(:user) }
+          let(:another_user) { create(:user, maintainer_of: project) }
 
           before do
-            project.add_maintainer(another_user)
             sign_in(another_user)
           end
 

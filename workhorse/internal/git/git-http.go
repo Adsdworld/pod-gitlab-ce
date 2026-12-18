@@ -5,15 +5,18 @@ In this file we handle the Git 'smart HTTP' protocol
 package git
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"gitlab.com/gitlab-org/gitaly/v19/proto/go/gitalypb"
 
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/api"
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/headers"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/log"
 )
 
@@ -24,6 +27,10 @@ const (
 	// XGitalyCorrelationID is the header name for Git operation correlation IDs
 	XGitalyCorrelationID = "X-Gitaly-Correlation-Id"
 )
+
+// gitAuditEventTimeout bounds sending the audit event, which may happen after
+// the client disconnected and the request context was canceled.
+var gitAuditEventTimeout = 10 * time.Second
 
 // ReceivePack returns an HTTP handler for git-receive-pack requests
 func ReceivePack(a *api.API) http.Handler {
@@ -100,6 +107,11 @@ func logGitMetadata(r *http.Request, ar *api.Response, count int64) {
 
 func repoPreAuthorizeHandler(myAPI *api.API, handleFunc api.HandleFunc) http.Handler {
 	return myAPI.PreAuthorizeHandler(func(w http.ResponseWriter, r *http.Request, a *api.Response) {
+		// The headers of the authorization response are not passed on to the client.
+		if a.RootNamespace != "" {
+			w.Header().Set(headers.GitlabNamespaceHeader, a.RootNamespace)
+		}
+
 		handleFunc(w, r, a)
 	}, "")
 }
@@ -110,7 +122,9 @@ func sendGitAuditEvent(action string) func(*api.API, *http.Request, *api.Respons
 			return
 		}
 
-		ctx := r.Context()
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), gitAuditEventTimeout)
+		defer cancel()
+
 		err := a.SendGitAuditEvent(ctx, api.GitAuditEventRequest{
 			Action:        action,
 			Protocol:      "http",

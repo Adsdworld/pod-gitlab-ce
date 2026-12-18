@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::ImportExport::Project::ObjectBuilder do
+RSpec.describe Gitlab::ImportExport::Project::ObjectBuilder, feature_category: :importers do
   let_it_be(:organization_id) { create(:organization).id }
   let_it_be(:group) { create(:group, :private, organization_id: organization_id) }
   let_it_be(:subgroup) { create(:group, :private, parent: group, organization_id: organization_id) }

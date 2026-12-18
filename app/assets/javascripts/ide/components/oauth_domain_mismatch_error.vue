@@ -44,40 +44,42 @@ export default {
   },
   gitlabLogo: GITLAB_LOGO_SVG_URL,
   i18n: {
-    imgAlt: s__('IDE|GitLab logo'),
     buttonText: {
       singleDomain: s__('IDE|Reopen with %{domain}'),
       domains: s__('IDE|Reopen with other domain'),
     },
-    dropdownHeader: s__('IDE|OAuth Callback URLs'),
-    heading: s__('IDE|Cannot open Web IDE'),
-    description: s__(
-      "IDE|The URL you're using to access the Web IDE and the configured OAuth callback URL do not match. This issue often occurs when you're using a proxy.",
-    ),
-    expected: s__('IDE|Could not find a callback URL entry for %{expectedCallbackUrl}.'),
-    contact: s__(
-      'IDE|Contact your administrator or try to open the Web IDE again with another domain. %{linkStart}How can an administrator resolve the issue%{linkEnd}?',
-    ),
   },
 };
 </script>
 <template>
   <div class="gl-flex gl-h-full gl-items-center gl-justify-center !gl-overflow-auto">
     <div class="gl-max-w-75 gl-p-4 !gl-text-center">
-      <img :alt="$options.i18n.imgAlt" :src="$options.gitlabLogo" class="svg gl-h-12 gl-w-12" />
-      <h1 class="gl-heading-display gl-my-6">{{ $options.i18n.heading }}</h1>
+      <img :alt="s__('IDE|GitLab logo')" :src="$options.gitlabLogo" class="svg gl-h-12 gl-w-12" />
+      <h1 class="gl-heading-display gl-my-6">{{ s__('IDE|Cannot open Web IDE') }}</h1>
       <p>
-        {{ $options.i18n.description }}
+        {{
+          s__(
+            "IDE|The URL you're using to access the Web IDE and the configured OAuth callback URL do not match. This issue often occurs when you're using a proxy.",
+          )
+        }}
       </p>
       <p>
-        <gl-sprintf :message="$options.i18n.expected">
+        <gl-sprintf
+          :message="s__('IDE|Could not find a callback URL entry for %{expectedCallbackUrl}.')"
+        >
           <template #expectedCallbackUrl>
             <code>{{ expectedCallbackUrl }}</code>
           </template>
         </gl-sprintf>
       </p>
       <p>
-        <gl-sprintf :message="$options.i18n.contact">
+        <gl-sprintf
+          :message="
+            s__(
+              'IDE|Contact your administrator or try to open the Web IDE again with another domain. %{linkStart}How can an administrator resolve the issue%{linkEnd}?',
+            )
+          "
+        >
           <template #link="{ content }">
             <gl-link :href="helpPageUrl">{{ content }}</gl-link>
           </template>

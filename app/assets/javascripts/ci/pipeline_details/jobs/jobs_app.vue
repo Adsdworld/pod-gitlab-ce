@@ -1,6 +1,5 @@
 <script>
 import { GlIntersectionObserver, GlLoadingIcon, GlSkeletonLoader } from '@gitlab/ui';
-import produce from 'immer';
 import { createAlert } from '~/alert';
 import { __ } from '~/locale';
 import { reportToSentry } from '~/ci/utils';
@@ -38,6 +37,8 @@ export default {
       },
       query: getPipelineJobs,
       pollInterval: POLL_INTERVAL,
+      // Refetch otherwise overwrites the cache and drops the loaded pages.
+      refetchWritePolicy: 'merge',
       variables() {
         return {
           ...this.queryVariables,
@@ -85,7 +86,7 @@ export default {
   mounted() {
     eventHub.$on('job-action-performed', this.handleJobAction);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('job-action-performed', this.handleJobAction);
   },
   methods: {
@@ -101,15 +102,6 @@ export default {
         variables: {
           ...this.queryVariables,
           after: this.jobsPageInfo.endCursor,
-        },
-        updateQuery: (previousResult, { fetchMoreResult }) => {
-          const results = produce(fetchMoreResult, (draftData) => {
-            draftData.project.pipeline.jobs.nodes = [
-              ...previousResult.project.pipeline.jobs.nodes,
-              ...draftData.project.pipeline.jobs.nodes,
-            ];
-          });
-          return results;
         },
       });
     },

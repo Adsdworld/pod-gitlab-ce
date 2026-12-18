@@ -8,7 +8,7 @@ module Projects::ProjectMembersHelper
   end
 
   def project_member_header_subtext(project)
-    if can?(current_user, :admin_project_member, project)
+    if can?(current_user, :create_project_member, project)
       share_project_description(project)
     else
       ERB::Util.html_escape(_("Members can be added by project " \

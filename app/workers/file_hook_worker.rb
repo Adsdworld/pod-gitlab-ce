@@ -12,9 +12,7 @@ class FileHookWorker # rubocop:disable Scalability/IdempotentWorker
   def perform(file_name, data)
     success, message = Gitlab::FileHook.execute(file_name, data)
 
-    unless success
-      Gitlab::FileHookLogger.error("File hook error => #{file_name}: #{message}")
-    end
+    Gitlab::FileHookLogger.error("File hook error => #{file_name}: #{message}") unless success
 
     true
   end

@@ -150,6 +150,7 @@ RSpec.describe 'Admin updates general settings', feature_category: :settings do
           select 'Are forbidden', from: 'ED25519 SSH keys'
           select 'Are forbidden', from: 'ECDSA_SK SSH keys'
           select 'Are forbidden', from: 'ED25519_SK SSH keys'
+          select 'Are forbidden', from: 'MLDSA44_ED25519 SSH keys'
 
           expect_save_settings
 
@@ -159,6 +160,7 @@ RSpec.describe 'Admin updates general settings', feature_category: :settings do
           expect_field_value('ED25519 SSH keys', forbidden)
           expect_field_value('ECDSA_SK SSH keys', forbidden)
           expect_field_value('ED25519_SK SSH keys', forbidden)
+          expect_field_value('MLDSA44_ED25519 SSH keys', forbidden)
         end
       end
 
@@ -189,6 +191,16 @@ RSpec.describe 'Admin updates general settings', feature_category: :settings do
           expect_save_settings
 
           expect_field_value(_('Maximum import size (MiB)'), '15')
+        end
+      end
+
+      it 'change Maximum size of a single record in import files' do
+        within_testid('admin-import-export-settings') do
+          fill_field_with_new_value(s_('Import|Maximum size of a single record in import files (MiB)'), '100')
+
+          expect_save_settings
+
+          expect_field_value(s_('Import|Maximum size of a single record in import files (MiB)'), '100')
         end
       end
 

@@ -131,6 +131,22 @@ RSpec.describe BulkImports::Projects::Pipelines::IssuesPipeline, feature_categor
       expect(Import::PlaceholderReferences::PushService).to have_received(:from_record).exactly(16).times
     end
 
+    context 'when the issue has a due date' do
+      let(:due_date) { Date.new(2026, 12, 15) }
+      let(:issue) { minimal_issue.merge(due_date: due_date.iso8601).stringify_keys }
+
+      it 'restores the due date in the destination dates source', :aggregate_failures do
+        pipeline.run
+
+        issue = project.issues.find_by!(iid: minimal_issue[:iid])
+        expect(issue[:due_date]).to eq(due_date)
+        expect(issue.dates_source).to have_attributes(
+          namespace_id: project.project_namespace.id, due_date: due_date,
+          due_date_fixed: due_date, due_date_is_fixed: true
+        )
+      end
+    end
+
     context 'when an issue with the same IID exists' do
       let!(:existing_issue) { create(:issue, project: project, iid: issue['iid'], description: 'old description') }
 

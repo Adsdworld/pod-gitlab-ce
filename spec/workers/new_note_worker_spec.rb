@@ -26,13 +26,38 @@ RSpec.describe NewNoteWorker, feature_category: :team_planning do
       described_class.new.perform(note.id)
     end
 
-    it "calls Notes::PostProcessService#execute",
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/24563' do
+    it "calls Notes::PostProcessService#execute" do
       expect_next_instance_of(Notes::PostProcessService) do |service|
         expect(service).to receive(:execute)
       end
 
       described_class.new.perform(note.id)
+    end
+
+    it 'passes the IP of the request that created the note to Notes::PostProcessService' do
+      expect(Notes::PostProcessService).to receive(:new).with(note, client_ip: '203.0.113.7').and_call_original
+
+      described_class.new.perform(note.id, { 'client_ip' => '203.0.113.7' })
+    end
+
+    it 'passes no IP for a job queued without one' do
+      expect(Notes::PostProcessService).to receive(:new).with(note, client_ip: nil).and_call_original
+
+      described_class.new.perform(note.id)
+    end
+
+    context 'when the note skips notifications' do
+      before do
+        allow(Note).to receive(:find_by_id).with(note.id).and_return(note)
+        allow(note).to receive(:skip_notification?).and_return(true)
+      end
+
+      it 'post-processes the note without notifying' do
+        expect(NotificationService).not_to receive(:new)
+        expect(Notes::PostProcessService).to receive(:new).with(note, client_ip: nil).and_call_original
+
+        described_class.new.perform(note.id)
+      end
     end
   end
 

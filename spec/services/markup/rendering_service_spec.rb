@@ -86,7 +86,6 @@ RSpec.describe Markup::RenderingService, feature_category: :groups_and_projects 
         expect(Banzai).to receive(:render).with(text, context.merge(pipeline: :ascii_doc)) { expected_html }
 
         is_expected.to eq(expected_html)
-        expect(true).to be_truthy
       end
     end
 

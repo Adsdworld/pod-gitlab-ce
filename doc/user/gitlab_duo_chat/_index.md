@@ -28,12 +28,9 @@ title: GitLab Duo Non-Agentic Chat
 - [Added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/201721) to GitLab Duo Core in GitLab 18.3.
 - [Updated default LLM](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/issues/1541) to Claude Sonnet 4.5 in GitLab 18.6.
 - Access to GitLab Duo Non-Agentic Chat removed for GitLab Duo Core customers on May 21, 2026 as part of GitLab 19.0, with a feature flag named `no_duo_classic_for_duo_core_users`. Enabled by default.
+- Feature flag `no_duo_classic_for_duo_core_users` [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276794) in GitLab 19.7.
 
 {{< /history >}}
-
-> [!flag]
-> The removal of access for GitLab Duo Core customers is controlled by a feature flag.
-> For more information, see the history.
 
 GitLab Duo Chat is an AI assistant that accelerates development with
 contextual, conversational AI. This non-agentic Chat:
@@ -180,7 +177,9 @@ To use GitLab Duo Chat in the Web IDE on GitLab:
 1. In the message box, enter your question and press <kbd>Enter</kbd> or select **Send**.
 
 If you have selected code in the editor, this selection is included with your question to GitLab Duo Chat.
-For example, you can select code and ask Chat, `Can you simplify this?`.
+For example, you can select code and ask Chat:
+
+> Can you simplify this?
 
 ### Check configuration diagnostics
 
@@ -194,6 +193,8 @@ system versioning, feature state management, and feature flags:
 {{< history >}}
 
 - Status [added](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/issues/1712) in the GitLab for VS Code extension 5.29.0.
+- [Moved](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.7.1) to the Secondary Side Bar in GitLab for VS Code 7.7.1 during the GitLab 19.6 release.
+- GitLab Duo Non-Agentic Chat section [added](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.7.1) to the GitLab panel in GitLab for VS Code 7.7.1 during the GitLab 19.6 release.
 
 {{< /history >}}
 
@@ -204,11 +205,22 @@ Prerequisites:
 To use GitLab Duo Chat in the GitLab for VS Code extension:
 
 1. In VS Code, open a file. The file does not need to be a file in a Git repository.
-1. In the left sidebar, select **GitLab Duo Chat** ({{< icon name="duo-chat" >}}).
+1. Open Chat by using one of these methods:
+   - In the Secondary Side Bar, select **GitLab Duo Non-Agentic Chat**.
+   - In the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}).
+     Under **GitLab Duo Non-Agentic Chat**, select **Open GitLab Duo**.
+     This section is shown only if GitLab Duo Agent Platform is unavailable
+     or [turned off in VS Code](agentic_chat.md#use-gitlab-duo-chat-in-vs-code).
+   - Use the keyboard shortcut:
+     - On Windows or Linux: <kbd>Alt</kbd>+<kbd>D</kbd>
+     - On macOS: <kbd>Option</kbd>+<kbd>D</kbd>
+   - In the Command Palette, run `GitLab Duo Non-Agentic Chat: Open chat`.
 1. In the message box, enter your question and press <kbd>Enter</kbd> or select **Send**.
 
 If you have selected code in the editor, this selection is included with your question to GitLab Duo Chat.
-For example, you can select code and ask Chat, `Can you simplify this?`.
+For example, you can select code and ask Chat:
+
+> Can you simplify this?
 
 ### Use Chat while working in the editor window
 
@@ -224,9 +236,10 @@ To open GitLab Duo Chat in the editor window, use any of these methods:
 - From a keyboard shortcut:
   - On Windows and Linux: <kbd>ALT</kbd>+<kbd>c</kbd>
   - On macOS: <kbd>Option</kbd>+<kbd>c</kbd>
-- In the currently open file in your IDE, right-click and select **GitLab Duo Chat** > **Open Quick Chat**.
+- In the currently open file in your IDE, right-click and select
+  **GitLab Duo Non-Agentic Chat** > **Open Quick Chat**.
   Select some code to provide additional context.
-- Open the Command Palette, then select **GitLab Duo Chat: Open Quick Chat**.
+- Open the Command Palette, then select **GitLab Duo Non-Agentic Chat: Open Quick Chat**.
 
 After Quick Chat opens:
 
@@ -247,7 +260,12 @@ To check the health of your GitLab Duo configuration:
 
 To close GitLab Duo Chat:
 
-- For GitLab Duo Chat in the left sidebar, select **GitLab Duo Chat** ({{< icon name="duo-chat" >}}).
+- For GitLab Duo Chat in the Secondary Side Bar, either:
+  - When Chat is focused, press <kbd>Alt</kbd>+<kbd>D</kbd> on Windows or Linux,
+    or <kbd>Option</kbd>+<kbd>D</kbd> on macOS.
+  - In the Command Palette, run `GitLab Duo Non-Agentic Chat: Close chat`.
+
+  Closing Chat hides the Secondary Side Bar.
 - For the quick chat window that's embedded in your file, in the upper-right corner,
   select **Collapse** ({{< icon name="chevron-lg-up" >}}).
 
@@ -267,7 +285,9 @@ To use GitLab Duo Chat in the GitLab for Visual Studio extension:
      1. Select **Explain selected code** or **Generate Tests**.
 1. In the message box, enter your question and press <kbd>Enter</kbd> or select **Send**.
 
-If you have selected code in the editor, this selection is sent along with your question to the AI. This way you can ask questions about this code selection. For instance, `Could you refactor this?`.
+If you have selected code in the editor, this selection is sent along with your question to the AI. This way you can ask questions about this code selection. For instance:
+
+> Could you refactor this?
 
 ## Use GitLab Duo Chat in JetBrains IDEs
 

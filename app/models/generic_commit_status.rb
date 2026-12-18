@@ -26,8 +26,6 @@ class GenericCommitStatus < CommitStatus
   def name_uniqueness_across_types
     return if !pipeline || name.blank?
 
-    if pipeline.statuses.by_name(name).where.not(type: type).exists?
-      errors.add(:name, :taken)
-    end
+    errors.add(:name, :taken) if pipeline.statuses.by_name(name).where.not(type: type).exists?
   end
 end

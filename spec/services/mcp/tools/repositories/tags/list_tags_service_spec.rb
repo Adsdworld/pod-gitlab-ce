@@ -64,6 +64,15 @@ RSpec.describe Mcp::Tools::Repositories::Tags::ListTagsService, feature_category
   end
 
   describe '#execute' do
+    it_behaves_like 'an MCP tool that avoids N+1 queries' do
+      let_it_be(:tag_project) { create(:project, :small_repo, create_tag: 'v1', maintainers: [user]) }
+      let(:arguments) { { project_id: tag_project.full_path } }
+
+      def create_additional_records
+        %w[v2 v3].each { |tag| tag_project.repository.add_tag(user, tag, tag_project.default_branch) }
+      end
+    end
+
     it 'returns tags most recently updated first', :aggregate_failures do
       result = execute({ project_id: project.full_path })
 
@@ -385,5 +394,19 @@ RSpec.describe Mcp::Tools::Repositories::Tags::ListTagsService, feature_category
     let(:tool_params) { { name: 'list_tags', arguments: { project_id: project.full_path } } }
 
     it_behaves_like 'an MCP custom tool authorizing granular tokens', :read_repository_tag
+  end
+
+  describe '#governed_containers' do
+    def governed(arguments)
+      service.governed_containers(arguments.with_indifferent_access).containers
+    end
+
+    it 'governs by the project' do
+      expect(governed(project_id: project.id.to_s)).to contain_exactly(project)
+    end
+
+    it 'governs nothing for a project that does not exist, so the tool answers for itself' do
+      expect(governed(project_id: 'no-group/no-project')).to be_empty
+    end
   end
 end

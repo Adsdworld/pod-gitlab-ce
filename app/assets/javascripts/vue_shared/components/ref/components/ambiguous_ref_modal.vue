@@ -1,20 +1,10 @@
 <script>
 import { GlModal, GlButton, GlSprintf } from '@gitlab/ui';
-import { sprintf, s__ } from '~/locale';
 import { visitUrl } from '~/lib/utils/url_utility';
 import { REF_TYPE_PARAM_NAME, TAG_REF_TYPE, BRANCH_REF_TYPE } from '../constants';
 
 export default {
   name: 'AmbiguousRefModal',
-  i18n: {
-    title: s__('AmbiguousRef|Which reference do you want to view?'),
-    description: sprintf(
-      s__('AmbiguousRef|There is a branch and a tag with the same name of %{ref}.'),
-    ),
-    secondaryDescription: s__('AmbiguousRef|Which reference would you like to view?'),
-    viewTagButton: s__('AmbiguousRef|View tag'),
-    viewBranchButton: s__('AmbiguousRef|View branch'),
-  },
   tagRefType: TAG_REF_TYPE,
   branchRefType: BRANCH_REF_TYPE,
   components: {
@@ -47,11 +37,13 @@ export default {
   <gl-modal
     ref="ambiguousRefModal"
     modal-id="ambiguous-ref"
-    :title="$options.i18n.title"
+    :title="s__('AmbiguousRef|Which reference do you want to view?')"
     @primary="navigate"
   >
     <p class="gl-mb-0">
-      <gl-sprintf :message="$options.i18n.description">
+      <gl-sprintf
+        :message="s__('AmbiguousRef|There is a branch and a tag with the same name of %{ref}.')"
+      >
         <template #ref
           ><code>{{ refName }}</code></template
         >
@@ -59,7 +51,7 @@ export default {
     </p>
 
     <p>
-      {{ $options.i18n.secondaryDescription }}
+      {{ s__('AmbiguousRef|Which reference would you like to view?') }}
     </p>
 
     <template #modal-footer>
@@ -68,14 +60,14 @@ export default {
         variant="confirm"
         data-testid="view-tag-btn"
         @click="() => navigate($options.tagRefType)"
-        >{{ $options.i18n.viewTagButton }}</gl-button
+        >{{ s__('AmbiguousRef|View tag') }}</gl-button
       >
       <gl-button
         category="secondary"
         variant="confirm"
         data-testid="view-branch-btn"
         @click="() => navigate($options.branchRefType)"
-        >{{ $options.i18n.viewBranchButton }}</gl-button
+        >{{ s__('AmbiguousRef|View branch') }}</gl-button
       >
     </template>
   </gl-modal>

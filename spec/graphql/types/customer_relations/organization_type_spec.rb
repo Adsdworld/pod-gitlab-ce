@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['CustomerRelationsOrganization'] do
+RSpec.describe GitlabSchema.types['CustomerRelationsOrganization'], feature_category: :team_planning do
   let(:fields) { %i[id name default_rate description active created_at updated_at] }
 
   it { expect(described_class.graphql_name).to eq('CustomerRelationsOrganization') }

@@ -3,9 +3,7 @@ import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { pageSingleton } from '~/lib/utils/page_singleton';
 import EmbeddedIframe from '../components/embedded_iframe.vue';
 
-export const iframeRenderingEnabled = () =>
-  Boolean(window.gon?.features?.allowIframesInMarkdown) &&
-  !isEmpty(window.gon?.iframe_rendering_providers);
+export const iframeRenderingEnabled = () => !isEmpty(window.gon?.iframe_rendering_providers);
 
 export const enabledIframeProviderNames = () =>
   Object.values(window.gon.iframe_rendering_providers).map(({ name }) => name);

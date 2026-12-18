@@ -8,7 +8,7 @@ namespace :gitlab do
   end
 
   def check_gitaly_connection
-    Gitlab.config.repositories.storages.each do |name, _details|
+    Gitlab.config.repositories.storages.each_key do |name|
       Gitlab::GitalyClient::ServerService.new(name).info
     end
   rescue GRPC::Unavailable => ex

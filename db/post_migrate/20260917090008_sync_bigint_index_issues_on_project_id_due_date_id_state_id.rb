@@ -14,9 +14,7 @@ class SyncBigintIndexIssuesOnProjectIdDueDateIdStateId < Gitlab::Database::Migra
   def up
     return if skip_migration?
 
-    # rubocop:disable Migration/PreventIndexCreation -- Bigint migration
     add_concurrent_index TABLE_NAME, COLUMNS, name: bigint_index_name(INDEX_NAME), where: 'due_date IS NOT NULL'
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

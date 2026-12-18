@@ -33,8 +33,8 @@ RSpec.describe 'Snippets tab on a user profile', :with_current_organization, :js
 
         expect(page).to have_css('[data-testid="snippet-link"]', count: 2)
 
-        expect(page).to have_content(public_snippet.title)
-        expect(page).to have_content(internal_snippet.title)
+        expect(page).to have_text(public_snippet.title)
+        expect(page).to have_text(internal_snippet.title)
       end
 
       it 'contains only public snippets of a user when a user is not logged in' do
@@ -43,7 +43,7 @@ RSpec.describe 'Snippets tab on a user profile', :with_current_organization, :js
         wait_for_requests
 
         expect(page).to have_css('[data-testid="snippet-link"]', count: 1)
-        expect(page).to have_content(public_snippet.title)
+        expect(page).to have_text(public_snippet.title)
       end
     end
   end

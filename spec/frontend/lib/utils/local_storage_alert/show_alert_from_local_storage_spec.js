@@ -48,35 +48,47 @@ describe('showAlertFromLocalStorage', () => {
     expect(localStorage.removeItem).toHaveBeenCalledWith(LOCAL_STORAGE_ALERT_KEY);
   });
 
-  it.each(['not a json string', null])('does not fail when stored message is %o', async (item) => {
-    localStorage.getItem.mockReturnValueOnce(item);
+  describe.each(['not a json string', null])('when the stored message is %o', (item) => {
+    beforeEach(async () => {
+      localStorage.getItem.mockReturnValueOnce(item);
 
-    await showAlertFromLocalStorage();
+      await showAlertFromLocalStorage();
+    });
 
-    expect(createAlert).not.toHaveBeenCalled();
+    it('does not fail', () => {
+      expect(createAlert).not.toHaveBeenCalled();
 
-    expect(localStorage.removeItem).toHaveBeenCalledTimes(1);
-    expect(localStorage.removeItem).toHaveBeenCalledWith(LOCAL_STORAGE_ALERT_KEY);
+      expect(localStorage.removeItem).toHaveBeenCalledTimes(1);
+      expect(localStorage.removeItem).toHaveBeenCalledWith(LOCAL_STORAGE_ALERT_KEY);
+    });
   });
 
-  it('does not show alert when localStorage is not available', async () => {
-    jest.spyOn(AccessorUtilities, 'canUseLocalStorage').mockReturnValue(false);
+  describe('when localStorage is not available', () => {
+    beforeEach(async () => {
+      jest.spyOn(AccessorUtilities, 'canUseLocalStorage').mockReturnValue(false);
 
-    await showAlertFromLocalStorage();
+      await showAlertFromLocalStorage();
+    });
 
-    expect(localStorage.getItem).not.toHaveBeenCalled();
-    expect(createAlert).not.toHaveBeenCalled();
-    expect(localStorage.removeItem).not.toHaveBeenCalled();
+    it('does not show alert', () => {
+      expect(localStorage.getItem).not.toHaveBeenCalled();
+      expect(createAlert).not.toHaveBeenCalled();
+      expect(localStorage.removeItem).not.toHaveBeenCalled();
+    });
   });
 
-  it('removes item from localStorage even when no alert is stored', async () => {
-    localStorage.getItem.mockReturnValueOnce(null);
+  describe('when no alert is stored', () => {
+    beforeEach(async () => {
+      localStorage.getItem.mockReturnValueOnce(null);
 
-    await showAlertFromLocalStorage();
+      await showAlertFromLocalStorage();
+    });
 
-    expect(createAlert).not.toHaveBeenCalled();
-    expect(localStorage.removeItem).toHaveBeenCalledTimes(1);
-    expect(localStorage.removeItem).toHaveBeenCalledWith(LOCAL_STORAGE_ALERT_KEY);
+    it('removes item from localStorage', () => {
+      expect(createAlert).not.toHaveBeenCalled();
+      expect(localStorage.removeItem).toHaveBeenCalledTimes(1);
+      expect(localStorage.removeItem).toHaveBeenCalledWith(LOCAL_STORAGE_ALERT_KEY);
+    });
   });
 
   it('handles JSON parsing errors gracefully and logs error to Sentry by default', async () => {

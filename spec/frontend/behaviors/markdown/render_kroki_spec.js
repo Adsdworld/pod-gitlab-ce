@@ -44,24 +44,36 @@ describe('Kroki diagrams renderer', () => {
       expect(findKrokiAlert().exists()).toBe(true);
     });
 
-    it('only creates one alert per Kroki image when processed multiple times', () => {
-      renderDiagrams();
+    describe('when processed multiple times', () => {
+      beforeEach(() => {
+        renderDiagrams();
+      });
 
-      expect(findAllKrokiAlerts()).toHaveLength(1);
+      it('only creates one alert per Kroki image', () => {
+        expect(findAllKrokiAlerts()).toHaveLength(1);
+      });
     });
 
-    it('shows the Kroki image and removes the warning when clicking Display', () => {
-      findDisplayButton().trigger('click');
+    describe('when clicking Display', () => {
+      beforeEach(() => {
+        findDisplayButton().trigger('click');
+      });
 
-      expect(findKrokiImage().hasAttribute('hidden')).toBe(false);
-      expect(document.querySelector(krokiAlertSelector)).toBe(null);
+      it('shows the Kroki image and removes the warning', () => {
+        expect(findKrokiImage().hasAttribute('hidden')).toBe(false);
+        expect(document.querySelector(krokiAlertSelector)).toBe(null);
+      });
     });
 
-    it('removes the warning and keeps the image hidden when dismissing the alert', () => {
-      findDismissButton().trigger('click');
+    describe('when dismissing the alert', () => {
+      beforeEach(() => {
+        findDismissButton().trigger('click');
+      });
 
-      expect(document.querySelector(krokiAlertSelector)).toBe(null);
-      expect(findKrokiImage().hasAttribute('hidden')).toBe(true);
+      it('removes the warning and keeps the image hidden', () => {
+        expect(document.querySelector(krokiAlertSelector)).toBe(null);
+        expect(findKrokiImage().hasAttribute('hidden')).toBe(true);
+      });
     });
   });
 

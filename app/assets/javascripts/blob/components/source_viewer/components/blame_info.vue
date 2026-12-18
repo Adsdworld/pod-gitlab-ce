@@ -16,6 +16,11 @@ export default {
       type: Array,
       required: true,
     },
+    projectPath: {
+      type: String,
+      required: false,
+      default: '',
+    },
   },
   data() {
     return {
@@ -107,6 +112,7 @@ export default {
           :commit="blame.commit"
           :span="blame.span"
           :previous-blame-path="blame.commitData && blame.commitData.previousBlamePath"
+          :project-path="projectPath"
         />
       </template>
     </div>

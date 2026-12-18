@@ -36,10 +36,14 @@ describe('copyToClipboard', () => {
       expect(mockWriteText).toHaveBeenCalledWith('20');
     });
 
-    it('should reject when navigator.clipboard.writeText fails', async () => {
-      mockWriteText.mockRejectedValue(error);
+    describe('when navigator.clipboard.writeText fails', () => {
+      beforeEach(() => {
+        mockWriteText.mockRejectedValue(error);
+      });
 
-      await expect(copyToClipboard('test text')).rejects.toThrow('Clipboard write failed');
+      it('should reject', async () => {
+        await expect(copyToClipboard('test text')).rejects.toThrow('Clipboard write failed');
+      });
     });
 
     it('should reject null', async () => {
@@ -119,53 +123,62 @@ describe('copyToClipboard', () => {
       expect(textarea.setSelectionRange).toHaveBeenCalledWith(0, 9); // 'test text'.length = 9
     });
 
-    it('should resolve promise when execCommand returns true', async () => {
-      document.execCommand.mockReturnValue(true);
-
-      await expect(copyToClipboard('test text')).resolves.toBeUndefined();
-    });
-
-    it('should reject promise when execCommand returns false', async () => {
-      document.execCommand.mockReturnValue(false);
-
-      await expect(copyToClipboard('test text')).rejects.toEqual(new Error('Copy command failed'));
-    });
-
-    it('should reject promise when execCommand throws an error', async () => {
-      const error = new Error('execCommand failed');
-      document.execCommand.mockImplementation(() => {
-        throw error;
+    describe('when execCommand returns true', () => {
+      beforeEach(() => {
+        document.execCommand.mockReturnValue(true);
       });
 
-      await expect(copyToClipboard('test text')).rejects.toThrow('execCommand failed');
-    });
-
-    it('should remove textarea from DOM even when execCommand fails', async () => {
-      document.execCommand.mockReturnValue(false);
-      const removeChildSpy = jest.spyOn(document.body, 'removeChild');
-
-      try {
-        await copyToClipboard('test text');
-      } catch (err) {
-        // Expected to reject
-      }
-
-      expect(removeChildSpy).toHaveBeenCalled();
-    });
-
-    it('should remove textarea from DOM even when execCommand throws', async () => {
-      document.execCommand.mockImplementation(() => {
-        throw new Error('Failed');
+      it('should resolve promise', async () => {
+        await expect(copyToClipboard('test text')).resolves.toBeUndefined();
       });
-      const removeChildSpy = jest.spyOn(document.body, 'removeChild');
+    });
 
-      try {
-        await copyToClipboard('test text');
-      } catch (err) {
-        // Expected to reject
-      }
+    describe('when execCommand returns false', () => {
+      beforeEach(() => {
+        document.execCommand.mockReturnValue(false);
+      });
 
-      expect(removeChildSpy).toHaveBeenCalled();
+      it('should reject promise', async () => {
+        await expect(copyToClipboard('test text')).rejects.toEqual(
+          new Error('Copy command failed'),
+        );
+      });
+
+      it('should remove textarea from DOM', async () => {
+        const removeChildSpy = jest.spyOn(document.body, 'removeChild');
+
+        try {
+          await copyToClipboard('test text');
+        } catch (err) {
+          // Expected to reject
+        }
+
+        expect(removeChildSpy).toHaveBeenCalled();
+      });
+    });
+
+    describe('when execCommand throws an error', () => {
+      beforeEach(() => {
+        document.execCommand.mockImplementation(() => {
+          throw new Error('execCommand failed');
+        });
+      });
+
+      it('should reject promise', async () => {
+        await expect(copyToClipboard('test text')).rejects.toThrow('execCommand failed');
+      });
+
+      it('should remove textarea from DOM', async () => {
+        const removeChildSpy = jest.spyOn(document.body, 'removeChild');
+
+        try {
+          await copyToClipboard('test text');
+        } catch (err) {
+          // Expected to reject
+        }
+
+        expect(removeChildSpy).toHaveBeenCalled();
+      });
     });
   });
 });

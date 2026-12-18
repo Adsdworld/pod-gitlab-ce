@@ -6,6 +6,7 @@ RSpec.describe BulkImports::Projects::Pipelines::DesignBundlePipeline, feature_c
   let_it_be(:design) { create(:design, :with_file) }
 
   let(:portable) { create(:project) }
+  let(:design_repository) { DesignManagement.repository_for(portable) }
   let(:tmpdir) { Dir.mktmpdir }
   let(:design_bundle_path) {  File.join(tmpdir, 'design.bundle') }
   let(:entity) do
@@ -35,11 +36,11 @@ RSpec.describe BulkImports::Projects::Pipelines::DesignBundlePipeline, feature_c
         .to receive(:extract)
         .and_return(BulkImports::Pipeline::ExtractedData.new(data: [design_bundle_path]))
 
-      expect(portable.design_repository).to receive(:create_from_bundle).with(design_bundle_path).and_call_original
+      expect(design_repository).to receive(:create_from_bundle).with(design_bundle_path).and_call_original
 
       pipeline.run
 
-      expect(portable.design_repository.exists?).to be(true)
+      expect(design_repository.exists?).to be(true)
     end
 
     it 'skips import if already cached' do
@@ -47,7 +48,7 @@ RSpec.describe BulkImports::Projects::Pipelines::DesignBundlePipeline, feature_c
         .to receive(:extract)
         .and_return(BulkImports::Pipeline::ExtractedData.new(data: [design_bundle_path]))
 
-      expect(portable.design_repository).to receive(:create_from_bundle).with(design_bundle_path).and_call_original
+      expect(design_repository).to receive(:create_from_bundle).with(design_bundle_path).and_call_original
 
       pipeline.run
 
@@ -98,42 +99,42 @@ RSpec.describe BulkImports::Projects::Pipelines::DesignBundlePipeline, feature_c
     end
 
     it 'creates design repository from bundle' do
-      expect(portable.design_repository).to receive(:create_from_bundle).with(design_bundle_path).and_call_original
+      expect(design_repository).to receive(:create_from_bundle).with(design_bundle_path).and_call_original
 
       pipeline.load(context, design_bundle_path)
 
-      expect(portable.design_repository.exists?).to be(true)
+      expect(design_repository.exists?).to be(true)
     end
 
     context 'when lfs is disabled' do
       it 'returns' do
         allow(portable).to receive(:lfs_enabled?).and_return(false)
 
-        expect(portable.design_repository).not_to receive(:create_from_bundle)
+        expect(design_repository).not_to receive(:create_from_bundle)
 
         pipeline.load(context, design_bundle_path)
 
-        expect(portable.design_repository.exists?).to be(false)
+        expect(design_repository.exists?).to be(false)
       end
     end
 
     context 'when file does not exist' do
       it 'returns' do
-        expect(portable.design_repository).not_to receive(:create_from_bundle)
+        expect(design_repository).not_to receive(:create_from_bundle)
 
         pipeline.load(context, File.join(tmpdir, 'bogus'))
 
-        expect(portable.design_repository.exists?).to be(false)
+        expect(design_repository.exists?).to be(false)
       end
     end
 
     context 'when path is directory' do
       it 'returns' do
-        expect(portable.design_repository).not_to receive(:create_from_bundle)
+        expect(design_repository).not_to receive(:create_from_bundle)
 
         pipeline.load(context, tmpdir)
 
-        expect(portable.design_repository.exists?).to be(false)
+        expect(design_repository.exists?).to be(false)
       end
     end
 
@@ -143,11 +144,11 @@ RSpec.describe BulkImports::Projects::Pipelines::DesignBundlePipeline, feature_c
         FileUtils.ln_s(design_bundle_path, symlink)
 
         expect(Gitlab::Utils::FileInfo).to receive(:linked?).with(symlink).and_call_original
-        expect(portable.design_repository).not_to receive(:create_from_bundle)
+        expect(design_repository).not_to receive(:create_from_bundle)
 
         pipeline.load(context, symlink)
 
-        expect(portable.design_repository.exists?).to be(false)
+        expect(design_repository.exists?).to be(false)
       end
     end
 
@@ -156,11 +157,11 @@ RSpec.describe BulkImports::Projects::Pipelines::DesignBundlePipeline, feature_c
         FileUtils.link(design_bundle_path, File.join(tmpdir, 'hard_link'))
 
         expect(Gitlab::Utils::FileInfo).to receive(:linked?).with(design_bundle_path).and_call_original
-        expect(portable.design_repository).not_to receive(:create_from_bundle)
+        expect(design_repository).not_to receive(:create_from_bundle)
 
         pipeline.load(context, design_bundle_path)
 
-        expect(portable.design_repository.exists?).to be(false)
+        expect(design_repository.exists?).to be(false)
       end
     end
 

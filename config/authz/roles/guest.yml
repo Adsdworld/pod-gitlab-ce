@@ -6,6 +6,7 @@ inherits_from: []
 project:
   permissions: []
   raw_permissions:
+  - _delete_authored_path_lock
   - _delete_authored_timelog
   - _read_assigned_work_item
   - _read_authored_work_item
@@ -22,6 +23,8 @@ project:
   - admin_issue_link
   - admin_issue_relation
   - award_emoji
+  - create_ai_agent_tool_call_evaluation
+  - create_duo_workflow
   - create_issue
   - create_merge_request_review
   - create_note
@@ -36,6 +39,7 @@ project:
   - read_boundary
   - read_contribution_analytics
   - read_cycle_analytics
+  - read_feature_catalog_explore_page
   - read_insights
   - read_issuable_metric_image
   - read_issue
@@ -82,11 +86,13 @@ group:
   - admin_issue_link
   - admin_issue_relation
   - award_emoji
+  - create_duo_workflow
   - delete_saved_view
   - read_ai_catalog_item_consumer
   - read_boundary
   - read_epic_link_relation
   - read_epic_relation
+  - read_feature_catalog_explore_page
   - read_group
   - read_group_release_stats
   - read_issue

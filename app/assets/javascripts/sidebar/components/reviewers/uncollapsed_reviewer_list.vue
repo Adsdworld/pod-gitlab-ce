@@ -1,23 +1,28 @@
 <script>
 import {
   GlButton,
-  GlDisclosureDropdown,
   GlTooltipDirective,
   GlIcon,
   GlAnimatedLoaderIcon,
+  hideGlTooltip,
 } from '@gitlab/ui';
 import { TYPE_ISSUE } from '~/issues/constants';
 import { __, s__, sprintf } from '~/locale';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { createAlert } from '~/alert';
-import duoCodeReviewDepthMixin from 'ee_else_ce/sidebar/mixins/duo_code_review_depth';
+import { isInPast, newDate } from '~/lib/utils/datetime/date_calculation_utility';
+import UserCalloutDismisser from '~/vue_shared/components/user_callout_dismisser.vue';
+import duoCodeReviewLevelMixin from 'ee_else_ce/sidebar/mixins/duo_code_review_level';
 import { userTypes } from '../assignees/constants';
+import { DUO_CODE_REVIEW_LEVELS } from '../../constants';
+import DuoCodeReviewLevelDropdown from './duo_code_review_level_dropdown.vue';
 import ReviewerAvatarLink from './reviewer_avatar_link.vue';
 
 const LOADING_STATE = 'loading';
 const SUCCESS_STATE = 'success';
 const JUST_APPROVED = 'approved';
 const DEFAULT_RENDER_COUNT = 8;
+// Pajamas asks feature promotions to expire: 90 days after the 19.7 release.
+const STANDARD_PROMO_END_DATE = '2027-03-17';
 
 const REVIEW_STATE_ICONS = {
   APPROVED: {
@@ -50,20 +55,20 @@ const REVIEW_STATE_ICONS = {
 export default {
   name: 'UncollapsedReviewerList',
   i18n: {
-    reRequestReview: __('Re-request review'),
     removeReviewer: s__('MergeRequest|Remove reviewer'),
   },
   components: {
     GlButton,
-    GlDisclosureDropdown,
     GlIcon,
     GlAnimatedLoaderIcon,
+    DuoCodeReviewLevelDropdown,
     ReviewerAvatarLink,
+    UserCalloutDismisser,
   },
   directives: {
     GlTooltip: GlTooltipDirective,
   },
-  mixins: [duoCodeReviewDepthMixin],
+  mixins: [duoCodeReviewLevelMixin],
   props: {
     users: {
       type: Array,
@@ -83,6 +88,11 @@ export default {
       type: Boolean,
       required: true,
     },
+    duoCodeReviewDefaultLevel: {
+      type: String,
+      required: false,
+      default: null,
+    },
   },
   emits: ['remove-reviewer', 'request-review'],
   data() {
@@ -92,6 +102,18 @@ export default {
     };
   },
   computed: {
+    standardPromoUserId() {
+      if (isInPast(newDate(STANDARD_PROMO_END_DATE))) return null;
+
+      return (
+        this.visibleUsers.find(
+          (user) =>
+            this.showDuoCodeReviewLevelChoice(user) &&
+            (user.mergeRequestInteraction.duoCodeReviewLastLevel ||
+              this.duoCodeReviewDefaultLevel) === 'LITE',
+        )?.id ?? null
+      );
+    },
     renderShowMoreSection() {
       return this.users.length > DEFAULT_RENDER_COUNT;
     },
@@ -142,26 +164,27 @@ export default {
         this.loadingStates[userId] = null;
       }, 1500);
     },
-    reRequestReview(userId, depth) {
+    reRequestReview(userId, level) {
       this.loadingStates[userId] = LOADING_STATE;
-      hideGlTooltip(this);
-      this.$emit('request-review', { userId, depth, callback: this.requestReviewComplete });
+      hideGlTooltip();
+      this.$emit('request-review', { userId, level, callback: this.requestReviewComplete });
     },
-    duoCodeReviewDepthItems(userId) {
-      return [
-        {
-          text: s__('DuoCodeReview|Lite'),
-          description: s__('DuoCodeReview|Fast review for routine changes'),
-          action: () => this.reRequestReview(userId, 'LITE'),
-        },
-        {
-          text: s__('DuoCodeReview|Standard'),
-          description: s__(
-            'DuoCodeReview|Thorough review for complex changes, including more of the codebase',
-          ),
-          action: () => this.reRequestReview(userId, 'STANDARD'),
-        },
-      ];
+    showStandardPromo(user, shouldShowCallout) {
+      return user.id === this.standardPromoUserId && shouldShowCallout;
+    },
+    onLevelMenuShown(user, { shouldShowCallout, dismiss }) {
+      if (this.showStandardPromo(user, shouldShowCallout)) dismiss();
+    },
+    reRequestLevel(user) {
+      return this.showDuoCodeReviewLevelChoice(user)
+        ? user.mergeRequestInteraction.duoCodeReviewLastLevel
+        : null;
+    },
+    reRequestReviewTitle(user) {
+      return (
+        DUO_CODE_REVIEW_LEVELS[this.reRequestLevel(user)]?.reRequestReview ||
+        __('Re-request review')
+      );
     },
     removeReviewer(userId) {
       this.loadingStates[userId] = LOADING_STATE;
@@ -206,9 +229,10 @@ export default {
         user.mergeRequestInteraction.reviewState === 'REVIEW_STARTED'
       );
     },
-    showDuoCodeReviewDepthChoice(user) {
+    showDuoCodeReviewLevelChoice(user) {
       return (
-        this.duoCodeReviewDepthChoiceEnabled &&
+        this.duoCodeReviewLevelChoiceEnabled &&
+        Boolean(this.duoCodeReviewDefaultLevel) &&
         user.type === userTypes.duo_code_review_bot &&
         this.showRequestReviewButton(user)
       );
@@ -231,6 +255,7 @@ export default {
   },
   LOADING_STATE,
   SUCCESS_STATE,
+  STANDARD_PROMO_CALLOUT: 'duo_code_review_standard_promo',
 };
 </script>
 
@@ -245,58 +270,44 @@ export default {
       class="reviewer-grid gl-mr-2 gl-grid gl-items-center"
       data-testid="reviewer"
     >
-      <reviewer-avatar-link
-        :user="user"
-        :issuable-type="issuableType"
-        class="gl-mr-2 gl-break-anywhere"
-        data-css-area="user"
-      >
-        <div class="gl-ml-3 gl-grid gl-items-center gl-leading-normal">
-          {{ user.name }}
-        </div>
-      </reviewer-avatar-link>
-      <gl-disclosure-dropdown
-        v-if="showDuoCodeReviewDepthChoice(user)"
-        v-gl-tooltip.left
-        :title="$options.i18n.reRequestReview"
-        :toggle-text="$options.i18n.reRequestReview"
-        :items="duoCodeReviewDepthItems(user.id)"
-        :loading="loadingStates[user.id] === $options.LOADING_STATE"
-        class="gl-float-right gl-mr-2"
-        toggle-class="!gl-text-subtle"
-        size="small"
-        icon="redo"
-        category="tertiary"
-        text-sr-only
-        data-testid="re-request-depth-dropdown"
-      >
-        <template #header>
-          <div
-            class="gl-border-b-1 gl-border-b-dropdown-divider gl-p-3 gl-text-sm gl-font-bold gl-text-strong gl-border-b-solid"
-          >
-            {{ s__('DuoCodeReview|Review depth') }}
+      <div class="gl-mr-2 gl-flex gl-items-center gl-gap-2" data-css-area="user">
+        <reviewer-avatar-link :user="user" :issuable-type="issuableType" class="gl-break-anywhere">
+          <div class="gl-ml-3 gl-grid gl-items-center gl-leading-normal">
+            {{ user.name }}
           </div>
-        </template>
-        <template #list-item="{ item }">
-          <span class="gl-block gl-font-bold">{{ item.text }}</span>
-          <span class="gl-block gl-text-sm gl-text-subtle">{{ item.description }}</span>
-        </template>
-      </gl-disclosure-dropdown>
+        </reviewer-avatar-link>
+        <user-callout-dismisser
+          v-if="showDuoCodeReviewLevelChoice(user)"
+          :feature-name="$options.STANDARD_PROMO_CALLOUT"
+          :skip-query="user.id !== standardPromoUserId"
+        >
+          <template #default="callout">
+            <duo-code-review-level-dropdown
+              :last-level="user.mergeRequestInteraction.duoCodeReviewLastLevel"
+              :default-level="duoCodeReviewDefaultLevel"
+              :disabled="loadingStates[user.id] === $options.LOADING_STATE"
+              :show-standard-promo="showStandardPromo(user, callout.shouldShowCallout)"
+              @select="reRequestReview(user.id, $event)"
+              @shown="onLevelMenuShown(user, callout)"
+            />
+          </template>
+        </user-callout-dismisser>
+      </div>
       <gl-button
-        v-else-if="showRequestReviewButton(user)"
+        v-if="showRequestReviewButton(user)"
         v-gl-tooltip.left
-        :title="$options.i18n.reRequestReview"
-        :aria-label="$options.i18n.reRequestReview"
+        :title="reRequestReviewTitle(user)"
+        :aria-label="reRequestReviewTitle(user)"
         :loading="loadingStates[user.id] === $options.LOADING_STATE"
         class="gl-float-right gl-mr-2 !gl-text-subtle"
         size="small"
         icon="redo"
         category="tertiary"
         data-testid="re-request-button"
-        @click="reRequestReview(user.id)"
+        @click="reRequestReview(user.id, reRequestLevel(user))"
       />
       <span
-        v-gl-tooltip.top.viewport
+        v-gl-tooltip.top
         :title="reviewStateIcon(user).title"
         class="gl-float-right gl-my-2 gl-ml-auto gl-shrink-0"
         :class="reviewStateIcon(user).class"
@@ -314,7 +325,7 @@ export default {
       </span>
       <span v-if="isEditable" class="gl-inline-flex gl-h-6 gl-w-6">
         <gl-button
-          v-gl-tooltip.top.viewport
+          v-gl-tooltip.top
           :title="$options.i18n.removeReviewer"
           :aria-label="$options.i18n.removeReviewer"
           :loading="loadingStates[user.id] === $options.LOADING_STATE"

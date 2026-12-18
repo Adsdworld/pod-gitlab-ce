@@ -28,6 +28,19 @@ module FoundationalFlowFeatureFlags
     literal_value(value_node, sexp)
   end
 
+  def concurrency_feature_flag_name(sexp)
+    configuration_hash = find_configuration_hash(sexp)
+    return unless configuration_hash
+
+    concurrency_hash = hash_pair_value(configuration_hash, 'concurrency')
+    return unless concurrency_hash.is_a?(Array) && concurrency_hash[0] == :hash
+
+    value_node = hash_pair_value(concurrency_hash, 'feature_flag')
+    return unless value_node
+
+    literal_value(value_node, sexp)
+  end
+
   def find_configuration_hash(node)
     return unless node.is_a?(Array)
 

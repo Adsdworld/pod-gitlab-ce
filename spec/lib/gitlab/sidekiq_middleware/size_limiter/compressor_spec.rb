@@ -134,6 +134,22 @@ RSpec.describe Gitlab::SidekiqMiddleware::SizeLimiter::Compressor do
       end
     end
 
+    context 'job payload is compressed with a high-precision float argument' do
+      let(:epoch) { 1791998486.3111272 }
+      let(:payload) do
+        base_payload.merge(
+          'args' => [Base64.strict_encode64(Zlib::Deflate.deflate(Sidekiq.dump_json([{ 'started_at' => epoch }])))],
+          'compressed' => true
+        )
+      end
+
+      it 'decompresses the argument as a float' do
+        described_class.decompress(payload)
+
+        expect(payload['args']).to match([{ 'started_at' => eq(epoch).and(be_a(Float)) }])
+      end
+    end
+
     context 'job payload argument list is malformed' do
       let(:payload) do
         base_payload.merge(

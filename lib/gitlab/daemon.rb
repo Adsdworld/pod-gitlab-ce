@@ -9,11 +9,9 @@ module Gitlab
     #             instances are stopped and recreated.
     def self.initialize_instance(*args, recreate: false, **options)
       if @instance
-        if recreate
-          @instance.stop
-        else
-          raise "#{name} singleton instance already initialized"
-        end
+        raise "#{name} singleton instance already initialized" unless recreate
+
+        @instance.stop
       end
 
       @instance = new(*args, **options)

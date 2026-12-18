@@ -1,11 +1,13 @@
 <script>
-import { GlTooltipDirective } from '@gitlab/ui';
+import { GlTooltip, GlTooltipDirective } from '@gitlab/ui';
+import { uniqueId } from 'lodash-es';
 import { __, sprintf } from '~/locale';
 import UserAvatarLink from '~/vue_shared/components/user_avatar/user_avatar_link.vue';
 
 export default {
   name: 'IssueAssignees',
   components: {
+    GlTooltip,
     UserAvatarLink,
   },
   directives: {
@@ -35,6 +37,7 @@ export default {
   data() {
     return {
       maxAssignees: 99,
+      tooltipTargetPrefix: uniqueId('assignee-link-'),
     };
   },
   computed: {
@@ -58,8 +61,18 @@ export default {
 
       return `+${this.numHiddenAssignees}`;
     },
+    assigneesCounterAriaLabel() {
+      if (this.numHiddenAssignees > this.maxAssignees) {
+        return sprintf(__('%{count} more assignees'), { count: this.assigneeCounterLabel });
+      }
+
+      return this.assigneesCounterTooltip;
+    },
   },
   methods: {
+    tooltipTargetId(id) {
+      return `${this.tooltipTargetPrefix}-${id}`;
+    },
     avatarUrlTitle(assignee) {
       return sprintf(__('Assigned to %{assigneeName}'), {
         assigneeName: assignee.name,
@@ -79,31 +92,41 @@ export default {
 </script>
 <template>
   <div>
-    <user-avatar-link
-      v-for="assignee in assigneesToShow"
-      :key="assignee.id"
-      :link-href="assigneeHref(assignee)"
-      :img-alt="avatarUrlTitle(assignee)"
-      :img-css-classes="imgCssClasses"
-      img-css-wrapper-classes="gl-inline-flex"
-      :img-src="avatarUrl(assignee)"
-      :img-size="iconSize"
-      class="js-no-trigger author-link"
-      tooltip-placement="bottom"
-      data-testid="assignee-link"
-    >
-      <span class="js-assignee-tooltip">
-        <span class="gl-block gl-font-bold">{{ s__('Label|Assignee') }}</span> {{ assignee.name }}
-        <span v-if="assignee.username">@{{ assignee.username }}</span>
-      </span>
-    </user-avatar-link>
-    <span
+    <template v-for="assignee in assigneesToShow">
+      <user-avatar-link
+        :id="tooltipTargetId(assignee.id)"
+        :key="assignee.id"
+        :link-href="assigneeHref(assignee)"
+        :img-alt="avatarUrlTitle(assignee)"
+        :img-css-classes="imgCssClasses"
+        img-css-wrapper-classes="gl-inline-flex"
+        :img-src="avatarUrl(assignee)"
+        :img-size="iconSize"
+        class="js-no-trigger author-link"
+        data-testid="assignee-link"
+      />
+      <gl-tooltip
+        :key="`tooltip-${tooltipTargetId(assignee.id)}`"
+        :target="tooltipTargetId(assignee.id)"
+        placement="bottom"
+      >
+        <span class="js-assignee-tooltip">
+          <span class="gl-block gl-font-bold">{{ s__('Label|Assignee') }}</span>
+          {{ assignee.name }}
+          <span v-if="assignee.username">@{{ assignee.username }}</span>
+        </span>
+      </gl-tooltip>
+    </template>
+    <button
       v-if="numHiddenAssignees > 0"
       v-gl-tooltip.bottom
+      type="button"
       :title="assigneesCounterTooltip"
-      class="avatar-counter"
+      :aria-label="assigneesCounterAriaLabel"
+      class="avatar-counter gl-p-0 focus-visible:gl-focus"
       data-testid="avatar-counter-content"
-      >{{ assigneeCounterLabel }}</span
     >
+      {{ assigneeCounterLabel }}
+    </button>
   </div>
 </template>

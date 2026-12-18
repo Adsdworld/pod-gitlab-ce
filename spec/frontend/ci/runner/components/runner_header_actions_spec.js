@@ -106,11 +106,15 @@ describe('RunnerHeaderActions', () => {
       expect(findCompactDropdownTooltip()).toBe('More actions');
     });
 
-    it('hides tooltip text when @shown is emitted', async () => {
-      await findExpandedDropdown().vm.$emit('shown');
+    describe('when @shown is emitted', () => {
+      beforeEach(async () => {
+        await findExpandedDropdown().vm.$emit('shown');
+      });
 
-      expect(findExpandedDropdownTooltip()).toBe('');
-      expect(findCompactDropdownTooltip()).toBe('');
+      it('hides tooltip text', () => {
+        expect(findExpandedDropdownTooltip()).toBe('');
+        expect(findCompactDropdownTooltip()).toBe('');
+      });
     });
   });
 

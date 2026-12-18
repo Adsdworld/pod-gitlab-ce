@@ -117,8 +117,8 @@ Use the `gitlab-ci-workflow2.yml` sample pipeline in this repository as an examp
 
 1. Use the CLI for specific actions. For example, to use the sndevops CLI to create a change request
 
-   ```yaml
-   sndevopscli create change -p {
+   ```shell
+   sndevopscli create change -p '{
         "changeStepDetails": {
           "timeout": 3600,
           "interval": 100
@@ -132,8 +132,7 @@ Use the `gitlab-ci-workflow2.yml` sample pipeline in this repository as an examp
           "backout_plan": "'"${CR_BACKOUT_PLAN}"'",
           "test_plan": "'"${CR_TEST_PLAN}"'"
         }
-      }
-
+      }'
    ```
 
 #### Run Pipeline with Custom Change Management

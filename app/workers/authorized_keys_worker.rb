@@ -7,7 +7,7 @@ class AuthorizedKeysWorker
 
   sidekiq_options retry: 3
 
-  feature_category :source_code_management
+  feature_category :repository_services
   urgency :high
   weight 2
   idempotent!

@@ -39,7 +39,7 @@ GET /groups/:id/labels
 | `include_ancestor_groups` | boolean | no | Include ancestor groups. Defaults to `true`. |
 | `include_descendant_groups` | boolean | no | Include descendant groups. Defaults to `false`. |
 | `only_group_labels` | boolean | no | Toggle to include only group labels or also project labels. Defaults to `true`. |
-| `search` | string | no | Keyword to filter labels by. |
+| `search` | string | no | Keyword to filter labels by. Returns labels with an exact, case-insensitive name match first. |
 | `archived` | boolean | no | If `true`, returns only archived labels. If unset, returns all labels. |
 {.sortable}
 
@@ -230,7 +230,7 @@ Example response:
 
 Deletes a group label with a given name.
 
-By default, this endpoint is rate limited to 120 requests every minute for each user.
+By default, this endpoint is rate limited to 500 requests every minute for each user.
 The limit is shared with deleting project labels and with deleting labels in the UI.
 Administrators can change the limit with the `label_delete_limit` [application setting](settings.md#available-settings).
 After you reach the limit, you receive

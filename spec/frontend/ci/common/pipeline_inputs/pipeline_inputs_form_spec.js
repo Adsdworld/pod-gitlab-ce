@@ -266,20 +266,26 @@ describe('PipelineInputsForm', () => {
           ]);
         });
 
-        it('shows all items when search is cleared', async () => {
-          findInputsSelector().vm.$emit('search', 'api');
-          await nextTick();
-          expect(findInputsSelector().props('items')).toEqual([
-            { text: 'api_token', value: 'api_token' },
-          ]);
+        describe('when search term is entered', () => {
+          beforeEach(async () => {
+            findInputsSelector().vm.$emit('search', 'api');
+            await nextTick();
+          });
 
-          findInputsSelector().vm.$emit('search', '');
-          await nextTick();
-          expect(findInputsSelector().props('items')).toEqual([
-            { text: 'deploy_environment', value: 'deploy_environment' },
-            { text: 'api_token', value: 'api_token' },
-            { text: 'tags', value: 'tags' },
-          ]);
+          describe('when search is cleared', () => {
+            beforeEach(async () => {
+              findInputsSelector().vm.$emit('search', '');
+              await nextTick();
+            });
+
+            it('shows all items', () => {
+              expect(findInputsSelector().props('items')).toEqual([
+                { text: 'deploy_environment', value: 'deploy_environment' },
+                { text: 'api_token', value: 'api_token' },
+                { text: 'tags', value: 'tags' },
+              ]);
+            });
+          });
         });
       });
 
@@ -292,7 +298,7 @@ describe('PipelineInputsForm', () => {
           expect(findEmptySelectionState().exists()).toBe(false);
         });
 
-        it('renders a table when inputs are available', () => {
+        it('renders a table', () => {
           expect(findInputsTable().exists()).toBe(true);
         });
 
@@ -318,14 +324,19 @@ describe('PipelineInputsForm', () => {
           expect(getTableInputs()).toEqual(updatedSelection);
         });
 
-        it('removes isSelected property when deselected', async () => {
-          await selectInputs(['api_token', 'tags']);
-          const updatedSelection = [
-            { ...expectedInputs[0], isSelected: false },
-            { ...expectedInputs[1], isSelected: true },
-            { ...expectedInputs[2], isSelected: true },
-          ];
-          expect(getTableInputs()).toEqual(updatedSelection);
+        describe('when an input is deselected', () => {
+          beforeEach(async () => {
+            await selectInputs(['api_token', 'tags']);
+          });
+
+          it('removes isSelected property', () => {
+            const updatedSelection = [
+              { ...expectedInputs[0], isSelected: false },
+              { ...expectedInputs[1], isSelected: true },
+              { ...expectedInputs[2], isSelected: true },
+            ];
+            expect(getTableInputs()).toEqual(updatedSelection);
+          });
         });
 
         it('updates a group for selected inputs in the listbox on change', async () => {
@@ -366,18 +377,22 @@ describe('PipelineInputsForm', () => {
           expect(getTableInputs()).toEqual(updatedSelection);
         });
 
-        it('selects only filtered inputs when search is active', async () => {
-          findInputsSelector().vm.$emit('search', 'api');
-          await nextTick();
+        describe('when search is active', () => {
+          beforeEach(async () => {
+            findInputsSelector().vm.$emit('search', 'api');
+            await nextTick();
+          });
 
-          findInputsSelector().vm.$emit('select-all');
-          await nextTick();
+          it('selects only filtered inputs', async () => {
+            findInputsSelector().vm.$emit('select-all');
+            await nextTick();
 
-          const apiTokenInput = getTableInputs().find((i) => i.name === 'api_token');
-          const otherInputs = getTableInputs().filter((i) => i.name !== 'api_token');
+            const apiTokenInput = getTableInputs().find((i) => i.name === 'api_token');
+            const otherInputs = getTableInputs().filter((i) => i.name !== 'api_token');
 
-          expect(apiTokenInput.isSelected).toBe(true);
-          expect(otherInputs.every((i) => !i.isSelected)).toBe(true);
+            expect(apiTokenInput.isSelected).toBe(true);
+            expect(otherInputs.every((i) => !i.isSelected)).toBe(true);
+          });
         });
       });
 
@@ -386,24 +401,27 @@ describe('PipelineInputsForm', () => {
           expect(findPreviewButton().exists()).toBe(true);
         });
 
-        it('opens drawer when preview button is clicked', async () => {
+        it('renders the preview drawer closed', () => {
           expect(findPreviewDrawer().props('open')).toBe(false);
+        });
 
-          await findPreviewButton().vm.$emit('click');
+        describe('when preview button is clicked', () => {
+          beforeEach(async () => {
+            await findPreviewButton().vm.$emit('click');
+          });
 
-          expect(findPreviewDrawer().props('open')).toBe(true);
+          it('opens drawer', () => {
+            expect(findPreviewDrawer().props('open')).toBe(true);
+          });
+
+          it('closes drawer after the close event is emitted', async () => {
+            await findPreviewDrawer().vm.$emit('close');
+            expect(findPreviewDrawer().props('open')).toBe(false);
+          });
         });
 
         it('passes inputs to drawer', () => {
           expect(findPreviewDrawer().props('inputs')).toEqual(expectedInputs);
-        });
-
-        it('closes drawer when close event is emitted', async () => {
-          await findPreviewButton().vm.$emit('click');
-          expect(findPreviewDrawer().props('open')).toBe(true);
-
-          await findPreviewDrawer().vm.$emit('close');
-          expect(findPreviewDrawer().props('open')).toBe(false);
         });
       });
     });
@@ -527,7 +545,7 @@ describe('PipelineInputsForm', () => {
         );
       });
 
-      it('continues polling on cache miss and stops when data is received', async () => {
+      it('continues polling on cache miss and stops once data is received', async () => {
         pipelineInputsHandler = jest
           .fn()
           .mockResolvedValueOnce(mockCacheMiss())
@@ -635,6 +653,62 @@ describe('PipelineInputsForm', () => {
     });
   });
 
+  describe('when the ref changes after editing an input', () => {
+    beforeEach(async () => {
+      pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
+      await createComponent({ props: { preselectAllInputs: true, emitModifiedOnly: true } });
+
+      findInputsTable().vm.$emit('update', {
+        ...getInputByName('deploy_environment'),
+        value: 'production',
+      });
+      await nextTick();
+    });
+
+    it('emits the edited value for the original ref', () => {
+      expect(wrapper.emitted('update-inputs')).toEqual([
+        [[{ name: 'deploy_environment', value: 'production' }]],
+      ]);
+    });
+
+    describe('while the new ref inputs are loading', () => {
+      beforeEach(async () => {
+        pipelineInputsHandler.mockReturnValueOnce(new Promise(() => {}));
+        await wrapper.setProps({ queryRef: 'release' });
+      });
+
+      it('clears the previous inputs before loading completes', () => {
+        expect(findSkeletonLoader().exists()).toBe(true);
+        expect(wrapper.emitted('update-inputs')).toEqual([
+          [[{ name: 'deploy_environment', value: 'production' }]],
+          [[]],
+        ]);
+      });
+    });
+  });
+
+  describe('when changing refs with URL input values', () => {
+    beforeEach(async () => {
+      pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
+      await createComponent({
+        props: {
+          preselectAllInputs: true,
+          emitModifiedOnly: true,
+          urlInputValues: { deploy_environment: 'production' },
+        },
+      });
+      await wrapper.setProps({ queryRef: 'release' });
+      await waitForPromises();
+    });
+
+    it('retains URL values in the emitted inputs for the new ref', () => {
+      expect(getInputByName('deploy_environment').value).toBe('production');
+      expect(wrapper.emitted('update-inputs').at(-1)).toEqual([
+        [{ name: 'deploy_environment', value: 'production' }],
+      ]);
+    });
+  });
+
   describe('when preselectAllInputs is true', () => {
     beforeEach(async () => {
       pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
@@ -666,6 +740,28 @@ describe('PipelineInputsForm', () => {
       expect(updatedInput.default).toBe('staging');
       expect(updatedInput.savedValue).toBe('saved-value');
       expect(updatedInput.value).toBe('saved-value');
+    });
+
+    describe('when the ref changes after an unsaved edit', () => {
+      beforeEach(async () => {
+        findInputsTable().vm.$emit('update', {
+          ...getInputByName('deploy_environment'),
+          value: 'production',
+        });
+        await nextTick();
+
+        await wrapper.setProps({ queryRef: 'release' });
+        await waitForPromises();
+      });
+
+      it('keeps saved values', () => {
+        expect(getInputByName('deploy_environment')).toMatchObject({
+          value: 'saved-value',
+          savedValue: 'saved-value',
+          isSelected: true,
+        });
+        expect(wrapper.emitted('update-inputs').at(-1)).toEqual([[]]);
+      });
     });
 
     it('preselects saved inputs', () => {
@@ -760,55 +856,69 @@ describe('PipelineInputsForm', () => {
       expect(wrapper.emitted('update-inputs')[1][0]).toEqual(expectedEmittedValue);
     });
 
-    it('only emits modified inputs when emitModifiedOnly is true', async () => {
-      pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
-      await createComponent({ props: { emitModifiedOnly: true } });
-      await selectInputs();
+    describe('when emitModifiedOnly is true', () => {
+      let totalInputsCount;
 
-      const inputs = getTableInputs();
-      const totalInputsCount = inputs.length;
-      const inputToModify = { ...inputs[0], value: 'modified-value', isSelected: true };
+      beforeEach(async () => {
+        pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
+        await createComponent({ props: { emitModifiedOnly: true } });
+        await selectInputs();
 
-      findInputsTable().vm.$emit('update', inputToModify);
+        const inputs = getTableInputs();
+        totalInputsCount = inputs.length;
+        const inputToModify = { ...inputs[0], value: 'modified-value', isSelected: true };
 
-      const emittedNameValuePairs = wrapper.emitted('update-inputs')[1][0];
-
-      expect(emittedNameValuePairs).toHaveLength(1);
-      expect(emittedNameValuePairs.length).toBeLessThan(totalInputsCount);
-    });
-
-    it('when saved input is unselected restores value to default and emits destroy property', async () => {
-      pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
-      const savedInputs = [{ name: 'deploy_environment', value: 'saved-value' }];
-      await createComponent({ props: { savedInputs } });
-
-      await selectInputs([]);
-
-      const expectedEmittedValue = [
-        { name: 'deploy_environment', value: 'staging', destroy: true },
-      ];
-
-      expect(wrapper.emitted('update-inputs')[0][0]).toEqual(expectedEmittedValue);
-    });
-
-    it('emits a destroy entry with the saved value when the input has no default', async () => {
-      const [input] = mockPipelineInputsResponse.data.project.ciPipelineCreationInputs;
-      pipelineInputsHandler = jest.fn().mockResolvedValue({
-        data: {
-          project: {
-            ...mockPipelineInputsResponse.data.project,
-            ciPipelineCreationInputs: [{ ...input, default: null }],
-          },
-        },
+        findInputsTable().vm.$emit('update', inputToModify);
       });
-      const savedInputs = [{ name: 'deploy_environment', value: 'saved-value' }];
-      await createComponent({ props: { savedInputs } });
 
-      await selectInputs([]);
+      it('only emits modified inputs', () => {
+        const emittedNameValuePairs = wrapper.emitted('update-inputs')[1][0];
 
-      expect(wrapper.emitted('update-inputs')[0][0]).toEqual([
-        { name: 'deploy_environment', value: 'saved-value', destroy: true },
-      ]);
+        expect(emittedNameValuePairs).toHaveLength(1);
+        expect(emittedNameValuePairs.length).toBeLessThan(totalInputsCount);
+      });
+    });
+
+    describe('when saved input is unselected', () => {
+      beforeEach(async () => {
+        pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
+        const savedInputs = [{ name: 'deploy_environment', value: 'saved-value' }];
+        await createComponent({ props: { savedInputs } });
+
+        await selectInputs([]);
+      });
+
+      it('restores value to default and emits destroy property', () => {
+        const expectedEmittedValue = [
+          { name: 'deploy_environment', value: 'staging', destroy: true },
+        ];
+
+        expect(wrapper.emitted('update-inputs')[0][0]).toEqual(expectedEmittedValue);
+      });
+    });
+
+    describe('when the input has no default', () => {
+      beforeEach(async () => {
+        const [input] = mockPipelineInputsResponse.data.project.ciPipelineCreationInputs;
+        pipelineInputsHandler = jest.fn().mockResolvedValue({
+          data: {
+            project: {
+              ...mockPipelineInputsResponse.data.project,
+              ciPipelineCreationInputs: [{ ...input, default: null }],
+            },
+          },
+        });
+        const savedInputs = [{ name: 'deploy_environment', value: 'saved-value' }];
+        await createComponent({ props: { savedInputs } });
+
+        await selectInputs([]);
+      });
+
+      it('emits a destroy entry with the saved value', () => {
+        expect(wrapper.emitted('update-inputs')[0][0]).toEqual([
+          { name: 'deploy_environment', value: 'saved-value', destroy: true },
+        ]);
+      });
     });
 
     describe('when a saved input is no longer defined in the configuration', () => {
@@ -878,7 +988,7 @@ describe('PipelineInputsForm', () => {
       expect(emittedArrayValue).toEqual([{ key: 'value' }, { another: 'object' }]);
     });
 
-    it('restores input defaults and emits empty array when all inputs are deselected', async () => {
+    it('restores input defaults and emits empty array after all inputs are deselected', async () => {
       pipelineInputsHandler = jest.fn().mockResolvedValue(mockPipelineInputsResponse);
       await createComponent();
       await selectInputs();
@@ -913,7 +1023,7 @@ describe('PipelineInputsForm', () => {
       await selectInputs();
     });
 
-    it('emits total available and modified counts when receives the inputs', () => {
+    it('emits total available and modified counts after receiving the inputs', () => {
       expect(wrapper.emitted('update-inputs-metadata')).toHaveLength(2);
       expect(wrapper.emitted('update-inputs-metadata')[0][0]).toEqual({
         totalAvailable: 3,
@@ -921,15 +1031,23 @@ describe('PipelineInputsForm', () => {
       });
     });
 
-    it('emits updated metadata values when inputs are updated', () => {
-      const inputs = getTableInputs();
-      const updatedInput = { ...inputs[0], savedValue: 'saved-value', value: 'new-updated-value' };
-      findInputsTable().vm.$emit('update', updatedInput);
+    describe('when inputs are updated', () => {
+      beforeEach(() => {
+        const inputs = getTableInputs();
+        const updatedInput = {
+          ...inputs[0],
+          savedValue: 'saved-value',
+          value: 'new-updated-value',
+        };
+        findInputsTable().vm.$emit('update', updatedInput);
+      });
 
-      expect(wrapper.emitted('update-inputs-metadata')).toHaveLength(3);
-      expect(wrapper.emitted('update-inputs-metadata')[2][0]).toEqual({
-        totalModified: 1,
-        newlyModified: 1,
+      it('emits updated metadata values', () => {
+        expect(wrapper.emitted('update-inputs-metadata')).toHaveLength(3);
+        expect(wrapper.emitted('update-inputs-metadata')[2][0]).toEqual({
+          totalModified: 1,
+          newlyModified: 1,
+        });
       });
     });
   });
@@ -947,34 +1065,42 @@ describe('PipelineInputsForm', () => {
       ]);
     });
 
-    it('auto-selects child when parents are selected', async () => {
-      await selectInputs(['cloud_provider', 'environment']);
+    describe('when parents are selected', () => {
+      beforeEach(async () => {
+        await selectInputs(['cloud_provider', 'environment']);
+      });
 
-      const instanceType = getInputByName('instance_type');
+      it('auto-selects child', () => {
+        const instanceType = getInputByName('instance_type');
 
-      expect(instanceType.isSelected).toBe(true);
-      expect(instanceType.options).toEqual(['t3.micro', 't3.small']);
+        expect(instanceType.isSelected).toBe(true);
+        expect(instanceType.options).toEqual(['t3.micro', 't3.small']);
+      });
     });
 
-    it('maintains child selection when partial parent conditions still match a rule', async () => {
-      await selectInputs(['cloud_provider', 'environment']);
+    describe('when partial parent conditions still match a rule', () => {
+      beforeEach(async () => {
+        await selectInputs(['cloud_provider', 'environment']);
 
-      findInputsTable().vm.$emit('update', {
-        name: 'cloud_provider',
-        value: 'gcp',
-        isSelected: true,
-        hasRules: false,
+        findInputsTable().vm.$emit('update', {
+          name: 'cloud_provider',
+          value: 'gcp',
+          isSelected: true,
+          hasRules: false,
+        });
+        await nextTick();
       });
-      await nextTick();
 
-      expect(getInputByName('instance_type').isSelected).toBe(true);
-      expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
-      expect(getInputByName('instance_type').value).toBe('e2-small');
+      it('maintains child selection after the parent input is unselected', async () => {
+        expect(getInputByName('instance_type').isSelected).toBe(true);
+        expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
+        expect(getInputByName('instance_type').value).toBe('e2-small');
 
-      await selectInputs(['cloud_provider']); // Unselecting input restores the default value
+        await selectInputs(['cloud_provider']);
 
-      expect(getInputByName('instance_type').isSelected).toBe(true);
-      expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
+        expect(getInputByName('instance_type').isSelected).toBe(true);
+        expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
+      });
     });
 
     it('updates child options and preserves value if still valid', async () => {
@@ -995,7 +1121,7 @@ describe('PipelineInputsForm', () => {
       expect(getInputByName('instance_type').value).toBe('m5.large');
     });
 
-    it('deselects child and clears options when no rules match after parent update', async () => {
+    it('deselects child and clears options once no rules match after parent update', async () => {
       await selectInputs(['cloud_provider', 'environment']);
 
       expect(getInputByName('instance_type').isSelected).toBe(true);
@@ -1105,35 +1231,39 @@ describe('PipelineInputsForm', () => {
       expect(getInputByName('instance_type').isSelected).toBe(true);
     });
 
-    it('resets value to default when rule changes', async () => {
-      await selectInputs(['cloud_provider', 'environment']);
+    describe('after a custom value is entered', () => {
+      beforeEach(async () => {
+        await selectInputs(['cloud_provider', 'environment']);
 
-      findInputsTable().vm.$emit('update', {
-        name: 'cloud_provider',
-        value: 'custom',
-        isSelected: true,
-        hasRules: false,
+        findInputsTable().vm.$emit('update', {
+          name: 'cloud_provider',
+          value: 'custom',
+          isSelected: true,
+          hasRules: false,
+        });
+        await nextTick();
+
+        findInputsTable().vm.$emit('update', {
+          ...getInputByName('instance_type'),
+          value: 'my-custom-value',
+        });
+        await nextTick();
       });
-      await nextTick();
 
-      findInputsTable().vm.$emit('update', {
-        ...getInputByName('instance_type'),
-        value: 'my-custom-value',
+      it('resets value to default once the rule changes', async () => {
+        expect(getInputByName('instance_type').value).toBe('my-custom-value');
+
+        findInputsTable().vm.$emit('update', {
+          name: 'cloud_provider',
+          value: 'gcp',
+          isSelected: true,
+          hasRules: false,
+        });
+        await nextTick();
+
+        expect(getInputByName('instance_type').value).toBe('e2-small');
+        expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
       });
-      await nextTick();
-
-      expect(getInputByName('instance_type').value).toBe('my-custom-value');
-
-      findInputsTable().vm.$emit('update', {
-        name: 'cloud_provider',
-        value: 'gcp',
-        isSelected: true,
-        hasRules: false,
-      });
-      await nextTick();
-
-      expect(getInputByName('instance_type').value).toBe('e2-small');
-      expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
     });
   });
 
@@ -1155,27 +1285,39 @@ describe('PipelineInputsForm', () => {
       });
     });
 
-    it('keeps the URL value when it is one of the matching rule options', async () => {
-      await createWithUrlValues({ cloud_provider: 'gcp', instance_type: 'e2-medium' });
+    describe('when the URL value is one of the matching rule options', () => {
+      beforeEach(async () => {
+        await createWithUrlValues({ cloud_provider: 'gcp', instance_type: 'e2-medium' });
+      });
 
-      expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
-      expect(getInputByName('instance_type').value).toBe('e2-medium');
+      it('keeps the URL value', () => {
+        expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
+        expect(getInputByName('instance_type').value).toBe('e2-medium');
+      });
     });
 
-    it('falls back to the rule default when the URL value is not a valid option', async () => {
-      await createWithUrlValues({ cloud_provider: 'gcp', instance_type: 'not-an-option' });
+    describe('when the URL value is not a valid option', () => {
+      beforeEach(async () => {
+        await createWithUrlValues({ cloud_provider: 'gcp', instance_type: 'not-an-option' });
+      });
 
-      expect(getInputByName('instance_type').value).toBe('e2-small');
+      it('falls back to the rule default', () => {
+        expect(getInputByName('instance_type').value).toBe('e2-small');
+      });
     });
 
-    it('still resets to the rule default when the controlling input changes after load', async () => {
-      await createWithUrlValues({ cloud_provider: 'custom', instance_type: 'my-instance' });
+    describe('when the controlling input changes after load', () => {
+      beforeEach(async () => {
+        await createWithUrlValues({ cloud_provider: 'custom', instance_type: 'my-instance' });
 
-      findInputsTable().vm.$emit('update', { ...getInputByName('cloud_provider'), value: 'gcp' });
-      await nextTick();
+        findInputsTable().vm.$emit('update', { ...getInputByName('cloud_provider'), value: 'gcp' });
+        await nextTick();
+      });
 
-      expect(getInputByName('instance_type').value).toBe('e2-small');
-      expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
+      it('still resets to the rule default', () => {
+        expect(getInputByName('instance_type').value).toBe('e2-small');
+        expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
+      });
     });
   });
 
@@ -1201,233 +1343,269 @@ describe('PipelineInputsForm', () => {
       expect(instanceType.value).toBe('my-saved-instance');
     });
 
-    it('keeps the saved value when it is one of the matching rule options', async () => {
-      await createComponent({
-        props: {
-          savedInputs: [
-            { name: 'cloud_provider', value: 'gcp' },
-            { name: 'instance_type', value: 'e2-medium' },
-          ],
-        },
+    describe('when the saved value is one of the matching rule options', () => {
+      beforeEach(async () => {
+        await createComponent({
+          props: {
+            savedInputs: [
+              { name: 'cloud_provider', value: 'gcp' },
+              { name: 'instance_type', value: 'e2-medium' },
+            ],
+          },
+        });
       });
 
-      expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
-      expect(getInputByName('instance_type').value).toBe('e2-medium');
+      it('keeps the saved value', () => {
+        expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
+        expect(getInputByName('instance_type').value).toBe('e2-medium');
+      });
     });
 
-    it('falls back to the rule default when the saved value is not a valid option', async () => {
-      await createComponent({
-        props: {
-          savedInputs: [
-            { name: 'cloud_provider', value: 'gcp' },
-            { name: 'instance_type', value: 'no-longer-valid' },
-          ],
-        },
+    describe('when the saved value is not a valid option', () => {
+      beforeEach(async () => {
+        await createComponent({
+          props: {
+            savedInputs: [
+              { name: 'cloud_provider', value: 'gcp' },
+              { name: 'instance_type', value: 'no-longer-valid' },
+            ],
+          },
+        });
       });
 
-      expect(getInputByName('instance_type').value).toBe('e2-small');
+      it('falls back to the rule default', () => {
+        expect(getInputByName('instance_type').value).toBe('e2-small');
+      });
     });
 
-    it('still resets to the rule default when the controlling input changes after load', async () => {
-      await createComponent({
-        props: {
-          savedInputs: [
-            { name: 'cloud_provider', value: 'custom' },
-            { name: 'instance_type', value: 'my-saved-instance' },
-          ],
-        },
+    describe('when the controlling input changes after load', () => {
+      beforeEach(async () => {
+        await createComponent({
+          props: {
+            savedInputs: [
+              { name: 'cloud_provider', value: 'custom' },
+              { name: 'instance_type', value: 'my-saved-instance' },
+            ],
+          },
+        });
+
+        findInputsTable().vm.$emit('update', {
+          ...getInputByName('cloud_provider'),
+          value: 'gcp',
+        });
+        await nextTick();
       });
 
-      expect(getInputByName('instance_type').value).toBe('my-saved-instance');
-
-      findInputsTable().vm.$emit('update', {
-        ...getInputByName('cloud_provider'),
-        value: 'gcp',
+      it('still resets to the rule default', () => {
+        expect(getInputByName('instance_type').value).toBe('e2-small');
+        expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
       });
-      await nextTick();
-
-      expect(getInputByName('instance_type').value).toBe('e2-small');
-      expect(getInputByName('instance_type').options).toEqual(['e2-small', 'e2-medium']);
     });
 
-    it('resets to the rule default when the controlling input changes to a rule without options', async () => {
-      await createComponent({
-        props: {
-          savedInputs: [
-            { name: 'cloud_provider', value: 'gcp' },
-            { name: 'instance_type', value: 'e2-medium' },
-          ],
-        },
+    describe('when the controlling input changes to a rule without options', () => {
+      beforeEach(async () => {
+        await createComponent({
+          props: {
+            savedInputs: [
+              { name: 'cloud_provider', value: 'gcp' },
+              { name: 'instance_type', value: 'e2-medium' },
+            ],
+          },
+        });
+
+        findInputsTable().vm.$emit('update', {
+          ...getInputByName('cloud_provider'),
+          value: 'custom',
+        });
+        await nextTick();
       });
 
-      expect(getInputByName('instance_type').value).toBe('e2-medium');
-
-      findInputsTable().vm.$emit('update', {
-        ...getInputByName('cloud_provider'),
-        value: 'custom',
+      it('resets to the rule default', () => {
+        expect(getInputByName('instance_type').options).toEqual([]);
+        expect(getInputByName('instance_type').value).toBe('');
       });
-      await nextTick();
-
-      expect(getInputByName('instance_type').options).toEqual([]);
-      expect(getInputByName('instance_type').value).toBe('');
     });
 
-    it('resets to the rule default when a rule matches again after none matched', async () => {
-      const initialInputs = [
-        {
-          name: 'mode',
-          type: 'STRING',
-          description: 'Operating mode',
-          required: false,
-          default: 'ModeA',
-          options: ['ModeA', 'ModeB', 'ModeC'],
-          regex: null,
-          rules: null,
-        },
-        {
-          name: 'config_file',
-          type: 'STRING',
-          description: 'Configuration file',
-          required: false,
-          default: '',
-          options: [],
-          regex: null,
-          rules: [
-            {
-              conditionTree: { field: 'mode', operator: 'equals', value: 'ModeB', children: null },
-              options: null,
-              default: 'config_modeb.json',
-            },
-            {
-              conditionTree: { field: 'mode', operator: 'equals', value: 'ModeC', children: null },
-              options: null,
-              default: 'config_modec.json',
-            },
-          ],
-        },
-      ];
-
-      await createComponent({
-        props: {
-          initialInputs,
-          queryRef: '',
-          savedInputs: [
-            { name: 'mode', value: 'ModeB' },
-            { name: 'config_file', value: 'my-config.json' },
-          ],
-        },
-      });
-
-      expect(getInputByName('config_file').value).toBe('my-config.json');
-
-      findInputsTable().vm.$emit('update', { ...getInputByName('mode'), value: 'ModeA' });
-      await nextTick();
-
-      expect(getInputByName('config_file').isSelected).toBe(false);
-      expect(getInputByName('config_file').value).toBe('');
-
-      findInputsTable().vm.$emit('update', { ...getInputByName('mode'), value: 'ModeC' });
-      await nextTick();
-
-      expect(getInputByName('config_file').value).toBe('config_modec.json');
-    });
-
-    it('preserves boolean false value when rule has no options and rule unchanged', async () => {
-      const initialInputs = [
-        {
-          name: 'environment',
-          type: 'STRING',
-          description: 'Environment',
-          required: false,
-          default: 'production',
-          options: ['development', 'production'],
-          regex: null,
-          rules: null,
-        },
-        {
-          name: 'enable_feature',
-          type: 'BOOLEAN',
-          description: 'Enable feature flag',
-          required: false,
-          default: true,
-          options: [],
-          regex: null,
-          rules: [
-            {
-              conditionTree: {
-                field: 'environment',
-                operator: 'equals',
-                value: 'production',
-                children: null,
+    describe('with a saved custom value for a matching rule', () => {
+      beforeEach(async () => {
+        const initialInputs = [
+          {
+            name: 'mode',
+            type: 'STRING',
+            description: 'Operating mode',
+            required: false,
+            default: 'ModeA',
+            options: ['ModeA', 'ModeB', 'ModeC'],
+            regex: null,
+            rules: null,
+          },
+          {
+            name: 'config_file',
+            type: 'STRING',
+            description: 'Configuration file',
+            required: false,
+            default: '',
+            options: [],
+            regex: null,
+            rules: [
+              {
+                conditionTree: {
+                  field: 'mode',
+                  operator: 'equals',
+                  value: 'ModeB',
+                  children: null,
+                },
+                options: null,
+                default: 'config_modeb.json',
               },
-              options: null,
+              {
+                conditionTree: {
+                  field: 'mode',
+                  operator: 'equals',
+                  value: 'ModeC',
+                  children: null,
+                },
+                options: null,
+                default: 'config_modec.json',
+              },
+            ],
+          },
+        ];
+
+        await createComponent({
+          props: {
+            initialInputs,
+            queryRef: '',
+            savedInputs: [
+              { name: 'mode', value: 'ModeB' },
+              { name: 'config_file', value: 'my-config.json' },
+            ],
+          },
+        });
+      });
+
+      it('resets to the rule default once a rule matches again after none matched', async () => {
+        expect(getInputByName('config_file').value).toBe('my-config.json');
+
+        findInputsTable().vm.$emit('update', { ...getInputByName('mode'), value: 'ModeA' });
+        await nextTick();
+
+        expect(getInputByName('config_file').isSelected).toBe(false);
+        expect(getInputByName('config_file').value).toBe('');
+
+        findInputsTable().vm.$emit('update', { ...getInputByName('mode'), value: 'ModeC' });
+        await nextTick();
+
+        expect(getInputByName('config_file').value).toBe('config_modec.json');
+      });
+    });
+
+    describe('when rule has no options and rule unchanged', () => {
+      describe('with a saved boolean false value', () => {
+        beforeEach(async () => {
+          const initialInputs = [
+            {
+              name: 'environment',
+              type: 'STRING',
+              description: 'Environment',
+              required: false,
+              default: 'production',
+              options: ['development', 'production'],
+              regex: null,
+              rules: null,
+            },
+            {
+              name: 'enable_feature',
+              type: 'BOOLEAN',
+              description: 'Enable feature flag',
+              required: false,
               default: true,
+              options: [],
+              regex: null,
+              rules: [
+                {
+                  conditionTree: {
+                    field: 'environment',
+                    operator: 'equals',
+                    value: 'production',
+                    children: null,
+                  },
+                  options: null,
+                  default: true,
+                },
+              ],
             },
-          ],
-        },
-      ];
+          ];
 
-      await createComponent({
-        props: {
-          initialInputs,
-          queryRef: '',
-          savedInputs: [
-            { name: 'environment', value: 'production' },
-            { name: 'enable_feature', value: false },
-          ],
-        },
+          await createComponent({
+            props: {
+              initialInputs,
+              queryRef: '',
+              savedInputs: [
+                { name: 'environment', value: 'production' },
+                { name: 'enable_feature', value: false },
+              ],
+            },
+          });
+        });
+
+        it('preserves boolean false value', () => {
+          expect(getInputByName('enable_feature').value).toBe(false);
+        });
       });
 
-      expect(getInputByName('enable_feature').value).toBe(false);
-    });
-
-    it('preserves number zero value when rule has no options and rule unchanged', async () => {
-      const initialInputs = [
-        {
-          name: 'environment',
-          type: 'STRING',
-          description: 'Environment',
-          required: false,
-          default: 'production',
-          options: ['development', 'production'],
-          regex: null,
-          rules: null,
-        },
-        {
-          name: 'threshold',
-          type: 'NUMBER',
-          description: 'Threshold value',
-          required: false,
-          default: 10,
-          options: [],
-          regex: null,
-          rules: [
+      describe('with a saved number zero value', () => {
+        beforeEach(async () => {
+          const initialInputs = [
             {
-              conditionTree: {
-                field: 'environment',
-                operator: 'equals',
-                value: 'production',
-                children: null,
-              },
-              options: null,
-              default: 10,
+              name: 'environment',
+              type: 'STRING',
+              description: 'Environment',
+              required: false,
+              default: 'production',
+              options: ['development', 'production'],
+              regex: null,
+              rules: null,
             },
-          ],
-        },
-      ];
+            {
+              name: 'threshold',
+              type: 'NUMBER',
+              description: 'Threshold value',
+              required: false,
+              default: 10,
+              options: [],
+              regex: null,
+              rules: [
+                {
+                  conditionTree: {
+                    field: 'environment',
+                    operator: 'equals',
+                    value: 'production',
+                    children: null,
+                  },
+                  options: null,
+                  default: 10,
+                },
+              ],
+            },
+          ];
 
-      await createComponent({
-        props: {
-          initialInputs,
-          queryRef: '',
-          savedInputs: [
-            { name: 'environment', value: 'production' },
-            { name: 'threshold', value: 0 },
-          ],
-        },
+          await createComponent({
+            props: {
+              initialInputs,
+              queryRef: '',
+              savedInputs: [
+                { name: 'environment', value: 'production' },
+                { name: 'threshold', value: 0 },
+              ],
+            },
+          });
+        });
+
+        it('preserves number zero value', () => {
+          expect(getInputByName('threshold').value).toBe(0);
+        });
       });
-
-      expect(getInputByName('threshold').value).toBe(0);
     });
   });
 
@@ -1484,21 +1662,23 @@ describe('PipelineInputsForm', () => {
       ]);
     });
 
-    it('does not match OR condition when neither branch is satisfied', async () => {
-      // Test: (aws && prod) || azure
-      // Neither condition is met: gcp && dev
-      await selectInputs(['cloud_provider', 'environment']);
+    describe('when neither branch of (aws && prod) || azure is satisfied', () => {
+      beforeEach(async () => {
+        await selectInputs(['cloud_provider', 'environment']);
 
-      findInputsTable().vm.$emit('update', {
-        name: 'cloud_provider',
-        value: 'gcp',
-        isSelected: true,
-        hasRules: false,
+        findInputsTable().vm.$emit('update', {
+          name: 'cloud_provider',
+          value: 'gcp',
+          isSelected: true,
+          hasRules: false,
+        });
+        await nextTick();
       });
-      await nextTick();
 
-      expect(getInputByName('special_feature').isSelected).toBe(false);
-      expect(getInputByName('special_feature').options).toEqual([]);
+      it('does not match OR condition', () => {
+        expect(getInputByName('special_feature').isSelected).toBe(false);
+        expect(getInputByName('special_feature').options).toEqual([]);
+      });
     });
   });
 
@@ -1533,17 +1713,21 @@ describe('PipelineInputsForm', () => {
       expect(getInputByName('extra_config').options).toEqual(['opt3', 'opt4']);
     });
 
-    it('deselects downstream input when middle dependency no longer matches any rule', async () => {
-      await selectInputs(['environment']);
+    describe('when middle dependency no longer matches any rule', () => {
+      beforeEach(async () => {
+        await selectInputs(['environment']);
 
-      findInputsTable().vm.$emit('update', {
-        ...getInputByName('instance_type'),
-        value: 'medium',
+        findInputsTable().vm.$emit('update', {
+          ...getInputByName('instance_type'),
+          value: 'medium',
+        });
+        await nextTick();
       });
-      await nextTick();
 
-      expect(getInputByName('extra_config').isSelected).toBe(false);
-      expect(getInputByName('extra_config').options).toEqual([]);
+      it('deselects downstream input', () => {
+        expect(getInputByName('extra_config').isSelected).toBe(false);
+        expect(getInputByName('extra_config').options).toEqual([]);
+      });
     });
 
     it('returns correct number of inputs in processed array', async () => {

@@ -226,6 +226,18 @@ RSpec.describe MigrationsHelpers, feature_category: :database do
           expect(helper.migration_out_of_test_window?(migration_class)).to be(true)
         end
 
+        it 'returns true if the finalizing migration file name ends in a plural word' do
+          finalized_by = '20240104155619'
+          allow(helper).to receive(:finalized_by_version).and_return(finalized_by)
+
+          expect(Dir).to receive(:[]).with(*migration_paths(finalized_by))
+            .and_return(
+              ["spec/fixtures/migrations/db/post_migrate/#{finalized_by}_test_migration_finalizing_records.rb"]
+            )
+
+          expect(helper.migration_out_of_test_window?(migration_class)).to be(true)
+        end
+
         it 'returns false if the finalizing migration milestone is equal or after min milestone' do
           finalized_by = '20240104155618'
           allow(helper).to receive(:finalized_by_version).and_return(finalized_by)

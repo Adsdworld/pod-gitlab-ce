@@ -36,9 +36,14 @@ describe('event bus factory', () => {
       eventBus.$on(TEST_EVENT, handler);
     });
 
-    it('calls handler when event is emitted', () => {
-      eventBus.$emit(TEST_EVENT);
-      expect(handler).toHaveBeenCalledWith();
+    describe('when event is emitted', () => {
+      beforeEach(() => {
+        eventBus.$emit(TEST_EVENT);
+      });
+
+      it('calls handler', () => {
+        expect(handler).toHaveBeenCalledWith();
+      });
     });
 
     it('calls handler with multiple args', () => {
@@ -59,15 +64,25 @@ describe('event bus factory', () => {
       eventBus.$once(TEST_EVENT, handler);
     });
 
-    it('calls handler when event is emitted', () => {
-      eventBus.$emit(TEST_EVENT);
-      expect(handler).toHaveBeenCalled();
+    describe('when event is emitted', () => {
+      beforeEach(() => {
+        eventBus.$emit(TEST_EVENT);
+      });
+
+      it('calls handler', () => {
+        expect(handler).toHaveBeenCalled();
+      });
     });
 
-    it('calls the handler only once when event is emitted multiple times', () => {
-      eventBus.$emit(TEST_EVENT);
-      eventBus.$emit(TEST_EVENT);
-      expect(handler).toHaveBeenCalledTimes(1);
+    describe('when event is emitted multiple times', () => {
+      beforeEach(() => {
+        eventBus.$emit(TEST_EVENT);
+        eventBus.$emit(TEST_EVENT);
+      });
+
+      it('calls the handler only once', () => {
+        expect(handler).toHaveBeenCalledTimes(1);
+      });
     });
 
     describe('when the handler thows an error', () => {
@@ -78,7 +93,7 @@ describe('event bus factory', () => {
         eventBus.$once(TEST_EVENT, handler);
       });
 
-      it('calls off when event is emitted', () => {
+      it('calls off after the first emit', () => {
         expect(() => {
           eventBus.$emit(TEST_EVENT);
         }).toThrow();

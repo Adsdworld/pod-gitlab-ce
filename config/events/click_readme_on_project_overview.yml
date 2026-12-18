@@ -9,7 +9,7 @@ identifiers:
 additional_properties:
   label:
     description: Whether the user clicked to add the file ("add") or to view the existing one ("view").
-product_group: source_code
+product_group: change_record
 product_categories:
 - source_code_management
 milestone: '19.2'

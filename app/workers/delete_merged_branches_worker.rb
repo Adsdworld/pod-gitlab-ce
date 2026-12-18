@@ -13,7 +13,7 @@ class DeleteMergedBranchesWorker
   # Each deleted branch fans out high-urgency PostReceive and ProjectCache jobs
   concurrency_limit -> { 20 }
 
-  feature_category :source_code_management
+  feature_category :repository_services
 
   def perform(project_id, user_id)
     begin

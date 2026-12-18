@@ -38,18 +38,10 @@ RSpec.describe 'getting work item description templates', feature_category: :gro
 
   let(:expected_graphql_data) { graphql_data['namespace']['workItemDescriptionTemplates']['nodes'] }
 
-  def generate_query(full_path: project_namespace.full_path)
+  def generate_query(full_path: project_namespace.full_path, template_args: nil)
     query = <<~QUERY
       id
-      workItemDescriptionTemplates
-      {
-        nodes {
-          category
-          name
-          content
-          projectId
-        }
-      }
+      #{query_nodes(:work_item_description_templates, 'category name content projectId', args: template_args)}
     QUERY
 
     graphql_query_for('namespace', { 'fullPath' => full_path }, query)
@@ -93,6 +85,38 @@ RSpec.describe 'getting work item description templates', feature_category: :gro
     expect(graphql_data["namespace"]["workItemDescriptionTemplates"]).to be_nil
   end
 
+  context 'with the nameSearch argument' do
+    def template_names_for(template_args)
+      post_graphql(generate_query(template_args: template_args), current_user: current_user)
+
+      graphql_data.dig('namespace', 'workItemDescriptionTemplates', 'nodes').pluck('name')
+    end
+
+    it 'returns only the templates whose name contains the term, ignoring case' do
+      expect(template_names_for({ name_search: 'TEMPLATE_B' })).to eq(['project_issues_template_b'])
+    end
+
+    it 'filters the templates before the connection is paginated', :aggregate_failures do
+      expect(template_names_for({ first: 1 })).to eq(['project_issues_template_a'])
+      expect(template_names_for({ first: 1, name_search: 'template_b' })).to eq(['project_issues_template_b'])
+    end
+
+    it 'ignores spaces around the term' do
+      expect(template_names_for({ name_search: ' template_b ' })).to eq(['project_issues_template_b'])
+    end
+
+    it 'returns every template when the term is blank' do
+      expect(template_names_for({ name_search: '' }))
+        .to eq(%w[project_issues_template_a project_issues_template_b])
+    end
+
+    it 'returns nil when no template name matches' do
+      post_graphql(generate_query(template_args: { name_search: 'missing' }), current_user: current_user)
+
+      expect(graphql_data['namespace']['workItemDescriptionTemplates']).to be_nil
+    end
+  end
+
   context 'when the namespace is a Group with no file template project set' do
     before do
       stub_licensed_features(custom_file_templates: true, custom_file_templates_for_namespace: true)
@@ -104,6 +128,38 @@ RSpec.describe 'getting work item description templates', feature_category: :gro
       post_graphql(generate_query(full_path: group.full_path), current_user: current_user)
 
       expect(graphql_data["namespace"]["workItemDescriptionTemplates"]).to be_nil
+    end
+  end
+
+  describe 'granular token authorization' do
+    let(:user) { current_user }
+    let(:boundary_object) { project }
+    let(:request) { post_graphql(generate_query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_namespace, :read_template]
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_namespace do
+      let(:parent_data_path) { %i[namespace id] }
+      let(:field_data_path) { %i[namespace workItemDescriptionTemplates] }
+    end
+
+    context 'when the token holds read_template on the project' do
+      let(:pat) do
+        assignables = %i[read_namespace read_template].map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end
+
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(boundary_object), permissions: assignables)
+      end
+
+      it 'returns the templates of the project', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(expected_graphql_data.pluck('name'))
+          .to contain_exactly('project_issues_template_a', 'project_issues_template_b')
+        expect(expected_graphql_data.pluck('projectId')).to all(eq(project.id.to_s))
+      end
     end
   end
 end

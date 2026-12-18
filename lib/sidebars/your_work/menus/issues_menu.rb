@@ -4,8 +4,6 @@ module Sidebars
   module YourWork
     module Menus
       class IssuesMenu < ::Sidebars::Menu
-        include Gitlab::Utils::StrongMemoize
-
         override :link
         def link
           work_items_dashboard_path(assignee_username: @context.current_user.username, organization_path: nil)

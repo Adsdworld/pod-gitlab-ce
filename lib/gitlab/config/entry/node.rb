@@ -125,7 +125,7 @@ module Gitlab
         end
 
         def self.with_aspect(blk)
-          self.aspects.append(blk)
+          aspects.append(blk)
         end
 
         private

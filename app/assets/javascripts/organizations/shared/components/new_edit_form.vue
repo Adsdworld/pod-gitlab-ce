@@ -2,7 +2,7 @@
 import { GlForm, GlFormFields, GlButton } from '@gitlab/ui';
 import { formValidators } from '@gitlab/ui/src/utils';
 import { organizationsPath } from '~/lib/utils/path_helpers/organizations';
-import { n__, s__, __ } from '~/locale';
+import { n__, s__ } from '~/locale';
 import { slugify } from '~/lib/utils/text_utility';
 import AvatarUploadDropzone from '~/vue_shared/components/avatar_upload_dropzone.vue';
 import MarkdownField from '~/vue_shared/components/markdown/field.vue';
@@ -39,7 +39,6 @@ export default {
     VisibilityLevelRadioButtons,
   },
   i18n: {
-    cancel: __('Cancel'),
     charactersRemaining: (char) => n__('%d character remaining', '%d characters remaining', char),
     charactersOverLimit: (char) => n__('%d character over limit', '%d characters over limit', char),
   },
@@ -271,9 +270,7 @@ export default {
         data-testid="submit-button"
         >{{ submitButtonText }}</gl-button
       >
-      <gl-button v-if="showCancelButton" :href="organizationsPath()">{{
-        $options.i18n.cancel
-      }}</gl-button>
+      <gl-button v-if="showCancelButton" :href="organizationsPath()">{{ __('Cancel') }}</gl-button>
     </div>
   </gl-form>
 </template>

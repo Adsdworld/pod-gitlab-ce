@@ -9,7 +9,7 @@ RSpec.describe Packages::Nuget::ProcessPackageFileService, feature_category: :pa
   let(:service) { described_class.new(package_file) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:process_result) { service.execute }
 
     shared_examples 'raises an error' do |error_message|
       it { expect { subject }.to raise_error(described_class::ExtractionError, error_message) }
@@ -22,7 +22,7 @@ RSpec.describe Packages::Nuget::ProcessPackageFileService, feature_category: :pa
           expect(service).to receive(:execute)
         end
 
-        subject
+        process_result
       end
     end
 

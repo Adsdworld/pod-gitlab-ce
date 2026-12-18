@@ -22,7 +22,9 @@ describe('AutoDevopsEnabledAlert component', () => {
   });
 
   it('contains correct body text', () => {
-    expect(wrapper.text()).toMatchInterpolatedText(AutoDevopsEnabledAlert.i18n.body);
+    expect(wrapper.text()).toMatchInterpolatedText(
+      'Security testing tools enabled with %{linkStart}Auto DevOps%{linkEnd}',
+    );
   });
 
   it('renders the link correctly', () => {

@@ -25,6 +25,16 @@ RSpec.describe Ci::BuildTrace, feature_category: :continuous_integration do
     it { is_expected.to delegate_method(:complete?).to(:build).with_prefix }
   end
 
+  describe '#archived?' do
+    it { is_expected.not_to be_archived }
+
+    context 'when the stream reads an archived trace' do
+      let(:stream) { Gitlab::Ci::Trace::Stream.new(archived: true) { data } }
+
+      it { is_expected.to be_archived }
+    end
+  end
+
   it 'returns formatted trace' do
     expect(subject.lines).to eq(
       [

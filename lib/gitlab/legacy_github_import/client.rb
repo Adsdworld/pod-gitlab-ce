@@ -16,9 +16,7 @@ module Gitlab
         @users = {}
         @wait_for_rate_limit_reset = wait_for_rate_limit_reset
 
-        if access_token
-          ::Octokit.auto_paginate = false
-        end
+        ::Octokit.auto_paginate = false if access_token
       end
 
       def api
@@ -65,7 +63,7 @@ module Gitlab
         if api.respond_to?(method)
           request(method, *args, &block)
         else
-          super(method, *args, &block)
+          super
         end
       end
 

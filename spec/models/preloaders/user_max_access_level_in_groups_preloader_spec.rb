@@ -61,6 +61,40 @@ RSpec.describe Preloaders::UserMaxAccessLevelInGroupsPreloader, feature_category
             expect(cached_access_level).to eq(Gitlab::Access::GUEST)
           end
         end
+
+        it 'sets the right access level in cache for a subgroup of a shared group' do
+          described_class.new([group4_subgroup], user).execute
+
+          expect(group4_subgroup.max_member_access_for_user(user)).to eq(Gitlab::Access::GUEST)
+        end
+      end
+    end
+
+    it 'reads only memberships in the hierarchies of the given groups' do
+      hierarchy_filter = /WITH "hierarchy" AS MATERIALIZED.+members\.source_id = hierarchy\.traversal_id.+UNION ALL.+group_group_links\.shared_group_id = hierarchy\.traversal_id/m
+
+      expect { described_class.new(groups, user).execute }.to make_queries_matching(hierarchy_filter, 1)
+    end
+
+    it 'does not query when there are no groups' do
+      expect { described_class.new([], user).execute }.not_to exceed_query_limit(0)
+    end
+
+    context 'when preload_group_access_levels_by_hierarchy is disabled' do
+      before do
+        stub_feature_flags(preload_group_access_levels_by_hierarchy: false)
+      end
+
+      it 'does not filter memberships by the hierarchies of the given groups' do
+        expect { described_class.new(groups, user).execute }.not_to make_queries_matching(/WITH "hierarchy"/)
+      end
+
+      it_behaves_like 'executes N max member permission queries to the DB' do
+        before do
+          described_class.new(groups, user).execute
+        end
+
+        let(:expected_query_count) { 0 }
       end
     end
   end

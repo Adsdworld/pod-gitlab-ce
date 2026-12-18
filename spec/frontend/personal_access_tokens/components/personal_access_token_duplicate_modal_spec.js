@@ -25,10 +25,14 @@ describe('PersonalAccessTokenDuplicateModal', () => {
 
   const findModal = () => wrapper.findComponent(GlModal);
 
-  it('is not visible when token is null', () => {
-    createComponent({ token: null });
+  describe('when token is null', () => {
+    beforeEach(() => {
+      createComponent({ token: null });
+    });
 
-    expect(findModal().props('visible')).toBe(false);
+    it('is not visible', () => {
+      expect(findModal().props('visible')).toBe(false);
+    });
   });
 
   it('uses a static modal id', () => {
@@ -37,17 +41,25 @@ describe('PersonalAccessTokenDuplicateModal', () => {
     expect(findModal().props('modalId')).toBe('duplicate-token-modal');
   });
 
-  it('does not navigate when token is null and primary is emitted', () => {
-    createComponent({ token: null });
-    findModal().vm.$emit('primary');
+  describe('when token is null and primary is emitted', () => {
+    beforeEach(() => {
+      createComponent({ token: null });
+      findModal().vm.$emit('primary');
+    });
 
-    expect(window.location.href).not.toContain(GRANULAR_NEW_URL);
+    it('does not navigate', () => {
+      expect(window.location.href).not.toContain(GRANULAR_NEW_URL);
+    });
   });
 
-  it('is visible when token is provided', () => {
-    createComponent();
+  describe('when token is provided', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findModal().props('visible')).toBe(true);
+    it('is visible', () => {
+      expect(findModal().props('visible')).toBe(true);
+    });
   });
 
   it('renders title with token name', () => {
@@ -74,12 +86,15 @@ describe('PersonalAccessTokenDuplicateModal', () => {
     });
   });
 
-  it('emits cancel when modal is hidden', () => {
-    createComponent();
+  describe('when modal is hidden', () => {
+    beforeEach(() => {
+      createComponent();
+      findModal().vm.$emit('hidden');
+    });
 
-    findModal().vm.$emit('hidden');
-
-    expect(wrapper.emitted('cancel')).toHaveLength(1);
+    it('emits cancel', () => {
+      expect(wrapper.emitted('cancel')).toHaveLength(1);
+    });
   });
 
   it('redirects to pre-populated form on confirm', () => {

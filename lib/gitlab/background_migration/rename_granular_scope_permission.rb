@@ -46,7 +46,7 @@ module Gitlab
         'delete_project_alias' => 'delete_alias',
         # group_ prefix
         'download_group_export' => 'download_export',
-        'start_group_export' => 'start_export',
+        'start_group_export' => 'create_export',
         'create_group_import' => 'create_import',
         # granularity: merge into parent permission
         'read_starred_project' => 'read_project',

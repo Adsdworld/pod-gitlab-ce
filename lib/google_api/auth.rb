@@ -44,9 +44,7 @@ module GoogleApi
     def client
       return @client if defined?(@client)
 
-      unless config
-        raise ConfigMissingError
-      end
+      raise ConfigMissingError unless config
 
       @client = ::OAuth2::Client.new(
         config.app_id,

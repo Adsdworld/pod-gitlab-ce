@@ -174,6 +174,13 @@ RSpec.describe Ml::ModelVersion, feature_category: :mlops do
 
       it { is_expected.to be_nil }
     end
+
+    context 'if the model is marked for deletion' do
+      let(:model) { create(:ml_models, project: base_project, deleted_on: Time.current) }
+      let(:id) { create(:ml_model_versions, model: model).id }
+
+      it { is_expected.to be_nil }
+    end
   end
 
   describe '.by_project_id_name_and_version' do
@@ -245,6 +252,18 @@ RSpec.describe Ml::ModelVersion, feature_category: :mlops do
   describe '.lock_for_update' do
     it 'locks the selected versions' do
       expect(described_class.lock_for_update.to_sql).to end_with('FOR UPDATE')
+    end
+  end
+
+  describe '.lock_ids_and_package_ids' do
+    it 'returns the ids and package ids of the first versions in id order' do
+      described_class.id_in(model_version1).update_all(description: 'moves the row behind model_version2')
+
+      rows = described_class.transaction do
+        described_class.for_model(model1).lock_ids_and_package_ids(1)
+      end
+
+      expect(rows).to eq([[model_version1.id, nil]])
     end
   end
 

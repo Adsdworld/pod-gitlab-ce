@@ -214,21 +214,25 @@ describe('BlobHeader', () => {
       expect(highlightedText.props('match')).toBe('test+');
     });
 
-    it('passes empty match to HighlightedText when search query is empty', () => {
+    describe('when search query is empty', () => {
       const filePath = 'folder/test/file.js';
 
-      createComponent(
-        {
-          filePath,
-          projectPath: 'Testjs/Test',
-          fileUrl: 'https://gitlab.com/test/file.js',
-          systemColorScheme: 'gl-light',
-        },
-        { query: { search: '' } },
-      );
+      beforeEach(() => {
+        createComponent(
+          {
+            filePath,
+            projectPath: 'Testjs/Test',
+            fileUrl: 'https://gitlab.com/test/file.js',
+            systemColorScheme: 'gl-light',
+          },
+          { query: { search: '' } },
+        );
+      });
 
-      const highlightedText = wrapper.findComponent(HighlightedText);
-      expect(highlightedText.props('match')).toBe('');
+      it('passes empty match to HighlightedText', () => {
+        const highlightedText = wrapper.findComponent(HighlightedText);
+        expect(highlightedText.props('match')).toBe('');
+      });
     });
   });
 });

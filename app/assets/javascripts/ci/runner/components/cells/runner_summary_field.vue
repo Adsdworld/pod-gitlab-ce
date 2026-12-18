@@ -29,6 +29,6 @@ export default {
     <gl-icon v-if="icon" :name="icon" :size="12" variant="subtle" class="gl-mt-1 gl-shrink-0" />
     <!-- display tooltip as a label for screen readers and make it unavailable for copying -->
     <span class="gl-sr-only gl-select-none">{{ tooltip }}</span>
-    <slot></slot>
+    <slot />
   </div>
 </template>

@@ -6,11 +6,13 @@ module API
 
     class << self
       def feature_category_for_app(app)
-        feature_category_for_action(path_for_app(app))
+        path = path_for_app(app)
+        route_level_attributes&.attribute_for_action(path, :feature_category) || feature_category_for_action(path)
       end
 
       def urgency_for_app(app)
-        urgency_for_action(path_for_app(app))
+        path = path_for_app(app)
+        route_level_attributes&.attribute_for_action(path, :urgency) || urgency_for_action(path)
       end
 
       def path_for_app(app)
@@ -38,20 +40,48 @@ module API
         @skip_global_organization_setup == true
       end
 
+      # @note Stored on the route because the namespace here excludes any prefix the class is mounted under.
       def route(methods, paths = ['/'], route_options = {}, &block)
-        actions = Array(paths).map { |path| normalize_path(namespace, path) }
-        if category = route_options.delete(:feature_category)
-          feature_category(category, actions)
+        attributes = route_options.extract!(:feature_category, :urgency).compact
+        if attributes[:urgency] && !::Gitlab::EndpointAttributes::Config::REQUEST_URGENCIES.key?(attributes[:urgency])
+          raise ArgumentError, "Urgency not supported: #{attributes[:urgency]}"
         end
 
-        if target = route_options.delete(:urgency)
-          urgency(target, actions)
-        end
+        route_setting(:endpoint_attributes, attributes) if attributes.any?
 
         super
       end
 
+      # @note Each mount adds a prefix to the paths, so it rebuilds the tables of the mounted classes.
+      def mount(mounts, *opts)
+        super
+
+        (mounts.respond_to?(:each_pair) ? mounts.keys : [mounts]).each { |app| app.try(:build_route_level_attributes) }
+      end
+
+      # @note Also rebuilds the classes mounted inside this one, since their full paths changed too.
+      def build_route_level_attributes
+        config = ::Gitlab::EndpointAttributes::Config.new
+        endpoints.each do |endpoint|
+          if endpoint.options[:app]
+            endpoint.options[:app].try(:build_route_level_attributes)
+            next
+          end
+
+          attributes = endpoint.route_setting(:endpoint_attributes)
+          config.set([path_for_app(endpoint)], attributes) if attributes
+        end
+        @route_level_attributes = config.defined_actions.any? ? config : nil
+      end
+
       private
+
+      # @note Classes that are never mounted, such as API::API, build their table on first use.
+      def route_level_attributes
+        return @route_level_attributes if defined?(@route_level_attributes)
+
+        build_route_level_attributes
+      end
 
       def normalize_path(namespace, path)
         [namespace.presence, path.to_s.chomp('/').presence].compact.join('/')

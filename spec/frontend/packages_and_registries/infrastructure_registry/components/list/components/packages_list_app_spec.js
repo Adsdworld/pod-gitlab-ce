@@ -50,7 +50,7 @@ describe('packages_list_app', () => {
 
   const mountComponent = ({ isGroupPage = false } = {}) => {
     wrapper = shallowMount(PackageListApp, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         isGroupPage,
         emptyListIllustration: 'helpSvg',

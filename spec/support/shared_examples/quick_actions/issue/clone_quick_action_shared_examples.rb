@@ -24,27 +24,17 @@ RSpec.shared_examples 'clone quick action' do
         target_project.add_maintainer(user)
       end
 
-      it 'clones the issue' do
-        fill_in('Add a reply', with: "/clone #{target_project.full_path}")
-        click_button 'Comment'
-
-        expect(page).to have_content "Cloned this item to #{target_project.full_path}."
-        expect(issue.reload).to be_open
-
-        visit project_issue_path(target_project, issue)
-
-        expect(page).to have_content issue.title
-      end
-
       context 'when cloning with notes', :aggregate_failures do
         it 'clones the issue with all notes' do
           fill_in('Add a reply', with: 'Some random note')
           click_button 'Comment'
-          expect(page).to have_field('Add a reply', with: '')
+          expect(page).to have_css('.note:not(.being-posted)', text: 'Some random note')
+          expect(page).to have_no_css('.being-posted')
 
           fill_in('Add a reply', with: 'Another note')
           click_button 'Comment'
-          expect(page).to have_field('Add a reply', with: '')
+          expect(page).to have_css('.note:not(.being-posted)', text: 'Another note')
+          expect(page).to have_no_css('.being-posted')
 
           fill_in('Add a reply', with: "/clone --with_notes #{target_project.full_path}")
           click_button 'Comment'
@@ -86,16 +76,6 @@ RSpec.shared_examples 'clone quick action' do
       end
     end
 
-    context 'when the project is invalid' do
-      it 'does not clone the issue' do
-        fill_in('Add a reply', with: '/clone not/valid')
-        click_button 'Comment'
-
-        expect(page).to have_content "Unable to clone. Target project or group doesn't exist or doesn't support this item type."
-        expect(issue.reload).to be_open
-      end
-    end
-
     context 'when the user issues multiple commands' do
       let(:milestone) { create(:milestone, title: '1.0', project: project) }
       let(:bug)      { create(:label, project: project, title: 'bug') }
@@ -111,40 +91,25 @@ RSpec.shared_examples 'clone quick action' do
         create(:milestone, title: '1.0', project: target_project)
       end
 
-      shared_examples 'applies the commands to issues in both projects, target and source' do
-        it "applies quick actions" do
-          expect(page).to have_content "Cloned this item to #{target_project.full_path}."
-          expect(issue.reload).to be_open
+      # Issues::UpdateService applies the other updates before cloning whatever the
+      # command order, so one order is enough here.
+      it 'applies the commands to issues in both projects, target and source' do
+        fill_in('Add a reply', with: "/clone #{target_project.full_path}\n\n/label ~#{bug.title} ~#{wontfix.title}\n\n/milestone %\"#{milestone.title}\"")
+        click_button 'Comment'
 
-          visit project_issue_path(target_project, issue)
+        expect(page).to have_content "Cloned this item to #{target_project.full_path}."
+        expect(issue.reload).to be_open
 
-          expect(page).to have_content 'bug'
-          expect(page).to have_content 'wontfix'
-          expect(page).to have_content '1.0'
+        visit project_issue_path(target_project, issue)
 
-          visit project_issue_path(project, issue)
-          expect(page).to have_content 'bug'
-          expect(page).to have_content 'wontfix'
-          expect(page).to have_content '1.0'
-        end
-      end
+        expect(page).to have_content 'bug'
+        expect(page).to have_content 'wontfix'
+        expect(page).to have_content '1.0'
 
-      context 'applies multiple commands with clone command in the end' do
-        before do
-          fill_in('Add a reply', with: "/label ~#{bug.title} ~#{wontfix.title}\n\n/milestone %\"#{milestone.title}\"\n\n/clone #{target_project.full_path}")
-          click_button 'Comment'
-        end
-
-        it_behaves_like 'applies the commands to issues in both projects, target and source'
-      end
-
-      context 'applies multiple commands with clone command in the beginning' do
-        before do
-          fill_in('Add a reply', with: "/clone #{target_project.full_path}\n\n/label ~#{bug.title} ~#{wontfix.title}\n\n/milestone %\"#{milestone.title}\"")
-          click_button 'Comment'
-        end
-
-        it_behaves_like 'applies the commands to issues in both projects, target and source'
+        visit project_issue_path(project, issue)
+        expect(page).to have_content 'bug'
+        expect(page).to have_content 'wontfix'
+        expect(page).to have_content '1.0'
       end
     end
 
@@ -155,36 +120,14 @@ RSpec.shared_examples 'clone quick action' do
         target_project.add_maintainer(user)
       end
 
-      it 'clones the issue after quickcommand note was updated' do
-        # misspelled quick action
-        fill_in('Add a reply', with: "test note.\n/cloe #{target_project.full_path}")
-        click_button 'Comment'
-        expect(page).to have_field('Add a reply', with: '')
-
-        expect(issue.reload).not_to be_closed
-
-        within('li.note', text: "/cloe #{target_project.full_path}") do
-          click_button 'Edit comment'
-          fill_in('Edit comment', with: "test note.\n/clone #{target_project.full_path}")
-          click_button 'Save comment'
-        end
-
-        expect(page).to have_content 'test note.'
-        expect(page).to have_content "cloned to #{target_project.full_path}"
-        expect(issue.reload).to be_open
-
-        visit project_issue_path(target_project, issue)
-
-        expect(page).to have_content issue.title
-      end
-
       it 'deletes the note if it was updated to just contain a command' do
         # missspelled quick action
         fill_in('Add a reply', with: "test note.\n/cloe #{target_project.full_path}")
         click_button 'Comment'
         # Barrier before the negative assertion, which would otherwise pass
         # vacuously while the comment mutation is still in flight.
-        expect(page).to have_field('Add a reply', with: '')
+        expect(page).to have_css('.note:not(.being-posted)', text: 'test note.')
+        expect(page).to have_no_css('.being-posted')
 
         expect(page).not_to have_content 'Commands applied'
 

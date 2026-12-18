@@ -12,7 +12,6 @@ import workItemNotesByIidQuery from '~/work_items/graphql/notes/work_item_notes_
 import {
   mockAwardEmojiThumbsUp,
   mockWorkItemNotesResponseWithComments,
-  withNotesFeatures,
 } from 'ee_else_ce_jest/work_items/mock_data';
 import { EMOJI_THUMBS_UP, EMOJI_THUMBS_DOWN } from '~/emoji/constants';
 
@@ -26,8 +25,7 @@ Vue.use(VueApollo);
 describe('Work Item Note Awards List', () => {
   let wrapper;
   const { workItem } = mockWorkItemNotesResponseWithComments().data.namespace;
-  const firstNote = workItem.widgets.find((w) => w.type === 'NOTES').discussions.nodes[0].notes
-    .nodes[0];
+  const firstNote = workItem.features.notes.discussions.nodes[0].notes.nodes[0];
   const fullPath = 'test-project-path';
   const workItemIid = workItem.iid;
   const currentUserId = getIdFromGraphQLId(mockAwardEmojiThumbsUp.user.id);
@@ -63,7 +61,7 @@ describe('Work Item Note Awards List', () => {
     apolloProvider.clients.defaultClient.writeQuery({
       query,
       variables: { fullPath, iid: workItemIid },
-      ...withNotesFeatures(mockWorkItemNotesResponseWithComments()),
+      ...mockWorkItemNotesResponseWithComments(),
     });
 
     wrapper = shallowMount(WorkItemNoteAwardsList, {

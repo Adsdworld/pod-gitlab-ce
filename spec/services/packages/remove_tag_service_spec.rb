@@ -6,16 +6,16 @@ RSpec.describe Packages::RemoveTagService, feature_category: :package_registry d
   let!(:package_tag) { create(:packages_tag) }
 
   describe '#execute' do
-    subject { described_class.new(package_tag).execute }
+    subject(:execute) { described_class.new(package_tag).execute }
 
     context 'with existing tag' do
-      it { expect { subject }.to change { Packages::Tag.count }.by(-1) }
+      it { expect { execute }.to change { Packages::Tag.count }.by(-1) }
     end
 
     context 'with nil' do
-      subject { described_class.new(nil) }
+      subject(:service) { described_class.new(nil) }
 
-      it { expect { subject }.to raise_error(ArgumentError) }
+      it { expect { service }.to raise_error(ArgumentError) }
     end
   end
 end

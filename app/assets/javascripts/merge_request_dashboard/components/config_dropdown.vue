@@ -157,12 +157,6 @@ export default {
       }
     },
   },
-  i18n: {
-    displayPreferencesPopoverContent: __(
-      `Group your merge requests by %{boldStart}workflow%{boldEnd} or your %{boldStart}role%{boldEnd}, and manage label visibility.`,
-    ),
-    showDraftsPopoverContent: __(`Show or hide draft merge requests in your merge requests list.`),
-  },
 };
 </script>
 
@@ -241,8 +235,10 @@ export default {
               <gl-sprintf
                 :message="
                   shouldShowCallout
-                    ? $options.i18n.displayPreferencesPopoverContent
-                    : $options.i18n.showDraftsPopoverContent
+                    ? __(
+                        'Group your merge requests by %{boldStart}workflow%{boldEnd} or your %{boldStart}role%{boldEnd}, and manage label visibility.',
+                      )
+                    : __('Show or hide draft merge requests in your merge requests list.')
                 "
               >
                 <template #bold="{ content }">

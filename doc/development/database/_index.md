@@ -75,6 +75,7 @@ title: Database development guidelines
 
 - [Adding database indexes](adding_database_indexes.md)
 - [Adding Foreign key constraints without downtime](foreign_keys.md#avoiding-downtime-and-migration-failures)
+- [Avoid rescuing database exceptions](avoid_rescuing_database_exceptions.md)
 - [Compatibility with Cells](../cells/_index.md)
 - [`CHECK` constraints](check_constraints.md)
 - [Check for background migrations before upgrading](../../update/background_migrations.md)

@@ -32,27 +32,22 @@ RSpec.describe "Jira", :js, feature_category: :markdown do
     it "creates a link to the referenced issue on the preview" do
       click_button("Preview")
 
-      wait_for_requests
-
       page.within(".md-preview-holder") do
+        expect(page).to have_text("Referencing internal issue")
+
         links_expectations
       end
     end
 
-    it "creates a link to the referenced issue after submit" do
+    it "creates a link to and a note on the referenced issues after submit",
+      :aggregate_failures, :sidekiq_might_not_need_inline do
       click_button("Comment")
-
-      wait_for_requests
 
       page.within("#diff-notes-app") do
+        expect(page).to have_testid("noteable-note-container", text: "Referencing internal issue")
+
         links_expectations
       end
-    end
-
-    it "creates a note on the referenced issues", :sidekiq_might_not_need_inline do
-      click_button("Comment")
-
-      wait_for_requests
 
       if referenced_issues.include?(issue_actual_project)
         visit(issue_path(issue_actual_project))
@@ -115,7 +110,7 @@ RSpec.describe "Jira", :js, feature_category: :markdown do
   end
 
   context "when internal issues tracker is disabled for the other project" do
-    let_it_be(:other_project) { create(:project, :public, :repository, :issues_disabled) }
+    let_it_be(:other_project) { create(:project, :public, :issues_disabled) }
 
     context "when only internal issues tracker is enabled for the actual project" do
       include_examples "correct references" do

@@ -128,7 +128,7 @@ CustomFields.args = {
         nodes: [
           {
             name: 'Administrator',
-            webUrl: 'https://gitlab.com',
+            webPath: '/',
             avatarUrl:
               'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon',
           },

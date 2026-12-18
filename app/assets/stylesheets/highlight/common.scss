@@ -144,6 +144,15 @@
       color: $color;
     }
   }
+
+  // The content editor flattens nested tokens, so a params color would hide nested literals and numbers.
+  @if $suffix != 'params' {
+    &.content-editor-code-block {
+      .hljs-#{$suffix} {
+        color: $color;
+      }
+    }
+  }
 }
 
 /**

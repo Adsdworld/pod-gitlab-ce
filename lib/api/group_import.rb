@@ -32,6 +32,10 @@ module API
     resource :groups, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'Workhorse authorize the group import upload' do
         detail 'This feature was introduced in GitLab 12.8'
+        success code: 200
+        failure [
+          { code: 403, message: 'Forbidden' }
+        ]
         tags ['group_import_and_export']
       end
       route_setting :authorization, skip_granular_token_authorization: :workhorse_pre_authorization

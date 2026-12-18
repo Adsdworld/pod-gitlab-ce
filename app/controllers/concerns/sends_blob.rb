@@ -75,10 +75,8 @@ module SendsBlob
 
   def find_lfs_object(blob)
     lfs_object = LfsObject.find_by_oid(blob.lfs_oid)
-    if lfs_object && lfs_object.file.exists?
-      lfs_object
-    else
-      nil
-    end
+    return unless lfs_object && lfs_object.file.exists?
+
+    lfs_object
   end
 end

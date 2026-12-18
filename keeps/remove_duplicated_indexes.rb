@@ -51,7 +51,7 @@ module Keeps
       build_change_details(change, table_name, indexes)
       change.changed_files = []
 
-      indexes.each do |index_to_drop, _|
+      indexes.each_key do |index_to_drop|
         migration_file, migration_number = generate_migration_file(table_name, index_to_drop)
         update_duplicated_indexes_file(table_name)
 

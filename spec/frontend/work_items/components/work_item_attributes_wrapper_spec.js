@@ -400,15 +400,5 @@ describe('WorkItemAttributesWrapper component', () => {
       expect(findWorkItemParticipants().exists()).toBe(true);
       expect(findWorkItemParticipants().props('participantCount')).toBe(20);
     });
-
-    it('requests participants with useWorkItemFeatures', async () => {
-      createComponent();
-
-      await waitForPromises();
-
-      expect(workItemParticipantsQuerySuccessHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ useWorkItemFeatures: true }),
-      );
-    });
   });
 });

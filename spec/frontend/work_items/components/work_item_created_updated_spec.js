@@ -1,4 +1,4 @@
-import { GlAvatarLink, GlSprintf, GlLoadingIcon } from '@gitlab/ui';
+import { GlAvatarLink, GlSprintf } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
@@ -23,12 +23,12 @@ describe('work-item-createdUpdated component', () => {
   const findCreatedAt = () => wrapper.find('[data-testid="work-item-created"]');
 
   const findCreatedAtText = () => findCreatedAt().text().replace(/\s+/g, ' ');
+  const findAuthorLink = () => wrapper.find('[data-testid="work-item-author"]');
   const findWorkItemTypeIcon = () => wrapper.findComponent(WorkItemTypeIcon);
   const findConfidentialityBadge = () => wrapper.findComponent(ConfidentialityBadge);
   const findHiddenBadge = () => wrapper.findComponent(HiddenBadge);
   const findImportedBadge = () => wrapper.findComponent(ImportedBadge);
   const findLockedBadge = () => wrapper.findComponent(LockedBadge);
-  const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
   const findWorkItemStateBadge = () => wrapper.findComponent(WorkItemStateBadge);
 
   const createComponent = async ({
@@ -44,6 +44,7 @@ describe('work-item-createdUpdated component', () => {
     movedToWorkItemUrl = null,
     duplicatedToWorkItemUrl = null,
     features = null,
+    namespaceId = null,
   } = {}) => {
     const workItemQueryResponse = workItemByIidResponseFactory({
       author,
@@ -57,6 +58,9 @@ describe('work-item-createdUpdated component', () => {
       duplicatedToWorkItemUrl,
       features,
     });
+    if (namespaceId) {
+      workItemQueryResponse.data.namespace.workItem.namespace.id = namespaceId;
+    }
 
     successHandler = jest.fn().mockResolvedValue(workItemQueryResponse);
 
@@ -80,13 +84,13 @@ describe('work-item-createdUpdated component', () => {
     await createComponent();
 
     expect(successHandler).toHaveBeenCalled();
-    expect(findLoadingIcon().exists()).toBe(false);
+    expect(findCreatedAt().exists()).toBe(true);
   });
 
-  it('shows loading icon when the query is still loading', () => {
+  it('renders nothing while the query is still loading', () => {
     createComponent();
 
-    expect(findLoadingIcon().exists()).toBe(true);
+    expect(wrapper.element.nodeType).toBe(Node.COMMENT_NODE);
   });
 
   it('skips calling the work item query when workItemIid is not defined', async () => {
@@ -140,10 +144,15 @@ describe('work-item-createdUpdated component', () => {
     });
 
     it('shows author name and link', async () => {
-      const author = mockAssignees[0];
+      const author = {
+        ...mockAssignees[0],
+        id: 'gid://gitlab/User/99',
+        webUrl: 'https://other.example.com/doe_I',
+      };
       await createComponent({ author });
 
       expect(findCreatedAtText()).toBe(`created by ${author.name}`);
+      expect(findAuthorLink().attributes('href')).toBe('/doe_I');
     });
 
     it('shows created time when author is null', async () => {
@@ -165,6 +174,19 @@ describe('work-item-createdUpdated component', () => {
 
       expect(findConfidentialityBadge().exists()).toBe(false);
     });
+
+    it.each`
+      namespaceId                                      | workspaceType
+      ${'gid://gitlab/Group/1'}                        | ${'group'}
+      ${'gid://gitlab/Namespaces::ProjectNamespace/1'} | ${'project'}
+    `(
+      'passes workspace type $workspaceType when the namespace ID is $namespaceId',
+      async ({ namespaceId, workspaceType }) => {
+        await createComponent({ confidential: true, namespaceId });
+
+        expect(findConfidentialityBadge().props('workspaceType')).toBe(workspaceType);
+      },
+    );
   });
 
   describe('locked badge', () => {
@@ -210,16 +232,13 @@ describe('work-item-createdUpdated component', () => {
   });
 
   describe('when data comes from features', () => {
-    it('passes useWorkItemFeatures to the query and renders locked badge from features.notes', async () => {
+    it('renders locked badge from features.notes', async () => {
       await createComponent({
         features: {
           notes: { type: 'NOTES', discussionLocked: true, __typename: 'WorkItemWidgetNotes' },
         },
       });
 
-      expect(successHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ useWorkItemFeatures: true }),
-      );
       expect(findLockedBadge().exists()).toBe(true);
     });
 

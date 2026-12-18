@@ -1,6 +1,7 @@
 - custom_dom_id = dom_id(milestone.try(:milestone) ? milestone.milestone : milestone)
-- can_admin_milestone = can?(current_user, :admin_milestone, milestone)
-- can_promote = @project && can_admin_group_milestones? && milestone.project
+- can_update_milestone = can?(current_user, :update_milestone, milestone)
+- can_delete_milestone = can?(current_user, :delete_milestone, milestone)
+- can_promote = @project && can_promote_group_milestones? && milestone.project
 
 %li{ class: "!gl-py-3 milestone milestone-#{milestone.closed? ? 'closed' : 'open'}", id: custom_dom_id }
   .gl-flex.gl-gap-3.gl-px-4
@@ -53,7 +54,7 @@
           = format(s_('Milestone|%{percentage}%{percent}'), percentage: milestone.percent_complete, percent: '%')
 
     -# MENU
-    - show_delete = (@project.present? || @group.present?) && can_admin_milestone
+    - show_delete = (@project.present? || @group.present?) && can_delete_milestone
     .gl-w-6.gl-flex.gl-items-center
       .js-vue-milestone-actions{ data: { id: milestone.id,
         title: milestone.title,
@@ -61,9 +62,9 @@
         show_delete: show_delete.to_s,
         size: "small",
         milestone_url: Gitlab::UrlBuilder.build(milestone, only_path: true),
-        edit_url: can_admin_milestone ? edit_milestone_path(milestone) : '',
-        close_url: can_admin_milestone ? milestone_path(milestone, milestone: { state_event: :close }) : '',
-        reopen_url: can_admin_milestone ? milestone_path(milestone, milestone: { state_event: :activate }) : '',
+        edit_url: can_update_milestone ? edit_milestone_path(milestone) : '',
+        close_url: can_update_milestone ? milestone_path(milestone, milestone: { state_event: :close }) : '',
+        reopen_url: can_update_milestone ? milestone_path(milestone, milestone: { state_event: :activate }) : '',
         promote_url: can_promote ? promote_project_milestone_path(milestone.project, milestone) : '',
         group_name: can_promote ? @project.group.name : '',
         issue_count: milestone.issues.count,

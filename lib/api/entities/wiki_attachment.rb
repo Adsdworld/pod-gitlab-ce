@@ -15,7 +15,7 @@ module API
         expose :markdown, documentation: {
           type: 'String', example: '![dk](uploads/6a061c4cf9f1c28cb22c384b4b8d4e3c/dk.png)'
         } do |_entity|
-          self.markdown_link
+          markdown_link
         end
       end
 

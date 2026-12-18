@@ -36,6 +36,7 @@ review-docs-deploy:
 
 # Cleanup remote environment of gitlab-org/technical-writing/docs-gitlab-com
 review-docs-cleanup:
+  description: "Stops the docs review app of the MR so no environment leaks in docs-gitlab-com. Team: tw-docops"
   extends: .review-docs
   environment:
     name: review-docs/mr-${CI_MERGE_REQUEST_IID}

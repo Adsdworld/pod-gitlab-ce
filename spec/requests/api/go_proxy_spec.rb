@@ -146,8 +146,10 @@ RSpec.describe API::GoProxy, feature_category: :package_registry do
       entries = entries.map { |e| "#{module_name}@#{version}/#{e}" }.to_set
       actual = Set[]
       Zip::InputStream.open(StringIO.new(response.body)) do |zip|
-        while (entry = zip.get_next_entry)
+        entry = zip.get_next_entry
+        while entry
           actual.add(entry.name)
+          entry = zip.get_next_entry
         end
       end
 
@@ -323,7 +325,9 @@ RSpec.describe API::GoProxy, feature_category: :package_registry do
     describe 'package event tracking' do
       let(:module_name) { base }
       let(:resource) { 'v1.0.1.zip' }
-      let(:snowplow_gitlab_standard_context) { { project: project, namespace: project.namespace, user: user, property: 'i_package_golang_user' } }
+      let(:snowplow_gitlab_standard_context) do
+        { project: project, namespace: project.namespace, user: user, property: 'i_package_golang_user' }
+      end
 
       subject { get_resource(user) }
 
@@ -363,9 +367,10 @@ RSpec.describe API::GoProxy, feature_category: :package_registry do
     let_it_be(:base) { "#{Settings.build_gitlab_go_url}/#{project.full_path}" }
 
     let_it_be(:modules) do
-      create(:go_module_commit, :files, project: project,                files: { 'a.go' => "package\a" })
-      create(:go_module_commit, :files, project: project, tag: 'v1.0.0', files: { 'go.mod' => "module not/a/real/module\n" })
-      create(:go_module_commit, :files, project: project,                files: { 'v2/a.go' => "package a\n" })
+      create(:go_module_commit, :files, project: project, files: { 'a.go' => "package\a" })
+      create(:go_module_commit, :files, project: project, tag: 'v1.0.0',
+        files: { 'go.mod' => "module not/a/real/module\n" })
+      create(:go_module_commit, :files, project: project, files: { 'v2/a.go' => "package a\n" })
       create(:go_module_commit, :files, project: project, tag: 'v2.0.0', files: { 'v2/go.mod' => "module #{base}\n" })
     end
 

@@ -29,15 +29,11 @@ class IssueEntity < IssuableEntity
   expose :project_id
 
   expose :moved_to_id do |issue|
-    if issue.moved? && can?(request.current_user, :read_issue, issue.moved_to)
-      issue.moved_to_id
-    end
+    issue.moved_to_id if issue.moved? && can?(request.current_user, :read_issue, issue.moved_to)
   end
 
   expose :duplicated_to_id do |issue|
-    if issue.duplicated? && can?(request.current_user, :read_issue, issue.duplicated_to)
-      issue.duplicated_to_id
-    end
+    issue.duplicated_to_id if issue.duplicated? && can?(request.current_user, :read_issue, issue.duplicated_to)
   end
 
   expose :web_url do |issue|

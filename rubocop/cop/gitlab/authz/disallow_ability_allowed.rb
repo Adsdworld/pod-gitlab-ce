@@ -4,7 +4,8 @@ module RuboCop
   module Cop
     module Gitlab
       module Authz
-        # Prevents the use of `Ability.allowed?` inside policy files.
+        # Prevents the use of `Ability.allowed?`, `Ability.any_allowed?` and `Ability.all_allowed?`
+        # inside policy files.
         #
         # Policy files should express permissions declaratively using
         # `DeclarativePolicy` conditions and rules rather than delegating
@@ -14,23 +15,25 @@ module RuboCop
         # @example
         #   # bad
         #   condition(:can_read_project) { Ability.allowed?(user, :read_project, project) }
+        #   condition(:can_read_project) { Ability.any_allowed?(user, [:read_project], project) }
+        #   condition(:can_read_project) { Ability.all_allowed?(user, [:read_project], project) }
         #   condition(:can_read_project) { user.can?(:read_project, project) }
         #
         #   # good
         #   condition(:can_read_project) { can?(:read_project, project) }
         #
         class DisallowAbilityAllowed < ::RuboCop::Cop::Base
-          MSG_ABILITY = 'Do not use `Ability.allowed?` in policy files. ' \
+          MSG_ABILITY = 'Do not use `Ability.%<method>s` in policy files. ' \
             'Use `can?` or define a condition using DeclarativePolicy primitives instead.'
           MSG_USER_CAN = 'Do not call `.can?` on an object in policy files. ' \
             'Use the bare `can?` helper from DeclarativePolicy instead.'
 
-          # Matches: Ability.allowed?(...)
+          # Matches: Ability.allowed?(...), Ability.any_allowed?(...) and Ability.all_allowed?(...)
           # @!method ability_allowed_call?(node)
           def_node_matcher :ability_allowed_call?, <<~PATTERN
             (call
               (const {nil? cbase} :Ability)
-              :allowed?
+              {:allowed? :any_allowed? :all_allowed?}
               ...)
           PATTERN
 
@@ -42,7 +45,7 @@ module RuboCop
 
           def on_send(node)
             if ability_allowed_call?(node)
-              add_offense(node, message: MSG_ABILITY)
+              add_offense(node, message: format(MSG_ABILITY, method: node.method_name))
             elsif user_can_call?(node)
               add_offense(node, message: MSG_USER_CAN)
             end

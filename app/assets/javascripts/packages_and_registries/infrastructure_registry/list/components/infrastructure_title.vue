@@ -32,20 +32,24 @@ export default {
         return [];
       }
 
-      return [{ text: this.$options.i18n.LIST_INTRO_TEXT, link: this.helpUrl }];
+      return [
+        {
+          text: s__(
+            'InfrastructureRegistry|Publish and share your modules. %{docLinkStart}More information%{docLinkEnd}',
+          ),
+          link: this.helpUrl,
+        },
+      ];
     },
-  },
-  i18n: {
-    LIST_TITLE_TEXT: s__('InfrastructureRegistry|Terraform Module Registry'),
-    LIST_INTRO_TEXT: s__(
-      'InfrastructureRegistry|Publish and share your modules. %{docLinkStart}More information%{docLinkEnd}',
-    ),
   },
 };
 </script>
 
 <template>
-  <title-area :title="$options.i18n.LIST_TITLE_TEXT" :info-messages="infoMessages">
+  <title-area
+    :title="s__('InfrastructureRegistry|Terraform Module Registry')"
+    :info-messages="infoMessages"
+  >
     <template #metadata-amount>
       <metadata-item v-if="hasModules" icon="infrastructure-registry" :text="moduleAmountText" />
     </template>

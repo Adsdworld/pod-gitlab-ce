@@ -6,7 +6,7 @@ namespace :tanuki_emoji do
     ALLOWED_ALIASES = [':)', ':('].freeze
     aliases = {}
 
-    TanukiEmoji.index.all.find_each do |emoji|
+    TanukiEmoji.index.all.each do |emoji| # rubocop:disable Rails/FindEach -- an Array, not a relation
       emoji.aliases.each do |emoji_alias|
         aliases[TanukiEmoji::Character.format_name(emoji_alias)] = emoji.name
       end
@@ -89,9 +89,9 @@ namespace :tanuki_emoji do
 
     # Re-create the assets folder and copy emojis renaming them to use name instead of unicode hex
     FileUtils.rm_rf(emoji_dir)
-    FileUtils.mkdir_p(emoji_dir, mode: 0700)
+    FileUtils.mkdir_p(emoji_dir, mode: 0o700)
 
-    TanukiEmoji.index.all.find_each do |emoji|
+    TanukiEmoji.index.all.each do |emoji| # rubocop:disable Rails/FindEach -- an Array, not a relation
       source = File.join(TanukiEmoji.images_path, emoji.image_name)
       destination = File.join(emoji_dir, "#{emoji.name}.png")
 

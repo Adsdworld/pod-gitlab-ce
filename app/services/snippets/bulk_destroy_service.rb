@@ -2,8 +2,6 @@
 
 module Snippets
   class BulkDestroyService
-    include Gitlab::Allowable
-
     NO_ACCESS_ERROR = {
       reason: :no_access_error,
       message: "You don't have access to delete these snippets."
@@ -63,7 +61,7 @@ module Snippets
     end
 
     def user_can_delete_snippet?(snippet)
-      can?(current_user, :delete_snippet, snippet)
+      Ability.allowed?(current_user, :delete_snippet, snippet)
     end
 
     def destroy_snippets_with_repositories!

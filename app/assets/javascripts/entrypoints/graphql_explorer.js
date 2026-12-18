@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 
-import gitlabLogo from '@gitlab/svgs/dist/illustrations/gitlab_logo.svg?raw';
+import gitlabLogo from '@gitlab/svgs/dist/illustrations/gitlab_logo.svg?url';
 import { gql } from '@apollo/client';
 import { GraphiQL } from 'graphiql';
 import { getIntrospectionQuery, buildClientSchema } from 'graphql';
@@ -92,12 +92,15 @@ const defaultQuery = `# Welcome to GraphQL explorer (GraphiQL)
 const GraphiQLLogo = React.createElement(
   GraphiQL.Logo,
   {},
-  React.createElement('a', {
-    href: `${DOCS_URL}/api/graphql`,
-    target: '_blank',
-    title: 'GraphQL API documentation',
-    dangerouslySetInnerHTML: { __html: gitlabLogo },
-  }),
+  React.createElement(
+    'a',
+    {
+      href: `${DOCS_URL}/api/graphql`,
+      target: '_blank',
+      title: 'GraphQL API documentation',
+    },
+    React.createElement('img', { src: gitlabLogo, alt: '' }),
+  ),
 );
 
 function apolloFetcher(graphQLParams, { headers }) {

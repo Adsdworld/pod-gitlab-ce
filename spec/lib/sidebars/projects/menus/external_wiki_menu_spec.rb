@@ -36,4 +36,14 @@ RSpec.describe Sidebars::Projects::Menus::ExternalWikiMenu do
       end
     end
   end
+
+  describe '#serialize_as_menu_item_args' do
+    before do
+      allow(subject).to receive(:external_wiki).and_return(build(:external_wiki_integration, project: project))
+    end
+
+    it 'uses the external-link icon in the Feature Library' do
+      expect(subject.serialize_as_menu_item_args[:library_icon]).to eq('external-link')
+    end
+  end
 end

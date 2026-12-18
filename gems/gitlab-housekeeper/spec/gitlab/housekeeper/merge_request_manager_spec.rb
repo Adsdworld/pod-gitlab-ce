@@ -86,9 +86,8 @@ RSpec.describe ::Gitlab::Housekeeper::MergeRequestManager do
 
   describe '#create_or_update' do
     before do
-      allow(gitlab_client).to receive(:non_housekeeper_changes).and_return([])
-      allow(gitlab_client).to receive(:create_or_update_merge_request)
-        .and_return({ 'web_url' => 'https://example.com' })
+      allow(gitlab_client).to receive_messages(non_housekeeper_changes: [],
+        create_or_update_merge_request: { 'web_url' => 'https://example.com' })
       allow(git).to receive(:push)
     end
 
@@ -140,13 +139,39 @@ RSpec.describe ::Gitlab::Housekeeper::MergeRequestManager do
       end
     end
 
+    context 'when GitLab is still checking the merge status' do
+      before do
+        allow(manager).to receive(:sleep)
+      end
+
+      it 'waits for the check before reading conflicts' do
+        allow(gitlab_client).to receive(:get_existing_merge_request).and_return(
+          { 'web_url' => 'https://example.com', 'merge_status' => 'checking', 'has_conflicts' => false },
+          { 'web_url' => 'https://example.com', 'merge_status' => 'cannot_be_merged', 'has_conflicts' => true }
+        )
+
+        manager.setup(change, branch_name, keep)
+
+        expect(change.has_conflicts).to be(true)
+        expect(gitlab_client).to have_received(:get_existing_merge_request).twice
+      end
+
+      it 'gives up after the last attempt' do
+        allow(gitlab_client).to receive(:get_existing_merge_request)
+          .and_return({ 'web_url' => 'https://example.com', 'merge_status' => 'unchecked' })
+
+        manager.setup(change, branch_name, keep)
+
+        expect(gitlab_client).to have_received(:get_existing_merge_request)
+          .exactly(described_class::MERGE_STATUS_ATTEMPTS).times
+      end
+    end
+
     context 'when no existing merge request is found' do
       it 'creates the merge request and sets its attributes' do
-        allow(gitlab_client).to receive(:get_existing_merge_request).and_return(nil)
-        allow(gitlab_client).to receive(:non_housekeeper_changes).and_return([])
         allow(keep).to receive(:should_push_code?).and_return(false)
-        allow(gitlab_client).to receive(:create_or_update_merge_request)
-          .and_return({ 'web_url' => 'https://created.example.com' })
+        allow(gitlab_client).to receive_messages(get_existing_merge_request: nil, non_housekeeper_changes: [],
+          create_or_update_merge_request: { 'web_url' => 'https://created.example.com' })
 
         manager.setup(change, branch_name, keep)
 

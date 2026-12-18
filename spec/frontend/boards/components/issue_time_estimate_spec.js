@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import Vue from 'vue';
+import { setLanguage } from 'helpers/locale_helper';
 import IssueTimeEstimate from '~/boards/components/issue_time_estimate.vue';
 
 describe('Issue Time Estimate component', () => {
@@ -41,6 +42,43 @@ describe('Issue Time Estimate component', () => {
       expect(alertSpy).not.toHaveBeenCalled();
       expect(wrapper.find('time').text().trim()).toEqual('0m');
       expect(findIssueTimeEstimate().text()).toContain('0m');
+    });
+  });
+
+  describe('when the language is not English', () => {
+    const format = (unitDisplay) =>
+      new Intl.ListFormat('de', { type: 'unit', style: unitDisplay }).format(
+        [
+          [2, 'week'],
+          [3, 'day'],
+          [1, 'minute'],
+        ].map(([value, unit]) =>
+          new Intl.NumberFormat('de', { style: 'unit', unit, unitDisplay }).format(value),
+        ),
+      );
+
+    beforeEach(() => {
+      setLanguage('de');
+      wrapper = shallowMount(IssueTimeEstimate, {
+        propsData: {
+          estimate: 374460,
+        },
+        provide: {
+          timeTrackingLimitToHours: false,
+        },
+      });
+    });
+
+    afterEach(() => {
+      setLanguage(null);
+    });
+
+    it('renders the time estimate with short localized units', () => {
+      expect(wrapper.find('time').text().trim()).toBe(format('short'));
+    });
+
+    it('renders the time estimate with long localized units in tooltip', () => {
+      expect(findIssueTimeEstimate().text()).toContain(format('long'));
     });
   });
 

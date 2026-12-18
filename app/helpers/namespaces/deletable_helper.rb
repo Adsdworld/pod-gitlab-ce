@@ -66,17 +66,36 @@ module Namespaces
       date = permanent_deletion_date_formatted(namespace_pending_deletion)
 
       messages = {
-        group: _('The parent group is pending deletion. This group will be ' \
+        group: _('The %{group_name} group is pending deletion. This group will be ' \
           '%{strongOpen}permanently deleted%{strongClose} on %{date}.'),
-        project: _('The parent group is pending deletion. This project will be ' \
+        project: _('The %{group_name} group is pending deletion. This project will be ' \
           '%{strongOpen}permanently deleted%{strongClose} on %{date}.')
       }
 
       safe_format(
         message_for_namespace(namespace, messages),
         tag_pair(tag.strong, :strongOpen, :strongClose),
+        # Scheduling renames the group with a suffix that restoring removes
+        group_name: namespace_pending_deletion.name.sub(::Namespaces::RestoreBaseService::DELETED_SUFFIX_REGEX, ''),
         date: tag.strong(date)
       )
+    end
+
+    # @return [Hash, nil] a link to the restore card in settings, for people who can restore
+    def deletion_scheduled_banner_action(namespace)
+      return if namespace.self_deletion_in_progress?
+
+      scheduled = namespace.first_scheduled_for_deletion_in_hierarchy_chain
+      # Same condition the restore card in settings renders under
+      return unless scheduled&.self_deletion_scheduled?
+
+      if scheduled.is_a?(Group)
+        return unless can?(current_user, :remove_group, scheduled)
+
+        { text: _('Restore group'), path: edit_group_path(scheduled, anchor: 'restore-settings') }
+      elsif can?(current_user, :remove_project, scheduled)
+        { text: _('Restore project'), path: edit_project_path(scheduled, anchor: 'restore-settings') }
+      end
     end
 
     def delete_delayed_namespace_message(namespace)

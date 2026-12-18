@@ -267,6 +267,19 @@ RSpec.describe 'getting notes for a merge request', feature_category: :code_revi
       end
     end
 
+    context 'the suggestions of the diffnote' do
+      let!(:suggestion) { create(:suggestion, note: note) }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_merge_request, :read_note] do
+        let(:user) { create(:user, developer_of: project) }
+        let(:boundary_object) { project }
+        let(:query) { noteable_query('notes { nodes { suggestions { nodes { id fromContent toContent } } } }') }
+        let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+        let(:skipped_data_path) { %i[project merge_request notes nodes suggestions nodes from_content] }
+      end
+    end
+
     context 'the position of the diffnote' do
       it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
         [:read_project, :read_merge_request, :read_note] do

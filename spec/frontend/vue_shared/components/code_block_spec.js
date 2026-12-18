@@ -39,10 +39,13 @@ describe('Code Block', () => {
 `);
   });
 
-  it('renders code prop when provided', () => {
-    createComponent({ code });
+  describe('when the code prop is provided', () => {
+    beforeEach(() => {
+      createComponent({ code });
+    });
 
-    expect(wrapper.element).toMatchInlineSnapshot(`
+    it('renders code prop', () => {
+      expect(wrapper.element).toMatchInlineSnapshot(`
 <pre
   class="!gl-rounded-base code code-block code-syntax-highlight-theme"
 >
@@ -53,12 +56,16 @@ describe('Code Block', () => {
   </code>
 </pre>
 `);
+    });
   });
 
-  it('sets maxHeight properly when provided', () => {
-    createComponent({ code, maxHeight: '200px' });
+  describe('when the maxHeight prop is provided', () => {
+    beforeEach(() => {
+      createComponent({ code, maxHeight: '200px' });
+    });
 
-    expect(wrapper.element).toMatchInlineSnapshot(`
+    it('sets maxHeight properly', () => {
+      expect(wrapper.element).toMatchInlineSnapshot(`
 <pre
   class="!gl-rounded-base code code-block code-syntax-highlight-theme"
   style="max-height: 200px; overflow-y: auto;"
@@ -70,5 +77,6 @@ describe('Code Block', () => {
   </code>
 </pre>
 `);
+    });
   });
 });

@@ -3,7 +3,7 @@
 require 'fast_spec_helper'
 require 'gitlab/utils/malicious_regexp_shared_examples'
 
-RSpec.describe Gitlab::RouteMap do
+RSpec.describe Gitlab::RouteMap, feature_category: :review_apps do
   describe '#initialize' do
     context 'when the data is not YAML' do
       it 'raises an error' do

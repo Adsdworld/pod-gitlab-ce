@@ -49,7 +49,7 @@ describe('ClustersViewAllComponent', () => {
     const pinia = createTestingPinia({ initialState: { clustersList: initialState } });
     useClustersList();
     wrapper = shallowMountExtended(ClustersViewAll, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData,
       stubs: { GlCard, GlSprintf },
     });
@@ -116,18 +116,26 @@ describe('ClustersViewAllComponent', () => {
       expect(findAgentsComponent().props('defaultBranchName')).toBe(defaultBranchName);
     });
 
-    it('should emit `kas-disabled` event when received from Agents component', async () => {
-      findAgentsComponent().vm.$emit('kas-disabled', true);
-      await nextTick();
+    describe('when Agents component emits `kas-disabled`', () => {
+      beforeEach(async () => {
+        findAgentsComponent().vm.$emit('kas-disabled', true);
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('kas-disabled')).toEqual([[true]]);
+      it('emits `kas-disabled` event', () => {
+        expect(wrapper.emitted('kas-disabled')).toEqual([[true]]);
+      });
     });
 
-    it('should emit `register-agent` event when received from Agents component', async () => {
-      findAgentsComponent().vm.$emit('register-agent', 'new-agent-name');
-      await nextTick();
+    describe('when Agents component emits `register-agent`', () => {
+      beforeEach(async () => {
+        findAgentsComponent().vm.$emit('register-agent', 'new-agent-name');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('register-agent')).toEqual([['new-agent-name']]);
+      it('emits `register-agent` event', () => {
+        expect(wrapper.emitted('register-agent')).toEqual([['new-agent-name']]);
+      });
     });
 
     describe('when there are no agents', () => {

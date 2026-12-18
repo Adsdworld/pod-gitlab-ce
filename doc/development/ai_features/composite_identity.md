@@ -113,6 +113,9 @@ The method returns the correct actor for the situation:
 
 You never need to call this method differently depending on the scenario - the identity system records the context when the request is authenticated, and `resolve_composite_identity_actor` uses it automatically.
 
+Two exceptions follow: one for merge request and Git commit authorship,
+and one for agent session output.
+
 #### MR authorship and Git commit authorship exception
 
 > [!warning]
@@ -161,6 +164,47 @@ Audit events follow the same attribution rules (GitLab 19.3 and later):
 
 Reference: MR [!204010](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/204010), MR [!223788](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/223788), MR [!240418](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/240418)
 
+#### Agent session output exception
+
+With the feature flags in this section turned on, GitLab stores the user who started
+an agent session as the author of these records:
+
+- Comments that the session's service account posts
+- Session system notes for a session that started, completed, failed, or stopped
+- `mentioned in` system notes from work items and merge requests that the session creates
+- Work items that the session creates
+
+This attribution is intentional, because the user who started the session directed the work.
+Do not change the author of these records back to the service account.
+
+Activity feed and contribution graph events follow the same rule.
+With both flags turned on, an event that the session's own request creates,
+such as closing an issue, uses the user who started the session.
+System notes do not create events.
+
+To set the author of a comment or session system note,
+use `Ai::DuoWorkflows::Workflow#output_author`.
+The method returns the user who started the session when the session's own service account
+posts the record and the flags are turned on.
+Otherwise, the method returns the author it receives.
+
+A schedule or a security policy can start a session without a human user.
+In that case, the service account is the user who started the session,
+so the service account remains the author.
+
+Comments and system notes require the `agent_presence_consolidation` and
+`agent_presence_note_author` feature flags.
+Work items created through the issues REST API require only the `agent_presence_consolidation` feature flag.
+Work items created through GraphQL, which the MCP `save_work_item` tool uses, or through the work items REST API
+store the user who started the session even with both flags turned off.
+Events that the session's own request creates require both flags.
+A `created` event that GitLab records outside that request follows the author of the record
+and requires only the `agent_presence_consolidation` feature flag.
+GitLab checks the flags against the top-level group.
+
+When you turn the flags on or off, the author of existing records does not change.
+For details, see [epic 22957](https://gitlab.com/groups/gitlab-org/-/work_items/22957).
+
 ## Verify your setup quickly
 
 ```shell
@@ -187,5 +231,8 @@ service_account.update!(composite_identity_enforced: true)
 - Dynamic scope rejected or ignored: ensure the OAuth app has `dynamic_scopes: "user:*"`.
 - Token missing `user:$ID`: re-issue the grant/token with the concrete `user:$ID` in scopes.
 - Platform action attributed to human instead of service account (or vice versa): check which context the identity was linked with. OAuth/CI flows use `:authentication` (SA attributed); web/assignment flows use `:permission_check` (human attributed). See [Attributing actions to the correct actor](#attributing-actions-to-the-correct-actor).
+  For records that an agent session creates, the user who started the session
+  can be the expected author.
+  For details, see [Agent session output exception](#agent-session-output-exception).
 - 422 on token exchange: redirect URI mismatch or expired grant.
 - 403 on API requests: verify both principals have the required project/group permissions and that base scopes (for example, `api`) are present.

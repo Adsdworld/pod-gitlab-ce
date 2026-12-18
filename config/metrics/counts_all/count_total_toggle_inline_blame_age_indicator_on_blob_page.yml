@@ -1,7 +1,7 @@
 ---
 key_path: counts.count_total_toggle_inline_blame_age_indicator_on_blob_page
 description: Total count of times the age indicator legend visibility was toggled in the inline blame preferences dropdown on a blob page
-product_group: source_code
+product_group: change_record
 product_categories:
   - source_code_management
 performance_indicator_type: []

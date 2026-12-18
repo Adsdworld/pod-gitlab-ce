@@ -8,6 +8,8 @@ module Types
         graphql_name 'AccessTokenLegacyScope'
         description 'Legacy scope applied to an access token'
 
+        authorize_granular_token parent_authorizes: :read_personal_access_token
+
         field :value,
           GraphQL::Types::String,
           null: false,

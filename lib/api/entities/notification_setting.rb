@@ -8,7 +8,8 @@ module API
         values: ::NotificationSetting.levels.keys,
         desc: 'Notification level.'
       }
-      expose :events, if: ->(notification_setting, _) { notification_setting.custom? } do |setting|
+      expose :events, documentation: { type: 'Hash' },
+        if: ->(notification_setting, _) { notification_setting.custom? } do |setting|
         setting.email_events.index_with do |event_name|
           setting[event_name]
         end

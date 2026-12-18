@@ -6,7 +6,7 @@ module Banzai
       self.reference_type = :snippet
 
       def references_relation
-        Snippet
+        reference_resolver.snippets
       end
 
       # Returns all the nodes that are visible to the given user.

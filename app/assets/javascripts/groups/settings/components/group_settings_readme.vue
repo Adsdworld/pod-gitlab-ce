@@ -9,14 +9,7 @@ import { README_MODAL_ID, GITLAB_README_PROJECT, README_FILE } from '../constant
 export default {
   name: 'GroupSettingsReadme',
   i18n: {
-    readme: __('README'),
     addReadme: __('Add README'),
-    cancel: __('Cancel'),
-    createProjectAndReadme: s__('Groups|Create and add README'),
-    creatingReadme: s__('Groups|Creating README'),
-    existingProjectNewReadme: s__('Groups|This will create a README.md for project %{path}.'),
-    newProjectAndReadme: s__('Groups|This will create a project %{path} and add a README.md.'),
-    errorCreatingProject: s__('Groups|There was an error creating the Group README.'),
   },
   components: {
     GlButton,
@@ -65,13 +58,13 @@ export default {
     },
     modalBody() {
       return this.hasReadmeProject
-        ? this.$options.i18n.existingProjectNewReadme
-        : this.$options.i18n.newProjectAndReadme;
+        ? s__('Groups|This will create a README.md for project %{path}.')
+        : s__('Groups|This will create a project %{path} and add a README.md.');
     },
     modalSubmitButtonText() {
       return this.hasReadmeProject
         ? this.$options.i18n.addReadme
-        : this.$options.i18n.createProjectAndReadme;
+        : s__('Groups|Create and add README');
     },
   },
   methods: {
@@ -100,7 +93,7 @@ export default {
         .catch(() => {
           this.hideModal();
           this.creatingReadme = false;
-          createAlert({ message: this.$options.i18n.errorCreatingProject });
+          createAlert({ message: s__('Groups|There was an error creating the Group README.') });
         });
     },
   },
@@ -111,7 +104,7 @@ export default {
 <template>
   <div>
     <gl-button v-if="hasReadme" icon="doc-text" :href="groupReadmePath">{{
-      $options.i18n.readme
+      __('README')
     }}</gl-button>
     <gl-button
       v-else
@@ -129,9 +122,9 @@ export default {
         </gl-sprintf>
       </div>
       <template #modal-footer>
-        <gl-button variant="default" @click="hideModal">{{ $options.i18n.cancel }}</gl-button>
+        <gl-button variant="default" @click="hideModal">{{ __('Cancel') }}</gl-button>
         <gl-button v-if="creatingReadme" variant="default" loading disabled>{{
-          $options.i18n.creatingReadme
+          s__('Groups|Creating README')
         }}</gl-button>
         <gl-button
           v-else

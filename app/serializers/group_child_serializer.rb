@@ -30,6 +30,7 @@ class GroupChildSerializer < BaseSerializer
       pagination_resource = opts[:pagination_resource] || resource
       paginator.paginate(pagination_resource) if paginated?
 
+      preload_resource(resource)
       represent_hierarchies(resource, opts)
     else
       super(resource, opts)
@@ -37,6 +38,13 @@ class GroupChildSerializer < BaseSerializer
   end
 
   protected
+
+  def preload_resource(resource)
+    return if resource.is_a?(GroupDescendant)
+
+    groups = resource.select { |child| child.is_a?(Group) }
+    Ability.preload_for_batch_checks(params[:current_user], groups)
+  end
 
   def represent_hierarchies(children, opts)
     if children.is_a?(GroupDescendant)

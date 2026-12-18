@@ -415,10 +415,7 @@ export default {
                 @input="setInternalNoteCheckbox"
               >
                 {{ $options.i18n.internal }}
-                <help-icon
-                  v-gl-tooltip:tooltipcontainer.bottom
-                  :title="$options.i18n.internalVisibility"
-                />
+                <help-icon v-gl-tooltip.bottom :title="$options.i18n.internalVisibility" />
               </gl-form-checkbox>
               <template v-if="hasDrafts">
                 <gl-button

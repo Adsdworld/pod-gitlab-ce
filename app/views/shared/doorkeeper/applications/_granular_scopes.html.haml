@@ -9,11 +9,4 @@
           = render Pajamas::BadgeComponent.new(granular_scope_namespace_label(scope.namespace), variant: :neutral, class: 'gl-ml-2')
         - else
           = granular_scope_access_text(scope)
-      %ul.gl-mb-0.gl-pl-5
-        - scope.permissions.sort.each do |permission|
-          %li
-            %span.gl-font-bold= permission
-            - description = granular_permission_description(permission)
-            - if description
-              %span.gl-text-subtle
-                (#{description})
+      = render 'shared/doorkeeper/applications/granular_permissions', permissions: scope.permissions

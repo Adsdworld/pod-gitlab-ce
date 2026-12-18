@@ -66,5 +66,28 @@ RSpec.describe 'projects/merge_requests/edit.html.haml', feature_category: :code
       expect(rendered).to have_selector('#merge_request_target_branch', visible: :hidden)
       expect(rendered).to have_selector('.js-issuable-form-label-selector')
     end
+
+    it 'shows the merge schedule input' do
+      render
+
+      expect(rendered).to have_selector('.js-merge-request-schedule-input')
+    end
+  end
+
+  context 'when the merge request is merged' do
+    let_it_be(:merged_merge_request) do
+      create(:merge_request, :merged, source_project: project, target_project: project, author: user)
+    end
+
+    before do
+      assign(:merge_request, merged_merge_request)
+      assign(:mr_presenter, merged_merge_request.present(current_user: user))
+    end
+
+    it 'does not show the merge schedule input' do
+      render
+
+      expect(rendered).not_to have_selector('.js-merge-request-schedule-input')
+    end
   end
 end

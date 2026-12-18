@@ -14,7 +14,10 @@ namespace :gitlab do
       ::DependencyProxy::Blob.with_files_stored_locally.find_each(batch_size: 10) do |blob_file|
         blob_file.file.migrate!(::DependencyProxy::FileUploader::Store::REMOTE)
 
-        logger.info("Transferred dependency proxy blob file #{blob_file.id} of size #{blob_file.size.to_i.bytes} to object storage")
+        logger.info(
+          "Transferred dependency proxy blob file #{blob_file.id} " \
+            "of size #{blob_file.size.to_i.bytes} to object storage"
+        )
       rescue StandardError => e
         logger.error("Failed to transfer dependency proxy blob file #{blob_file.id} with error: #{e.message}")
       end
@@ -22,7 +25,10 @@ namespace :gitlab do
       ::DependencyProxy::Manifest.with_files_stored_locally.find_each(batch_size: 10) do |manifest_file|
         manifest_file.file.migrate!(::DependencyProxy::FileUploader::Store::REMOTE)
 
-        logger.info("Transferred dependency proxy manifest file #{manifest_file.id} of size #{manifest_file.size.to_i.bytes} to object storage")
+        logger.info(
+          "Transferred dependency proxy manifest file #{manifest_file.id} " \
+            "of size #{manifest_file.size.to_i.bytes} to object storage"
+        )
       rescue StandardError => e
         logger.error("Failed to transfer dependency proxy manifest file #{manifest_file.id} with error: #{e.message}")
       end

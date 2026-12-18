@@ -277,7 +277,6 @@ export default {
   },
   i18n: {
     DELETE_MODAL_TITLE,
-    otherVersionsTabTitle: s__('PackageRegistry|Other versions'),
     moreActionsTooltip: __('Actions'),
   },
   links: {
@@ -429,7 +428,7 @@ export default {
 
       <gl-tab title-item-class="js-versions-tab" lazy>
         <template #title>
-          <span>{{ $options.i18n.otherVersionsTabTitle }}</span>
+          <span>{{ s__('PackageRegistry|Other versions') }}</span>
           <gl-badge class="gl-tab-counter-badge" data-testid="other-versions-badge">{{
             packageVersionsCount
           }}</gl-badge>

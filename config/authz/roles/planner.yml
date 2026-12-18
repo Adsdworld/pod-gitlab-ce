@@ -13,9 +13,7 @@ project:
   - admin_issue
   - admin_issue_board
   - admin_issue_board_list
-  - admin_iteration
   - admin_label
-  - admin_milestone
   - admin_requirement
   - admin_wiki
   - admin_work_item
@@ -31,11 +29,15 @@ project:
   - create_ticket
   - create_timelog
   - create_wiki
+  - create_work_item_decision
   - create_work_item_saved_view
+  - delete_design
+  - delete_issue
+  - delete_iteration
   - delete_label
   - delete_milestone
-  - destroy_design
-  - destroy_issue
+  - delete_wiki
+  - delete_work_item_decision
   - download_code
   - download_wiki_code
   - export_requirements
@@ -50,12 +52,16 @@ project:
   - read_internal_note
   - read_merge_request
   - read_merge_request_iid
+  - read_work_item_agent_plan
+  - read_work_item_decision
   - reopen_issue
   - update_design
   - update_issue
+  - update_iteration
   - update_label
   - update_milestone
   - update_requirement
+  - update_work_item_decision
 group:
   permissions: []
   raw_permissions:
@@ -67,10 +73,8 @@ group:
   - admin_issue
   - admin_issue_board
   - admin_issue_board_list
-  - admin_iteration
   - admin_iteration_cadence
   - admin_label
-  - admin_milestone
   - admin_wiki
   - admin_work_item
   - bulk_admin_epic
@@ -78,13 +82,19 @@ group:
   - create_iteration
   - create_iteration_cadence
   - create_label
+  - create_milestone
   - create_saved_view
   - create_timelog
   - create_wiki
+  - create_work_item_decision
   - create_work_item_saved_view
+  - delete_epic
+  - delete_issue
+  - delete_iteration
   - delete_label
-  - destroy_epic
-  - destroy_issue
+  - delete_milestone
+  - delete_wiki
+  - delete_work_item_decision
   - download_wiki_code
   - mark_note_as_internal
   - promote_label
@@ -94,7 +104,12 @@ group:
   - read_crm_contact
   - read_crm_organization
   - read_internal_note
+  - read_work_item_agent_plan
+  - read_work_item_decision
   - reopen_issue
   - update_epic
   - update_issue
+  - update_iteration
   - update_label
+  - update_milestone
+  - update_work_item_decision

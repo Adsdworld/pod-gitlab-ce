@@ -124,16 +124,24 @@ describe('SectionedPercentageBar', () => {
       });
     });
 
-    it('hides the label when hideLabel=true', () => {
-      const section1 = wrapper.findByTestId(PERCENTAGE_BAR_SECTION_TESTID_PREFIX + SECTION_1);
-      expect(section1.find(`[data-testid="${LEGEND_SECTION_COLOR_TESTID}"]`).exists()).toBe(false);
+    describe('when hideLabel=true', () => {
+      it('hides the label', () => {
+        expect(
+          wrapper.findByTestId(PERCENTAGE_BAR_LEGEND_SECTION_TESTID_PREFIX + SECTION_1).exists(),
+        ).toBe(false);
+      });
     });
 
-    it('does not hide the label when hideLabel=false', () => {
-      const section2 = wrapper.findByTestId(
-        PERCENTAGE_BAR_LEGEND_SECTION_TESTID_PREFIX + SECTION_2,
-      );
-      expect(section2.find(`[data-testid="${LEGEND_SECTION_COLOR_TESTID}"]`).exists()).toBe(true);
+    describe('when hideLabel=false', () => {
+      let section2;
+
+      beforeEach(() => {
+        section2 = wrapper.findByTestId(PERCENTAGE_BAR_LEGEND_SECTION_TESTID_PREFIX + SECTION_2);
+      });
+
+      it('does not hide the label', () => {
+        expect(section2.find(`[data-testid="${LEGEND_SECTION_COLOR_TESTID}"]`).exists()).toBe(true);
+      });
     });
   });
 
@@ -179,9 +187,16 @@ describe('SectionedPercentageBar', () => {
       ).toBe('background-color: rgb(220, 219, 217);');
     });
 
-    it('falls back to the palette color when not specified', () => {
-      const section2 = wrapper.findByTestId(PERCENTAGE_BAR_SECTION_TESTID_PREFIX + SECTION_2);
-      expect(section2.attributes('style')).toContain('background-color: rgb(177, 79, 24);');
+    describe('when not specified', () => {
+      let section2;
+
+      beforeEach(() => {
+        section2 = wrapper.findByTestId(PERCENTAGE_BAR_SECTION_TESTID_PREFIX + SECTION_2);
+      });
+
+      it('falls back to the palette color', () => {
+        expect(section2.attributes('style')).toContain('background-color: rgb(177, 79, 24);');
+      });
     });
   });
 

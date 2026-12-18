@@ -21,6 +21,7 @@ class PostReceiveService
     response.reference_counter_decreased = Gitlab::ReferenceCounter.new(params[:gl_repository]).decrease
 
     update_rebuildable_ref_cache if repository
+    track_project_repository
 
     # Create ref-based pipeline creation requests early to ensure
     # pipeline_creating_for_ref? returns true as soon as possible, to make the
@@ -59,17 +60,13 @@ class PostReceiveService
     Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/28494')
     return unless repository
 
-    unless repository.repo_type.project?
-      return push_options_warning('Push options are only supported for projects')
-    end
+    return push_options_warning('Push options are only supported for projects') unless repository.repo_type.project?
 
     service = ::MergeRequests::PushOptionsHandlerService.new(
       project: project, current_user: user, changes: changes, push_options: push_options
     ).execute
 
-    if service.errors.present?
-      push_options_warning(service.errors.join("\n\n"))
-    end
+    push_options_warning(service.errors.join("\n\n")) if service.errors.present?
   end
 
   def push_options_warning(warning)
@@ -87,7 +84,6 @@ class PostReceiveService
 
   def prepare_pipeline_creation_requests
     return unless repository&.repo_type&.project?
-    return unless Feature.enabled?(:track_ref_pipeline_creation, project)
     # Git::BranchHooksService creates no branch pipeline for a merge request's source branch under this
     # setting, so a request started here would stay open until it expires.
     return if project.ci_skip_branch_pipelines_for_mrs?
@@ -137,6 +133,25 @@ class PostReceiveService
     response.add_basic_message(project_created_message)
   end
 
+  # @note Push-to-create with deferred repository creation leaves no project_repository
+  #   record until the first push, so record it with the pushed object format.
+  def track_project_repository
+    return unless project && repository&.repo_type&.project?
+    return if project.project_repository.present?
+    # A running import records it, and publishes the created event, itself
+    return if project.import_in_progress?
+    # An unknown format would be stored as SHA-1; retry on the next push instead
+    return if repository.object_format.blank?
+
+    project.track_project_repository
+    repository.after_create if project.project_repository&.persisted?
+  rescue ActiveRecord::RecordNotUnique
+    # A concurrent first push already recorded it
+  rescue StandardError => e
+    # The push already succeeded, so bookkeeping must not fail the hook
+    Gitlab::ErrorTracking.track_exception(e, project_id: project.id)
+  end
+
   def update_rebuildable_ref_cache
     return unless repository.repo_type.project?
 
@@ -153,9 +168,7 @@ class PostReceiveService
 
   def broadcast_message
     banner = nil
-    user_access_level = if project && user
-                          user.max_member_access_for_project(project.id)
-                        end
+    user_access_level = (user.max_member_access_for_project(project.id) if project && user)
 
     if project
       scoped_messages =

@@ -651,8 +651,7 @@ RSpec.describe API::Snippets, :aggregate_failures, :with_current_organization, f
     end
 
     it 'returns 403 without delete_snippet' do
-      allow(Ability).to receive(:allowed?).and_call_original
-      allow(Ability).to receive(:allowed?).with(user, :delete_snippet, public_snippet).and_return(false)
+      stub_ability(user, public_snippet, delete_snippet: false)
 
       delete api("/snippets/#{public_snippet.id}", personal_access_token: user_token)
 

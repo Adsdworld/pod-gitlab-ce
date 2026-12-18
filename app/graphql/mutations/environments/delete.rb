@@ -11,7 +11,7 @@ module Mutations
         '`rate_limit_environment_delete_rows` feature flag is enabled, requests over this limit are logged but ' \
         'not blocked.'
 
-      authorize :destroy_environment
+      authorize :delete_environment
       authorize_granular_token permissions: :delete_environment, boundary_argument: :id, boundary: :project,
         boundary_type: :project
 

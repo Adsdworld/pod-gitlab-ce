@@ -92,6 +92,25 @@ RSpec.describe 'Issue Boards new issue', :js, feature_category: :planning_views 
       end
     end
 
+    context 'when the list overflows' do
+      before_all do
+        create_list(:issue, 8, project: project)
+      end
+
+      it 'still shows the count footer after an issue is added' do
+        within_testid('board-list', match: :first) do
+          expect(page).to have_content('Showing all issues')
+
+          click_button 'Create new issue'
+          fill_in 'Title', with: 'bug'
+          click_button 'Create issue'
+
+          expect(page).to have_testid('board-card', count: 10)
+          expect(page).to have_content('Showing all issues')
+        end
+      end
+    end
+
     it 'allows creating an issue in newly created list' do
       click_button 'New list'
       wait_for_all_requests

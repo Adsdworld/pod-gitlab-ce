@@ -19,6 +19,6 @@ export default {
       <gl-emoji class="gl-mr-3" :data-name="emoji" data-testid="title-emoji" />
       <h4 class="gl-text-lg">{{ title }}</h4>
     </span>
-    <slot></slot>
+    <slot />
   </div>
 </template>

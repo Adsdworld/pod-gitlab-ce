@@ -7,6 +7,8 @@ module Gitlab
     module Methods
       extend ActiveSupport::Concern
 
+      EMPTY_OPTIONS = {}.freeze
+
       included do
         @@_metric_provider_mutex ||= Mutex.new
         @@_metrics_provider_cache = {}
@@ -24,9 +26,7 @@ module Gitlab
         private
 
         def define_metric(type, name, opts = {}, &block)
-          if respond_to?(name)
-            raise ArgumentError, "method #{name} already exists"
-          end
+          raise ArgumentError, "method #{name} already exists" if respond_to?(name)
 
           define_singleton_method(name) do
             # inlining fetch_metric method to avoid method call overhead when instrumenting hot spots
@@ -34,7 +34,7 @@ module Gitlab
           end
         end
 
-        def fetch_metric(type, name, opts = {}, &block)
+        def fetch_metric(type, name, opts = EMPTY_OPTIONS, &block)
           @@_metrics_provider_cache[name] || init_metric(type, name, opts, &block)
         end
 
@@ -78,3 +78,4 @@ module Gitlab
     end
   end
 end
+# rubocop:enable Style/ClassVars

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class StarredProjectsFinder < ProjectsFinder
-  include Gitlab::Allowable
-
   def initialize(user, params: {}, current_user: nil)
     @user = user
 
@@ -15,7 +13,7 @@ class StarredProjectsFinder < ProjectsFinder
 
   def execute
     # Do not show starred projects if the user has a private profile.
-    return Project.none unless can?(current_user, :read_user_profile, @user)
+    return Project.none unless Ability.allowed?(current_user, :read_user_profile, @user)
 
     super
   end

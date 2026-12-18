@@ -41,6 +41,8 @@ module Gitlab
           properties = schema_properties(tool)
           return false if !properties.key?(declared) || properties.key?(other)
 
+          return true if tool.legacy_id_is_project?
+
           iid_keys = properties.keys.grep(IID_KEY)
           iid_keys.empty? || iid_keys.any? { |key| arguments.key?(key) }
         end

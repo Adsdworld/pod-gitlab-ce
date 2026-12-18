@@ -5,7 +5,10 @@ module Projects
     class SlacksController < Projects::ApplicationController
       include ::Integrations::SlackControllerSettings
 
-      before_action :authorize_admin_project!
+      # rubocop:disable Rails/LexicallyScopedActionFilter -- destroy is defined in Integrations::SlackControllerSettings
+      before_action :authorize_update_integration!, except: :destroy
+      before_action :authorize_delete_integration!, only: :destroy
+      # rubocop:enable Rails/LexicallyScopedActionFilter
       before_action :integration, only: [:edit, :update]
       before_action :slack_integration, only: [:edit, :update]
       before_action :set_hide_search_settings

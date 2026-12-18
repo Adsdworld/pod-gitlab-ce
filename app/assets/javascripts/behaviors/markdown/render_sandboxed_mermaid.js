@@ -99,6 +99,22 @@ export function getSandboxFrameSrc() {
   return relativePathToAbsolute(relativeURL, getBaseURL());
 }
 
+export function getNaturalWidthFromMessage(data) {
+  const nw = data?.nw;
+  return Number.isFinite(nw) ? nw : null;
+}
+
+// `--mermaid-natural-width` is read in framework/typography.scss
+export function setIframeNaturalWidth(iframeEl, data) {
+  const naturalWidth = getNaturalWidthFromMessage(data);
+
+  if (naturalWidth === null) {
+    iframeEl.style.removeProperty('--mermaid-natural-width');
+  } else {
+    iframeEl.style.setProperty('--mermaid-natural-width', `${naturalWidth}px`);
+  }
+}
+
 function renderMermaidEl(el, source) {
   // Added in MermaidFilter if the asset proxy is enabled.
   const proxiedUrls = el.dataset.proxiedUrls ? JSON.parse(el.dataset.proxiedUrls) : null;
@@ -138,11 +154,7 @@ function renderMermaidEl(el, source) {
   const renderSandbox = () => {
     // Potential risk associated with '*' discussed in below thread
     // https://gitlab.com/gitlab-org/gitlab/-/merge_requests/74414#note_735183398
-    iframeEl.contentWindow?.postMessage(
-      // eslint-disable-next-line @gitlab/no-hardcoded-urls
-      { source, proxiedUrls, relativeRootPath: window.gon?.relative_url_root || null },
-      '*',
-    );
+    iframeEl.contentWindow?.postMessage({ source, proxiedUrls }, '*');
     hasRendered = true;
   };
 
@@ -163,6 +175,7 @@ function renderMermaidEl(el, source) {
         return;
       }
       iframeEl.height = `${height}px`;
+      setIframeNaturalWidth(iframeEl, event.data);
     },
     false,
   );

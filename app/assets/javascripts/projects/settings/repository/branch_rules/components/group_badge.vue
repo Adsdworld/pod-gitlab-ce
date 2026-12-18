@@ -6,7 +6,6 @@ import { s__ } from '~/locale';
 export default {
   name: 'GroupBadge',
   i18n: {
-    groupLabel: s__('BranchRules|group'),
     inheritedBranchRuleTitle: s__('BranchRules|Inherited branch rule'),
     inheritedBranchRuleContent: s__(
       'BranchRules|This branch rule is inherited from the group Protected branches settings.',
@@ -31,7 +30,7 @@ export default {
     class="gl-inline-block gl-rounded-full gl-border-0 gl-bg-transparent gl-p-0 gl-leading-0"
   >
     <gl-badge variant="tier">
-      {{ $options.i18n.groupLabel }}
+      {{ s__('BranchRules|group') }}
     </gl-badge>
 
     <gl-popover :target="groupBadgeId" :title="$options.i18n.inheritedBranchRuleTitle">

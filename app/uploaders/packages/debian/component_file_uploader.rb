@@ -22,6 +22,10 @@ class Packages::Debian::ComponentFileUploader < GitlabUploader
   def dynamic_segment
     raise ObjectNotReadyError, 'Package model not ready' unless model.id && model.component.distribution.container_id
 
-    Gitlab::HashedPath.new("debian_#{model.class.container_type}_component_file", model.id, root_hash: model.component.distribution.container_id)
+    Gitlab::HashedPath.new(
+      "debian_#{model.class.container_type}_component_file",
+      model.id,
+      root_hash: model.component.distribution.container_id
+    )
   end
 end

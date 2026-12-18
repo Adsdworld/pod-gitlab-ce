@@ -50,7 +50,7 @@ module QA
             return unless has_text?('Enter admin mode', wait: 10)
 
             Admin::NewSession.perform do |new_session|
-              new_session.set_password(Runtime::User.admin_password)
+              new_session.set_password(Runtime::User::Store.admin_password)
               new_session.click_enter_admin_mode
             end
           end

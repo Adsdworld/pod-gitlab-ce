@@ -10,9 +10,12 @@ module Mcp
         DEFAULT_NOTES_PAGE_SIZE = 100
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'workItem',
           graphql_operation: load_graphql('work_items/get_work_item_notes.query.graphql')
         }
+
+        def governed_containers
+          [resolve_work_item_parent]
+        end
 
         def build_variables
           {
@@ -41,7 +44,7 @@ module Mcp
         end
 
         def extract_notes(structured_content)
-          structured_content&.dig('widgets')&.find { |w| w['notes'] }&.dig('notes')
+          structured_content&.dig('features', 'notes', 'notes')
         end
       end
     end

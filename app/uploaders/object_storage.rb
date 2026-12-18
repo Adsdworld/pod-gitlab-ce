@@ -9,6 +9,7 @@ require 'carrierwave/storage/fog'
 #
 module ObjectStorage
   RemoteStoreError = Class.new(StandardError)
+  DownloadError = Class.new(StandardError)
   UnknownStoreError = Class.new(StandardError)
   ObjectStorageUnavailable = Class.new(StandardError)
   MissingFinalStorePathRootId = Class.new(StandardError)
@@ -72,6 +73,22 @@ module ObjectStorage
   end
 
   SUPPORTED_STORES = [Store::LOCAL, Store::REMOTE].freeze
+
+  def self.resolve_download_mode(allowed_modes:, default_mode:, requested_mode: nil, supports_direct_download: true)
+    allowed = allowed_modes.dup
+    allowed -= [:direct] unless supports_direct_download
+
+    requested = normalize_download_mode(requested_mode)
+    mode = requested if allowed.include?(requested)
+    mode ||= default_mode
+
+    allowed.include?(mode) ? mode : :proxy
+  end
+
+  def self.normalize_download_mode(mode)
+    mode_str = mode.to_s
+    mode_str.to_sym if ::ObjectStoreSettings::VALID_DOWNLOAD_MODES.include?(mode_str)
+  end
 
   module Extension
     # this extension is the glue between the ObjectStorage::Concern and RecordsUploads::Concern
@@ -175,8 +192,22 @@ module ObjectStorage
         object_store_options&.try(:allowed_download_modes)&.map(&:to_sym) || [default_download_mode]
       end
 
+      def resolved_download_mode(requested_mode: nil, supports_direct_download: true)
+        ObjectStorage.resolve_download_mode(
+          allowed_modes: allowed_download_modes,
+          default_mode: default_download_mode,
+          requested_mode: requested_mode,
+          supports_direct_download: supports_direct_download
+        )
+      end
+
       def object_store_credentials
-        object_store_options.connection.to_hash.deep_symbolize_keys
+        credentials = object_store_options.connection.to_hash.deep_symbolize_keys
+        # MD5 is unavailable in FIPS mode; matches ObjectStorage::Config#connection_params.
+        aws = credentials[:provider].to_s == ObjectStorage::Config::AWS_PROVIDER
+        return credentials unless aws && ::Gitlab::FIPS.enabled?
+
+        credentials.merge(disable_content_md5_validation: true)
       end
 
       def remote_store_path
@@ -218,7 +249,7 @@ module ObjectStorage
         use_final_store_path: false,
         final_store_path_config: {})
         {}.tap do |hash|
-          if self.direct_upload_to_object_store?
+          if direct_upload_to_object_store?
             hash[:RemoteObject] = workhorse_remote_upload_options(
               has_length: has_length,
               maximum_size: maximum_size,
@@ -254,7 +285,7 @@ module ObjectStorage
       end
 
       def workhorse_local_upload_path
-        File.join(self.root, TMP_UPLOAD_PATH)
+        File.join(root, TMP_UPLOAD_PATH)
       end
 
       def with_bucket_prefix(path)
@@ -292,7 +323,7 @@ module ObjectStorage
           upload_path = File.join(TMP_UPLOAD_PATH, id)
         end
 
-        direct_upload = ObjectStorage::DirectUpload.new(self.object_store_config, upload_path,
+        direct_upload = ObjectStorage::DirectUpload.new(object_store_config, upload_path,
           has_length: has_length, maximum_size: maximum_size, skip_delete: use_final_store_path)
 
         direct_upload.to_hash.merge(ID: id)
@@ -356,6 +387,13 @@ module ObjectStorage
       self.class.allowed_download_modes
     end
 
+    def resolved_download_mode(requested_mode: nil, supports_direct_download: true)
+      self.class.resolved_download_mode(
+        requested_mode: requested_mode,
+        supports_direct_download: supports_direct_download
+      )
+    end
+
     # allow to configure and overwrite the filename
     def filename
       @filename || super || file&.filename # rubocop:disable Gitlab/ModuleWithInstanceVariables
@@ -367,6 +405,23 @@ module ObjectStorage
 
     def file_storage?
       storage.is_a?(CarrierWave::Storage::File)
+    end
+
+    # @note A HEAD request on some Fog providers returns no file for errors other than not found, such as a
+    #   timeout on Google Cloud Storage. We confirm with a GET, which returns no file only for a 404.
+    # @return [Boolean]
+    def stored_file_missing?
+      return false if file.exists?
+      return true if file_storage?
+
+      fetch_remote_file.nil?
+    end
+
+    # @note Skips the HEAD that CarrierWave's fog file makes first, so Google Cloud Storage gets
+    #   one download request.
+    # @return [Fog::Model, nil] the stored object, with its body and content type, or nil for a 404
+    def fetch_remote_file
+      storage.connection.directories.new(key: fog_directory).files.get(file.path)
     end
 
     def file_cache_storage?
@@ -414,9 +469,12 @@ module ObjectStorage
         if file_storage?
           IO.copy_stream(path, file)
         else
-          Faraday.get(url) do |req|
+          response = Faraday.get(url) do |req|
             req.options.on_data = proc { |chunk, _| file.write(chunk) }
           end
+
+          # The body of an error response is written to the file as well.
+          raise DownloadError, "Failed to download the file, status: #{response.status}" unless response.success?
         end
 
         file.seek(0, IO::SEEK_SET)
@@ -485,7 +543,7 @@ module ObjectStorage
     end
 
     def store_path(*args)
-      if self.object_store == Store::REMOTE
+      if object_store == Store::REMOTE
         path = direct_upload_final_path
         path ||= super
 
@@ -520,9 +578,7 @@ module ObjectStorage
 
     def store!(new_file = nil)
       # when direct upload is enabled, always store on remote storage
-      if self.class.direct_upload_to_object_store?
-        self.object_store = Store::REMOTE
-      end
+      self.object_store = Store::REMOTE if self.class.direct_upload_to_object_store?
 
       super
     end
@@ -671,9 +727,7 @@ module ObjectStorage
   end
 
   def unsafe_use_file
-    if file_storage?
-      return yield path
-    end
+    return yield path if file_storage?
 
     begin
       cache_stored_file!

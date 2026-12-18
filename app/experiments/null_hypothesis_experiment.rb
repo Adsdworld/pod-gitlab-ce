@@ -7,7 +7,9 @@
 # enabled, every experiment name must resolve to a registered class, so this
 # class exists to register the `null_hypothesis` name and its variants.
 class NullHypothesisExperiment < ApplicationExperiment
-  def self.context_keys = %i[user]
+  def self.context_keys
+    %i[user]
+  end
 
   control { nil }
   candidate { nil }

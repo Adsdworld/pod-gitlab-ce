@@ -23,7 +23,7 @@ describe('Deploy freeze table', () => {
     store.timezoneData = timezoneDataFixture;
     wrapper = mountFn(DeployFreezeTable, {
       attachTo: document.body,
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 
@@ -40,7 +40,7 @@ describe('Deploy freeze table', () => {
       createComponent(shallowMountExtended);
     });
 
-    it('calls fetchFreezePeriods when mounted', () => {
+    it('calls fetchFreezePeriods', () => {
       expect(store.fetchFreezePeriods).toHaveBeenCalledTimes(1);
     });
   });
@@ -95,7 +95,7 @@ describe('Deploy freeze table', () => {
         expect(findDeleteDeployFreezeButton().exists()).toBe(true);
       });
 
-      it('confirms a user wants to delete a deploy freeze', async () => {
+      it('shows the freeze period in the delete confirmation modal', async () => {
         const [{ freezeStart, freezeEnd, cronTimezone }] = store.freezePeriods;
         await findDeleteDeployFreezeButton().trigger('click');
         const modal = findDeleteDeployFreezeModal();

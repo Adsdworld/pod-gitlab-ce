@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import { GlAlert, GlSprintf, GlLink } from '@gitlab/ui';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import axios from '~/lib/utils/axios_utils';
@@ -6,7 +7,7 @@ import { helpPagePath } from '~/helpers/help_page_helper';
 import { __, sprintf } from '~/locale';
 import ServiceDeskSetting from './service_desk_setting.vue';
 
-const CustomEmailWrapper = () => import('./custom_email_wrapper.vue');
+const CustomEmailWrapper = defineAsyncComponent(() => import('./custom_email_wrapper.vue'));
 
 export default {
   name: 'ServiceDeskRoot',

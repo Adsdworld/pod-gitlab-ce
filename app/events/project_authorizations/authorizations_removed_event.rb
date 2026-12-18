@@ -5,9 +5,11 @@ module ProjectAuthorizations
     def schema
       {
         'type' => 'object',
-        'required' => %w[project_id user_ids],
+        'required' => %w[user_ids],
+        'anyOf' => [{ 'required' => %w[project_id] }, { 'required' => %w[project_ids] }],
         'properties' => {
           'project_id' => { 'type' => 'integer' },
+          'project_ids' => { 'type' => 'array' },
           'user_ids' => { 'type' => 'array' }
         }
       }

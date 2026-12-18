@@ -17,7 +17,7 @@ export default {
   directives: {
     SafeHtml,
   },
-  inject: ['canUpdateTimelineEvent'],
+  inject: ['canUpdateTimelineEvent', 'canDeleteTimelineEvent'],
   props: {
     occurredAt: {
       type: String,
@@ -48,7 +48,7 @@ export default {
     items() {
       const items = [];
 
-      if (this.canEditEvent) {
+      if (this.canEditEvent && this.canUpdateTimelineEvent) {
         items.push({
           text: this.$options.i18n.edit,
           action: () => {
@@ -56,12 +56,14 @@ export default {
           },
         });
       }
-      items.push({
-        text: this.$options.i18n.delete,
-        action: () => {
-          this.$emit('delete');
-        },
-      });
+      if (this.canDeleteTimelineEvent) {
+        items.push({
+          text: this.$options.i18n.delete,
+          action: () => {
+            this.$emit('delete');
+          },
+        });
+      }
       return items;
     },
   },
@@ -96,7 +98,7 @@ export default {
       <div v-safe-html="noteHtml" class="md"></div>
     </div>
     <gl-disclosure-dropdown
-      v-if="canUpdateTimelineEvent"
+      v-if="items.length"
       placement="bottom-end"
       class="event-note-actions gl-self-start"
       icon="ellipsis_v"

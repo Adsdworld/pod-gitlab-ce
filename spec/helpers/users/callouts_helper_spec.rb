@@ -348,6 +348,62 @@ RSpec.describe Users::CalloutsHelper, feature_category: :navigation do
     end
   end
 
+  describe '#show_organization_rollout_callout?', :do_not_mock_admin_mode_setting do
+    using RSpec::Parameterized::TableSyntax
+
+    let(:organization) { build_stubbed(:organization) }
+
+    subject { helper.show_organization_rollout_callout? }
+
+    where(:current_user, :gitlab_com, :dismissed, :controller_path, :org_admin_area, :expected_result) do
+      ref(:admin) | false | false | 'admin/users'                   | true  | true
+      ref(:admin) | false | false | 'dashboard/groups'              | true  | true
+      ref(:admin) | false | false | 'root'                          | true  | true
+      ref(:admin) | true  | false | 'admin/users'                   | true  | false
+      ref(:admin) | false | true  | 'admin/users'                   | true  | false
+      ref(:admin) | false | false | 'projects'                      | true  | false
+      ref(:admin) | false | false | 'admin/organizations'           | true  | true
+      ref(:admin) | false | false | 'admin/organizations/dashboard' | true  | false
+      ref(:admin) | false | false | 'admin/organizations/settings'  | true  | false
+      ref(:admin) | false | false | 'admin/users'                   | false | false
+      ref(:user)  | false | false | 'admin/users'                   | true  | false
+      nil         | false | false | 'admin/users'                   | true  | false
+    end
+
+    with_them do
+      before do
+        allow(helper).to receive_messages(current_user: current_user, user_dismissed?: dismissed)
+        allow(Gitlab).to receive(:com?).and_return(gitlab_com)
+        allow(helper.controller).to receive(:controller_path).and_return(controller_path)
+        stub_organization_release(org_admin_area: org_admin_area)
+        allow(Organizations::Organization).to receive(:default_organization).and_return(organization)
+      end
+
+      it { is_expected.to be expected_result }
+    end
+
+    it 'looks up the default organization once when the view reuses it' do
+      allow(helper).to receive_messages(current_user: admin, user_dismissed?: false)
+      allow(helper.controller).to receive(:controller_path).and_return('admin/users')
+      allow(Organizations::Organization).to receive(:default_organization).and_return(build_stubbed(:organization))
+
+      helper.show_organization_rollout_callout?
+      helper.organization_rollout_callout_organization
+
+      expect(Organizations::Organization).to have_received(:default_organization).once
+    end
+
+    context 'when the default organization does not exist' do
+      before do
+        allow(helper).to receive_messages(current_user: admin, user_dismissed?: false)
+        allow(helper.controller).to receive(:controller_path).and_return('admin/users')
+        allow(Organizations::Organization).to receive(:default_organization).and_return(nil)
+      end
+
+      it { is_expected.to be false }
+    end
+  end
+
   describe '#show_feature_library_shimmer?' do
     subject { helper.show_feature_library_shimmer? }
 

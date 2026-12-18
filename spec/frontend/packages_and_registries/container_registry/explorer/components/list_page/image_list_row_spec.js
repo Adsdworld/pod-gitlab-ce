@@ -297,7 +297,7 @@ describe('Image List Row', () => {
       expect(findPublishMessage().props()).toStrictEqual({
         author: '',
         projectName: 'gitlab-test',
-        projectUrl: 'http://localhost:3000/gitlab-org/gitlab-test',
+        projectUrl: '/gitlab-org/gitlab-test',
         publishDate: item.createdAt,
       });
     });

@@ -91,6 +91,22 @@ RSpec.describe ::Ml::CreateModelService, feature_category: :mlops do
       end
     end
 
+    context 'when the model with the name is marked for deletion' do
+      let(:name) { 'model_to_delete' }
+      let(:project) { existing_model.project }
+
+      before do
+        create(:ml_models, name: name, project: project).mark_for_deletion
+      end
+
+      it 'creates a model' do
+        expect { create_model }.to change { Ml::Model.count }.by(1)
+        expect(create_model).to be_success
+        expect(model_payload).to have_attributes(name: name, deleted_on: nil)
+        expect(model_payload.default_experiment.name).to eq('[model]model_to_delete')
+      end
+    end
+
     context 'when metadata are supplied, add them as metadata' do
       let(:name) { 'new_model' }
       let(:project) { existing_model.project }

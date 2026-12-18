@@ -203,7 +203,7 @@ module Ci
       manual_jobs = processables.manual
       return false unless manual_jobs.exists?
 
-      manual_jobs.includes(:pipeline, :job_definition, [deployment: [environment: :project]]).any? do |job|
+      manual_jobs.includes(:pipeline, :job_definition, [{ deployment: [{ environment: :project }] }]).any? do |job|
         job.playable? && job.manual_confirmation_message
       end
     end

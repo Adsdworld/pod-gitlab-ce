@@ -70,8 +70,9 @@ module DiffViewer
       @too_large = size_limit && diff_file.raw_size > size_limit
     end
 
+    # @note A collapsed file stays expandable, so expanding it loads the viewer that reports a missing diff.
     def expandable?
-      !too_large? && text?
+      !too_large? && text? && (collapsed? || !diff_file.external_diff_missing_without_preview?)
     end
 
     def binary_detected_after_load?
@@ -86,20 +87,16 @@ module DiffViewer
     # render the diff_file at all. The human-readable error message can be
     # retrieved by #render_error_message.
     def render_error
-      if too_large?
-        :too_large
-      end
+      return :external_diff_missing if diff_file.external_diff_missing_without_preview?
+
+      :too_large if too_large?
     end
 
     def render_error_message
       return unless render_error
 
-      _("%{viewer} could not be displayed: %{reason}. Options to address this: %{options}.") %
-        {
-          viewer: switcher_title,
-          reason: render_error_reason,
-          options: Gitlab::Sentence.to_exclusive_sentence(render_error_options)
-        }
+      format(_("%{viewer} could not be displayed: %{reason}. Options to address this: %{options}."),
+        viewer: switcher_title, reason: render_error_reason, options: Gitlab::Sentence.to_exclusive_sentence(render_error_options))
     end
 
     def prepare!
@@ -120,9 +117,9 @@ module DiffViewer
     end
 
     def render_error_reason
-      if render_error == :too_large
-        _("it is too large")
-      end
+      return _("its stored diff could not be read") if render_error == :external_diff_missing
+
+      _("it is too large") if render_error == :too_large
     end
   end
 end

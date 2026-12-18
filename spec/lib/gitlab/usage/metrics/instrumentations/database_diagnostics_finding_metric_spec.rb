@@ -81,7 +81,10 @@ RSpec.describe Gitlab::Usage::Metrics::Instrumentations::DatabaseDiagnosticsFind
     end
 
     context 'for autovacuum_settings' do
-      # Values that trip every heuristic at once.
+      let(:check_class) { Gitlab::Database::Diagnostics::Checks::AutovacuumSettings }
+
+      # Values that trip every heuristic at once: one large table disables autovacuum
+      # and another keeps the high global scale factor.
       let(:settings_rows) do
         {
           'autovacuum' => 'off',
@@ -89,13 +92,27 @@ RSpec.describe Gitlab::Usage::Metrics::Instrumentations::DatabaseDiagnosticsFind
           'autovacuum_vacuum_cost_delay' => '0',
           'autovacuum_vacuum_cost_limit' => '-1',
           'vacuum_cost_limit' => '200',
-          'autovacuum_work_mem' => '-1'
+          'autovacuum_work_mem' => '-1',
+          'autovacuum_vacuum_scale_factor' => '0.2',
+          'maintenance_work_mem' => '16384',
+          'log_autovacuum_min_duration' => '-1'
         }.map { |name, setting| { 'name' => name, 'setting' => setting, 'unit' => nil } }
+      end
+
+      let(:table_rows) do
+        [
+          { 'schema_name' => 'public', 'table_name' => 'ci_builds', 'total_bytes' => 20.gigabytes,
+            'estimated_rows' => 0, 'overrides' => '{"autovacuum_enabled": "false"}' },
+          { 'schema_name' => 'public', 'table_name' => 'issues', 'total_bytes' => 20.gigabytes,
+            'estimated_rows' => 0, 'overrides' => nil }
+        ]
       end
 
       before do
         allow(connection).to receive(:quote) { |value| "'#{value}'" }
         allow(connection).to receive(:select_all).and_return(settings_rows)
+        allow(connection).to receive(:select_all).with(check_class::AUTOVACUUM_OVERRIDES_SQL).and_return(table_rows)
+        allow(connection).to receive(:select_all).with(check_class::LARGEST_TABLES_SQL).and_return(table_rows)
       end
 
       it 'has one definition per code the check emits' do
@@ -183,7 +200,7 @@ RSpec.describe Gitlab::Usage::Metrics::Instrumentations::DatabaseDiagnosticsFind
 
       let(:partitioned_rows) do
         [{
-          'schema_name' => 'public', 'table_name' => 'issue_search_data', 'heap_bytes' => 20.megabytes,
+          'schema_name' => 'public', 'table_name' => 'uploads', 'heap_bytes' => 20.megabytes,
           'reltuples' => 1000.0,
           'last_analyze' => Time.current - 60.days, 'last_autoanalyze' => nil, 'analyze_age_seconds' => 60.days.to_i
         }]

@@ -12,7 +12,8 @@ RSpec.describe Gitlab::Graphql::Limit::FieldCallCount do
     end
   end
 
-  let(:query) do
+  # Eager so loading GitlabSchema, whose fields also use this extension, happens before any `receive(:new)`
+  let!(:query) do
     GraphQL::Query.new(GitlabSchema)
   end
 

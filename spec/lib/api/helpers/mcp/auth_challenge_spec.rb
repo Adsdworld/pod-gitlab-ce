@@ -117,7 +117,6 @@ RSpec.describe API::Helpers::Mcp::AuthChallenge, feature_category: :mcp_server d
   describe '#find_current_user!' do
     let(:request_path) { '/api/v4/mcp' }
 
-    # The finders raise UnauthorizedError for a token they cannot find.
     let(:instance) do
       finders = Module.new do
         def find_current_user!
@@ -156,6 +155,29 @@ RSpec.describe API::Helpers::Mcp::AuthChallenge, feature_category: :mcp_server d
       it 'raises the UnauthorizedError again' do
         expect { instance.find_current_user! }.to raise_error(::Gitlab::Auth::UnauthorizedError)
       end
+    end
+  end
+
+  describe '#invalid_token_for_unknown_token?' do
+    let(:request_path) { '/api/v4/mcp' }
+
+    let(:instance) do
+      api_helpers = Module.new do
+        private
+
+        def invalid_token_for_unknown_token?
+          false
+        end
+      end
+
+      Class.new do
+        include api_helpers
+        include API::Helpers::Mcp::AuthChallenge
+      end.new
+    end
+
+    it 'answers an unknown token with invalid_token whatever the feature flag answers' do
+      expect(instance.send(:invalid_token_for_unknown_token?)).to be(true)
     end
   end
 end

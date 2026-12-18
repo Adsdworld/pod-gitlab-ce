@@ -102,6 +102,43 @@ TwoDimensionsPaged.args = {
   pageSize: 1,
 };
 
+// The dashboard panel opts into fitting with `fitChartToPanel`. The 300px tile is about a
+// `height: 39` panel.
+const FitTemplate = (args, { argTypes }) => ({
+  components: { ColumnChart },
+  provide: { fitChartToPanel: true },
+  props: Object.keys(argTypes),
+  template: `<div class="gl-flex gl-flex-col gl-overflow-x-hidden gl-overflow-y-auto gl-border gl-p-3" :style="{ height: tileHeight }">
+    <column-chart
+      :data="data"
+      :fields="fields"
+      :loading="loading"
+      :page-size="pageSize"
+      :display-config="displayConfig"
+      v-on="{ error }"
+    />
+  </div>`,
+});
+
+export const FitsDashboardTile = FitTemplate.bind({});
+FitsDashboardTile.args = {
+  ...Default.args,
+  data: MOCK_AGGREGATED_DATA_TWO_DIMS,
+  fields: MOCK_AGGREGATED_FIELDS_TWO_DIMS_ONE_METRIC,
+  tileHeight: '300px',
+};
+FitsDashboardTile.argTypes = {
+  tileHeight: { control: 'text', description: 'Height of the tile around the chart.' },
+};
+
+// Below the minimum plot height the tile scrolls instead of squeezing the plot.
+export const TileShorterThanMinimum = FitTemplate.bind({});
+TileShorterThanMinimum.args = {
+  ...FitsDashboardTile.args,
+  tileHeight: '180px',
+};
+TileShorterThanMinimum.argTypes = FitsDashboardTile.argTypes;
+
 export const Loading = Template.bind({});
 Loading.args = {
   ...Default.args,

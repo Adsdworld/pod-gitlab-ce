@@ -320,61 +320,57 @@ describe('JobLogTopBar', () => {
       expect(findJobLogSearchNextButton().attributes('aria-disabled')).toBe('true');
     });
 
-    it('prev and next buttons are disabled when search has exactly one result', async () => {
-      findJobLogSearch().vm.$emit('input', 'secrets');
-      findJobLogSearch().vm.$emit('submit');
-      await nextTick();
+    describe('when search has exactly one result', () => {
+      beforeEach(async () => {
+        findJobLogSearch().vm.$emit('input', 'secrets');
+        findJobLogSearch().vm.$emit('submit');
+        await nextTick();
+      });
 
-      expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBe('true');
-      expect(findJobLogSearchNextButton().attributes('aria-disabled')).toBe('true');
+      it('prev and next buttons are disabled', () => {
+        expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBe('true');
+        expect(findJobLogSearchNextButton().attributes('aria-disabled')).toBe('true');
+      });
     });
 
-    it('prev button is enabled after next button is clicked when search has multiple results', async () => {
-      findJobLogSearch().vm.$emit('input', 'with');
-      findJobLogSearch().vm.$emit('submit');
-      await nextTick();
+    describe('when search has multiple results', () => {
+      beforeEach(async () => {
+        findJobLogSearch().vm.$emit('input', 'with');
+        findJobLogSearch().vm.$emit('submit');
+        await nextTick();
+      });
 
-      expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBe('true');
+      it('prev button is enabled after next button is clicked', async () => {
+        expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBe('true');
 
-      findJobLogSearchNextButton().vm.$emit('click');
-      await nextTick();
+        findJobLogSearchNextButton().vm.$emit('click');
+        await nextTick();
 
-      expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBeUndefined();
-    });
+        expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBeUndefined();
+      });
 
-    it('next button is enabled when search has multiple results', async () => {
-      findJobLogSearch().vm.$emit('input', 'with');
-      findJobLogSearch().vm.$emit('submit');
-      await nextTick();
+      it('next button is enabled', () => {
+        expect(findJobLogSearchNextButton().attributes('aria-disabled')).toBeUndefined();
+      });
 
-      expect(findJobLogSearchNextButton().attributes('aria-disabled')).toBeUndefined();
-    });
+      it('prev button is disabled after going back to the first result', async () => {
+        findJobLogSearchNextButton().vm.$emit('click');
+        await nextTick();
 
-    it('prev button is disabled when already at the first result', async () => {
-      findJobLogSearch().vm.$emit('input', 'with');
-      findJobLogSearch().vm.$emit('submit');
-      await nextTick();
+        expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBeUndefined();
 
-      findJobLogSearchNextButton().vm.$emit('click');
-      await nextTick();
+        findJobLogSearchPreviousButton().vm.$emit('click');
+        await nextTick();
 
-      expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBeUndefined();
+        expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBe('true');
+      });
 
-      findJobLogSearchPreviousButton().vm.$emit('click');
-      await nextTick();
+      it('next button is disabled after reaching the last result', async () => {
+        [...Array(4)].forEach(() => findJobLogSearchNextButton().vm.$emit('click'));
+        await nextTick();
 
-      expect(findJobLogSearchPreviousButton().attributes('aria-disabled')).toBe('true');
-    });
-
-    it('next button is disabled when already at the last result', async () => {
-      findJobLogSearch().vm.$emit('input', 'with');
-      findJobLogSearch().vm.$emit('submit');
-      await nextTick();
-
-      [...Array(4)].forEach(() => findJobLogSearchNextButton().vm.$emit('click'));
-      await nextTick();
-
-      expect(findJobLogSearchNextButton().attributes('aria-disabled')).toBe('true');
+        expect(findJobLogSearchNextButton().attributes('aria-disabled')).toBe('true');
+      });
     });
 
     it('displays job log search', () => {
@@ -411,14 +407,18 @@ describe('JobLogTopBar', () => {
       expect(findFullScreenButton().attributes('aria-label')).toBe('Show full screen');
     });
 
-    it('emits a enter-fullscreen event when the show fullscreen is clicked', async () => {
-      createWrapper({
-        fullScreenModeAvailable: true,
+    describe('when the show fullscreen button is clicked', () => {
+      beforeEach(async () => {
+        createWrapper({
+          fullScreenModeAvailable: true,
+        });
+
+        await findFullScreenButton().trigger('click');
       });
 
-      await findFullScreenButton().trigger('click');
-
-      expect(wrapper.emitted('enter-fullscreen')).toHaveLength(1);
+      it('emits an enter-fullscreen event', () => {
+        expect(wrapper.emitted('enter-fullscreen')).toHaveLength(1);
+      });
     });
 
     it('displays an enabled "Exit full screen" button', () => {
@@ -431,27 +431,37 @@ describe('JobLogTopBar', () => {
       expect(findFullScreenButton().attributes('aria-label')).toBe('Exit full screen');
     });
 
-    it('emits a exit-fullscreen event when the exit fullscreen is clicked', async () => {
-      createWrapper({
-        fullScreenModeAvailable: true,
-        fullScreenEnabled: true,
+    describe('when the exit fullscreen button is clicked', () => {
+      beforeEach(async () => {
+        createWrapper({
+          fullScreenModeAvailable: true,
+          fullScreenEnabled: true,
+        });
+
+        await findFullScreenButton().trigger('click');
       });
 
-      await findFullScreenButton().trigger('click');
-
-      expect(wrapper.emitted('exit-fullscreen')).toHaveLength(1);
+      it('emits an exit-fullscreen event', () => {
+        expect(wrapper.emitted('exit-fullscreen')).toHaveLength(1);
+      });
     });
 
-    it('keeps the same button element when toggling fullscreen, so focus persists', async () => {
-      createWrapper({
-        fullScreenModeAvailable: true,
+    describe('when fullscreen is toggled', () => {
+      let buttonElement;
+
+      beforeEach(async () => {
+        createWrapper({
+          fullScreenModeAvailable: true,
+        });
+
+        buttonElement = findFullScreenButton().element;
+
+        await wrapper.setProps({ fullScreenEnabled: true });
       });
 
-      const buttonElement = findFullScreenButton().element;
-
-      await wrapper.setProps({ fullScreenEnabled: true });
-
-      expect(findFullScreenButton().element).toBe(buttonElement);
+      it('keeps the same button element, so focus persists', () => {
+        expect(findFullScreenButton().element).toBe(buttonElement);
+      });
     });
   });
 });

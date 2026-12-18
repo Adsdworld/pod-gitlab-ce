@@ -38,7 +38,6 @@ CONFIG="$MONOLITH_DIR/.gitlab/caproni/.mirrord/${CONFIG_NAME}.json"
 TARGET_DEPLOYMENT="deploy/gitlab-toolbox"
 TARGET="$TARGET_DEPLOYMENT/container/toolbox"
 NAMESPACE="gitlab"
-QUOTED_ARGS=$(printf '%q ' "$@")
 
 # Skip dynamic Postgres partition creation during Rails boot. The sync issues
 # ~1300 queries / ~9s, meaning skipping it cuts boot time of `rake environment`
@@ -55,7 +54,17 @@ SKIP_PARTITION_CREATION="${DISABLE_POSTGRES_PARTITION_CREATION_ON_STARTUP:-1}"
 # Disabling GSS avoids the crash for every command run through this wrapper, and
 # replaces the per-connection gssencmode patch that setup.sh used to inject into
 # config/database.yml.
-COMMAND="export PGGSSENCMODE=disable DISABLE_POSTGRES_PARTITION_CREATION_ON_STARTUP=$SKIP_PARTITION_CREATION && cd $MONOLITH_DIR && mise exec -- $QUOTED_ARGS"
+#
+# SSL_CERT_FILE: the pod's CA bundle, which mirrord reads from the pod; without
+# it host OpenSSL rejects in-cluster TLS peers such as iam-data-access.
+#
+# The command reaches bash as arguments, not as a quoted string: bash 3.2's
+# printf %q splits multibyte characters, and mirrord rejects the invalid UTF-8.
+# shellcheck disable=SC2016 # expanded by the bash that mirrord starts
+COMMAND='export PGGSSENCMODE=disable \
+  DISABLE_POSTGRES_PARTITION_CREATION_ON_STARTUP="$1" \
+  SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+  && cd "$2" && shift 2 && mise exec -- "$@"'
 
 if [[ $OSTYPE == 'darwin'* ]]; then
   if command -v brew >/dev/null 2>&1; then
@@ -75,4 +84,4 @@ caproni tool mirrord exec \
   --config-file "$CONFIG" \
   --target "$TARGET" \
   --target-namespace "$NAMESPACE" \
-  -- bash -c "$COMMAND"
+  -- bash -c "$COMMAND" bash "$SKIP_PARTITION_CREATION" "$MONOLITH_DIR" "$@"

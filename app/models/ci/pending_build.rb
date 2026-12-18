@@ -13,16 +13,19 @@ module Ci
 
     belongs_to :project
 
-    belongs_to :build, # rubocop: disable Rails/InverseOf -- this relation is not present on build
-      ->(pending_build) { in_partition(pending_build) },
+    # An inverse would make `Ci::Build#save!` autosave the unsaved entry that
+    # `upsert_from_args!` builds, and raise on the unique `build_id` index.
+    belongs_to :build,
       class_name: 'Ci::Build',
-      partition_foreign_key: :partition_id
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: false
     belongs_to :namespace, inverse_of: :pending_builds, class_name: 'Namespace'
     belongs_to_fixed_items :plan,
       fixed_items_class: ::GitlabSubscriptions::SystemDefined::Plan,
       foreign_key: 'plan_name_uid'
 
-    partitionable scope: :build
+    partitionable
 
     validates :namespace, presence: true
 

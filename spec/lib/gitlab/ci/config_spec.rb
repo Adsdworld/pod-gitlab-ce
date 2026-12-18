@@ -129,6 +129,20 @@ RSpec.describe Gitlab::Ci::Config, feature_category: :pipeline_composition do
         described_class.new(yml, project: project, ref: ref, user: user)
       end
     end
+
+    describe 'ci_config_skip_unneeded_composed_validation' do
+      subject { config.root.opt(:ci_config_skip_unneeded_composed_validation) }
+
+      it { is_expected.to be(true) }
+
+      context 'when the feature flag is disabled' do
+        before do
+          stub_feature_flags(ci_config_skip_unneeded_composed_validation: false)
+        end
+
+        it { is_expected.to be(false) }
+      end
+    end
   end
 
   describe '#included_templates' do
@@ -395,6 +409,43 @@ RSpec.describe Gitlab::Ci::Config, feature_category: :pipeline_composition do
         it 'raises an error' do
           expect(config.errors).to include("jobs:test:services:service config contains disallowed keys: ports")
         end
+      end
+    end
+
+    context 'when entries with and without composed validations are invalid' do
+      let(:yml) do
+        <<~YAML
+          build:
+            script: echo
+            rules:
+              - if: '$VAR =='
+            artifacts:
+              expire_in: never ever
+            allow_failure:
+              exit_codes: one
+            cache:
+              key: [1]
+          lint:
+            script: echo
+          test:
+            script: echo
+            dependencies: [build]
+            needs: [lint]
+        YAML
+      end
+
+      it 'returns the same errors as without ci_config_skip_unneeded_composed_validation', :aggregate_failures do
+        errors = config.errors
+
+        stub_feature_flags(ci_config_skip_unneeded_composed_validation: false)
+
+        expect(errors).to match_array(
+          described_class.new(yml, project: nil, pipeline: nil, sha: nil, user: nil).errors
+        )
+        expect(errors).to include(
+          'jobs:build:rules:rule if invalid expression syntax',
+          'jobs:test dependencies the build should be part of needs'
+        )
       end
     end
 
@@ -1034,7 +1085,7 @@ RSpec.describe Gitlab::Ci::Config, feature_category: :pipeline_composition do
           end
         end
 
-        context 'when the rules condition is satisfied' do
+        context 'when the rules condition is not satisfied' do
           let(:project_id) { non_existing_record_id }
 
           it 'does not include the file' do
@@ -1173,6 +1224,69 @@ RSpec.describe Gitlab::Ci::Config, feature_category: :pipeline_composition do
       it 'stores the spec for instrumentation' do
         expect(config.spec).to be_present
         expect(config.spec).to include(:inputs)
+      end
+    end
+  end
+
+  describe '#normalized_jobs' do
+    let_it_be(:project) { create(:project, :small_repo) }
+
+    let(:config) { described_class.new(yml, project: project) }
+
+    let(:yml) do
+      <<~YAML
+        build:
+          script: build
+          parallel:
+            matrix:
+              - PROVIDER: [aws, gcp, azure]
+        test:
+          script: test
+          needs: [build]
+      YAML
+    end
+
+    before do
+      project.actual_limits.update!(ci_needs_size_limit: 2)
+    end
+
+    it 'returns an error when expanded needs exceed the needs size limit', :aggregate_failures do
+      expect(config.normalized_jobs).to eq({})
+      expect(config.normalizer_errors).to contain_exactly(
+        'test: one job can only need 2 others, but you have listed 3. ' \
+          'See needs keyword documentation for more details'
+      )
+    end
+
+    context 'when the deadline passes during normalization' do
+      before do
+        allow(config.context).to receive(:check_execution_time!)
+          .and_raise(Gitlab::Ci::Config::External::Context::TimeoutError, described_class::TIMEOUT_MESSAGE)
+      end
+
+      it 'tracks the error and raises TimeoutError' do
+        expect(Gitlab::ErrorTracking).to receive(:track_exception)
+          .with(an_instance_of(Gitlab::Ci::Config::External::Context::TimeoutError))
+
+        expect { config.normalized_jobs }
+          .to raise_error(described_class::TimeoutError, described_class::TIMEOUT_MESSAGE)
+      end
+    end
+
+    context 'when ci_check_limits_during_job_normalization is disabled' do
+      before do
+        stub_feature_flags(ci_check_limits_during_job_normalization: false)
+      end
+
+      it 'expands needs without checking the limit', :aggregate_failures do
+        expect(config.normalized_jobs.dig(:test, :needs, :job).size).to eq(3)
+        expect(config.normalizer_errors).to be_empty
+      end
+
+      it 'does not check the deadline' do
+        expect(config.context).not_to receive(:check_execution_time!)
+
+        config.normalized_jobs
       end
     end
   end

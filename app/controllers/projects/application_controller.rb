@@ -119,13 +119,17 @@ class Projects::ApplicationController < ApplicationController
       flash_update_warnings(result)
       redirect_to(edit_project_path(@project, anchor: 'js-general-project-settings'))
     else
-      flash[:alert] = result[:message]
+      flash.now[:alert] = update_failure_alert(result)
       @project.reset
       render 'edit'
     end
   end
 
   def flash_update_warnings(result); end
+
+  def update_failure_alert(result)
+    result[:message]
+  end
 
   def enforce_step_up_auth_for_namespace
     # Use @project instance variable instead of calling project method
@@ -141,8 +145,6 @@ class Projects::ApplicationController < ApplicationController
 
   def set_project_markdown_flags
     push_namespace_setting(:math_rendering_limits_enabled, @project&.parent)
-    push_force_frontend_feature_flag(:allow_iframes_in_markdown,
-      Banzai::FeatureFlags.allow_iframes_in_markdown_enabled?(@project))
     push_force_frontend_feature_flag(:markdown_placeholders,
       Banzai::FeatureFlags.markdown_placeholders_enabled?(@project))
   end

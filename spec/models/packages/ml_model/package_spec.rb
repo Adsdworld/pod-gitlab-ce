@@ -42,6 +42,48 @@ RSpec.describe Packages::MlModel::Package, feature_category: :mlops do
     end
   end
 
+  describe '.mark_for_deleted_model_version' do
+    let_it_be(:version) { create(:ml_model_versions, :with_package, model: create(:ml_models, project: project)) }
+
+    subject(:mark) { described_class.mark_for_deleted_model_version(project, version.package.name, version.version) }
+
+    it 'keeps the package of a version whose model is not marked' do
+      expect { mark }.not_to change { version.package.reload.status }
+    end
+
+    context 'when the model of the version is marked for deletion' do
+      let_it_be(:other_version) { create(:ml_model_versions, :with_package, model: version.model) }
+      let_it_be(:other_project_model) { create(:ml_models, name: version.model.name) }
+      let_it_be(:other_project_version) do
+        create(:ml_model_versions, :with_package, model: other_project_model, version: version.version)
+      end
+
+      let_it_be(:other_name_version) do
+        create(:ml_model_versions, :with_package, model: create(:ml_models, project: project), version: version.version)
+      end
+
+      before do
+        Ml::Model.id_in([version.model_id, other_project_model.id, other_name_version.model_id])
+          .update_all(deleted_on: Time.current)
+      end
+
+      it 'marks only the package of the given project, name and version', :aggregate_failures do
+        expect(mark).to eq(1)
+
+        expect(version.package.reload).to be_pending_destruction
+        expect(other_version.package.reload).not_to be_pending_destruction
+        expect(other_name_version.package.reload).not_to be_pending_destruction
+        expect(other_project_version.package.reload).not_to be_pending_destruction
+      end
+
+      it 'does not count a package that is already pending destruction' do
+        described_class.id_in(version.package_id).update_all(status: :pending_destruction)
+
+        expect(mark).to eq(0)
+      end
+    end
+  end
+
   describe '#valid?' do
     using RSpec::Parameterized::TableSyntax
 

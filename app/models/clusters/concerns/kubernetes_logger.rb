@@ -10,7 +10,7 @@ module Clusters
       def log_exception(error, event)
         logger.error(
           {
-            exception: error.class.name,
+            Labkit::Fields::ERROR_TYPE => error.class.name,
             status_code: error.error_code,
             cluster_id: cluster&.id,
             application_id: id,

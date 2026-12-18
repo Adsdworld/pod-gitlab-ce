@@ -4,19 +4,33 @@ module Mcp
   module Tools
     module MergeRequests
       class GetMergeRequestTool < Mcp::Tools::Base::GraphqlTool
+        extend Gitlab::Utils::Override
         include Mcp::Tools::Concerns::ResourceFinder
+        include Mcp::Tools::Concerns::CursorPagination
+        include Mcp::Tools::Concerns::SuggestionIdUnwrapping
+
+        DEFAULT_NOTES_PAGE_SIZE = 100
+
+        DIFF_OVERFLOW_INSTRUCTION = 'The merge request diff exceeded the diff size limits, so some changed files ' \
+          'have no patch text. With detail: "full_patch", page through the diffs with diffs_after set to ' \
+          'diffs.pageInfo.endCursor until diffs.pageInfo.hasNextPage is false. detail: "stats" lists every changed ' \
+          'file. Read a file that is in stats but in no full_patch page with get_repository_file at diffHeadSha; ' \
+          'a deleted file does not exist there.'
 
         def self.build_query
           load_graphql('merge_requests/get_merge_request.query.graphql')
         end
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'project',
           graphql_operation: build_query
         }
 
+        def governed_containers
+          [resolve_target.first]
+        end
+
         def build_variables
-          full_path, iid = resolve_target
+          project, iid = resolve_target
           facets = Array(params[:include]).map(&:to_s)
           detail = params[:detail].to_s
           diffs_requested = facets.include?('diffs')
@@ -29,7 +43,7 @@ module Mcp
           end
 
           {
-            fullPath: full_path,
+            fullPath: project.full_path,
             iid: iid.to_s,
             includeDiffs: diffs_requested,
             includeDiffFiles: diffs_requested && detail != 'none',
@@ -52,40 +66,38 @@ module Mcp
 
         private
 
+        override :default_page_size
+        def default_page_size
+          DEFAULT_NOTES_PAGE_SIZE
+        end
+
         def notes_pagination_variables(facets)
           return {} unless facets.include?('notes')
 
-          backward = params[:notes_last].present? || params[:notes_before].present?
-          forward = params[:notes_first].present? || params[:notes_after].present?
+          pagination_params = {
+            first: params[:notes_first],
+            after: params[:notes_after],
+            last: params[:notes_last],
+            before: params[:notes_before]
+          }
 
-          if backward && forward
-            raise ArgumentError, 'Provide notes_first/notes_after or notes_last/notes_before, not both directions'
-          end
-
-          if backward
-            {
-              notesLast: params[:notes_last] || Mcp::Tools::Concerns::CursorPagination::MAX_PAGE_SIZE,
-              notesBefore: params[:notes_before]
-            }
-          else
-            { notesFirst: params[:notes_first], notesAfter: params[:notes_after] }
-          end
+          resolve_pagination_direction(pagination_params).transform_keys { |key| :"notes#{key.to_s.camelize}" }
         end
 
         def resolve_target
           @resolve_target ||=
             if params[:url].present?
-              match = ::MergeRequest.link_reference_pattern.match(params[:url])
+              match = ::MergeRequest.link_reference_pattern.match(params[:url].to_s)
               raise ArgumentError, "Invalid merge request URL: #{params[:url]}" unless match
 
-              [find_project!("#{match[:namespace]}/#{match[:project]}").full_path, match[:merge_request]]
+              [find_project!("#{match[:namespace]}/#{match[:project]}"), match[:merge_request]]
             else
               iid = params[:merge_request_iid]
               project_id = params[:project_id]
 
               raise ArgumentError, 'Provide either url, or project_id and merge_request_iid' unless iid && project_id
 
-              [find_project!(project_id).full_path, iid]
+              [find_project!(project_id), iid]
             end
         end
 
@@ -96,7 +108,8 @@ module Mcp
           processed_result = super
           return processed_result if processed_result[:isError]
 
-          merge_request = processed_result[:structuredContent]['mergeRequest']
+          merge_request = unwrap_suggestion_ids(processed_result[:structuredContent]['mergeRequest'])
+          merge_request['system_instruction'] = DIFF_OVERFLOW_INSTRUCTION if merge_request['diffsOverflow']
           formatted_content = [{ type: 'text', text: Gitlab::Json.dump(merge_request) }]
           ::Mcp::Tools::Base::Response.success(formatted_content, merge_request)
         end

@@ -10,6 +10,9 @@ module EventForward
     CONTEXTS_SCHEMA_URL = 'iglu:com.snowplowanalytics.snowplow/contexts/jsonschema/1-0-1'
     STANDARD_SCHEMA_URL = Gitlab::Tracking::StandardContext::GITLAB_STANDARD_SCHEMA_URL
     STANDARD_SCHEMA_PREFIX = 'iglu:com.gitlab/gitlab_standard/jsonschema/'
+    # gitlab_standard schema limit. A longer install_id is dropped rather than forwarded, because
+    # a value the schema rejects would fail the whole event.
+    INSTALL_ID_MAX_LENGTH = 64
 
     before_action :authenticate_sessionless_user!, if: :editor_extension_request?
     before_action :prevent_session_extension
@@ -119,8 +122,15 @@ module EventForward
       # The client knows which extension sent the event, and the Language Server puts event properties in extra.
       data[:source] = client_data['source'] if client_data['source'].is_a?(String)
       data[:extra] = client_data['extra'] if client_data['extra'].is_a?(Hash)
+      # The Snowplow pseudonymization Lambda hashes install_id like user_id, but only as a first-class
+      # field: it never transforms `extra`, so the ID must not be moved there.
+      data[:install_id] = client_data['install_id'] if valid_install_id?(client_data['install_id'])
 
       { 'schema' => STANDARD_SCHEMA_URL, 'data' => data }
+    end
+
+    def valid_install_id?(install_id)
+      install_id.is_a?(String) && install_id.length <= INSTALL_ID_MAX_LENGTH
     end
 
     def logger

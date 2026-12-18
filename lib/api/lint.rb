@@ -28,7 +28,11 @@ module API
     end
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'Validate existing CI/CD configuration' do
-        detail 'Validates the `.gitlab-ci.yml` configuration for a specified project.'
+        detail 'Validates the existing `.gitlab-ci.yml` configuration for a specified project. The validation runs ' \
+          'in the context of the project, using the CI/CD variables of the project and searching the files of the ' \
+          'project for `include:local` entries. If the `ci_lint_api_require_authentication` setting is enabled, ' \
+          'this endpoint requires authentication, including for public projects. This endpoint does not accept ' \
+          'CI/CD job tokens. Use a personal, project, or group access token instead.'
         success Entities::Ci::Lint::Result
         tags %w[ci_lint]
         failure [
@@ -42,7 +46,7 @@ module API
         mutually_exclusive :sha, :content_ref
 
         optional :dry_run, type: Boolean, default: false, desc: 'If `true`, runs a [pipeline creation simulation](https://docs.gitlab.com/ci/yaml/lint/#simulate-a-pipeline). If `false`, runs only a static check.'
-        optional :include_jobs, type: Boolean, desc: 'If `true`, includes the list of jobs that would exist in a static check or pipeline simulation.'
+        optional :include_jobs, type: Boolean, default: false, desc: 'If `true`, includes the list of jobs that would exist in a static check or pipeline simulation.'
 
         optional :ref, type: String, desc: "If `dry_run` is `true`, sets the branch or tag to use to validate the CI/CD YAML configuration. Defaults to the project's default branch. Deprecated. Use `dry_run_ref` instead."
         optional :dry_run_ref, type: String, desc: "If `dry_run` is `true`, sets the branch or tag to use to validate the CI/CD YAML configuration. Defaults to the project's default branch."
@@ -81,14 +85,21 @@ module API
     end
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'Validate a CI/CD configuration' do
-        detail 'Validates a provided CI/CD configuration in the context of a specified project.'
+        detail 'Validates a provided CI/CD configuration in the context of a specified project. The validation uses ' \
+          'the CI/CD variables of the project and searches the files of the project for `include:local` entries.'
         success code: 200, model: Entities::Ci::Lint::Result
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' },
+          { code: 429, message: 'Too many requests' }
+        ]
         tags %w[ci_lint]
       end
       params do
         requires :content, type: String, desc: 'CI/CD configuration content.'
         optional :dry_run, type: Boolean, default: false, desc: 'If `true`, runs a [pipeline creation simulation](https://docs.gitlab.com/ci/yaml/lint/#simulate-a-pipeline). If `false`, runs only a static check.'
-        optional :include_jobs, type: Boolean, desc: 'If `true`, includes the list of jobs that would exist in a static check or pipeline simulation.'
+        optional :include_jobs, type: Boolean, default: false, desc: 'If `true`, includes the list of jobs that would exist in a static check or pipeline simulation.'
         optional :ref, type: String, desc: "If `dry_run` is `true`, sets the branch or tag to use to validate the CI/CD YAML configuration. Defaults to the project's default branch."
       end
 

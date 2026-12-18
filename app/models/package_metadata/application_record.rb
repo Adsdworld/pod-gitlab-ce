@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module PackageMetadata
-  class ApplicationRecord < ::ApplicationRecord
+  class ApplicationRecord < ::PmApplicationRecord
     self.abstract_class = true
 
     def self.table_name_prefix

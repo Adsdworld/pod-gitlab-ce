@@ -2,8 +2,8 @@
 query workItemCommentTodos($id: WorkItemID!, $noteId: NoteID!) {
   workItem(id: $id) {
     id
-    widgets(onlyTypes: [CURRENT_USER_TODOS]) {
-      ... on WorkItemWidgetCurrentUserTodos {
+    features {
+      currentUserTodos {
         type
         currentUserTodos(state: pending, noteId: $noteId, first: 1) {
           nodes {

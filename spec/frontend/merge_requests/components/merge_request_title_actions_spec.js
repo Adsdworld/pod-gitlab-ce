@@ -1,4 +1,10 @@
+import Vue from 'vue';
+import VueApollo from 'vue-apollo';
+import { createMockSubscription } from 'mock-apollo-client';
+import { createControlledMockApollo } from 'helpers/mock_apollo_helper';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import MergeRequest from '~/merge_request';
+import titleSubscription from '~/merge_requests/queries/title.subscription.graphql';
 import MergeRequestTitleActions from '~/merge_requests/components/merge_request_title_actions.vue';
 import PanelActionsPortal from '~/vue_shared/components/panel_actions_portal.vue';
 import CodeDropdown from '~/merge_requests/components/code_dropdown.vue';
@@ -9,8 +15,11 @@ import { keyboardShortcutsDisabled } from '~/behaviors/shortcuts/shortcuts_disab
 
 jest.mock('~/behaviors/shortcuts/shortcuts_disabled');
 
+Vue.use(VueApollo);
+
 describe('MergeRequestTitleActions', () => {
   let wrapper;
+  let titleSubscriptionHandler;
 
   const defaultProps = {
     projectPath: 'group/project',
@@ -27,7 +36,13 @@ describe('MergeRequestTitleActions', () => {
   };
 
   const createComponent = (props = {}) => {
+    titleSubscriptionHandler = createMockSubscription();
+    const { apolloProvider } = createControlledMockApollo([
+      [titleSubscription, () => titleSubscriptionHandler],
+    ]);
+
     wrapper = shallowMountExtended(MergeRequestTitleActions, {
+      apolloProvider,
       propsData: { ...defaultProps, ...props },
       stubs: { PanelActionsPortal: true },
     });
@@ -122,6 +137,55 @@ describe('MergeRequestTitleActions', () => {
       expect(findTodoWidget().exists()).toBe(false);
       expect(findSubscriptionsWidget().exists()).toBe(false);
       expect(findMoreDropdown().exists()).toBe(false);
+    });
+  });
+
+  describe('when the server pushes a merge status update', () => {
+    const pushTitle = (title, draft = false) =>
+      titleSubscriptionHandler.next({
+        data: {
+          mergeRequestMergeStatusUpdated: {
+            __typename: 'MergeRequest',
+            id: 'gid://gitlab/MergeRequest/5',
+            title,
+            titleHtml: `<code>${title}</code>`,
+            draft,
+          },
+        },
+      });
+
+    beforeEach(() => {
+      jest.spyOn(MergeRequest, 'updateDraftStatus').mockImplementation();
+      createComponent();
+    });
+
+    it('updates the title and draft status', () => {
+      pushTitle('Fix it');
+
+      expect(MergeRequest.updateDraftStatus).toHaveBeenCalledWith(
+        'Fix it',
+        true,
+        '<code>Fix it</code>',
+      );
+    });
+
+    it('skips a push with an unchanged title', () => {
+      pushTitle('Draft: Fix it', true);
+      pushTitle('Draft: Fix it', true);
+      pushTitle('Fix it');
+
+      expect(MergeRequest.updateDraftStatus).toHaveBeenCalledTimes(2);
+      expect(MergeRequest.updateDraftStatus).toHaveBeenLastCalledWith(
+        'Fix it',
+        true,
+        '<code>Fix it</code>',
+      );
+    });
+
+    it('ignores an empty payload', () => {
+      titleSubscriptionHandler.next({ data: { mergeRequestMergeStatusUpdated: null } });
+
+      expect(MergeRequest.updateDraftStatus).not.toHaveBeenCalled();
     });
   });
 });

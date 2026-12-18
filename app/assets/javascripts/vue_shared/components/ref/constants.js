@@ -9,8 +9,12 @@ export const BRANCH_REF_TYPE = 'heads';
 export const TAG_REF_TYPE = 'tags';
 export const TAG_REF_TYPE_ICON = 'tag';
 export const BRANCH_REF_TYPE_ICON = 'branch';
+export const COMMIT_REF_TYPE_ICON = 'commit';
 
 export const REF_TYPE_PARAM_NAME = 'ref_type';
+
+// SHA-1 or SHA-256
+export const FULL_COMMIT_SHA_REGEX = /^([0-9a-f]{40}|[0-9a-f]{64})$/i;
 
 export const X_TOTAL_HEADER = 'x-total';
 

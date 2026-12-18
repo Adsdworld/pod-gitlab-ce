@@ -8,6 +8,8 @@ module Types
 
       authorize :read_pipeline
 
+      authorize_granular_token parent_authorizes: :read_pipeline
+
       (::Types::Ci::PipelineScopeEnum.values.keys - %w[BRANCHES TAGS]).each do |scope|
         field scope.downcase,
           GraphQL::Types::Int,

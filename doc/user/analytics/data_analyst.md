@@ -66,7 +66,7 @@ Prerequisites:
 
 To use the Data Analyst Agent in the GitLab UI:
 
-1. On the GitLab Duo sidebar, select **Add new chat** ({{< icon name="pencil-square" >}}).
+1. On the GitLab Duo sidebar, select **New GitLab Duo Chat** ({{< icon name="pencil-square" >}}).
 1. From the dropdown list, select **Data Analyst**.
 
    A Chat conversation opens in the GitLab Duo sidebar on the right side of your screen.
@@ -87,8 +87,7 @@ Prerequisites:
 
 To use the Data Analyst Agent in VS Code:
 
-1. In VS Code, in the left sidebar, select **GitLab Duo Agent Platform** ({{< icon name="duo-agentic-chat" >}}).
-1. Select the **Chat** tab.
+1. In VS Code, in the Secondary Side Bar, select **GitLab Duo**.
 1. Under the message box, from the agent dropdown list, select **Data Analyst**.
    In the [classic layout](../gitlab_duo_chat/agentic_chat.md#change-the-layout-in-your-ide), select the **Chat** tab, then from the **New chat** ({{< icon name="duo-chat-new" >}}) dropdown list, select **Data Analyst**.
 1. Enter your analytics question or request. To get the best results from your request:
@@ -127,29 +126,29 @@ Then, to use the Data Analyst Agent:
 ## Example prompts
 
 - Volume and counting:
-  - "How many merge requests were merged this month?"
-  - "Count the issues created last week."
-  - "How many bugs are currently open?"
+  - > How many merge requests were merged this month?
+  - > Count the issues created last week.
+  - > How many bugs are currently open?
 - Team performance:
-  - "What has @username worked on this month?"
-  - "Show me merge requests merged by team X in the last two weeks."
-  - "Show me a table of issues with titles and labels assigned to me."
-  - "List open merge requests by author."
+  - > What has `@username` worked on this month?
+  - > Show me merge requests merged by team X in the last two weeks.
+  - > Show me a table of issues with titles and labels assigned to me.
+  - > List open merge requests by author.
 - Status and monitoring:
-  - "Show me open issues with `~priority::1` and `~bug` labels."
-  - "Show me overdue issues."
-  - "What merge requests are waiting for review?"
-  - "List issues in the current milestone."
+  - > Show me open issues with `~priority::1` and `~bug` labels.
+  - > Show me overdue issues.
+  - > What merge requests are waiting for review?
+  - > List issues in the current milestone.
 - Trend analysis:
-  - "Show me the merge request activity over the last month."
-  - "What's the trend of bug creation this quarter?"
-  - "Compare issue closure rates between this month and last month."
+  - > Show me the merge request activity over the last month.
+  - > What's the trend of bug creation this quarter?
+  - > Compare issue closure rates between this month and last month.
 - GLQL query generation:
-  - "Write a GLQL query for open issues assigned to me."
-  - "Create a table showing all merge requests merged this week."
-  - "Generate a GLQL embedded view for team X's open work."
-  - "What's the GLQL syntax for filtering by multiple labels?"
+  - > Write a GLQL query for open issues assigned to me.
+  - > Create a table showing all merge requests merged this week.
+  - > Generate a GLQL embedded view for team X's open work.
+  - > What's the GLQL syntax for filtering by multiple labels?
 - Work item discovery:
-  - "List merge requests targeting the main branch."
-  - "Find issues updated in the last 24 hours."
-  - "Show me open bugs assigned to team X."
+  - > List merge requests targeting the main branch.
+  - > Find issues updated in the last 24 hours.
+  - > Show me open bugs assigned to team X.

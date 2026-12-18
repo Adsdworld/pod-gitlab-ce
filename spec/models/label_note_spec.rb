@@ -28,7 +28,9 @@ RSpec.describe LabelNote, feature_category: :team_planning do
   end
 
   context 'when resource is merge request' do
-    let_it_be(:resource) { create(:merge_request, source_project: project, target_project: project) }
+    let_it_be(:resource) do
+      create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+    end
 
     it_behaves_like 'label note created from events'
 

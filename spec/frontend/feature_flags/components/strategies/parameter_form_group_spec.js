@@ -1,3 +1,4 @@
+import { h } from 'vue';
 import { GlFormGroup, GlFormInput } from '@gitlab/ui';
 import { mount } from '@vue/test-utils';
 import ParameterFormGroup from '~/feature_flags/components/strategies/parameter_form_group.vue';
@@ -13,9 +14,7 @@ describe('~/feature_flags/strategies/parameter_form_group.vue', () => {
       attrs: { description: 'test description' },
       scopedSlots: {
         default(props) {
-          return this.$createElement(GlFormInput, {
-            attrs: { id: props.inputId, 'data-testid': 'slot' },
-          });
+          return h(GlFormInput, { id: props.inputId, 'data-testid': 'slot' });
         },
       },
     });
@@ -37,6 +36,6 @@ describe('~/feature_flags/strategies/parameter_form_group.vue', () => {
   });
 
   it('should bind extra attributes to the form group', () => {
-    expect(formGroup.attributes('description')).toBe('test description');
+    expect(formGroup.props('description')).toBe('test description');
   });
 });

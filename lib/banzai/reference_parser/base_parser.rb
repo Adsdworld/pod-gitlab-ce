@@ -171,9 +171,7 @@ module Banzai
         values = Set.new
 
         nodes.each do |node|
-          if node.has_attribute?(attribute)
-            values << node.attr(attribute)
-          end
+          values << node.attr(attribute) if node.has_attribute?(attribute)
         end
 
         values.to_a
@@ -191,9 +189,7 @@ module Banzai
           cache = collection_cache[collection_cache_key(collection)]
           to_query = ids - cache.keys
 
-          unless to_query.empty?
-            collection.where(id: to_query).each { |row| cache[row.id] = row }
-          end
+          collection.where(id: to_query).each { |row| cache[row.id] = row } unless to_query.empty?
 
           ids.each_with_object([]) do |id, array|
             row = cache[id]

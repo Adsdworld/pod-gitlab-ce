@@ -28,13 +28,25 @@ type session struct {
 // newSession derives the run's context from the request, so the run ends when
 // the request does or when the session is closed.
 func newSession(r *http.Request) *session {
+	return newSessionWithClientIP(r, "")
+}
+
+// newSessionWithClientIP is newSession for a run Rails gave the client IP for.
+// A server-side run reaches workhorse from the server's egress IP, so the
+// incoming chain doesn't identify the user.
+func newSessionWithClientIP(r *http.Request, clientIP string) *session {
 	ctx, cancel := context.WithCancel(r.Context())
+
+	ff := clientIP
+	if ff == "" {
+		ff = forwardedFor(r)
+	}
 
 	return &session{
 		req:          r,
 		ctx:          ctx,
 		cancel:       cancel,
-		forwardedFor: forwardedFor(r),
+		forwardedFor: ff,
 	}
 }
 

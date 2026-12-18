@@ -117,7 +117,7 @@ describe('BlobChunks', () => {
         await waitForPromises();
       });
 
-      it('sets line text directly when language is unsupported', () => {
+      it('sets line text directly', () => {
         const lineElements = wrapper.findAllByTestId('search-blob-line-code');
 
         expect(lineElements.exists()).toBe(true);
@@ -137,7 +137,7 @@ describe('BlobChunks', () => {
         await waitForPromises();
       });
 
-      it('sets richText when language is supported', () => {
+      it('sets richText', () => {
         const lineElements = wrapper.findAllByTestId('search-blob-line-code');
 
         expect(lineElements.exists()).toBe(true);

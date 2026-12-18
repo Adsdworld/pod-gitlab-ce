@@ -6,7 +6,7 @@ module Banzai
       self.reference_type = :feature_flag
 
       def references_relation
-        Operations::FeatureFlag
+        reference_resolver.records(Operations::FeatureFlag)
       end
 
       private

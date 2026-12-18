@@ -10,12 +10,10 @@ class AddTmpIndexPSentNotificationsForEpicNoteable < Gitlab::Database::Migration
   def up
     # Temporary index to support MigrateEpicSentNotificationsToWorkItems BBM
     # To be removed after BBM finalization https://gitlab.com/gitlab-org/gitlab/-/work_items/454437
-    # rubocop:disable Migration/PreventIndexCreation -- Index predates p_sent_notifications being classified over_limit
     prepare_partitioned_async_index :p_sent_notifications,
       :noteable_id,
       where: "noteable_type = 'Epic'",
       name: INDEX_NAME
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

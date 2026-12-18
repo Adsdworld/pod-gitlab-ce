@@ -162,7 +162,6 @@ Sidekiq/EnforceDatabaseHealthSignalDeferral:
     - 'ee/app/workers/namespaces/remove_dormant_members_worker.rb'
     - 'ee/app/workers/namespaces/schedule_dormant_member_removal_worker.rb'
     - 'ee/app/workers/namespaces/storage_usage_export_worker.rb'
-    - 'ee/app/workers/onboarding/progress_tracking_worker.rb'
     - 'ee/app/workers/package_metadata/advisories_sync_worker.rb'
     - 'ee/app/workers/package_metadata/cve_enrichment_sync_worker.rb'
     - 'ee/app/workers/package_metadata/licenses_sync_worker.rb'

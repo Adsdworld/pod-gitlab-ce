@@ -9,18 +9,21 @@ module Mcp
         DEFAULT_DETAIL = 'stats'
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'project',
           graphql_operation: load_graphql('commits/get_commit.query.graphql')
         }
 
+        def governed_containers
+          [resolve_target.first]
+        end
+
         def build_variables
-          full_path, ref = resolve_target
+          project, ref = resolve_target
           facets = Array(params[:include]).map(&:to_s)
           diff_detail = params[:diff_detail] || DEFAULT_DETAIL
           with_diff = facets.include?('diff')
 
           {
-            fullPath: full_path,
+            fullPath: project.full_path,
             ref: ref,
             withStats: with_diff && diff_detail == 'stats',
             withPatch: with_diff && diff_detail == 'full_patch',
@@ -33,22 +36,26 @@ module Mcp
         private
 
         def resolve_target
+          @resolve_target ||= resolve_target_from_params
+        end
+
+        def resolve_target_from_params
           if params[:url].present?
             if params[:project_id].present? || params[:commit_sha].present?
               raise ArgumentError, 'Provide either url, or project_id and commit_sha, not both'
             end
 
-            match = ::Commit.link_reference_pattern.match(params[:url])
+            match = ::Commit.link_reference_pattern.match(params[:url].to_s)
             raise ArgumentError, "Invalid commit URL: #{params[:url]}" unless match && match[:commit].present?
 
-            [find_project!("#{match[:namespace]}/#{match[:project]}").full_path, match[:commit]]
+            [find_project!("#{match[:namespace]}/#{match[:project]}"), match[:commit]]
           else
             sha = params[:commit_sha]
             project_id = params[:project_id]
 
             raise ArgumentError, 'Provide either url, or project_id and commit_sha' unless sha && project_id
 
-            [find_project!(project_id).full_path, sha]
+            [find_project!(project_id), sha]
           end
         end
 

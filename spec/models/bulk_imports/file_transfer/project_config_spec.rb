@@ -48,6 +48,10 @@ RSpec.describe BulkImports::FileTransfer::ProjectConfig, feature_category: :impo
       expect(subject.portable_relations).not_to include('snippet_repositories')
     end
 
+    it 'excludes wiki for direct transfer' do
+      expect(subject.portable_relations).not_to include('wiki')
+    end
+
     context 'when exporting for offline transfer' do
       let(:offline) { true }
 
@@ -58,6 +62,10 @@ RSpec.describe BulkImports::FileTransfer::ProjectConfig, feature_category: :impo
 
       it 'includes snippet repositories' do
         expect(subject.portable_relations).to include('snippet_repositories')
+      end
+
+      it 'includes wiki' do
+        expect(subject.portable_relations).to include('wiki')
       end
     end
   end
@@ -167,7 +175,7 @@ RSpec.describe BulkImports::FileTransfer::ProjectConfig, feature_category: :impo
   describe '#file_relations' do
     it 'returns project file relations' do
       expect(subject.file_relations).to contain_exactly(
-        'uploads', 'lfs_objects', 'repository', 'design', 'snippet_repositories'
+        'uploads', 'lfs_objects', 'repository', 'design', 'snippet_repositories', 'wiki'
       )
     end
   end
@@ -221,6 +229,12 @@ RSpec.describe BulkImports::FileTransfer::ProjectConfig, feature_category: :impo
 
     context 'when relation is snippet_repositories' do
       subject(:batchable) { described_class.new(exportable).batchable_relation?('snippet_repositories') }
+
+      it { is_expected.to be(false) }
+    end
+
+    context 'when relation is wiki' do
+      subject(:batchable) { described_class.new(exportable).batchable_relation?('wiki') }
 
       it { is_expected.to be(false) }
     end

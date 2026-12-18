@@ -9,3 +9,6 @@ valid_id_tokens:
       aud:
         - 'https://aws.com'
         - 'https://google.com'
+    ID_TOKEN_3:
+      aud: 'https://gitlab.com/api/v4/token_exchange'
+      target_audience: 'gitlab-artifact-registry'

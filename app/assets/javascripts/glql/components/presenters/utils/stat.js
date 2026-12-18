@@ -60,7 +60,9 @@ const METRIC_PRESENTATION = {
     },
     successRate: { description: __('Ratio of successful pipelines to finished pipelines.') },
     totalCount: {
-      description: __('Total number of pipelines, including in-progress ones.'),
+      description: __(
+        'Total number of pipelines, including in-progress ones, optionally filtered by source and status.',
+      ),
     },
   },
   MergeRequests: {
@@ -80,6 +82,20 @@ const METRIC_PRESENTATION = {
   Contributions: {
     totalCount: { description: __('Total number of contributions.') },
     usersCount: { description: __('Number of unique contributors.') },
+  },
+  DuoToolCalls: {
+    readOnlySessionsCount: {
+      description: __('Number of unique chat sessions that called only read tools.'),
+    },
+    sessionsCount: {
+      description: __('Number of unique chat sessions with at least one matching tool call.'),
+    },
+    successRate: { description: __('Ratio of successful to total tool calls.') },
+    totalCount: { description: __('Total number of tool calls.') },
+    usersCount: { description: __('Number of unique users.') },
+    writeSessionsCount: {
+      description: __('Number of unique chat sessions with at least one matching write tool call.'),
+    },
   },
   DuoWorkflows: {
     churnedUsersCount: {

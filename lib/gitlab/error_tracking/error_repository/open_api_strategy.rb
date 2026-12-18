@@ -55,7 +55,7 @@ module Gitlab
             pagination.next = nil
           end
 
-          [errors.map { to_sentry_error(_1) }, pagination]
+          [errors.map { |error| to_sentry_error(error) }, pagination]
         rescue ErrorTrackingOpenAPI::ApiError => e
           log_exception(e)
           [[], ErrorRepository::Pagination.new]
@@ -172,7 +172,7 @@ module Gitlab
         def pagination_from_headers(headers)
           links = headers['link'].to_s.split(', ')
 
-          pagination_hash = links.map { parse_pagination_link(_1) }.compact.to_h
+          pagination_hash = links.filter_map { |link| parse_pagination_link(link) }.to_h
 
           ErrorRepository::Pagination.new(pagination_hash['next'], pagination_hash['prev'])
         end

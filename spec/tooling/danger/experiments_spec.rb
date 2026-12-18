@@ -50,6 +50,20 @@ RSpec.describe Tooling::Danger::Experiments, feature_category: :tooling do
         expect(experiments.class_files_removed?).to be(true)
       end
     end
+
+    context 'when yml file is deleted but the class file exists in a domain' do
+      let(:deleted_files) { ['config/feature_flags/experiment/domain_example.yml'] }
+
+      before do
+        allow(Dir).to receive(:glob).and_call_original
+        allow(Dir).to receive(:glob).with('domains/*/ee/app/experiments/*.rb')
+          .and_return(['domains/cd/ee/app/experiments/domain_example_experiment.rb'])
+      end
+
+      it 'returns false' do
+        expect(experiments.class_files_removed?).to be(false)
+      end
+    end
   end
 
   def current_experiment_with_class_files_example

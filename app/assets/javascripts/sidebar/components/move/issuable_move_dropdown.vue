@@ -103,7 +103,7 @@ export default {
 <template>
   <div class="js-issuable-move-block issuable-move-dropdown sidebar-move-issue-dropdown">
     <div
-      v-gl-tooltip.left.viewport
+      v-gl-tooltip.left
       data-testid="move-collapsed"
       :title="dropdownButtonTitle"
       class="sidebar-collapsed-icon"

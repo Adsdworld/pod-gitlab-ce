@@ -4,7 +4,7 @@ module Banzai
   module Pipeline
     class NotePipeline < FullPipeline
       def self.transform_context(context)
-        super(context).merge(
+        super.merge(
           no_header_anchors: true
         )
       end

@@ -2,27 +2,12 @@
 
 RSpec.shared_examples 'abort ff merge requests with auto merges' do
   let_it_be(:project, freeze: false) { create(:project, :repository) }
-  let_it_be(:source_project, freeze: false) { project }
   let_it_be(:target_project, freeze: false) { project }
   let_it_be(:author, freeze: false) { create_user_from_membership(target_project, :developer) }
   let_it_be(:user, freeze: false) { create(:user) }
 
   let_it_be(:forked_project, freeze: false) do
     fork_project(target_project, author, repository: true)
-  end
-
-  let(:merge_request) do
-    create(
-      :merge_request,
-      author: author,
-      source_project: source_project,
-      source_branch: 'feature',
-      target_branch: 'master',
-      target_project: target_project,
-      auto_merge_enabled: true,
-      auto_merge_strategy: auto_merge_strategy,
-      merge_user: user
-    )
   end
 
   let_it_be(:newrev, freeze: false) do
@@ -38,6 +23,25 @@ RSpec.shared_examples 'abort ff merge requests with auto merges' do
       .parent_id
   end
 
+  # Created after newrev, so their diffs start at the pushed commit. Only the merge request an
+  # example checks gets auto-merge in `before`, so the push leaves the other one alone.
+  let_it_be_with_refind(:merge_request_from_project) { create_auto_merge_request(project) }
+  let_it_be_with_refind(:merge_request_from_fork) { create_auto_merge_request(forked_project) }
+
+  let(:merge_request) { merge_request_from_project }
+
+  def create_auto_merge_request(from_project)
+    create(
+      :merge_request,
+      author: author,
+      source_project: from_project,
+      source_branch: 'feature',
+      target_branch: 'master',
+      target_project: target_project,
+      merge_user: user
+    )
+  end
+
   let(:refresh_service) { described_class.new(project: project, current_user: user) }
   let(:automatic_rebase_enabled) { false }
   let(:retain_auto_merge_flag_enabled) { true }
@@ -47,8 +51,7 @@ RSpec.shared_examples 'abort ff merge requests with auto merges' do
     target_project.merge_method = merge_method
     target_project.save!
     target_project.project_setting.update!(automatic_rebase_enabled: automatic_rebase_enabled)
-    merge_request.auto_merge_strategy = auto_merge_strategy
-    merge_request.save!
+    merge_request.update!(auto_merge_enabled: true, auto_merge_strategy: auto_merge_strategy)
 
     refresh_service.execute(oldrev, newrev, 'refs/heads/master')
     merge_request.reload
@@ -60,7 +63,7 @@ RSpec.shared_examples 'abort ff merge requests with auto merges' do
     it_behaves_like 'aborted merge requests for auto merges'
 
     context 'with forked project' do
-      let(:source_project) { forked_project }
+      let(:merge_request) { merge_request_from_fork }
 
       it_behaves_like 'aborted merge requests for auto merges'
     end
@@ -77,7 +80,7 @@ RSpec.shared_examples 'abort ff merge requests with auto merges' do
       it_behaves_like 'maintained merge requests for auto merges'
 
       context 'with forked project' do
-        let(:source_project) { forked_project }
+        let(:merge_request) { merge_request_from_fork }
 
         it_behaves_like 'maintained merge requests for auto merges'
       end
@@ -96,7 +99,7 @@ RSpec.shared_examples 'abort ff merge requests with auto merges' do
     it_behaves_like 'aborted merge requests for auto merges'
 
     context 'with forked project' do
-      let(:source_project) { forked_project }
+      let(:merge_request) { merge_request_from_fork }
 
       it_behaves_like 'aborted merge requests for auto merges'
     end
@@ -120,7 +123,7 @@ RSpec.shared_examples 'abort ff merge requests with auto merges' do
     it_behaves_like 'maintained merge requests for auto merges'
 
     context 'with forked project' do
-      let(:source_project) { forked_project }
+      let(:merge_request) { merge_request_from_fork }
 
       it_behaves_like 'maintained merge requests for auto merges'
     end
@@ -147,6 +150,15 @@ RSpec.shared_examples 'aborted merge requests for auto merges' do
 
   it 'adds todos for merge author' do
     expect(author.todos.for_target(merge_request)).to be_present.and be_all(&:pending?)
+  end
+
+  it 'links the abort system note to the todos for merge author', :aggregate_failures do
+    abort_note = merge_request.notes.system.find { |note| note.note.match?(aborted_message) }
+    todos = author.todos.for_target(merge_request)
+
+    expect(abort_note).to be_present
+    expect(abort_note.system_note_metadata.action).to eq('auto_merge_aborted_target_branch_updated')
+    expect(todos).to be_present.and all(have_attributes(note: abort_note))
   end
 end
 

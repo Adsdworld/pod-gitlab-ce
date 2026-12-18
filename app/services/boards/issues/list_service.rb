@@ -3,8 +3,6 @@
 module Boards
   module Issues
     class ListService < Boards::BaseItemsListService
-      include Gitlab::Utils::StrongMemoize
-
       def self.valid_params
         IssuesFinder.valid_params
       end
@@ -12,9 +10,7 @@ module Boards
       # It is a class method because we cannot apply it
       # prior to knowing how many items should be fetched for a list.
       def self.initialize_relative_positions(board, current_user, issues)
-        if Gitlab::Database.read_write? && !board.disabled_for?(current_user)
-          Issue.move_nulls_to_end(issues)
-        end
+        Issue.move_nulls_to_end(issues) if Gitlab::Database.read_write? && !board.disabled_for?(current_user)
       end
 
       private
@@ -26,6 +22,7 @@ module Boards
       end
 
       def order(items)
+        return items if params[:all_lists]
         return items.order_closed_at_desc if list&.closed?
 
         items.order_by_relative_position(positioning_root, walk_positions_index: !list&.label?)

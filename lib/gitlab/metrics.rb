@@ -117,10 +117,10 @@ module Gitlab
       Gitlab::AppLogger.info "#{self}: preloading path(s) #{sli_glob}"
 
       Dir.glob(sli_glob).each do |file|
-        require_dependency file # rubocop:disable Rails/RequireDependency -- This is required to
-        # load the SLI implementation modules, as they are not referred directly in code.
+        # Load the SLI implementation modules, as they are not referred directly in code.
         # The alternative would be a more convoluted implementation where we camelize and
         # constantize based on filenames.
+        require file
       end
     end
   end

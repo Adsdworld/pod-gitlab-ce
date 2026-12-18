@@ -9,7 +9,8 @@ RSpec.describe Authn::OauthApplication, feature_category: :system_access do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
     subject_key: :organization_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_OAUTH_APPLICATIONS,
-    claiming_attributes: [:uid]
+    claiming_attributes: [:uid],
+    organization_key: :organization_id
 
   describe 'associations' do
     it { is_expected.to belong_to(:organization).class_name('Organizations::Organization').required }
@@ -142,6 +143,38 @@ RSpec.describe Authn::OauthApplication, feature_category: :system_access do
       new_application = create(:oauth_application, scopes: 'read_api granular')
 
       expect(new_application.reload.scopes.to_a).to eq(['read_api'])
+    end
+
+    it 'keeps granular when an application is created with it as the only scope' do
+      new_application = create(:oauth_application, scopes: 'granular')
+
+      expect(new_application.reload.scopes.to_a).to eq(['granular'])
+    end
+
+    it 'keeps granular when an application is updated to it as the only scope' do
+      new_application = create(:oauth_application, scopes: 'read_api')
+
+      new_application.update!(scopes: 'granular')
+
+      expect(new_application.reload.scopes.to_a).to eq(['granular'])
+    end
+
+    it 'keeps granular when an application with no other scope loses its declared set' do
+      granular_application = create(:oauth_application, :granular)
+      Authz::OauthApplicationGranularScope.where(application_id: granular_application.id).delete_all
+
+      described_class.find(granular_application.id).update!(name: 'Renamed')
+
+      expect(granular_application.reload.scopes.to_a).to eq(['granular'])
+    end
+
+    it 'removes granular when an application with another scope loses its declared set' do
+      granular_application = create(:oauth_application, :granular, scopes: 'read_api')
+      Authz::OauthApplicationGranularScope.where(application_id: granular_application.id).delete_all
+
+      described_class.find(granular_application.id).update!(name: 'Renamed')
+
+      expect(granular_application.reload.scopes.to_a).to eq(['read_api'])
     end
   end
 
@@ -415,24 +448,64 @@ RSpec.describe Authn::OauthApplication, feature_category: :system_access do
     end
   end
 
+  describe '.find_by_cimd_url' do
+    let_it_be(:cimd_url) { 'https://client.example.com/oauth/client.json' }
+    let_it_be(:cimd_application) { create(:oauth_application, cimd_url: cimd_url, confidential: false) }
+
+    it 'returns the application registered for the URL in the organization' do
+      expect(described_class.find_by_cimd_url(cimd_application.organization, cimd_url)).to eq(cimd_application)
+    end
+
+    it 'returns nil for the same URL in another organization' do
+      expect(described_class.find_by_cimd_url(create(:organization), cimd_url)).to be_nil
+    end
+  end
+
+  describe '#cimd?' do
+    it 'is true when the application has a client metadata document URL' do
+      expect(build(:oauth_application, cimd_url: 'https://client.example.com/oauth/client.json')).to be_cimd
+    end
+
+    it 'is false otherwise' do
+      expect(application).not_to be_cimd
+    end
+  end
+
   describe 'cimd_url' do
     let(:cimd_url) { 'https://client.example.com/oauth/client.json' }
 
-    it { is_expected.to allow_value('a' * 2048).for(:cimd_url) }
-    it { is_expected.not_to allow_value('a' * 2049).for(:cimd_url) }
-    it { is_expected.not_to allow_value('ク' * 683).for(:cimd_url) }
+    it { is_expected.to allow_value("https://#{'a' * 2040}").for(:cimd_url) }
+    it { is_expected.not_to allow_value("https://#{'a' * 2041}").for(:cimd_url) }
+    it { is_expected.not_to allow_value("https://#{'ク' * 681}").for(:cimd_url) }
+    it { is_expected.not_to allow_value('http://client.example.com/oauth/client.json').for(:cimd_url) }
+    it { is_expected.not_to allow_value('client.example.com/oauth/client.json').for(:cimd_url) }
+
+    it 'rejects a confidential CIMD application', :aggregate_failures do
+      application = build(:oauth_application, cimd_url: cimd_url, confidential: true)
+
+      expect(application).not_to be_valid
+      expect(application.errors[:confidential]).to be_present
+    end
+
+    it 'allows a confidential application without a CIMD URL' do
+      expect(build(:oauth_application, confidential: true)).to be_valid
+    end
 
     it 'allows the same URL in different organizations' do
-      create(:oauth_application, cimd_url: cimd_url)
+      create(:oauth_application, cimd_url: cimd_url, confidential: false)
 
-      expect { create(:oauth_application, cimd_url: cimd_url, organization: create(:organization)) }
+      expect do
+        create(:oauth_application, cimd_url: cimd_url, confidential: false, organization: create(:organization))
+      end
         .not_to raise_error
     end
 
     it 'rejects a duplicate URL within an organization' do
-      existing = create(:oauth_application, cimd_url: cimd_url)
+      existing = create(:oauth_application, cimd_url: cimd_url, confidential: false)
 
-      expect { create(:oauth_application, cimd_url: cimd_url, organization: existing.organization) }
+      expect do
+        create(:oauth_application, cimd_url: cimd_url, confidential: false, organization: existing.organization)
+      end
         .to raise_error(ActiveRecord::RecordNotUnique)
     end
 
@@ -512,6 +585,78 @@ RSpec.describe Authn::OauthApplication, feature_category: :system_access do
           .to change { legacy_token.reload.revoked? }.from(false).to(true)
           .and not_change { Authn::IamOutbox.count }
       end
+    end
+  end
+
+  describe '.revoke_tokens_and_grants_for' do
+    let_it_be(:user) { create(:user) }
+
+    let!(:token) do
+      create(:oauth_access_token, resource_owner: user, application: application, created_at: 1.minute.ago)
+    end
+
+    let!(:later_token) do
+      create(:oauth_access_token, resource_owner: user, application: application, created_at: 1.minute.from_now)
+    end
+
+    let!(:code) do
+      create(:oauth_access_grant, resource_owner_id: user.id, application: application,
+        organization: user.organization, created_at: 1.minute.from_now)
+    end
+
+    let!(:other_user_token) { create(:oauth_access_token, application: application) }
+
+    it 'revokes every token and code of the user and application, whenever it was created', :aggregate_failures do
+      described_class.revoke_tokens_and_grants_for(application.id, user)
+
+      expect(token.reload).to be_revoked
+      expect(later_token.reload).to be_revoked
+      expect(code.reload).to be_revoked
+      expect(other_user_token.reload).not_to be_revoked
+    end
+  end
+
+  describe '.revoke_tokens_and_grants_created_before' do
+    let_it_be(:user) { create(:user) }
+
+    let(:time) { Time.current }
+    let!(:token) do
+      create(:oauth_access_token, resource_owner: user, application: application, created_at: 1.minute.ago)
+    end
+
+    let!(:later_token) do
+      create(:oauth_access_token, resource_owner: user, application: application, created_at: 1.minute.from_now)
+    end
+
+    let!(:code) { create_code(created_at: 1.minute.ago) }
+    let!(:later_code) { create_code(created_at: 1.minute.from_now) }
+    let!(:other_user_token) { create(:oauth_access_token, application: application, created_at: 1.minute.ago) }
+
+    def create_code(created_at:)
+      create(:oauth_access_grant, resource_owner_id: user.id, application: application,
+        organization: user.organization, created_at: created_at)
+    end
+
+    before do
+      stub_const("#{described_class}::REVOKE_BATCH_SIZE", 1)
+      Authn::IamOutbox.delete_all
+    end
+
+    it 'revokes the tokens and codes of the user and application created before the time', :aggregate_failures do
+      described_class.revoke_tokens_and_grants_created_before(application.id, user, time)
+
+      expect(token.reload).to be_revoked
+      expect(code.reload).to be_revoked
+      expect(later_token.reload).not_to be_revoked
+      expect(later_code.reload).not_to be_revoked
+      expect(other_user_token.reload).not_to be_revoked
+    end
+
+    it 'records one upsert row per revoked token' do
+      described_class.revoke_tokens_and_grants_created_before(application.id, user, time)
+
+      expect(Authn::IamOutbox.pluck(:entity_type, :entity_id, :event_type))
+        .to contain_exactly(['oauth_access_token', token.id, 'upsert'])
     end
   end
 

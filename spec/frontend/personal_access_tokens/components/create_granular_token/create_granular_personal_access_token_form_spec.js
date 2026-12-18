@@ -151,26 +151,37 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
   });
 
   describe('sudo checkbox', () => {
-    it('is hidden when sudo is not available', () => {
-      createComponent();
+    describe('when sudo is not available', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findSudoCheckbox().exists()).toBe(false);
+      it('is hidden', () => {
+        expect(findSudoCheckbox().exists()).toBe(false);
+      });
     });
 
-    it('is shown when sudo is available', () => {
-      createComponent({ provide: { canEnableSudo: true } });
+    describe('when sudo is available', () => {
+      beforeEach(() => {
+        createComponent({ provide: { canEnableSudo: true } });
+      });
 
-      expect(findSudoCheckbox().exists()).toBe(true);
+      it('is shown', () => {
+        expect(findSudoCheckbox().exists()).toBe(true);
+      });
     });
 
-    it('submits the form with sudo enabled when the checkbox is checked', async () => {
-      createComponent({ provide: { canEnableSudo: true } });
+    describe('when the checkbox is checked', () => {
+      beforeEach(async () => {
+        createComponent({ provide: { canEnableSudo: true } });
+        findSudoCheckbox().vm.$emit('input', true);
+        await fillAndSubmitForm();
+      });
 
-      findSudoCheckbox().vm.$emit('input', true);
-      await fillAndSubmitForm();
-
-      expect(mockMutationHandler).toHaveBeenCalledWith({
-        input: expect.objectContaining({ sudo: true }),
+      it('submits the form with sudo enabled', () => {
+        expect(mockMutationHandler).toHaveBeenCalledWith({
+          input: expect.objectContaining({ sudo: true }),
+        });
       });
     });
   });
@@ -186,7 +197,7 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
     it('renders the name field with correct label', () => {
       expect(findNameFormGroup().exists()).toBe(true);
       expect(findNameFormGroup().attributes('label')).toBe('Name');
-      expect(findNameFormGroup().attributes('label-for')).toBe('token-name');
+      expect(findNameFormGroup().props('labelFor')).toBe('token-name');
 
       expect(findNameInput().exists()).toBe(true);
       expect(findNameInput().attributes()).toMatchObject({
@@ -198,7 +209,7 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
     it('renders the description field with correct label', () => {
       expect(findDescriptionFormGroup().exists()).toBe(true);
       expect(findDescriptionFormGroup().attributes('label')).toBe('Description');
-      expect(findDescriptionFormGroup().attributes('label-for')).toBe('token-description');
+      expect(findDescriptionFormGroup().props('labelFor')).toBe('token-description');
 
       expect(findDescriptionTextarea().exists()).toBe(true);
       expect(findDescriptionTextarea().attributes()).toMatchObject({
@@ -215,12 +226,14 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
       expect(findScopeSelectorComponent().exists()).toBe(true);
     });
 
-    it('renders namespace selector when access is `SELECTED_MEMBERSHIPS`', async () => {
-      expect(findNamespaceSelector().exists()).toBe(false);
+    describe('when access is `SELECTED_MEMBERSHIPS`', () => {
+      it('renders namespace selector', async () => {
+        expect(findNamespaceSelector().exists()).toBe(false);
 
-      await findScopeSelectorComponent().vm.$emit('input', 'SELECTED_MEMBERSHIPS');
+        await findScopeSelectorComponent().vm.$emit('input', 'SELECTED_MEMBERSHIPS');
 
-      expect(findNamespaceSelector().exists()).toBe(true);
+        expect(findNamespaceSelector().exists()).toBe(true);
+      });
     });
 
     it('displays the add permissions heading and description', () => {
@@ -282,31 +295,35 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
     it('validates name is required', async () => {
       await findCreateButton().vm.$emit('click');
 
-      expect(findNameFormGroup().attributes('invalid-feedback')).toBe('Add token name.');
+      expect(findNameFormGroup().props('invalidFeedback')).toBe('Add token name.');
     });
 
     it('validates description is required', async () => {
       await findCreateButton().vm.$emit('click');
 
-      expect(findDescriptionFormGroup().attributes('invalid-feedback')).toBe(
-        'Add token description.',
-      );
+      expect(findDescriptionFormGroup().props('invalidFeedback')).toBe('Add token description.');
     });
 
-    it('does not validate expiration date when `accessTokenMaxDate` is null', async () => {
-      createComponent({ provide: { accessTokenMaxDate: null } });
+    describe('when `accessTokenMaxDate` is null', () => {
+      beforeEach(async () => {
+        createComponent({ provide: { accessTokenMaxDate: null } });
+        await findCreateButton().vm.$emit('click');
+      });
 
-      await findCreateButton().vm.$emit('click');
-
-      expect(findExpirationDateComponent().props('error')).toBe('');
+      it('does not validate expiration date', () => {
+        expect(findExpirationDateComponent().props('error')).toBe('');
+      });
     });
 
-    it('validates scope is required when group permissions are selected', async () => {
-      emitPermissions({ groupPermissions: true });
+    describe('when group permissions are selected', () => {
+      beforeEach(async () => {
+        emitPermissions({ groupPermissions: true });
+        await findCreateButton().vm.$emit('click');
+      });
 
-      await findCreateButton().vm.$emit('click');
-
-      expect(findScopeSelectorComponent().props('error')).toBe('Set group and project access.');
+      it('validates scope is required', () => {
+        expect(findScopeSelectorComponent().props('error')).toBe('Set group and project access.');
+      });
     });
 
     it('validates namespaces are required if access `SELECTED_MEMBERSHIPS`', async () => {
@@ -332,141 +349,173 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
       expect(findConfirmDialog().exists()).toBe(true);
     });
 
-    it('passes hasUnsavedChanges as false when form is pristine', () => {
-      expect(findConfirmDialog().props('hasUnsavedChanges')).toBe(false);
+    describe('when form is pristine', () => {
+      it('passes hasUnsavedChanges as false', () => {
+        expect(findConfirmDialog().props('hasUnsavedChanges')).toBe(false);
+      });
     });
 
-    it.each`
+    describe.each`
       field               | action
       ${'name'}           | ${() => findNameInput().vm.$emit('input', 'test')}
       ${'description'}    | ${() => findDescriptionTextarea().vm.$emit('input', 'test')}
       ${'expirationDate'} | ${() => findExpirationDateComponent().vm.$emit('input', new Date())}
       ${'access'}         | ${() => findScopeSelectorComponent().vm.$emit('input', 'ALL_MEMBERSHIPS')}
-    `('passes hasUnsavedChanges as true when $field is changed', async ({ action }) => {
-      action();
-      await nextTick();
+    `('when $field is changed', ({ action }) => {
+      beforeEach(async () => {
+        action();
+        await nextTick();
+      });
 
-      expect(findConfirmDialog().props('hasUnsavedChanges')).toBe(true);
+      it('passes hasUnsavedChanges as true', () => {
+        expect(findConfirmDialog().props('hasUnsavedChanges')).toBe(true);
+      });
     });
 
-    it('passes hasUnsavedChanges as true when permissions are changed', async () => {
-      findPermissionsSelector().vm.$emit('input', {
-        namespace: ['read_project'],
-        user: [],
-        instance: [],
+    describe('when permissions are changed', () => {
+      beforeEach(async () => {
+        findPermissionsSelector().vm.$emit('input', {
+          namespace: ['read_project'],
+          user: [],
+          instance: [],
+        });
+        await nextTick();
       });
-      await nextTick();
 
-      expect(findConfirmDialog().props('hasUnsavedChanges')).toBe(true);
+      it('passes hasUnsavedChanges as true', () => {
+        expect(findConfirmDialog().props('hasUnsavedChanges')).toBe(true);
+      });
     });
   });
 
   describe('form submission', () => {
-    it('does not submit when form is invalid', async () => {
-      await fillFormWithValidData();
-      findNameInput().vm.$emit('input', '');
+    describe('when form is invalid', () => {
+      beforeEach(async () => {
+        await fillFormWithValidData();
+        findNameInput().vm.$emit('input', '');
+        await findCreateButton().vm.$emit('click');
+      });
 
-      await findCreateButton().vm.$emit('click');
-
-      expect(mockMutationHandler).not.toHaveBeenCalled();
-    });
-
-    it('scrolls to the first invalid field when validation fails', async () => {
-      findNameFormGroup().element.classList.add('invalid-feedback');
-
-      await findCreateButton().vm.$emit('click');
-      await nextTick();
-
-      expect(scrollToElement).toHaveBeenCalledWith(findNameFormGroup().element, {
-        behavior: 'smooth',
-        offset: -100,
+      it('does not submit', () => {
+        expect(mockMutationHandler).not.toHaveBeenCalled();
       });
     });
 
-    it('submits form with correct variables when both group & user permissions are selected', async () => {
-      await fillFormWithValidData();
-      await findCreateButton().vm.$emit('click');
+    describe('when validation fails', () => {
+      beforeEach(async () => {
+        findNameFormGroup().element.classList.add('invalid-feedback');
+        await findCreateButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(mockMutationHandler).toHaveBeenCalledWith({
-        input: {
-          name: mockCreateMutationInput.name,
-          description: mockCreateMutationInput.description,
-          expiresAt: '2025-12-31',
-          sudo: false,
-          granularScopes: [
-            {
-              access: mockCreateMutationInput.group.access,
-              resourceIds: mockCreateMutationInput.group.resourceIds,
-              permissions: mockCreateMutationInput.group.permissions,
-            },
-            {
-              access: mockCreateMutationInput.user.access,
-              permissions: mockCreateMutationInput.user.permissions,
-            },
-          ],
-        },
+      it('scrolls to the first invalid field', () => {
+        expect(scrollToElement).toHaveBeenCalledWith(findNameFormGroup().element, {
+          behavior: 'smooth',
+          offset: -100,
+        });
       });
     });
 
-    it('submits form with correct variables when only group permissions are selected', async () => {
-      await fillAndSubmitForm({ groupPermissions: false, userPermissions: true });
+    describe('when both group & user permissions are selected', () => {
+      beforeEach(async () => {
+        await fillFormWithValidData();
+        await findCreateButton().vm.$emit('click');
+      });
 
-      expect(mockMutationHandler).toHaveBeenCalledWith({
-        input: {
-          name: mockCreateMutationInput.name,
-          description: mockCreateMutationInput.description,
-          expiresAt: '2025-12-31',
-          sudo: false,
-          granularScopes: [
-            {
-              access: mockCreateMutationInput.user.access,
-              permissions: mockCreateMutationInput.user.permissions,
-            },
-          ],
-        },
+      it('submits form with correct variables', () => {
+        expect(mockMutationHandler).toHaveBeenCalledWith({
+          input: {
+            name: mockCreateMutationInput.name,
+            description: mockCreateMutationInput.description,
+            expiresAt: '2025-12-31',
+            sudo: false,
+            granularScopes: [
+              {
+                access: mockCreateMutationInput.group.access,
+                resourceIds: mockCreateMutationInput.group.resourceIds,
+                permissions: mockCreateMutationInput.group.permissions,
+              },
+              {
+                access: mockCreateMutationInput.user.access,
+                permissions: mockCreateMutationInput.user.permissions,
+              },
+            ],
+          },
+        });
       });
     });
 
-    it('submits form with correct variables when only user permissions are selected', async () => {
-      await fillAndSubmitForm({ groupPermissions: true, userPermissions: false });
+    describe('when only user permissions are selected', () => {
+      beforeEach(async () => {
+        await fillAndSubmitForm({ groupPermissions: false, userPermissions: true });
+      });
 
-      expect(mockMutationHandler).toHaveBeenCalledWith({
-        input: {
-          name: mockCreateMutationInput.name,
-          description: mockCreateMutationInput.description,
-          expiresAt: '2025-12-31',
-          sudo: false,
-          granularScopes: [
-            {
-              access: mockCreateMutationInput.group.access,
-              resourceIds: mockCreateMutationInput.group.resourceIds,
-              permissions: mockCreateMutationInput.group.permissions,
-            },
-          ],
-        },
+      it('submits form with correct variables', () => {
+        expect(mockMutationHandler).toHaveBeenCalledWith({
+          input: {
+            name: mockCreateMutationInput.name,
+            description: mockCreateMutationInput.description,
+            expiresAt: '2025-12-31',
+            sudo: false,
+            granularScopes: [
+              {
+                access: mockCreateMutationInput.user.access,
+                permissions: mockCreateMutationInput.user.permissions,
+              },
+            ],
+          },
+        });
       });
     });
 
-    it('submits form with an instance scope when instance permissions are selected', async () => {
-      await fillAndSubmitForm({
-        groupPermissions: false,
-        userPermissions: false,
-        instancePermissions: true,
+    describe('when only group permissions are selected', () => {
+      beforeEach(async () => {
+        await fillAndSubmitForm({ groupPermissions: true, userPermissions: false });
       });
 
-      expect(mockMutationHandler).toHaveBeenCalledWith({
-        input: {
-          name: mockCreateMutationInput.name,
-          description: mockCreateMutationInput.description,
-          expiresAt: '2025-12-31',
-          sudo: false,
-          granularScopes: [
-            {
-              access: mockCreateMutationInput.instance.access,
-              permissions: mockCreateMutationInput.instance.permissions,
-            },
-          ],
-        },
+      it('submits form with correct variables', () => {
+        expect(mockMutationHandler).toHaveBeenCalledWith({
+          input: {
+            name: mockCreateMutationInput.name,
+            description: mockCreateMutationInput.description,
+            expiresAt: '2025-12-31',
+            sudo: false,
+            granularScopes: [
+              {
+                access: mockCreateMutationInput.group.access,
+                resourceIds: mockCreateMutationInput.group.resourceIds,
+                permissions: mockCreateMutationInput.group.permissions,
+              },
+            ],
+          },
+        });
+      });
+    });
+
+    describe('when instance permissions are selected', () => {
+      beforeEach(async () => {
+        await fillAndSubmitForm({
+          groupPermissions: false,
+          userPermissions: false,
+          instancePermissions: true,
+        });
+      });
+
+      it('submits form with an instance scope', () => {
+        expect(mockMutationHandler).toHaveBeenCalledWith({
+          input: {
+            name: mockCreateMutationInput.name,
+            description: mockCreateMutationInput.description,
+            expiresAt: '2025-12-31',
+            sudo: false,
+            granularScopes: [
+              {
+                access: mockCreateMutationInput.instance.access,
+                permissions: mockCreateMutationInput.instance.permissions,
+              },
+            ],
+          },
+        });
       });
     });
 
@@ -550,38 +599,47 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
       expect(findConfirmDialog().props('hasUnsavedChanges')).toBe(false);
     });
 
-    it('displays an error message when mutation returns an error', async () => {
-      const errorMutationHandler = jest.fn().mockResolvedValue({
-        data: {
-          personalAccessTokenCreate: {
-            token: null,
-            errors: ['Error 1'],
+    describe('when mutation returns an error', () => {
+      beforeEach(async () => {
+        const errorMutationHandler = jest.fn().mockResolvedValue({
+          data: {
+            personalAccessTokenCreate: {
+              token: null,
+              errors: ['Error 1'],
+            },
           },
-        },
+        });
+        createComponent({ mutationHandler: errorMutationHandler });
+        await fillAndSubmitForm();
       });
 
-      createComponent({ mutationHandler: errorMutationHandler });
-      await fillAndSubmitForm();
-
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'Error 1',
-        captureError: true,
-        error: expect.any(Error),
+      it('displays an error message', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'Error 1',
+          captureError: true,
+          error: expect.any(Error),
+        });
       });
     });
 
-    it('displays an error message when mutation call fails', async () => {
-      const error = new Error('Mutation call failed');
-      createComponent({ mutationHandler: jest.fn().mockRejectedValue(error) });
-      await fillAndSubmitForm();
+    describe('when mutation call fails', () => {
+      let error;
 
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'Token generation unsuccessful. Please try again.',
-        captureError: true,
-        error,
+      beforeEach(async () => {
+        error = new Error('Mutation call failed');
+        createComponent({ mutationHandler: jest.fn().mockRejectedValue(error) });
+        await fillAndSubmitForm();
       });
 
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' }, wrapper.element);
+      it('displays an error message', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'Token generation unsuccessful. Please try again.',
+          captureError: true,
+          error,
+        });
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' }, wrapper.element);
+      });
     });
   });
 
@@ -695,19 +753,23 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
       ]);
     });
 
-    it('uses the project object (not namespace) when pre-populating project scopes', async () => {
-      createComponent({
-        sourceTokenHandler: jest.fn().mockResolvedValue(mockProjectScopedTokenQueryResponse),
+    describe('when pre-populating project scopes', () => {
+      beforeEach(async () => {
+        createComponent({
+          sourceTokenHandler: jest.fn().mockResolvedValue(mockProjectScopedTokenQueryResponse),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findNamespaceSelector().props('value')).toEqual([
-        expect.objectContaining({
-          id: 'gid://gitlab/Project/10',
-          fullPath: 'my-group/my-project',
-          __typename: 'Project',
-        }),
-      ]);
+      it('uses the project object (not namespace)', () => {
+        expect(findNamespaceSelector().props('value')).toEqual([
+          expect.objectContaining({
+            id: 'gid://gitlab/Project/10',
+            fullPath: 'my-group/my-project',
+            __typename: 'Project',
+          }),
+        ]);
+      });
     });
 
     it('handles user-scope-only source token without setting access or namespaces', async () => {
@@ -726,48 +788,67 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
       ]);
     });
 
-    it('sets description to empty string when source token has null description', async () => {
-      createComponent({
-        sourceTokenHandler: jest.fn().mockResolvedValue(mockNullDescriptionTokenQueryResponse),
+    describe('when source token has null description', () => {
+      beforeEach(async () => {
+        createComponent({
+          sourceTokenHandler: jest.fn().mockResolvedValue(mockNullDescriptionTokenQueryResponse),
+        });
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findDescriptionTextarea().attributes('value')).toBe('');
-    });
-
-    it('does not pre-populate the form when source token is not granular', async () => {
-      createComponent({
-        sourceTokenHandler: jest.fn().mockResolvedValue(mockLegacySourceTokenQueryResponse),
+      it('sets description to empty string', () => {
+        expect(findDescriptionTextarea().attributes('value')).toBe('');
       });
-      await waitForPromises();
-
-      expect(findNameInput().attributes('value')).toBe('');
-      expect(findDescriptionTextarea().attributes('value')).toBe('');
-      expect(findScopeSelectorComponent().props('value')).toBeNull();
     });
 
-    it('shows an alert when the source token fetch fails', async () => {
-      const error = new Error('GraphQL error');
-      createComponent({ sourceTokenHandler: jest.fn().mockRejectedValue(error) });
-      await waitForPromises();
+    describe('when source token is not granular', () => {
+      beforeEach(async () => {
+        createComponent({
+          sourceTokenHandler: jest.fn().mockResolvedValue(mockLegacySourceTokenQueryResponse),
+        });
+        await waitForPromises();
+      });
 
-      expect(createAlert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Failed to load source token. Please fill in the form manually.',
-          captureError: true,
-          error,
-        }),
-      );
+      it('does not pre-populate the form', () => {
+        expect(findNameInput().attributes('value')).toBe('');
+        expect(findDescriptionTextarea().attributes('value')).toBe('');
+        expect(findScopeSelectorComponent().props('value')).toBeNull();
+      });
     });
 
-    it('does not fetch source token when source_token_id is absent', async () => {
-      setWindowLocation('?');
-      const sourceTokenHandler = jest.fn().mockResolvedValue(mockSourceTokenQueryResponse);
-      createComponent({ sourceTokenHandler });
-      await waitForPromises();
+    describe('when the source token fetch fails', () => {
+      let error;
 
-      expect(sourceTokenHandler).not.toHaveBeenCalled();
+      beforeEach(async () => {
+        error = new Error('GraphQL error');
+        createComponent({ sourceTokenHandler: jest.fn().mockRejectedValue(error) });
+        await waitForPromises();
+      });
+
+      it('shows an alert', () => {
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to load source token. Please fill in the form manually.',
+            captureError: true,
+            error,
+          }),
+        );
+      });
+    });
+
+    describe('when source_token_id is absent', () => {
+      let sourceTokenHandler;
+
+      beforeEach(async () => {
+        setWindowLocation('?');
+        sourceTokenHandler = jest.fn().mockResolvedValue(mockSourceTokenQueryResponse);
+        createComponent({ sourceTokenHandler });
+        await waitForPromises();
+      });
+
+      it('does not fetch source token', () => {
+        expect(sourceTokenHandler).not.toHaveBeenCalled();
+      });
     });
 
     it('splits permissions correctly for tokens with both namespace and user scopes', async () => {
@@ -796,30 +877,36 @@ describe('CreateGranularPersonalAccessTokenForm', () => {
         return jest.fn().mockResolvedValue(response);
       };
 
-      it('retains sudo when an admin duplicates a sudo-enabled token', async () => {
-        createComponent({
-          provide: { canEnableSudo: true },
-          sourceTokenHandler: sudoSourceTokenHandler(),
+      describe('when an admin duplicates a sudo-enabled token', () => {
+        beforeEach(async () => {
+          createComponent({
+            provide: { canEnableSudo: true },
+            sourceTokenHandler: sudoSourceTokenHandler(),
+          });
+          await waitForPromises();
+          findCreateButton().vm.$emit('click');
+          await waitForPromises();
         });
-        await waitForPromises();
 
-        findCreateButton().vm.$emit('click');
-        await waitForPromises();
-
-        expect(mockMutationHandler).toHaveBeenCalledWith({
-          input: expect.objectContaining({ sudo: true }),
+        it('retains sudo', () => {
+          expect(mockMutationHandler).toHaveBeenCalledWith({
+            input: expect.objectContaining({ sudo: true }),
+          });
         });
       });
 
-      it('does not retain sudo when the user cannot use sudo', async () => {
-        createComponent({ sourceTokenHandler: sudoSourceTokenHandler() });
-        await waitForPromises();
+      describe('when the user cannot use sudo', () => {
+        beforeEach(async () => {
+          createComponent({ sourceTokenHandler: sudoSourceTokenHandler() });
+          await waitForPromises();
+          findCreateButton().vm.$emit('click');
+          await waitForPromises();
+        });
 
-        findCreateButton().vm.$emit('click');
-        await waitForPromises();
-
-        expect(mockMutationHandler).toHaveBeenCalledWith({
-          input: expect.objectContaining({ sudo: false }),
+        it('does not retain sudo', () => {
+          expect(mockMutationHandler).toHaveBeenCalledWith({
+            input: expect.objectContaining({ sudo: false }),
+          });
         });
       });
     });

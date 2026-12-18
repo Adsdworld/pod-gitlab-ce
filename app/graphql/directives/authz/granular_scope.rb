@@ -39,6 +39,11 @@ module Directives
         description: 'Argument name containing the authorization boundary (path or GlobalID). ' \
           'Use for mutations and query fields where the boundary is passed as an argument.'
 
+      argument :per_target, GraphQL::Types::Boolean,
+        required: false,
+        description: 'Whether the mutation checks the token on the project or group of each target while it ' \
+          'resolves, instead of on one boundary read from its arguments.'
+
       argument :assignable_when, [GraphQL::Types::String],
         required: false,
         description: 'Conditions the current user must meet for the permissions to be offered in the token ' \

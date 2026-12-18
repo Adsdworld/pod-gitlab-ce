@@ -3,12 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe API::ClusterDiscovery, feature_category: :deployment_management do
-  let_it_be(:current_user) { create(:user) }
   let_it_be(:group) { create(:group, :private) }
-
-  before_all do
-    group.add_maintainer(current_user)
-  end
+  let_it_be(:current_user) { create(:user, maintainer_of: group) }
 
   describe 'GET /discover-cert-based-clusters' do
     # NOTE: this sets up the following hierarchy of groups and projects with their associated cert-based clusters

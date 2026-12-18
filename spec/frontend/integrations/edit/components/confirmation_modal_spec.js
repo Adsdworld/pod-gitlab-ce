@@ -13,7 +13,7 @@ describe('ConfirmationModal', () => {
 
   const createComponent = () => {
     wrapper = shallowMount(ConfirmationModal, {
-      pinia: createTestingPinia({ stubActions: false }),
+      global: { plugins: [createTestingPinia({ stubActions: false })] },
     });
   };
 

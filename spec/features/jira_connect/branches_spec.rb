@@ -29,7 +29,7 @@ RSpec.describe 'Create GitLab branches from Jira', :js, feature_category: :integ
 
     expect(page).to have_button('Create branch', disabled: true)
     # initially, branch field should be hidden.
-    expect(page).not_to have_field('Branch name')
+    expect(page).to have_no_field('Branch name')
 
     # Select project1
 
@@ -52,7 +52,7 @@ RSpec.describe 'Create GitLab branches from Jira', :js, feature_category: :integ
 
     click_on 'master'
     fill_in 'Search', with: source_branch
-    expect(page).not_to have_text(source_branch)
+    expect(page).to have_no_text(source_branch)
 
     fill_in 'Search', with: 'master'
     expect(page).to have_text('master')

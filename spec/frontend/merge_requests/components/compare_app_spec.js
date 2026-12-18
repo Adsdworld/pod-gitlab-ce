@@ -3,6 +3,7 @@ import waitForPromises from 'helpers/wait_for_promises';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import axios from '~/lib/utils/axios_utils';
 import CompareApp from '~/merge_requests/components/compare_app.vue';
+import CompareDropdown from '~/merge_requests/components/compare_dropdown.vue';
 import { HTTP_STATUS_OK } from '~/lib/utils/http_status';
 
 let wrapper;
@@ -27,6 +28,8 @@ function factory(provideData = {}) {
         branch: 'branch',
       },
       i18n: {
+        projectLabel: 'Target project',
+        branchLabel: 'Target branch',
         projectHeaderText: 'Project',
         branchHeaderText: 'Branch',
       },
@@ -45,6 +48,23 @@ describe('Merge requests compare app component', () => {
 
   afterEach(() => {
     mock.restore();
+  });
+
+  describe('dropdown labels', () => {
+    beforeEach(() => {
+      factory();
+    });
+
+    it.each`
+      index | inputId      | label
+      ${0}  | ${'project'} | ${'Target project'}
+      ${1}  | ${'branch'}  | ${'Target branch'}
+    `('passes the $label label to the $inputId dropdown', ({ index, inputId, label }) => {
+      expect(wrapper.findAllComponents(CompareDropdown).at(index).props()).toMatchObject({
+        inputId,
+        label,
+      });
+    });
   });
 
   it('shows commit box when selected branch is empty', () => {

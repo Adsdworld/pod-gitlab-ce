@@ -8,10 +8,12 @@ module Mcp
         include Mcp::Tools::Concerns::ResourceFinder
         include Mcp::Tools::Concerns::MergeRequestResolution
 
+        container_arguments record: { discussion_id: ->(id) { container_from_discussion(id) } }
+
         IDENTIFICATION_PARAMS = %i[url project_id merge_request_iid].freeze
 
         METHOD_PARAMS = {
-          'create_note' => { required: %i[body], optional: %i[internal] },
+          'create_note' => { required: %i[body], optional: %i[internal resolvable] },
           'reply_discussion' => { required: %i[body discussion_id], optional: [] },
           'create_diff_note' => { required: %i[body], optional: %i[old_path new_path old_line new_line] },
           'resolve_discussion' => { required: %i[discussion_id resolved], optional: [] },
@@ -24,8 +26,9 @@ module Mcp
 
         MAX_REVIEW_COMMENTS = 20
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :merge_requests,
+          human_description: 'Comment on, review, approve, or unapprove a merge request.',
           description: 'Write merge request review artifacts as the authenticated user. ' \
             'Exactly one method per call: create_note adds a top-level comment; reply_discussion ' \
             'replies within an existing discussion; create_diff_note comments on a specific diff line; ' \
@@ -83,6 +86,11 @@ module Mcp
                   'create_note. You can omit this when url includes the comment anchor (#note_<id>). To ' \
                   'edit a note found with get_merge_request include: ["notes"], pass its webUrl as url. The ' \
                   'note must belong to the identified merge request; comments on its commits are not supported.'
+              },
+              resolvable: {
+                type: 'boolean',
+                description: 'For create_note, set true to start a resolvable thread. ' \
+                  'Omit or set false to create a plain comment.'
               },
               internal: {
                 type: 'boolean',
@@ -166,8 +174,8 @@ module Mcp
               sha: {
                 type: 'string',
                 description: 'Head SHA guard (approve). When given and it no longer matches the merge ' \
-                  'request head, the approval is refused. Pass the full 40-character diff_head_sha ' \
-                  'returned by get_merge_request.'
+                  'request head, or the diff changed since a version with that head, the approval is ' \
+                  'refused. Pass the full 40-character diffHeadSha returned by get_merge_request.'
               }
             },
             required: %w[method]
@@ -195,11 +203,6 @@ module Mcp
           else
             execute_graphql_tool(arguments)
           end
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
 
         # Overridden in EE, where GitLab Duo Code Review is available.
@@ -245,6 +248,11 @@ module Mcp
             .new(project: merge_request.project, current_user: current_user,
               params: { sha: arguments[:sha] })
             .execute(merge_request)
+
+          if result.reason == :diff_changed
+            return ::Mcp::Tools::Base::Response.error(result.message,
+              reason: ::Mcp::Tools::Base::Response::Reason::BAD_REQUEST)
+          end
 
           return approve_failure_response(merge_request) unless result.success?
 
@@ -359,7 +367,7 @@ module Mcp
           comments.each_with_index do |comment, index|
             result = execute_review_step(diff_note_arguments(resolved, comment))
 
-            if result[:isError]
+            if step_failed?(result)
               failure = submit_review_failure(result, created_notes, index)
               break
             end
@@ -370,7 +378,7 @@ module Mcp
           return failure if failure
 
           summary_note = post_summary_note(arguments, resolved)
-          return submit_review_failure(summary_note, created_notes, nil) if summary_note && summary_note[:isError]
+          return submit_review_failure(summary_note, created_notes, nil) if summary_note && step_failed?(summary_note)
 
           structured_content = {
             'method' => 'submit_review',
@@ -441,6 +449,11 @@ module Mcp
               internal: arguments[:summary_internal]
             ).compact
           )
+        end
+
+        # A step with no structured content wrote its note but cannot return it, so the batch stops there too.
+        def step_failed?(result)
+          result[:isError] || result[:structuredContent].blank?
         end
 
         # The fan-out is not atomic: notes created before a failure stay posted, so the

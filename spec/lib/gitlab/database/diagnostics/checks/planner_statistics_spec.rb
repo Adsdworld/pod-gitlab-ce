@@ -108,7 +108,7 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
       let(:partitioned_rows) do
         [
           partitioned_row('p_ci_builds', heap_bytes: 20.megabytes, reltuples: 1234.0, age: 2.days),
-          partitioned_row('issue_search_data', heap_bytes: 15.megabytes, age: 10.days)
+          partitioned_row('uploads', heap_bytes: 15.megabytes, age: 10.days)
         ]
       end
 
@@ -125,7 +125,7 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
           status: nil
         )
         expect(result[:relations].last)
-          .to include(table_name: 'issue_search_data', analyze_interval: 1.week.to_i, status: nil)
+          .to include(table_name: 'uploads', analyze_interval: 1.week.to_i, status: nil)
         expect(result[:findings]).to be_empty
       end
     end
@@ -137,8 +137,8 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
         'p_ci_builds'         | 7.days  | 'stale'
         'web_hook_logs_daily' | 13.days | nil
         'web_hook_logs_daily' | 15.days | 'stale'
-        'issue_search_data'   | 13.days | nil
-        'issue_search_data'   | 15.days | 'stale'
+        'uploads'             | 13.days | nil
+        'uploads'             | 15.days | 'stale'
       end
 
       with_them do
@@ -147,6 +147,23 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
         it 'judges staleness against that interval', :aggregate_failures do
           expect(result[:relations].first[:status]).to eq(status)
           expect(result[:findings].pluck(:code)).to eq(status ? %w[partitioned_statistics_stale] : [])
+        end
+      end
+    end
+
+    context 'with a table the partition manager does not analyze on a schedule' do
+      let(:partitioned_rows) { [partitioned_row('issue_search_data', heap_bytes: 20.megabytes, age: 15.days)] }
+
+      it 'reports no interval and never calls it stale', :aggregate_failures do
+        expect(result[:relations].first).to include(analyze_interval: nil, status: nil)
+        expect(result[:findings]).to be_empty
+      end
+
+      context 'when the table is registered after all' do
+        let(:registered_intervals) { super().merge('issue_search_data' => 3.days) }
+
+        it 'uses the registered interval' do
+          expect(result[:relations].first).to include(analyze_interval: 3.days.to_i, status: 'stale')
         end
       end
     end
@@ -281,6 +298,12 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
       drop_test_schema
     end
 
+    before do
+      connection.execute(
+        "SELECT set_config('search_path', 'planner_stats_test, ' || current_setting('search_path'), true)"
+      )
+    end
+
     def never_analyzed_tables
       connection.select_all(described_class::NEVER_ANALYZED_TABLES_SQL).to_a
         .select { |row| row['schema_name'] == 'planner_stats_test' }
@@ -325,6 +348,11 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
       )
 
       connection.execute(<<~SQL)
+        -- PostgreSQL 18 records no row count on CREATE INDEX for a table with autovacuum off.
+        -- The example's transaction is rolled back, so autovacuum never sees these settings.
+        ALTER TABLE planner_stats_test._test_plain SET (autovacuum_enabled = true);
+        ALTER TABLE planner_stats_test._test_nulls SET (autovacuum_enabled = true);
+        ALTER TABLE planner_stats_test._test_leaf SET (autovacuum_enabled = true);
         CREATE INDEX ON planner_stats_test._test_plain (id);
         CREATE INDEX ON planner_stats_test._test_nulls (payload);
         CREATE INDEX ON planner_stats_test._test_parent (id);
@@ -358,6 +386,9 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
     it 'runs for a role without superuser rights, reporting what it owns and skipping the rest' do
       connection.transaction(requires_new: true) do
         connection.execute(<<~SQL)
+          -- PostgreSQL 18 records no row count on CREATE INDEX for a table with autovacuum off
+          ALTER TABLE planner_stats_test._test_plain SET (autovacuum_enabled = true);
+          ALTER TABLE planner_stats_test._test_nulls SET (autovacuum_enabled = true);
           CREATE INDEX ON planner_stats_test._test_plain (id);
           CREATE INDEX ON planner_stats_test._test_nulls (payload);
           CREATE ROLE planner_stats_test_role;
@@ -374,6 +405,41 @@ RSpec.describe Gitlab::Database::Diagnostics::Checks::PlannerStatistics, feature
 
         raise ActiveRecord::Rollback
       end
+    end
+
+    it 'covers only the search path and the partition schemas', :aggregate_failures do
+      connection.execute(<<~SQL)
+        CREATE SCHEMA planner_stats_empty;
+        SELECT set_config('search_path', 'planner_stats_empty, ' || current_setting('search_path'), true);
+        CREATE SCHEMA planner_stats_foreign;
+        CREATE TABLE planner_stats_foreign._test_sample (slot int, payload text) PARTITION BY LIST (slot);
+        CREATE TABLE planner_stats_foreign._test_sample_0 PARTITION OF planner_stats_foreign._test_sample
+          FOR VALUES IN (0);
+        INSERT INTO planner_stats_foreign._test_sample SELECT 0, repeat('x', 600) FROM generate_series(1, 2000);
+        CREATE TEMPORARY TABLE _test_temporary (payload text);
+        INSERT INTO _test_temporary SELECT repeat('x', 600) FROM generate_series(1, 2000);
+        CREATE TABLE planner_stats_test._test_routed (id bigint, payload text) PARTITION BY LIST (id);
+      SQL
+
+      Gitlab::Database::EXTRA_SCHEMAS.each_with_index do |schema, index|
+        connection.execute(<<~SQL)
+          CREATE TABLE #{schema}._test_planner_stats_routed PARTITION OF planner_stats_test._test_routed
+            FOR VALUES IN (#{index});
+          INSERT INTO planner_stats_test._test_routed SELECT #{index}, repeat('x', 600) FROM generate_series(1, 2000);
+        SQL
+      end
+
+      tables = connection.select_all(described_class::NEVER_ANALYZED_TABLES_SQL).map do |row|
+        row.values_at('schema_name', 'table_name')
+      end
+      partitioned = connection.select_all(described_class::PARTITIONED_TABLES_SQL).pluck('table_name')
+
+      routed_partitions = Gitlab::Database::EXTRA_SCHEMAS.map { |schema| [schema.to_s, '_test_planner_stats_routed'] }
+
+      expect(tables).to include(*routed_partitions)
+      expect(tables.map(&:last)).not_to include('_test_sample_0', '_test_temporary')
+      expect(partitioned).to include('_test_routed')
+      expect(partitioned).not_to include('_test_sample')
     end
 
     def drop_test_schema

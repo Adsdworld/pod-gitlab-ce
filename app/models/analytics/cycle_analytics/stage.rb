@@ -27,6 +27,7 @@ module Analytics
       alias_attribute :value_stream_id, :group_value_stream_id
 
       after_create :ensure_aggregation_record_presence!
+      after_update :restart_stage_aggregation, if: :saved_change_to_stage_event_hash_id?
 
       def self.distinct_stages_within_hierarchy(namespace)
         within_hierarchy(namespace)
@@ -47,6 +48,11 @@ module Analytics
           .where("traversal_ids @> ('{?}')", namespace.id)
 
         where(parent_id: all_namespace_ids)
+      end
+
+      # Locks the row against a concurrent edit and tells whether it still has the hash it was read with.
+      def self.share_lock_with_hash?(id, stage_event_hash_id)
+        where(id: id, stage_event_hash_id: stage_event_hash_id).lock('FOR SHARE').exists?
       end
 
       def to_global_id
@@ -98,7 +104,33 @@ module Analytics
       end
 
       def ensure_aggregation_record_presence!
-        stage_aggregation || create_stage_aggregation!(enabled: true, namespace: namespace)
+        return if stage_aggregation
+
+        aggregation = build_stage_aggregation(enabled: true, namespace: namespace)
+        aggregation.complete if backfill_covered_by_existing_stage?
+        aggregation.save!
+      end
+
+      # Stage events are keyed on the stage event hash, so a completed backfill of a stage with the same
+      # hash in this namespace or an ancestor already holds this stage's rows; the namespace crons keep them current.
+      def backfill_covered_by_existing_stage?
+        return false unless Feature.enabled?(:vsa_skip_covered_stage_backfill, namespace.root_ancestor)
+
+        self.class
+          .where(stage_event_hash_id: stage_event_hash_id, parent_id: namespace.traversal_ids)
+          .joins(:stage_aggregation)
+          .merge(StageAggregation.completed)
+          .exists?
+      end
+
+      # The aggregated rows are keyed on the stage event hash, so a stage whose events or labels changed
+      # has nothing aggregated for its new hash yet, whatever its previous backfill covered.
+      def restart_stage_aggregation
+        return unless Feature.enabled?(:vsa_reset_stage_aggregation_on_hash_change, namespace.root_ancestor)
+        return unless stage_aggregation
+
+        stage_aggregation.restart_backfill
+        stage_aggregation.save!
       end
     end
   end

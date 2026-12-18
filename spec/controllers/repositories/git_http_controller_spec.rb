@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Repositories::GitHttpController, feature_category: :source_code_management do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be(:project) { create(:project_with_design, :public, :repository) }
   let_it_be(:personal_snippet) { create(:personal_snippet, :public, :repository) }
   let_it_be(:project_snippet) { create(:project_snippet, :public, :repository, project: project) }
@@ -49,7 +51,8 @@ RSpec.describe Repositories::GitHttpController, feature_category: :source_code_m
           .to publish_event(Users::ActivityEvent)
           .with({
             user_id: user.id,
-            namespace_id: project.root_ancestor.id
+            namespace_id: project.root_ancestor.id,
+            namespace_type: project.root_ancestor.type
           })
       end
     end
@@ -123,6 +126,41 @@ RSpec.describe Repositories::GitHttpController, feature_category: :source_code_m
           end
         end
       end
+
+      describe 'pending repository creation support' do
+        include GitHttpHelpers
+
+        before do
+          request.headers.merge! auth_env(user.username, user.password, nil)
+        end
+
+        where(:action, :service, :supported) do
+          :info_refs        | 'git-receive-pack' | true
+          :info_refs        | 'git-upload-pack'  | false
+          :git_receive_pack | nil                | true
+          :git_upload_pack  | nil                | false
+        end
+
+        with_them do
+          it 'tells the access checker whether Workhorse can create the repository' do
+            expect(Gitlab::GitAccessProject).to receive(:new)
+              .with(anything, anything, 'http', hash_including(supports_pending_repository_creation: supported))
+              .and_call_original
+
+            process action, method: action == :info_refs ? :get : :post, params: params.merge(service: service).compact
+          end
+        end
+
+        it 'does not let an SSH-over-HTTP request create the repository' do
+          allow(controller).to receive(:shell_request?).and_return(true)
+
+          expect(Gitlab::GitAccessProject).to receive(:new)
+            .with(anything, anything, 'ssh', hash_including(supports_pending_repository_creation: false))
+            .and_call_original
+
+          post :ssh_receive_pack, params: params
+        end
+      end
     end
 
     context 'when the user is a deploy token' do
@@ -178,13 +216,11 @@ RSpec.describe Repositories::GitHttpController, feature_category: :source_code_m
       it 'calls the right access checker class with the right object' do
         allow(controller).to receive(:verify_workhorse_api!).and_return(true)
 
-        access_double = double
+        access_double = instance_double(access_checker_class, check: false, pending_repository_creation?: false)
 
         expect(access_checker_class).to receive(:new)
           .with(nil, container, 'http', hash_including({ repository_path: repository_path }))
           .and_return(access_double)
-
-        allow(access_double).to receive(:check).and_return(false)
 
         get :info_refs, params: params
       end

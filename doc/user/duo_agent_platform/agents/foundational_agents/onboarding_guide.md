@@ -45,7 +45,7 @@ Before you can use the Onboarding Agent:
 ## Use the Onboarding Agent
 
 1. In the top bar, select **Search or go to** and find your project or group.
-1. On the GitLab Duo sidebar, select **Add new chat** ({{< icon name="pencil-square" >}}).
+1. On the GitLab Duo sidebar, select **New GitLab Duo Chat** ({{< icon name="pencil-square" >}}).
 1. From the dropdown list, select **Onboarding Agent**.
 
    A Chat conversation opens in the GitLab Duo sidebar on the right side of your screen.
@@ -60,13 +60,15 @@ The agent gathers context from your current project and tier before it responds,
 
 Use these prompts to get started:
 
-- `Help me get started with GitLab.`
-- `I'm migrating from GitHub — where should I begin?`
-- `Set up security scanning for this project.`
-- `What should I do next to get more value out of GitLab?`
-- `What features am I missing on my current tier?`
-- `Help me convert my Jenkins pipeline to GitLab CI/CD.`
-- `Help me get started with compliance frameworks.` (Ultimate)
+- > Help me get started with GitLab.
+- > I'm migrating from GitHub. Where should I begin?
+- > Set up security scanning for this project.
+- > What should I do next to get more value out of GitLab?
+- > What features am I missing on my current tier?
+- > Help me convert my Jenkins pipeline to GitLab CI/CD.
+- GitLab Ultimate only:
+
+  > Help me get started with compliance frameworks.
 
 ## Known issues
 

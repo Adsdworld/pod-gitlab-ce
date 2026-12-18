@@ -39,6 +39,9 @@ query getMergeRequest(
       createdAt
       updatedAt
       mergedAt
+      mergeAfter
+      diffHeadSha
+      detailedMergeStatus
       conflicts
       conflictStatus @include(if: $includeConflicts)
       conflictFiles @include(if: $includeConflicts) {
@@ -50,6 +53,18 @@ query getMergeRequest(
         id
         username
         name
+      }
+      reviewers {
+        nodes {
+          id
+          username
+        }
+      }
+      labels {
+        nodes {
+          id
+          title
+        }
       }
       approved @include(if: $includeApprovals)
       approvedBy(first: 100) @include(if: $includeApprovals) {
@@ -69,6 +84,7 @@ query getMergeRequest(
         changes
         fileCount
       }
+      diffsOverflow @include(if: $includeDiffs)
       diffStats @include(if: $includeDiffFiles) {
         path
         additions
@@ -146,6 +162,13 @@ query getMergeRequest(
                 username
                 name
               }
+              suggestions(first: 20) {
+                nodes {
+                  id
+                  toContent
+                  applied
+                }
+              }
             }
           }
         }
@@ -179,6 +202,13 @@ query getMergeRequest(
             oldPath
             newLine
             oldLine
+          }
+          suggestions(first: 20) {
+            nodes {
+              id
+              toContent
+              applied
+            }
           }
           discussion {
             id

@@ -34,8 +34,23 @@ RSpec.describe Gitlab::BlobEmbed, feature_category: :markdown do
       expect(match("/g/p/-/blob/#{sha}/file.rb?plain=1#L3-6")[:blob_path]).to eq('file.rb')
     end
 
-    it 'requires a full 40-character SHA1' do
+    it 'captures a full 64-character SHA256' do
+      sha256 = 'b' * 64
+
+      expect(match("/group/project/-/blob/#{sha256}/file.rb#L3")[:commit]).to eq(sha256)
+    end
+
+    it 'does not split a SHA1 permalink whose path starts with hex into a SHA256' do
+      dir = 'c' * 24
+      m = match("/group/project/-/blob/#{sha}/#{dir}/file.rb#L3")
+
+      expect(m[:commit]).to eq(sha)
+      expect(m[:blob_path]).to eq("#{dir}/file.rb")
+    end
+
+    it 'requires a full 40 or 64-character SHA' do
       expect(match("/group/project/-/blob/abcd1234/file.rb")).to be_nil
+      expect(match("/group/project/-/blob/#{'a' * 50}/file.rb")).to be_nil
       expect(match('/group/project/-/blob/master/file.rb')).to be_nil
     end
 

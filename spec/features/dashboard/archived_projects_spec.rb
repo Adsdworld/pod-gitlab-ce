@@ -23,14 +23,14 @@ RSpec.describe 'Dashboard Archived Project', :js, :with_current_organization, fe
 
   it 'renders non archived projects' do
     expect(page).to have_link(project.name)
-    expect(page).not_to have_link(archived_project.name)
+    expect(page).to have_no_link(archived_project.name)
   end
 
   it 'renders only archived projects' do
     click_link 'Inactive'
 
-    expect(page).to have_content(archived_project.name)
-    expect(page).not_to have_content(project.name)
+    expect(page).to have_text(archived_project.name)
+    expect(page).to have_no_text(project.name)
   end
 
   it 'searches archived projects', :js do
@@ -41,7 +41,7 @@ RSpec.describe 'Dashboard Archived Project', :js, :with_current_organization, fe
 
     search(archived_project.name)
 
-    expect(page).not_to have_link(archived_project_2.name)
+    expect(page).to have_no_link(archived_project_2.name)
     expect(page).to have_link(archived_project.name)
   end
 

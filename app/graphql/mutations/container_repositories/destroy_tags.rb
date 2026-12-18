@@ -6,9 +6,9 @@ module Mutations
       graphql_name 'DestroyContainerRepositoryTags'
 
       LIMIT = 20
-      TOO_MANY_TAGS_ERROR_MESSAGE = "Number of tags is greater than #{LIMIT}"
+      TOO_MANY_TAGS_ERROR_MESSAGE = "Number of tags is greater than #{LIMIT}".freeze
 
-      authorize :destroy_container_image_tag
+      authorize :delete_container_repository_tag
       authorize_granular_token permissions: :delete_container_repository_tag,
         boundary_argument: :id, boundary: :project, boundary_type: :project
 

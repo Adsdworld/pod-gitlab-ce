@@ -62,6 +62,14 @@ module Types
       description: 'GitLab-maintained bundled CI/CD Catalog resources available on the current cell.',
       resolver: ::Resolvers::Ci::Catalog::BundledResourcesResolver
 
+    field :ci_catalog_bundled_resource,
+      ::Types::Ci::Catalog::BundledResourceType,
+      null: true,
+      experiment: { milestone: '19.7' },
+      description: 'GitLab-maintained bundled CI/CD Catalog resource available on the current cell, ' \
+        'found by its server FQDN and full path.',
+      resolver: ::Resolvers::Ci::Catalog::BundledResourceResolver
+
     field :ci_variables,
       Types::Ci::InstanceVariableType.connection_type,
       null: true,
@@ -284,6 +292,13 @@ module Types
       null: true,
       description: 'Find a machine learning experiment.',
       resolver: Resolvers::Ml::ExperimentDetailResolver
+
+    field :ml_candidate, ::Types::Ml::CandidateType,
+      null: true,
+      experiment: { milestone: '19.7' },
+      description: 'Find a machine learning candidate. ' \
+        'Returns `null` if the `ml_candidate_metrics_pagination` feature flag is disabled.',
+      resolver: Resolvers::Ml::CandidateDetailResolver
 
     field :integration_exclusions, Types::Integrations::ExclusionType.connection_type,
       null: true,

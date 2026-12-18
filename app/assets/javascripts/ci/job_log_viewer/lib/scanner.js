@@ -6,7 +6,10 @@ const SECTION_END = 'end';
 const SECTION_SEPARATOR = ':';
 
 const ANSI_CSI = '\u001b[';
+const ANSI_OSC = '\u001b]';
 const CR_LINE_ENDING = '\r';
+const OSC_TERMINATOR_BEL = '\u0007';
+const OSC_TERMINATOR_ST = '\u001b\\';
 
 /**
  * Runner timestamped log lines have a header in the format of:
@@ -26,6 +29,81 @@ const RUNNER_LOG_LINE_HEADER_REGEX =
 const RFC3339_DATETIME_LENGTH = 27;
 const RUNNER_LOG_LINE_METADATA_LENGTH = 5;
 const RUNNER_LOG_LINE_HEADER_LENGTH = RFC3339_DATETIME_LENGTH + RUNNER_LOG_LINE_METADATA_LENGTH;
+
+/**
+ * Parses an OSC (Operating System Command) sequence:
+ *
+ * ESC ] Ps ; Pt ST | BEL
+ *
+ * The sequence is only considered valid if it is terminated with ST (ESC\) or
+ * BEL. Malformed sequences are returned as null so they are treated as regular
+ * text.
+ *
+ * @param {string} input
+ * @param {number} offset
+ * @returns The OSC sequence as a string and the offset after the sequence, or
+ * null and the original offset if the sequence is malformed
+ */
+const parseOsc = (input, offset) => {
+  const from = offset;
+  let to = offset + ANSI_OSC.length;
+  let terminated = false;
+
+  for (; to < input.length; to += 1) {
+    const c = input[to];
+
+    if (c === OSC_TERMINATOR_BEL) {
+      to += 1;
+      terminated = true;
+      break;
+    }
+
+    if (input.startsWith(OSC_TERMINATOR_ST, to)) {
+      to += 2;
+      terminated = true;
+      break;
+    }
+
+    // Another escape sequence starts before this OSC is terminated; treat the
+    // OSC as malformed and let the scanner process the ESC.
+    if (c === '\u001b') {
+      break;
+    }
+  }
+
+  if (!terminated) {
+    return [null, offset];
+  }
+
+  return [input.slice(from, to), to];
+};
+
+/**
+ * Only http and https URLs are safe to render as hyperlinks.
+ *
+ * @param {string} url
+ * @returns {boolean}
+ */
+const isSafeUrl = (url) => {
+  // Reject URLs without an authority (e.g. `https:foo`), which the browser
+  // would resolve against the current page instead of the given host.
+  if (!/^https?:\/\//i.test(url)) {
+    return false;
+  }
+
+  // Every segment inside a link gets its own copy of the URL, so a long URL
+  // with many style changes would blow up the DOM. Match Osc::MAX_URL_LENGTH.
+  if (new TextEncoder().encode(url).length > 2048) {
+    return false;
+  }
+
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Parses section delimiters in the shape:
@@ -114,6 +192,7 @@ export default class {
     this.content = [];
     this.sections = [];
     this.timestamped = null;
+    this.currentUrl = null;
   }
 
   scan(rawLine) {
@@ -184,6 +263,17 @@ export default class {
         this.ansi.evaluate(op);
 
         start = offset;
+      } else if (input.startsWith(ANSI_OSC, offset)) {
+        const [osc, nextOffset] = parseOsc(input, offset);
+
+        if (osc !== null) {
+          this.addLineContent(input.slice(start, offset));
+          this.handleOsc(osc);
+          start = nextOffset;
+          offset = nextOffset;
+        } else {
+          offset += 1;
+        }
       } else if (input.startsWith(SECTION_PREFIX, offset)) {
         this.addLineContent(input.slice(start, offset));
 
@@ -200,6 +290,11 @@ export default class {
     }
 
     this.addLineContent(input.slice(start, offset));
+
+    // Hyperlinks are scoped to a single line: an OSC 8 open without a
+    // matching close does not carry over to the next line. Hyperlinks
+    // spanning physical lines are not supported.
+    this.currentUrl = null;
   }
 
   addLineContent(line) {
@@ -210,10 +305,42 @@ export default class {
       return;
     }
 
-    this.content.push({
+    const entry = {
       style: this.ansi.getClasses(),
       text,
-    });
+    };
+
+    if (this.currentUrl) {
+      entry.url = this.currentUrl;
+    }
+
+    this.content.push(entry);
+  }
+
+  /**
+   * Handles an OSC sequence. OSC 8 (hyperlinks) sets the URL applied to the
+   * content that follows it until the matching close sequence. All other OSC
+   * sequences carry terminal state (window title, colors, clipboard) and are
+   * discarded because they are not log content.
+   *
+   * @param {string} osc
+   */
+  handleOsc(osc) {
+    const content = osc.endsWith(OSC_TERMINATOR_BEL) ? osc.slice(2, -1) : osc.slice(2, -2);
+    const [command, ...params] = content.split(';');
+
+    if (command !== '8') {
+      return;
+    }
+
+    const url = params.slice(1).join(';');
+
+    if (!url) {
+      this.currentUrl = null;
+      return;
+    }
+
+    this.currentUrl = isSafeUrl(url) ? url : null;
   }
 
   handleSection(type, time, name) {

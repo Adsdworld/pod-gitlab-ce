@@ -84,35 +84,28 @@ RSpec.describe Tooling::Danger::BatchedBackgroundMigrationModificationChecksHelp
   end
 
   describe '#find_class_or_module_names' do
-    let(:temp_file) { Tempfile.new(['test_migration', '.rb']) }
+    let(:file_path) { 'lib/gitlab/background_migration/test_migration.rb' }
     let(:ast_parser_instance) { instance_double(Tooling::Danger::AstParser) }
 
     before do
       allow(batched_background_checks).to receive(:ast_parser).and_return(ast_parser_instance)
-      # Allow all file reads to happen normally by default
-      allow(File).to receive(:read).and_call_original
-    end
-
-    after do
-      temp_file.close
-      temp_file.unlink
     end
 
     it 'extracts class names from Ruby files' do
-      allow(File).to receive(:read).with(temp_file.path).and_return("file content")
+      allow(fake_helper).to receive(:file_content).with(file_path).and_return("file content")
       allow(ast_parser_instance).to receive(:extract_class_or_module_name).and_return('BackfillUserData')
 
-      changed_files = [temp_file.path]
+      changed_files = [file_path]
       result = batched_background_checks.find_class_or_module_names(changed_files)
 
-      expect(result).to eq({ 'BackfillUserData' => temp_file.path })
+      expect(result).to eq({ 'BackfillUserData' => file_path })
     end
 
     it 'handles files without class definitions' do
-      allow(File).to receive(:read).with(temp_file.path).and_return("file content")
+      allow(fake_helper).to receive(:file_content).with(file_path).and_return("file content")
       allow(ast_parser_instance).to receive(:extract_class_or_module_name).and_return(nil)
 
-      changed_files = [temp_file.path]
+      changed_files = [file_path]
       result = batched_background_checks.find_class_or_module_names(changed_files)
 
       expect(result).to be_empty
@@ -121,7 +114,7 @@ RSpec.describe Tooling::Danger::BatchedBackgroundMigrationModificationChecksHelp
     it 'handles file read errors gracefully' do
       nonexistent_file = '/nonexistent/file.rb'
 
-      allow(File).to receive(:read).with(nonexistent_file).and_raise(StandardError.new("File not found"))
+      allow(fake_helper).to receive(:file_content).with(nonexistent_file).and_raise(StandardError.new("File not found"))
 
       changed_files = [nonexistent_file]
       result = batched_background_checks.find_class_or_module_names(changed_files)

@@ -40,9 +40,9 @@ class Packages::Conan::FileMetadatum < ApplicationRecord
   private
 
   def conan_package_type
-    unless package_file&.package&.conan?
-      errors.add(:base, format(_('Package type must be %{package_type}'), package_type: 'Conan'))
-    end
+    return if package_file&.package&.conan?
+
+    errors.add(:base, format(_('Package type must be %{package_type}'), package_type: 'Conan'))
   end
 
   def ensure_recipe_revision_with_package_revision

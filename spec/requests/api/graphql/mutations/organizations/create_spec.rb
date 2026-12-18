@@ -2,7 +2,8 @@
 
 require 'spec_helper'
 
-RSpec.describe Mutations::Organizations::Create, feature_category: :organization do
+RSpec.describe Mutations::Organizations::Create, :clean_gitlab_redis_rate_limiting,
+  feature_category: :organization do
   include GraphqlHelpers
   include WorkhorseHelpers
 
@@ -83,6 +84,29 @@ RSpec.describe Mutations::Organizations::Create, feature_category: :organization
 
   context 'when the user has permission', :saas do
     let(:current_user) { user }
+    let(:rate_limited_mutation) { graphql_mutation(:organization_create, { name: name, path: path }) }
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :create_organization_api, graphql: true do
+      def request
+        post_graphql_mutation(rate_limited_mutation, current_user: current_user)
+      end
+
+      def request_with_second_scope
+        post_graphql_mutation(rate_limited_mutation, current_user: create(:admin, organizations: [organization]))
+      end
+    end
+
+    context 'when the organization_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(organization_rate_limit: false)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :create_organization_api, graphql: true do
+        def request
+          post_graphql_mutation(rate_limited_mutation, current_user: current_user)
+        end
+      end
+    end
 
     context 'when the params are invalid' do
       let(:name) { '' }

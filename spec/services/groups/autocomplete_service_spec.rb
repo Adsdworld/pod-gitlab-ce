@@ -94,8 +94,8 @@ RSpec.describe Groups::AutocompleteService, feature_category: :groups_and_projec
     let_it_be(:project) { create(:project, group: group) }
     let_it_be(:sub_group_project) { create(:project, group: sub_group) }
 
-    let!(:project_mr) { create(:merge_request, source_project: project) }
-    let!(:sub_group_project_mr) { create(:merge_request, source_project: sub_group_project) }
+    let!(:project_mr) { create(:merge_request, :skip_diff_creation, source_project: project) }
+    let!(:sub_group_project_mr) { create(:merge_request, :skip_diff_creation, source_project: sub_group_project) }
 
     it 'returns merge requests in group and subgroups' do
       expect(subject.merge_requests.map(&:iid)).to contain_exactly(project_mr.iid, sub_group_project_mr.iid)

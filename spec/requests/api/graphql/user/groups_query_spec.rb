@@ -12,7 +12,6 @@ RSpec.describe 'Getting groups of a user', feature_category: :groups_and_project
   let(:path) { %i[user groups nodes] }
 
   before do
-    current_organization.clear_memoization(:owner_user_ids)
     post_graphql(query, current_user: current_user)
   end
 

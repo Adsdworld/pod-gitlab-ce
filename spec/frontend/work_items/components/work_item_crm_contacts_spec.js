@@ -39,7 +39,6 @@ describe('WorkItemCrmContacts component', () => {
   const successUpdateWorkItemMutationHandler = jest.fn().mockResolvedValue(
     updateWorkItemCrmContactsResponseFactory({
       crmContacts: [mockItems[0]],
-      useWorkItemFeatures: true,
     }),
   );
 
@@ -53,7 +52,6 @@ describe('WorkItemCrmContacts component', () => {
     const workItemQueryResponse = workItemCrmContactsResponseFactory({
       canUpdate: true,
       crmContacts: items,
-      useWorkItemFeatures: true,
     });
     const contactsQueryHandler =
       workItemQueryHandler ?? jest.fn().mockResolvedValue(workItemQueryResponse);
@@ -214,7 +212,6 @@ describe('WorkItemCrmContacts component', () => {
           contactIds: [item1Id],
         },
       },
-      useWorkItemFeatures: true,
     });
   });
 
@@ -230,7 +227,6 @@ describe('WorkItemCrmContacts component', () => {
           contactIds: [],
         },
       },
-      useWorkItemFeatures: true,
     });
   });
 

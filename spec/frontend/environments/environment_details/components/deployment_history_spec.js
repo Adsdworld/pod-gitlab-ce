@@ -119,25 +119,26 @@ describe('~/environments/environment_details/index.vue', () => {
           expect(findSorting().props()).toMatchObject(defaultSortingProps);
         });
 
-        describe('sorting direction changes', () => {
-          it('updates props when direction changes', async () => {
+        it('requests data with the default sort variables', () => {
+          expect(environmentDetailsMock).toHaveBeenCalledWith(
+            expect.objectContaining(defaultQueryVariables),
+          );
+        });
+
+        describe('when sorting direction changes', () => {
+          beforeEach(async () => {
             findSorting().vm.$emit('sort-direction-change');
             await nextTick();
+          });
 
+          it('updates props', () => {
             expect(findSorting().props()).toMatchObject({
               ...defaultSortingProps,
               isAscending: true,
             });
           });
 
-          it('requests data with updated direction', async () => {
-            expect(environmentDetailsMock).toHaveBeenCalledWith(
-              expect.objectContaining(defaultQueryVariables),
-            );
-
-            findSorting().vm.$emit('sort-direction-change');
-            await nextTick();
-
+          it('requests data with updated direction', () => {
             expect(environmentDetailsMock).toHaveBeenCalledWith(
               expect.objectContaining({
                 ...defaultQueryVariables,
@@ -149,27 +150,22 @@ describe('~/environments/environment_details/index.vue', () => {
           });
         });
 
-        describe('sortBy field changes', () => {
+        describe('when sortBy field changes', () => {
           const newSortField = 'finishedAt';
 
-          it('updates props when sortBy field changes', async () => {
+          beforeEach(async () => {
             findSorting().vm.$emit('sort-by-change', newSortField);
             await nextTick();
+          });
 
+          it('updates props', () => {
             expect(findSorting().props()).toMatchObject({
               ...defaultSortingProps,
               sortBy: newSortField,
             });
           });
 
-          it('requests data with updated sort field', async () => {
-            expect(environmentDetailsMock).toHaveBeenCalledWith(
-              expect.objectContaining(defaultQueryVariables),
-            );
-
-            findSorting().vm.$emit('sort-by-change', newSortField);
-            await nextTick();
-
+          it('requests data with updated sort field', () => {
             expect(environmentDetailsMock).toHaveBeenCalledWith(
               expect.objectContaining({
                 ...defaultQueryVariables,

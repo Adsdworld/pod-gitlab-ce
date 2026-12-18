@@ -8,6 +8,7 @@ import {
 } from '@gitlab/ui';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
+import { createMockSubscription } from 'mock-apollo-client';
 import { trimText } from 'helpers/text_helper';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import setWindowLocation from 'helpers/set_window_location_helper';
@@ -18,6 +19,7 @@ import DeletePipelineScheduleModal from '~/ci/pipeline_schedules/components/dele
 import TakeOwnershipModal from '~/ci/pipeline_schedules/components/take_ownership_modal.vue';
 import PipelineSchedulesTable from '~/ci/pipeline_schedules/components/table/pipeline_schedules_table.vue';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
+import PageHeading from '~/vue_shared/components/page_heading.vue';
 import deletePipelineScheduleMutation from '~/ci/pipeline_schedules/graphql/mutations/delete_pipeline_schedule.mutation.graphql';
 import playPipelineScheduleMutation from '~/ci/pipeline_schedules/graphql/mutations/play_pipeline_schedule.mutation.graphql';
 import takeOwnershipMutation from '~/ci/pipeline_schedules/graphql/mutations/take_ownership.mutation.graphql';
@@ -37,7 +39,6 @@ import {
   mockPipelineSchedulesResponsePlanLimitReached,
   mockPipelineSchedulesResponseUnlimited,
   noPlanLimitResponse,
-  mockScheduleUpdateResponse,
 } from '../mock_data';
 
 Vue.use(VueApollo);
@@ -64,7 +65,7 @@ describe('Pipeline schedules app', () => {
     .fn()
     .mockResolvedValue(mockPipelineSchedulesResponseUnlimited);
   const failedHandler = jest.fn().mockRejectedValue(new Error('GraphQL error'));
-  const subscriptionHandler = jest.fn().mockResolvedValue(mockScheduleUpdateResponse);
+  const subscriptionHandler = jest.fn(() => createMockSubscription());
 
   const deleteMutationHandlerSuccess = jest.fn().mockResolvedValue(deleteMutationResponse);
   const deleteMutationHandlerFailed = jest.fn().mockRejectedValue(new Error('GraphQL error'));
@@ -125,6 +126,7 @@ describe('Pipeline schedules app', () => {
   const findTakeOwnershipModal = () => wrapper.findComponent(TakeOwnershipModal);
   const findTabs = () => wrapper.findComponent(GlTabs);
   const findEmptyState = () => wrapper.findComponent(GlEmptyState);
+  const findPageHeading = () => wrapper.findComponent(PageHeading);
   const findLink = () => wrapper.findComponent(GlLink);
   const findPlanLimitReachedAlert = () => wrapper.findByTestId('plan-limit-reached-alert');
   const findNewButton = () => wrapper.findComponentByTestId('new-schedule-button');
@@ -156,10 +158,19 @@ describe('Pipeline schedules app', () => {
 
     it('handles loading state', async () => {
       expect(findLoadingIcon().exists()).toBe(true);
+      expect(findNewButton().props('disabled')).toBe(true);
 
       await waitForPromises();
 
       expect(findLoadingIcon().exists()).toBe(false);
+      expect(findNewButton().props('disabled')).toBe(false);
+    });
+
+    it('displays the new button in the page heading', async () => {
+      await waitForPromises();
+
+      expect(findPageHeading().props('heading')).toBe('Pipeline schedules');
+      expect(findPageHeading().find('[data-testid="new-schedule-button"]').exists()).toBe(true);
     });
 
     it('new schedule button links to new schedule path', async () => {
@@ -169,8 +180,10 @@ describe('Pipeline schedules app', () => {
       expect(findNewButton().props('disabled')).toBe(false);
     });
 
-    it('does not display pagination when no next page exists', () => {
-      expect(findPagination().exists()).toBe(false);
+    describe('when no next page exists', () => {
+      it('does not display pagination', () => {
+        expect(findPagination().exists()).toBe(false);
+      });
     });
   });
 
@@ -429,7 +442,7 @@ describe('Pipeline schedules app', () => {
       expect(findInactiveTab().text()).toBe('Inactive');
     });
 
-    it('should refetch the schedules query on a tab click', async () => {
+    it('refetches the schedules query on a tab click', async () => {
       expect(successHandler).toHaveBeenCalledTimes(1);
 
       await findAllTab().trigger('click');
@@ -437,7 +450,7 @@ describe('Pipeline schedules app', () => {
       expect(successHandler).toHaveBeenCalledTimes(3);
     });
 
-    it('all tab click should not send scope value with query', async () => {
+    it('does not send a scope value with the query on an all tab click', async () => {
       findAllTab().trigger('click');
 
       await nextTick();
@@ -456,7 +469,7 @@ describe('Pipeline schedules app', () => {
   });
 
   describe('Empty pipeline schedules response', () => {
-    it('should show an empty state', async () => {
+    it('shows an empty state', async () => {
       createComponent([
         [getPipelineSchedulesQuery, successEmptyHandler],
         [pipelineScheduleStatusUpdatedSubscription, subscriptionHandler],
@@ -467,6 +480,7 @@ describe('Pipeline schedules app', () => {
       const schedulesCharacteristics = findSchedulesCharacteristics();
 
       expect(findEmptyState().exists()).toBe(true);
+      expect(findPageHeading().exists()).toBe(false);
       expect(schedulesCharacteristics.text()).toContain('Runs for a specific branch or tag.');
       expect(schedulesCharacteristics.text()).toContain('Can have custom CI/CD variables.');
       expect(schedulesCharacteristics.text()).toContain(
@@ -482,7 +496,7 @@ describe('Pipeline schedules app', () => {
         setWindowLocation('https://gitlab.com/flightjs/Flight/-/pipeline_schedules?scope=INACTIVE');
       });
 
-      it('should not show empty state', async () => {
+      it('does not show an empty state', async () => {
         createComponent([
           [getPipelineSchedulesQuery, successEmptyHandler],
           [pipelineScheduleStatusUpdatedSubscription, subscriptionHandler],
@@ -523,36 +537,44 @@ describe('Pipeline schedules app', () => {
       });
     });
 
-    it('updates query variables when going to next page', async () => {
-      await setPage('next');
+    describe('when going to next page', () => {
+      beforeEach(async () => {
+        await setPage('next');
+      });
 
-      expect(successHandlerWithPagination).toHaveBeenCalledWith({
-        projectPath: 'gitlab-org/gitlab',
-        ids: null,
-        first: SCHEDULES_PER_PAGE,
-        last: null,
-        prevPageCursor: '',
-        nextPageCursor: pageInfo.endCursor,
-        sortValue: 'ID_DESC',
+      it('updates query variables', () => {
+        expect(successHandlerWithPagination).toHaveBeenCalledWith({
+          projectPath: 'gitlab-org/gitlab',
+          ids: null,
+          first: SCHEDULES_PER_PAGE,
+          last: null,
+          prevPageCursor: '',
+          nextPageCursor: pageInfo.endCursor,
+          sortValue: 'ID_DESC',
+        });
       });
     });
 
-    it('when switching tabs pagination should reset', async () => {
-      await setPage('next');
+    describe('when switching tabs', () => {
+      beforeEach(async () => {
+        await setPage('next');
 
-      await findInactiveTab().trigger('click');
+        await findInactiveTab().trigger('click');
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(successHandlerWithPagination).toHaveBeenCalledWith({
-        projectPath: 'gitlab-org/gitlab',
-        ids: null,
-        status: 'INACTIVE',
-        first: SCHEDULES_PER_PAGE,
-        last: null,
-        nextPageCursor: '',
-        prevPageCursor: '',
-        sortValue: 'ID_DESC',
+      it('resets pagination', () => {
+        expect(successHandlerWithPagination).toHaveBeenCalledWith({
+          projectPath: 'gitlab-org/gitlab',
+          ids: null,
+          status: 'INACTIVE',
+          first: SCHEDULES_PER_PAGE,
+          last: null,
+          nextPageCursor: '',
+          prevPageCursor: '',
+          sortValue: 'ID_DESC',
+        });
       });
     });
   });
@@ -643,43 +665,48 @@ describe('Pipeline schedules app', () => {
       await waitForPromises();
     });
 
-    it('resets pagination when sorting changes', async () => {
-      await setPage('next');
+    describe('when sorting changes', () => {
+      beforeEach(async () => {
+        await setPage('next');
 
-      await findTable().vm.$emit('update-sorting', 'DESCRIPTION_DESC', 'description', true);
-      await waitForPromises();
+        await findTable().vm.$emit('update-sorting', 'DESCRIPTION_DESC', 'description', true);
+        await waitForPromises();
+      });
 
-      expect(successHandlerWithPagination).toHaveBeenCalledWith({
-        projectPath: 'gitlab-org/gitlab',
-        ids: null,
-        first: SCHEDULES_PER_PAGE,
-        last: null,
-        nextPageCursor: '',
-        prevPageCursor: '',
-        sortValue: 'DESCRIPTION_DESC',
+      it('resets pagination', () => {
+        expect(successHandlerWithPagination).toHaveBeenCalledWith({
+          projectPath: 'gitlab-org/gitlab',
+          ids: null,
+          first: SCHEDULES_PER_PAGE,
+          last: null,
+          nextPageCursor: '',
+          prevPageCursor: '',
+          sortValue: 'DESCRIPTION_DESC',
+        });
       });
     });
   });
 
-  it.each`
+  describe.each`
     description        | handler                      | buttonDisabled | alertExists
     ${'limit reached'} | ${planLimitReachedHandler}   | ${true}        | ${true}
     ${'no access'}     | ${noPlanLimitHandler}        | ${true}        | ${false}
     ${'unlimited'}     | ${unlimitedSchedulesHandler} | ${false}       | ${false}
-  `(
-    'Alert should show: $alertExists and button should be disabled: $buttonDisabled when plan limit: $description',
-    async ({ handler, buttonDisabled, alertExists }) => {
+  `('with plan limit: $description', ({ handler, buttonDisabled, alertExists }) => {
+    beforeEach(async () => {
       createComponent([
         [getPipelineSchedulesQuery, handler],
         [pipelineScheduleStatusUpdatedSubscription, subscriptionHandler],
       ]);
 
       await waitForPromises();
+    });
 
+    it(`has the new button disabled: ${buttonDisabled} and the alert shown: ${alertExists}`, () => {
       expect(findNewButton().props('disabled')).toBe(buttonDisabled);
       expect(findPlanLimitReachedAlert().exists()).toBe(alertExists);
-    },
-  );
+    });
+  });
 
   describe('subscription', () => {
     describe('with feature flag enabled', () => {
@@ -707,6 +734,50 @@ describe('Pipeline schedules app', () => {
         await waitForPromises();
 
         expect(subscriptionHandler).toHaveBeenCalledTimes(1);
+      });
+
+      describe('when a status update arrives', () => {
+        let mockSubscription;
+
+        beforeEach(async () => {
+          mockSubscription = createMockSubscription();
+          createComponent([
+            [getPipelineSchedulesQuery, successHandler],
+            [pipelineScheduleStatusUpdatedSubscription, () => mockSubscription],
+          ]);
+          await waitForPromises();
+
+          const [schedule] = mockPipelineScheduleNodes;
+          mockSubscription.next({
+            data: {
+              ciPipelineScheduleStatusUpdated: {
+                __typename: 'PipelineSchedule',
+                id: schedule.id,
+                lastPipeline: {
+                  __typename: 'Pipeline',
+                  id: 'gid://gitlab/Ci::Pipeline/9999',
+                  detailedStatus: {
+                    __typename: 'DetailedStatus',
+                    id: 'failed-9999-9999',
+                    group: 'failed',
+                    icon: 'status_failed',
+                    label: 'failed',
+                    text: 'Failed',
+                    detailsPath: '/root/ci-project/-/pipelines/9999',
+                  },
+                },
+              },
+            },
+          });
+          await waitForPromises();
+        });
+
+        it('updates the last pipeline of a schedule', () => {
+          expect(findTable().props('schedules')[0].lastPipeline).toMatchObject({
+            id: 'gid://gitlab/Ci::Pipeline/9999',
+            detailedStatus: { text: 'Failed' },
+          });
+        });
       });
     });
   });

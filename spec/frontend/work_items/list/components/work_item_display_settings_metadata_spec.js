@@ -21,13 +21,20 @@ const WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS_SORTED = ALL_METADATA_FIELDS_SO
 
 const firstAlphabeticalKey = WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS_SORTED[0].key;
 
+const licensedFeatures = {
+  hasIssuableHealthStatusFeature: true,
+  hasIterationsFeature: true,
+  hasIssueWeightsFeature: true,
+  hasStatusFeature: true,
+};
+
 describe('WorkItemDisplaySettingsMetadata', () => {
   let wrapper;
   const { bindInternalEventDocument } = useMockInternalEventsTracking();
 
   const createComponent = ({ mountFn = shallowMountExtended, props = {}, provide = {} } = {}) => {
     wrapper = mountFn(WorkItemDisplaySettingsMetadata, {
-      provide,
+      provide: { ...licensedFeatures, ...provide },
       propsData: {
         namespacePreferences: { hiddenMetadataKeys: [] },
         isServiceDeskList: false,
@@ -69,6 +76,45 @@ describe('WorkItemDisplaySettingsMetadata', () => {
     expect(labels).not.toContain('Comments');
     expect(labels).not.toContain('Popularity');
     expect(labels).not.toContain('AI session');
+  });
+
+  describe('licensed fields', () => {
+    const toggleLabels = () => findToggles().wrappers.map((t) => t.props('label'));
+
+    it.each`
+      label          | feature
+      ${'Health'}    | ${'hasIssuableHealthStatusFeature'}
+      ${'Iteration'} | ${'hasIterationsFeature'}
+      ${'Weight'}    | ${'hasIssueWeightsFeature'}
+      ${'Status'}    | ${'hasStatusFeature'}
+    `('does not render the $label toggle when $feature is false', ({ label, feature }) => {
+      createComponent({ provide: { [feature]: false } });
+
+      expect(toggleLabels()).not.toContain(label);
+      expect(findToggles()).toHaveLength(WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS.length - 1);
+    });
+
+    it('renders the Health, Iteration and Weight toggles when all features are licensed', () => {
+      createComponent();
+
+      expect(toggleLabels()).toEqual(expect.arrayContaining(['Health', 'Iteration', 'Weight']));
+    });
+
+    it('renders none of the licensed toggles when the namespace has no licensed features', () => {
+      createComponent({
+        provide: {
+          hasIssuableHealthStatusFeature: false,
+          hasIterationsFeature: false,
+          hasIssueWeightsFeature: false,
+          hasStatusFeature: false,
+        },
+      });
+
+      ['Health', 'Iteration', 'Weight', 'Status'].forEach((label) => {
+        expect(toggleLabels()).not.toContain(label);
+      });
+      expect(findToggles()).toHaveLength(WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS.length - 4);
+    });
   });
 
   describe('AI session field', () => {

@@ -47,6 +47,7 @@ module RuboCop
         #  - `RSpec.describe ... do |param|`
         #  - `context ... do |param|`
         alias_method :on_numblock, :on_block
+        alias_method :on_itblock, :on_block
 
         private
 

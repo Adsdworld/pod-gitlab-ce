@@ -292,6 +292,33 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::QueueManager,
     end
   end
 
+  describe '#pipeline_main_queue_size and #pipeline_scope_count' do
+    def pipelined_counts
+      main = scopes = nil
+
+      Gitlab::Redis::ConcurrencyLimit.with do |redis|
+        redis.pipelined do |pipeline|
+          main = service.pipeline_main_queue_size(pipeline)
+          scopes = service.pipeline_scope_count(pipeline)
+        end
+      end
+
+      [main.value, scopes.value]
+    end
+
+    it 'counts the main queue and the scopes with queued jobs' do
+      2.times { service.add_to_queue!(job, worker_context) }
+      service.add_to_queue!(job.merge('concurrency_limit_scope' => 'namespace:1'), {})
+      2.times { service.add_to_queue!(job.merge('concurrency_limit_scope' => 'namespace:2'), {}) }
+
+      expect(pipelined_counts).to eq([2, 2])
+    end
+
+    it 'returns zeros for an empty queue' do
+      expect(pipelined_counts).to eq([0, 0])
+    end
+  end
+
   describe '#estimated_queue_size' do
     it 'counts the main queue of an unscoped worker' do
       2.times { service.add_to_queue!(job, worker_context) }
@@ -439,6 +466,17 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::QueueManager,
 
       expect(service.resume_processing!).to eq(1)
       expect(service.queue_size).to eq(0)
+    end
+
+    context 'with a high-precision float argument' do
+      let(:epoch) { 1791998486.3111272 }
+      let(:jobs) { [{ 'args' => [{ 'started_at' => epoch }], 'jid' => 'jid1' }] }
+
+      it 'resumes the job with the argument still a float' do
+        expect(worker_class).to receive(:bulk_perform_async).with([[{ 'started_at' => eq(epoch).and(be_a(Float)) }]])
+
+        service.resume_processing!
+      end
     end
 
     context 'when processing longer than deadline' do
@@ -1099,6 +1137,26 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::QueueManager,
 
         compressor.decompress(resumed_job)
         expect(resumed_job['args']).to eq(original_args)
+      end
+    end
+
+    # IP restrictions check a job enqueued with `with_ip_address_state` against the IP it was enqueued with.
+    context 'when a buffered job carries a client IP' do
+      let(:jobs) do
+        [{ 'args' => [1], 'jid' => 'jid1', 'wal_locations' => wal_locations, 'ip_address_state' => '203.0.113.7' }]
+      end
+
+      it 'resumes the job with it' do
+        captured_metadata = nil
+        allow(Gitlab::SafeRequestStore).to receive(:write).and_call_original
+        allow(Gitlab::SafeRequestStore).to receive(:write).with(metadata_key, kind_of(Queue)) do |_key, queue|
+          captured_metadata = queue.pop
+        end
+        allow(worker_class).to receive(:bulk_perform_async)
+
+        service.resume_processing!
+
+        expect(captured_metadata).to include('jid' => 'jid1', 'ip_address_state' => '203.0.113.7')
       end
     end
   end

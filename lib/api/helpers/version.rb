@@ -8,9 +8,7 @@ module API
       def initialize(version)
         @version = version.to_s
 
-        unless API.versions.include?(version)
-          raise ArgumentError, 'Unknown API version!'
-        end
+        raise ArgumentError, 'Unknown API version!' unless API.versions.include?(version)
       end
 
       def root_path

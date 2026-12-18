@@ -5,7 +5,7 @@ require_relative '../../code_reuse_helpers'
 module RuboCop
   module Cop
     module SidekiqLoadBalancing
-      # This cop checks for a call to `data_consistency` to exist in Sidekiq workers.
+      # Checks for a call to `data_consistency` to exist in Sidekiq workers.
       #
       # @example
       #

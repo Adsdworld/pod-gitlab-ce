@@ -61,8 +61,7 @@ module API
     end
 
     params do
-      requires :id, types: [Integer, String], desc: 'ID of the group.',
-        regexp: ::API::Concerns::Packages::Nuget::PrivateEndpoints::POSITIVE_INTEGER_REGEX
+      requires :id, types: [Integer, String], desc: 'ID or URL-encoded path of the group.'
     end
 
     resource :groups, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do

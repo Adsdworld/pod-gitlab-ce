@@ -100,6 +100,85 @@ RSpec.describe Ci::PipelineSchedules::CreateService, feature_category: :continuo
         end
       end
 
+      context 'when a plan limit is exceeded' do
+        let(:params) { super().merge(variables_attributes: variables_attributes) }
+        let(:variables_attributes) do
+          [{ key: 'A', value: '11' }, { key: 'B', value: '22' }, { key: 'C', value: '33' }]
+        end
+
+        it 'reports the count limit once for the whole batch' do
+          project.actual_limits.update!(ci_pipeline_schedule_variables_count: 2)
+
+          result = service.execute
+
+          expect(result.error?).to be(true)
+          expect(result.message).to contain_exactly(
+            'The number of pipeline schedule variables exceeds the limit of 2. ' \
+              "For more information, see #{Ci::PipelineScheduleVariable.limits_doc_link}"
+          )
+          expect(project.pipeline_schedules.count).to eq(0)
+        end
+
+        # Counting the params instead of the association would read an index-keyed
+        # hash as one variable and skip the limit.
+        context 'when the variables arrive as a hash keyed by index' do
+          let(:variables_attributes) do
+            { '0' => { key: 'A', value: '11' },
+              '1' => { key: 'B', value: '22' },
+              '2' => { key: 'C', value: '33' } }
+          end
+
+          it 'still reports the count limit' do
+            project.actual_limits.update!(ci_pipeline_schedule_variables_count: 2)
+
+            result = service.execute
+
+            expect(result.error?).to be(true)
+            expect(result.message).to contain_exactly(
+              'The number of pipeline schedule variables exceeds the limit of 2. ' \
+                "For more information, see #{Ci::PipelineScheduleVariable.limits_doc_link}"
+            )
+            expect(project.pipeline_schedules.count).to eq(0)
+          end
+
+          it 'still reports an oversized value' do
+            project.actual_limits.update!(ci_variable_value_size: 1)
+
+            result = service.execute
+
+            expect(result.error?).to be(true)
+            expect(result.message).to include(
+              a_string_including('Value for variable A exceeds the 1 B limit')
+            )
+          end
+        end
+
+        it 'saves the batch when it fits within the count limit' do
+          project.actual_limits.update!(ci_pipeline_schedule_variables_count: 3)
+
+          result = service.execute
+
+          expect(result.success?).to be(true)
+          expect(result.payload.variables.count).to eq(3)
+        end
+
+        it 'reports an oversized value and names the variable' do
+          project.actual_limits.update!(ci_variable_value_size: 1)
+
+          result = service.execute
+
+          expect(result.error?).to be(true)
+          expect(result.message).to contain_exactly(
+            'Value for variable A exceeds the 1 B limit. ' \
+              "For more information, see #{Ci::PipelineScheduleVariable.limits_doc_link}",
+            'Value for variable B exceeds the 1 B limit. ' \
+              "For more information, see #{Ci::PipelineScheduleVariable.limits_doc_link}",
+            'Value for variable C exceeds the 1 B limit. ' \
+              "For more information, see #{Ci::PipelineScheduleVariable.limits_doc_link}"
+          )
+        end
+      end
+
       context 'when the ref is ambiguous' do
         let(:ref) { 'ambiguous' }
 

@@ -283,6 +283,19 @@ RSpec.describe '.gitlab/ci/rules.gitlab-ci.yml', :unlimited_max_formatted_output
       end
     end
 
+    describe '.db-patterns' do
+      # .db-patterns names each db/ directory to leave out db/click_house/,
+      # so a new db/ directory would otherwise skip the database jobs.
+      it 'matches every file in the db/ directories except db/click_house/' do
+        db_files = Dir.glob('{,ee/,jh/}{,spec/}db/**/*').reject do |file|
+          File.directory?(file) || file.match?(%r{\A(?:ee/|jh/)?(?:spec/)?db/click_house/})
+        end
+        db_patterns_files = config['.db-patterns'].flat_map { |pattern| Dir.glob(pattern) }
+
+        expect(db_files - db_patterns_files).to be_empty
+      end
+    end
+
     describe '.rails:rules:rspec-test-summary' do
       # Must use *code-backstage-spec-patterns (not *code-backstage-patterns) so
       # the summary job is scheduled for spec-only MRs - the exact case where it

@@ -6,10 +6,6 @@ import eventHub from '../event_hub';
 
 export default {
   name: 'CommitOptionsDropdown',
-  i18n: {
-    gitlabTag: s__('CreateTag|Tag'),
-  },
-
   components: {
     GlDisclosureDropdown,
     GlDisclosureDropdownGroup,

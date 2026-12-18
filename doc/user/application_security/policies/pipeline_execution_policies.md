@@ -120,16 +120,19 @@ Note the following:
 
 - Tier: Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
-- Status: Experiment
 
 {{< /details >}}
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/589650) in GitLab 18.11 [with a feature flag](../../../administration/feature_flags/_index.md) named `security_policy_pipeline_check`. Disabled by default.
-- [Enabled by default](https://gitlab.com/gitlab-org/gitlab/-/issues/592205) in GitLab 18.11.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/589650) in GitLab 18.11 [with a feature flag](../../../administration/feature_flags/_index.md) named `security_policy_pipeline_check`. Enabled by default.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/issues/592205) in GitLab 19.7.
 
 {{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
 
 When pipeline execution policies or [scan execution policies](scan_execution_policies.md) are configured
 for a project and {{< ui text="ProjectSettings|All security policy pipelines must succeed" >}} is turned on,
@@ -1073,7 +1076,7 @@ For more information, see [issue 600124](https://gitlab.com/gitlab-org/gitlab/-/
 
 To recreate a pipeline execution policy:
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Secure** > **Policies**.
@@ -1086,7 +1089,7 @@ To recreate a pipeline execution policy:
 1. In the **.yaml mode**, paste the contents of the old policy.
 1. Select **Update via merge request** and merge the generated merge request.
 
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->
 
 ## Ensuring that security-critical policies execute
 

@@ -97,6 +97,8 @@ When the developer runs the agent in their IDE, the injected prompt causes the a
 
 ```mermaid
 sequenceDiagram
+    accTitle: SSH key exfiltration through prompt injection in an IDE
+    accDescr: A hidden prompt injection in a merge request causes an agent in a developer's IDE to read an SSH private key and post it in a review comment.
     actor Attacker
     actor Developer as Developer
     participant PublicProject as Public project
@@ -132,6 +134,8 @@ When the agent runs in the CI pipeline, the injected prompt makes the agent stea
 
 ```mermaid
 sequenceDiagram
+    accTitle: CI token exfiltration through prompt injection in a CI/CD pipeline
+    accDescr: A hidden prompt injection in a merge request causes a code review agent in a CI/CD pipeline to read the CI token and post it in a review comment.
     actor Attacker
     actor Developer as Developer
     participant PublicProject as Public project
@@ -200,17 +204,39 @@ Prerequisites:
 
 - You must be using the GitLab AI Gateway.
 - You must have the Owner role for the group.
+- You must have access to the GitLab Duo Agent Platform. For more information, see [prerequisites](_index.md#prerequisites).
 
 To configure prompt injection protection:
+
+{{< tabs >}}
+
+{{< tab title="GitLab.com" >}}
+
+1. In the top bar, select **Search or go to** and find your top-level group.
+1. In the left sidebar, select **Settings** > **GitLab Duo**.
+1. Select **Change configuration**.
+1. Under **Prompt injection protection**, select an option:
+   - **No checks**: Turn off scanning entirely. No prompt data is sent to third-party services.
+   - **Log only**: Scan and log results, but do not block requests. This is the default.
+   - **Interrupt**: Scan and block detected prompt injection attempts.
+1. Select **Save changes**.
+
+{{< /tab >}}
+
+{{< tab title="GitLab Self-Managed" >}}
 
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **General**.
 1. Expand **GitLab Duo features**.
 1. Under **Prompt injection protection**, select an option:
    - **No checks**: Turn off scanning entirely. No prompt data is sent to third-party services.
-   - **Log only**: Scan and log results, but do not block requests. On GitLab.com, this is the default.
+   - **Log only**: Scan and log results, but do not block requests.
    - **Interrupt**: Scan and block detected prompt injection attempts.
 1. Select **Save changes**.
+
+{{< /tab >}}
+
+{{< /tabs >}}
 
 #### Avoid the lethal trifecta through careful tool selection
 
@@ -253,6 +279,8 @@ The writer agent cannot access the original malicious content, because it only r
 
 ```mermaid
 graph TD
+    accTitle: Single agent compared to separate reader and writer agents
+    accDescr: A malicious merge request makes a single agent expose the CI token, but separate reader and write-only writer agents block the injected instructions.
     Start["Malicious MR<br/>with CI_TOKEN injection"]
 
     Start --> V1

@@ -37,6 +37,16 @@ RSpec.describe Gitlab::GithubImport, feature_category: :importers do
       described_class.new_client_for(project)
     end
 
+    it 'passes credential_only to the token service' do
+      allow(project).to receive(:import_data).and_return(nil)
+      token_service = instance_double(::Import::Github::RefreshOauthTokenService, refreshable?: false)
+      expect(::Import::Github::RefreshOauthTokenService)
+        .to receive(:new).with(project, credential_only: true).and_return(token_service)
+      allow(described_class::Client).to receive(:new)
+
+      described_class.new_client_for(project, token: 'ghp_123', credential_only: true)
+    end
+
     it 'returns the ID of the ghost user', :clean_gitlab_redis_shared_state do
       expect(described_class.ghost_user_id(organization.id)).to eq(ghost_user.id)
     end

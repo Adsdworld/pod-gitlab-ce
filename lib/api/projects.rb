@@ -22,8 +22,6 @@ module API
       /projects/:id/share_locations
     ]
 
-    PROJECT_ATTACHMENT_SIZE_EXEMPT = 1.gigabyte
-
     helpers do
       # EE::API::Projects would override this method
       def apply_filters(projects)
@@ -57,7 +55,9 @@ module API
       end
 
       def track_high_page_offset
-        return if params[:page] * params[:per_page] <= ::GitlabSubscriptions::SystemDefined::Plan.default.actual_limits.offset_pagination_limit
+        if params[:page] * params[:per_page] <= ::GitlabSubscriptions::SystemDefined::Plan.default.actual_limits.offset_pagination_limit
+          return
+        end
 
         track_event(
           'request_projects_api_high_offset',
@@ -121,6 +121,36 @@ module API
         end
       end
 
+      def check_namespace_update_rate_limit!
+        return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+        check_rate_limit!(:namespace_update, scope: { user: current_user })
+      end
+
+      def check_project_archive_rate_limit!
+        return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+        check_rate_limit!(:project_archive, scope: { user: current_user })
+      end
+
+      def check_namespace_restore_rate_limit!
+        return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+        check_rate_limit!(:namespace_restore, scope: { user: current_user })
+      end
+
+      def check_group_link_rate_limit!
+        check_rate_limit!(:group_link_mutation, scope: { user: current_user })
+      end
+
+      def check_project_star_rate_limit!
+        check_rate_limit!(:project_star, scope: { user: current_user })
+      end
+
+      def check_member_import_rate_limit!
+        check_rate_limit!(:member_import, scope: { user: current_user })
+      end
+
       def delete_project(user_project)
         permanently_remove = ::Gitlab::Utils.to_boolean(params[:permanently_remove])
 
@@ -158,6 +188,24 @@ module API
         else
           validate_projects_api_rate_limit_for_unauthenticated_users!
         end
+      end
+
+      def check_namespace_relations_rate_limit!
+        return unless Feature.enabled?(:group_hierarchy_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(:namespace_relations_api)
+      end
+
+      def check_transfer_locations_rate_limit!
+        return unless Feature.enabled?(:group_hierarchy_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(:transfer_locations_api)
+      end
+
+      def check_project_groups_rate_limit!
+        return unless Feature.enabled?(:group_hierarchy_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(:project_groups_api)
       end
     end
 
@@ -340,6 +388,10 @@ module API
         forbidden!('You must have the Owner role in the namespace to set the project as a catalog resource.')
       end
 
+      def check_project_transfer_rate_limit!
+        check_rate_limit!(:project_transfer, scope: { user: current_user })
+      end
+
       def enqueue_async_transfer(project, namespace)
         service = ::Projects::TransferService.new(project, current_user)
         result = service.schedule_async_transfer(namespace)
@@ -449,6 +501,7 @@ module API
       route_setting :authorization, permissions: :restore_project, boundary_type: :project
       post ':id/restore', feature_category: :system_access do
         authorize!(:remove_project, user_project)
+        check_namespace_restore_rate_limit!
 
         result = ::Projects::RestoreService.new(user_project, current_user).execute
         if result[:status] == :success
@@ -536,9 +589,7 @@ module API
             user_can_admin_project: can?(current_user, :admin_project, project),
             current_user: current_user
         else
-          if project.errors[:limit_reached].present?
-            error!(project.errors[:limit_reached], 403)
-          end
+          error!(project.errors[:limit_reached], 403) if project.errors[:limit_reached].present?
 
           forbidden! if project.errors[:import_source_disabled].present?
 
@@ -609,6 +660,8 @@ module API
       end
       route_setting :authorization, permissions: :read_share_location, boundary_type: :project
       get ':id/share_locations' do
+        check_namespace_relations_rate_limit!
+
         groups = ::Groups::AcceptingProjectSharesFinder.new(current_user, user_project, declared_params(include_missing: false)).execute
 
         present_groups groups
@@ -682,8 +735,10 @@ module API
         resource_name: "project",
         container_arguments: {
           record: {
-            namespace_id: ->(id) { ::Namespace.without_project_namespaces.find_by_id(id) },
-            namespace_path: ->(path) { ::Namespace.without_project_namespaces.find_by_full_path(path) }
+            namespace_id: ->(id) { governed_record(::Namespace, id) { ::Namespace.without_project_namespaces.find_by_id(id) } },
+            namespace_path: ->(path) do
+              governed_record(::Namespace, path) { ::Namespace.without_project_namespaces.find_by_full_path(path) }
+            end
           }
         }
       route_setting :authorization, permissions: :create_fork, boundary_type: :project
@@ -705,7 +760,10 @@ module API
 
         service = ::Projects::ForkService.new(user_project, current_user, fork_params)
 
-        not_found!('Source Branch') if fork_params[:branches].present? && !service.valid_fork_branch?(fork_params[:branches])
+        if fork_params[:branches].present? && !service.valid_fork_branch?(fork_params[:branches])
+          not_found!('Source Branch')
+        end
+
         not_found!('Target Namespace') unless service.valid_fork_target?
 
         result = service.execute
@@ -782,8 +840,9 @@ module API
         attrs = declared_params(include_missing: false)
         authorize! :rename_project, user_project if attrs[:name].present?
         authorize! :change_visibility_level, user_project if user_project.visibility_attribute_present?(attrs)
-        authorize! :destroy_pipeline, user_project if attrs.key?(:ci_delete_pipelines_in_seconds)
+        authorize! :delete_pipeline, user_project if attrs.key?(:ci_delete_pipelines_in_seconds)
         authorize! :add_catalog_resource, user_project if attrs.key?(:cicd_catalog_enabled)
+        check_namespace_update_rate_limit!
 
         cicd_catalog_enabled = attrs.delete(:cicd_catalog_enabled)
         attrs = translate_params_for_compatibility(attrs)
@@ -830,6 +889,7 @@ module API
       route_setting :authorization, permissions: :archive_project, boundary_type: :project
       post ':id/archive', feature_category: :groups_and_projects do
         authorize!(:archive_project, user_project)
+        check_project_archive_rate_limit!
 
         result = ::Projects::ArchiveService.new(project: user_project, current_user: current_user).execute
 
@@ -852,6 +912,7 @@ module API
       route_setting :authorization, permissions: :unarchive_project, boundary_type: :project
       post ':id/unarchive', feature_category: :groups_and_projects, urgency: :default do
         authorize!(:archive_project, user_project)
+        check_project_archive_rate_limit!
 
         result = ::Projects::UnarchiveService.new(project: user_project, current_user: current_user).execute
 
@@ -873,6 +934,9 @@ module API
       end
       route_setting :authorization, permissions: :star_project, boundary_type: :project
       post ':id/star', feature_category: :groups_and_projects do
+        authorize!(:read_project, user_project)
+        check_project_star_rate_limit!
+
         if current_user.starred?(user_project)
           not_modified!
         else
@@ -894,6 +958,9 @@ module API
       end
       route_setting :authorization, permissions: :unstar_project, boundary_type: :project
       post ':id/unstar', feature_category: :groups_and_projects do
+        authorize!(:read_project, user_project)
+        check_project_star_rate_limit!
+
         if current_user.starred?(user_project)
           current_user.toggle_star(user_project)
           user_project.reset
@@ -906,7 +973,7 @@ module API
 
       desc 'List all users who starred a project' do
         detail 'Lists all users who starred a specified project.'
-        success code: 200, model: Entities::UserBasic
+        success code: 200, model: Entities::UserStarsProject
         failure [
           { code: 403, message: 'Unauthenticated' },
           { code: 404, message: 'Not found' }
@@ -920,6 +987,8 @@ module API
       end
       route_setting :authorization, permissions: :read_starring_user, boundary_type: :project
       get ':id/starrers', feature_category: :groups_and_projects do
+        check_namespace_relations_rate_limit!
+
         starrers = UsersStarProjectsFinder.new(user_project, params, current_user: current_user).execute
 
         present paginate(starrers), with: Entities::UserStarsProject
@@ -932,7 +1001,6 @@ module API
         failure [
           { code: 404, message: 'Not found' }
         ]
-        is_array true
         tags %w[projects]
       end
       route_setting :authorization, permissions: :read_language, boundary_type: :project
@@ -1044,10 +1112,18 @@ module API
       route_setting :authorization, permissions: :share_project, boundary_type: :project
       post ":id/share", feature_category: :groups_and_projects, urgency: :low do
         authorize! :admin_project, user_project
+        check_group_link_rate_limit!
         shared_with_group = Group.find_by_id(params[:group_id])
 
         unless user_project.allowed_to_share_with_group?
-          break render_api_error!("The project sharing with group is disabled", 400)
+          unless user_project.share_with_group_enabled?
+            break render_api_error!(
+              'The project cannot be shared with a group because the `share_with_group_lock` setting is enabled',
+              400
+            )
+          end
+
+          break render_api_error!('The project sharing with group is disabled', 400)
         end
 
         result = ::Projects::GroupLinks::CreateService
@@ -1076,6 +1152,7 @@ module API
       route_setting :authorization, permissions: :unshare_project, boundary_type: :project
       delete ":id/share/:group_id", feature_category: :groups_and_projects do
         authorize! :admin_project, user_project
+        check_group_link_rate_limit!
 
         link = user_project.project_group_links.find_by(group_id: params[:group_id])
         not_found!('Group Link') unless link
@@ -1083,9 +1160,7 @@ module API
         destroy_conditionally!(link) do
           result = ::Projects::GroupLinks::DestroyService.new(user_project, current_user).execute(link)
 
-          if result.error?
-            render_api_error!(result.message, result.reason)
-          end
+          render_api_error!(result.message, result.reason) if result.error?
         end
       end
       # rubocop: enable CodeReuse/ActiveRecord
@@ -1114,9 +1189,13 @@ module API
         ::Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/355916')
         authorize! :admin_project, user_project
 
+        check_member_import_rate_limit!
+
         source_project = Project.find_by_id(params[:project_id])
         not_found!('Project') unless source_project && can?(current_user, :read_project, source_project)
-        forbidden!('Project') unless source_project && can?(current_user, :admin_project_member, source_project)
+        # Importing copies the source's members, so the user must be able to add members there too.
+        # read_project_member alone would let any member copy a project's whole team.
+        forbidden!('Project') unless source_project && can?(current_user, :create_project_member, source_project)
 
         result = ::Members::ImportProjectTeamService.new(current_user, params).execute
 
@@ -1179,6 +1258,8 @@ module API
       end
       route_setting :authorization, permissions: :read_ancestor_group, boundary_type: :project
       get ':id/groups', feature_category: :source_code_management do
+        check_project_groups_rate_limit!
+
         groups = ::Projects::GroupsFinder.new(project: user_project, current_user: current_user, params: declared_params(include_missing: false)).execute
         groups = groups.search(params[:search]) if params[:search].present?
 
@@ -1280,6 +1361,7 @@ module API
       route_setting :authorization, permissions: :transfer_project, boundary_type: :project
       put ":id/transfer", feature_category: :groups_and_projects do
         authorize! :change_namespace, user_project
+        check_project_transfer_rate_limit!
         Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/546376')
 
         namespace = find_namespace!(params[:namespace])
@@ -1302,6 +1384,8 @@ module API
       end
       route_setting :authorization, permissions: :read_project_transfer_location, boundary_type: :project
       get ":id/transfer_locations", feature_category: :groups_and_projects do
+        check_transfer_locations_rate_limit!
+
         authorize! :change_namespace, user_project
         args = declared_params(include_missing: false)
         args[:permission_scope] = :transfer_projects

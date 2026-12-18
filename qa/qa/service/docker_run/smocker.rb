@@ -54,7 +54,7 @@ module QA
           @image = 'thiht/smocker:0.18.5'
           @name = "smocker-service-#{SecureRandom.hex(6)}"
 
-          super()
+          super
         end
 
         # Wait for container to be running

@@ -12,6 +12,7 @@ RSpec.describe AverageReports, feature_category: :tooling do
       'spec/frontend/fixtures/runner_instructions.rb' => 0.8074841039997409,
       'ee/spec/frontend/fixtures/analytics/value_streams_test_stage.rb' => 50.35115972699987,
       'ee/spec/frontend/fixtures/merge_requests.rb' => 19.16644390500005,
+      'kept' => 42,
       'old' => 123
     }
   end
@@ -62,6 +63,11 @@ RSpec.describe AverageReports, feature_category: :tooling do
 
   before do
     allow(subject).to receive(:puts)
+
+    allow(File).to receive(:exist?).and_call_original
+    initial_report.each_key do |spec|
+      allow(File).to receive(:exist?).with(spec).and_return(spec != 'old')
+    end
   end
 
   after do
@@ -88,7 +94,10 @@ RSpec.describe AverageReports, feature_category: :tooling do
         expect(results['ee/spec/frontend/fixtures/merge_requests.rb']).to be_within(0.01).of(9.58)
         expect(results['new']).to be_within(0.01).of(234)
 
-        # excludes entry missing from the new report
+        # retains entry missing from the new report whose file still exists
+        expect(results['kept']).to eq(42)
+
+        # excludes entry missing from the new report whose file no longer exists
         expect(results['old']).to be_nil
       end
     end
@@ -116,8 +125,21 @@ RSpec.describe AverageReports, feature_category: :tooling do
         expect(results['ee/spec/frontend/fixtures/analytics/value_streams_test_stage.rb']).to be_within(0.01).of(25.17)
         expect(results['ee/spec/frontend/fixtures/merge_requests.rb']).to be_within(0.01).of(9.58)
 
-        # excludes entry missing from both of the new reports
+        # retains entry missing from both of the new reports whose file still exists
+        expect(results['kept']).to eq(42)
+
+        # excludes entry missing from both of the new reports whose file no longer exists
         expect(results['old']).to be_nil
+      end
+    end
+
+    context 'with no new reports' do
+      subject do
+        described_class.new(initial_report_file: initial_report_file.path, new_report_files: [])
+      end
+
+      it 'keeps the durations of the initial report for files that still exist' do
+        expect(subject.execute).to eq(initial_report.except('old'))
       end
     end
 

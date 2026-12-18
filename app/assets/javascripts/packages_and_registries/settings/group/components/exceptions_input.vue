@@ -1,15 +1,11 @@
 <script>
 import { GlFormGroup, GlFormInput } from '@gitlab/ui';
-import {
-  DUPLICATES_SETTING_EXCEPTION_TITLE,
-  DUPLICATES_SETTINGS_EXCEPTION_LEGEND,
-} from '~/packages_and_registries/settings/group/constants';
+import { DUPLICATES_SETTING_EXCEPTION_TITLE } from '~/packages_and_registries/settings/group/constants';
 
 export default {
   name: 'ExceptionsInput',
   i18n: {
     DUPLICATES_SETTING_EXCEPTION_TITLE,
-    DUPLICATES_SETTINGS_EXCEPTION_LEGEND,
   },
   components: {
     GlFormGroup,

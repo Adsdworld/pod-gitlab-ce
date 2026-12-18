@@ -12,14 +12,14 @@ RSpec.describe Packages::Rubygems::ExtractionWorker, feature_category: :package_
     let(:package_version) { '1.0.0' }
     let(:job_args) { package_file_id }
 
-    subject { described_class.new.perform(*job_args) }
+    subject(:perform_extraction) { described_class.new.perform(*job_args) }
 
     context 'without errors' do
       let_it_be(:package_for_processing) { create(:rubygems_package, :processing) }
       let(:package_file) { package_for_processing.package_files.first }
 
       it 'processes the gem', :aggregate_failures do
-        expect { subject }
+        expect { perform_extraction }
           .to not_change { Packages::Package.count }
           .and change { Packages::PackageFile.count }.by(1)
 
@@ -142,7 +142,7 @@ RSpec.describe Packages::Rubygems::ExtractionWorker, feature_category: :package_
       it 'returns without action' do
         expect(::Packages::Rubygems::ProcessGemService).not_to receive(:new)
 
-        expect { subject }
+        expect { perform_extraction }
           .to not_change { Packages::Package.count }
           .and not_change { Packages::PackageFile.count }
       end
@@ -156,7 +156,7 @@ RSpec.describe Packages::Rubygems::ExtractionWorker, feature_category: :package_
       end
 
       it 'raises the error' do
-        expect { subject }.to raise_error(exception.class)
+        expect { perform_extraction }.to raise_error(exception.class)
       end
     end
   end

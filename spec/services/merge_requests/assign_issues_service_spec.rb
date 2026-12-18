@@ -6,7 +6,13 @@ RSpec.describe MergeRequests::AssignIssuesService, feature_category: :code_revie
   let_it_be(:user) { create(:user) }
   let_it_be_with_reload(:project) { create(:project, :public, :repository, developers: user) }
   let(:issue) { create(:issue, project: project) }
-  let(:merge_request) { create(:merge_request, :simple, source_project: project, author: user, description: "fixes #{issue.to_reference}") }
+  let(:merge_request) do
+    create(
+      :merge_request, :skip_diff_creation, :simple,
+      source_project: project, author: user, description: "fixes #{issue.to_reference}"
+    )
+  end
+
   let(:service) { described_class.new(project: project, current_user: user, params: { merge_request: merge_request }) }
 
   it 'finds unassigned issues fixed in merge request' do

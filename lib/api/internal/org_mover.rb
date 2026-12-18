@@ -6,12 +6,10 @@ module API
     # organization's maintenance lifecycle, and to read the cell's manifest.
     # Authenticated by an ES256 JWT from the control plane
     # (Gitlab::OrgMover::Authenticator), so there is no per-user authorization.
-    # The maintenance routes are gated per organization by the
-    # `org_mover_maintenance_api` feature flag so a valid token can only act on
-    # an organization an operator has explicitly enabled for a move. The flag
-    # must never be enabled globally, and must be disabled once the move
-    # completes: it does not expire on its own, and while it is on the
-    # organization can be taken into maintenance.
+    # The maintenance routes are gated by the `org_mover_maintenance_api` ops
+    # flag, on by default so the control plane can move organizations without
+    # a manual step. Disabling it on a cell blocks every maintenance route
+    # there, including cancel and exit.
     class OrgMover < ::API::Base
       before do
         payload, header = ::Gitlab::OrgMover::Authenticator.verify_api_request(headers)

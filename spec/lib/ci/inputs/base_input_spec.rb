@@ -157,6 +157,40 @@ RSpec.describe Ci::Inputs::BaseInput, feature_category: :pipeline_composition do
     end
   end
 
+  describe '#dependencies' do
+    let(:input) { described_class.new(name: :test_input, spec: spec) }
+
+    context 'when a default and a rule reference other inputs' do
+      let(:spec) do
+        {
+          type: 'string',
+          rules: [
+            { if: '$[[ inputs.env ]] == "prod"', default: '$[[ inputs.region ]]-prod' }
+          ]
+        }
+      end
+
+      it 'returns every referenced input name' do
+        expect(input.dependencies).to contain_exactly('env', 'region')
+      end
+    end
+
+    context 'when a rule condition cannot be parsed' do
+      let(:spec) do
+        {
+          type: 'string',
+          rules: [
+            { if: '$[[ inputs.env ]] ==', default: 'fallback' }
+          ]
+        }
+      end
+
+      it 'ignores the condition instead of raising' do
+        expect(input.dependencies).to be_empty
+      end
+    end
+  end
+
   describe 'rules-based inputs without explicit defaults' do
     let(:input) { described_class.new(name: :test_input, spec: spec) }
 

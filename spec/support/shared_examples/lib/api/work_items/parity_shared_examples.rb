@@ -304,8 +304,7 @@ RSpec.shared_examples 'work item API filter parity' do
     # `hierarchy_filters` is deprecated
     # `types` (base-type filter) is intentionally dropped from the Work Items REST API in favour of
     # `work_item_type_ids`. See https://gitlab.com/gitlab-org/gitlab/-/work_items/605897
-    # `relative_date_filters` is not in the REST API yet. See https://gitlab.com/gitlab-org/gitlab/-/work_items/634997
-    known_exceptions = %w[iid not or hierarchy_filters types relative_date_filters]
+    known_exceptions = %w[iid not or hierarchy_filters types]
 
     ::Resolvers::Namespaces::WorkItemsResolver.arguments.keys.map(&:underscore) - known_exceptions - parity_wip
   end

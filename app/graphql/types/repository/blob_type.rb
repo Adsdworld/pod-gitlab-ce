@@ -165,7 +165,8 @@ module Types
         calls_gitaly: true
 
       field :code_navigation_path, GraphQL::Types::String, null: true, calls_gitaly: true,
-        description: 'Web path for code navigation.'
+        description: 'Web path for code navigation.',
+        deprecated: { reason: 'Code Intelligence (LSIF) is planned for removal in 20.0', milestone: '19.7' }
 
       field :project_blob_path_root, GraphQL::Types::String, null: true,
         description: 'Web path for the root of the blob.'
@@ -174,6 +175,7 @@ module Types
         Gitlab::Graphql::Loaders::BatchLfsOidLoader.new(object.repository, object.id).find
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end
 

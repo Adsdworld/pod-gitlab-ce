@@ -17,6 +17,6 @@ class ProtectedTag < ApplicationRecord
       project.protected_tags.select(:name)
     end
 
-    self.matching(ref_name, protected_refs: refs).present?
+    matching(ref_name, protected_refs: refs).present?
   end
 end

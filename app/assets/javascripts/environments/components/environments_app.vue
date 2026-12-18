@@ -1,10 +1,18 @@
 <script>
-import { GlBadge, GlPagination, GlSearchBoxByType, GlTab, GlTabs, GlLoadingIcon } from '@gitlab/ui';
+import {
+  GlBadge,
+  GlButton,
+  GlPagination,
+  GlSearchBoxByType,
+  GlTab,
+  GlTabs,
+  GlLoadingIcon,
+} from '@gitlab/ui';
 import { debounce } from 'lodash-es';
-import { s__ } from '~/locale';
 import { updateHistory, setUrlParams, queryToObject } from '~/lib/utils/url_utility';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 import pageInfoQuery from '~/graphql_shared/client/page_info.query.graphql';
+import IndexLayout from '~/vue_shared/components/index_layout.vue';
 import environmentAppQuery from '../graphql/queries/environment_app.query.graphql';
 import pollIntervalQuery from '../graphql/queries/poll_interval.query.graphql';
 import environmentToDeleteQuery from '../graphql/queries/environment_to_delete.query.graphql';
@@ -34,9 +42,11 @@ export default {
     EnvironmentFolder,
     EnableReviewAppModal,
     EnvironmentItem,
+    IndexLayout,
     StopEnvironmentModal,
     StopStaleEnvironmentsModal,
     GlBadge,
+    GlButton,
     GlPagination,
     GlSearchBoxByType,
     GlTab,
@@ -144,46 +154,15 @@ export default {
     showTabs() {
       return this.hasAnyEnvironment || this.hasSearch;
     },
-    addEnvironment() {
-      if (!this.canCreateEnvironment) {
-        return null;
-      }
-
-      return {
-        text: s__('Environments|New environment'),
-        attributes: {
-          href: this.newEnvironmentPath,
-          category: 'primary',
-          variant: 'confirm',
-        },
-      };
+    showReviewAppButton() {
+      return this.canSetupReviewApp && !this.hasReviewApp;
     },
-    openReviewAppModal() {
-      // we don't show the Enable review apps button
-      // if a user cannot setup a review app or review
-      // apps are already configured
-      if (!this.canSetupReviewApp || this.hasReviewApp) {
-        return null;
-      }
-
-      return {
-        text: s__('Environments|Enable review apps'),
-        attributes: {
-          variant: 'default',
-        },
-      };
-    },
-    openCleanUpEnvsModal() {
-      if (!this.canCleanUpEnvs) {
-        return null;
-      }
-
-      return {
-        text: s__('Environments|Clean up environments'),
-        attributes: {
-          variant: 'default',
-        },
-      };
+    showActions() {
+      // Without environments, the empty state shows its own buttons
+      return (
+        this.showTabs &&
+        (this.canCleanUpEnvs || this.showReviewAppButton || this.canCreateEnvironment)
+      );
     },
     totalItems() {
       return this.pageInfo?.total;
@@ -202,7 +181,7 @@ export default {
     window.addEventListener('popstate', this.syncPageFromQueryParams);
     window.addEventListener('popstate', this.syncSearchFromQueryParams);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.syncPageFromQueryParams);
     window.removeEventListener('popstate', this.syncSearchFromQueryParams);
     this.$apollo.queries.environmentApp.stopPolling();
@@ -248,7 +227,19 @@ export default {
 };
 </script>
 <template>
-  <div>
+  <index-layout :heading="__('Environments')">
+    <template v-if="showActions" #actions>
+      <gl-button v-if="canCleanUpEnvs" @click="showCleanUpEnvsModal">
+        {{ s__('Environments|Clean up environments') }}
+      </gl-button>
+      <gl-button v-if="showReviewAppButton" @click="showReviewAppModal">
+        {{ s__('Environments|Enable review apps') }}
+      </gl-button>
+      <gl-button v-if="canCreateEnvironment" :href="newEnvironmentPath" variant="confirm">
+        {{ s__('Environments|New environment') }}
+      </gl-button>
+    </template>
+
     <enable-review-app-modal
       v-if="canSetupReviewApp"
       v-model="isReviewAppModalVisible"
@@ -265,15 +256,7 @@ export default {
     <confirm-rollback-modal :environment="environmentToRollback" />
     <canary-update-modal :environment="environmentToChangeCanary" :weight="weight" />
     <template v-if="showTabs">
-      <gl-tabs
-        :action-secondary="openReviewAppModal"
-        :action-primary="openCleanUpEnvsModal"
-        :action-tertiary="addEnvironment"
-        sync-active-tab-with-query-params
-        query-param-name="scope"
-        @secondary="showReviewAppModal"
-        @primary="showCleanUpEnvsModal"
-      >
+      <gl-tabs sync-active-tab-with-query-params query-param-name="scope">
         <gl-tab
           :query-param-value="$options.ENVIRONMENTS_SCOPE.ACTIVE"
           @click="setScope($options.ENVIRONMENTS_SCOPE.ACTIVE)"
@@ -332,6 +315,7 @@ export default {
       v-if="showEmptyState"
       :help-path="helpPagePath"
       :has-term="hasSearch"
+      :can-setup-review-app="canSetupReviewApp"
       @enable-review="showReviewAppModal"
     />
     <gl-pagination
@@ -343,5 +327,5 @@ export default {
       @previous="movePage('previous')"
       @input="moveToPage"
     />
-  </div>
+  </index-layout>
 </template>

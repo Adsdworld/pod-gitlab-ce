@@ -15,14 +15,13 @@ resources :pipelines, only: [:index, :new, :create, :show, :destroy] do
     post :retry
     get :builds
     get :failures
-    get :status
     get :test_report
     get :manual_variables
     get :downloadable_artifacts
   end
 
   resources :stages, only: [], param: :name, controller: 'pipelines/stages' do
-    post :play_manual
+    post :play_manual, constraints: { stage_name: /[^\0]+/ }
   end
 
   resources :tests, only: [:show], param: :suite_name, controller: 'pipelines/tests' do
@@ -32,9 +31,4 @@ resources :pipelines, only: [:index, :new, :create, :show, :destroy] do
   end
 end
 
-resources :pipeline_schedules, except: [:show] do
-  member do
-    post :play
-    post :take_ownership
-  end
-end
+resources :pipeline_schedules, except: [:show]

@@ -32,7 +32,7 @@ RSpec.describe ::Gitlab::Housekeeper::Shell do
         )
         .and_return('output')
 
-      expect(described_class.rubocop_autocorrect('foo.rb')).to eq(true)
+      expect(described_class.rubocop_autocorrect('foo.rb')).to be(true)
     end
 
     it 'delegates to #execute and returns false on failure' do
@@ -41,7 +41,7 @@ RSpec.describe ::Gitlab::Housekeeper::Shell do
         .with(any_args)
         .and_raise(described_class::Error.new)
 
-      expect(described_class.rubocop_autocorrect('foo.rb')).to eq(false)
+      expect(described_class.rubocop_autocorrect('foo.rb')).to be(false)
     end
   end
 end

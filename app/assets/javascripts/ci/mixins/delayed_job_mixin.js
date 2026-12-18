@@ -12,7 +12,7 @@ export default {
     this.startRemainingTimeInterval();
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.remainingTimeIntervalId) {
       clearInterval(this.remainingTimeIntervalId);
     }

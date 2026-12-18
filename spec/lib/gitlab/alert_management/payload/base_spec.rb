@@ -112,13 +112,13 @@ RSpec.describe Gitlab::AlertManagement::Payload::Base do
         it { is_expected.to eq 15 }
       end
 
-      context 'with an incompatible matching value' do
+      context 'with a matching value of the wrong type' do
         let(:raw_payload) { { 'test' => String } }
 
         it { is_expected.to be_nil }
       end
 
-      context 'with an incompatible matching value' do
+      context 'with a matching string that cannot be parsed' do
         let(:raw_payload) { { 'test' => 'apple' } }
 
         it { is_expected.to be_nil }
@@ -143,13 +143,13 @@ RSpec.describe Gitlab::AlertManagement::Payload::Base do
         it { is_expected.to be_within(1.second).of(timestamp) }
       end
 
-      context 'with an incompatible matching value' do
+      context 'with a matching value of the wrong type' do
         let(:raw_payload) { { 'test' => String } }
 
         it { is_expected.to be_nil }
       end
 
-      context 'with an incompatible matching value' do
+      context 'with a matching string that cannot be parsed' do
         let(:raw_payload) { { 'test' => 'apple' } }
 
         it { is_expected.to be_nil }

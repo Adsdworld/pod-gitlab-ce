@@ -9,6 +9,12 @@ RSpec.describe Gitlab::PolicyStore::Actions do
     end
   end
 
+  describe "::TOOL_CALL_TRIGGER_ACTIONS" do
+    it "names the only actions the tool call trigger accepts" do
+      expect(described_class::TOOL_CALL_TRIGGER_ACTIONS).to eq(%w[block ask_user])
+    end
+  end
+
   describe "::ALL" do
     it "enumerates the actions a policy can take" do
       expect(described_class::ALL).to eq(
@@ -16,7 +22,8 @@ RSpec.describe Gitlab::PolicyStore::Actions do
           { id: 'block', name: 'Block' },
           { id: 'require_approval', name: 'Require approval' },
           { id: 'set_setting', name: 'Set project setting' },
-          { id: 'log_audit_trail', name: 'Log audit trail' }
+          { id: 'log_audit_trail', name: 'Log audit trail' },
+          { id: 'ask_user', name: 'Ask user' }
         ]
       )
     end

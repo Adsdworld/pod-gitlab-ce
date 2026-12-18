@@ -15,7 +15,7 @@ module RedisCacheable
     def cached_attr_reader(*attributes)
       attributes.each do |attribute|
         define_method(attribute) do
-          unless self.has_attribute?(attribute)
+          unless has_attribute?(attribute)
             raise ArgumentError, "`cached_attr_reader` requires the #{self.class.name}\##{attribute} attribute to have a database column"
           end
 
@@ -55,7 +55,7 @@ module RedisCacheable
   private
 
   def cache_attribute_key
-    "cache:#{self.class.name}:#{self.id}:attributes"
+    "cache:#{self.class.name}:#{id}:attributes"
   end
 
   def cached_attributes

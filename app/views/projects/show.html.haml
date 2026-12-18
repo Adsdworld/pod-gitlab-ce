@@ -14,8 +14,8 @@
 
 - mirror_status = render_if_exists "projects/home_mirror"
 
-= render ::Layouts::DetailLayout.new(sidebar_first: true, options: { class: 'project-home-layout' }) do |c|
-  - c.with_heading do
+= render ::Layouts::DetailLayout.new(sidebar_first: true, sidebar_label: s_('ProjectPage|Project information'), options: { class: 'project-home-layout' }) do |c|
+  - c.with_heading_wrapper do
     = render "home_panel"
   - if mirror_status.present?
     - c.with_description do

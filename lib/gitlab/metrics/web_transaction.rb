@@ -91,9 +91,7 @@ module Gitlab
         # "application/xrds+xml" or actual URLs. To prevent such values from
         # increasing the cardinality of our metrics, we limit the number of
         # possible suffixes.
-        if suffix && ALLOWED_SUFFIXES.include?(suffix)
-          action = "#{action}.#{suffix}"
-        end
+        action = "#{action}.#{suffix}" if suffix && ALLOWED_SUFFIXES.include?(suffix)
 
         {
           controller: controller.class.name,
@@ -117,16 +115,16 @@ module Gitlab
 
         # Grape's generated OPTIONS and 405 routes carry no request method, which would
         # produce an action like " /api/:version/users". Skip labelling them.
-        if route && !route.is_a?(Grape::Router::GreedyRoute) && route.path.is_a?(String)
-          path = endpoint_paths_cache[route.request_method][route.path]
+        return unless route && !route.is_a?(Grape::Router::GreedyRoute) && route.path.is_a?(String)
 
-          {
-            controller: 'Grape',
-            action: "#{route.request_method} #{path}",
-            feature_category: feature_category,
-            endpoint_id: API::Base.endpoint_id_for_route(route)
-          }
-        end
+        path = endpoint_paths_cache[route.request_method][route.path]
+
+        {
+          controller: 'Grape',
+          action: "#{route.request_method} #{path}",
+          feature_category: feature_category,
+          endpoint_id: API::Base.endpoint_id_for_route(route)
+        }
       end
 
       def endpoint_paths_cache

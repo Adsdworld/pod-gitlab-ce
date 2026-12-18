@@ -5,12 +5,11 @@ module API
     module Ci
       class RunnerDetails < RunnerWithUuid
         include Gitlab::Utils::StrongMemoize
-        include Gitlab::Allowable
 
         # NOTE: instance runners are exposed by default to any authenticated user,
         # remember to protect any sensitive fields
-        expose :tag_list
-        expose :run_untagged
+        expose :tag_list, documentation: { type: 'String', is_array: true, example: %w[docker ruby] }
+        expose :run_untagged, documentation: { type: 'Boolean' }
         expose :locked
         expose :maximum_timeout
         expose :access_level
@@ -20,7 +19,7 @@ module API
             desc: 'Expiry time of the runner authentication token. `null` if the token does not expire. ' \
               'Returned only to users who can view sensitive runner data. For instance runners, only administrators.'
           },
-          if: ->(runner, options) { can?(options[:current_user], :read_runner_sensitive_data, runner) }
+          if: ->(runner, options) { Ability.allowed?(options[:current_user], :read_runner_sensitive_data, runner) }
         # TODO: remove in v5 https://gitlab.com/gitlab-org/gitlab/-/issues/457128
         expose(:version, documentation: {
           type: 'String',

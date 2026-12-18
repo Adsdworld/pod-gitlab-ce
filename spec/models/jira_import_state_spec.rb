@@ -126,6 +126,14 @@ RSpec.describe JiraImportState, feature_category: :integrations do
         expect(jira_import.jid).to eq('some-job-id')
         expect(jira_import.scheduled_at).to be_within(1.second).of(Time.current)
       end
+
+      it 'enqueues the job with status_expiration, so the server middleware clears its status key' do
+        jira_import.schedule
+
+        job = Gitlab::JiraImport::Stage::StartImportWorker.jobs.find { |j| j['jid'] == jira_import.jid }
+
+        expect(job).to include('status_expiration' => be_present)
+      end
     end
 
     context 'after transition to finished' do

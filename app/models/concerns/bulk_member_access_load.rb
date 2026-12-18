@@ -22,7 +22,7 @@ module BulkMemberAccessLoad
     end
 
     def max_member_access_for_resource_key(klass)
-      "max_member_access_for_#{klass.model_name.plural}:#{self.class}:#{self.id}"
+      "max_member_access_for_#{klass.model_name.plural}:#{self.class}:#{id}"
     end
   end
 end

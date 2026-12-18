@@ -204,35 +204,40 @@ describe('Ci variable table', () => {
         expect(findVariableRow(1).text()).toContain('This inherited variable has a description.');
       });
 
-      it('displays link to the group settings when groupCiCdSettingsPath is present', () => {
-        expect(findGroupCiCdSettingsLink(0)).toBe(mockInheritedVariables[0].groupCiCdSettingsPath);
-        expect(findGroupCiCdSettingsLink(1)).toBe(mockInheritedVariables[1].groupCiCdSettingsPath);
+      describe('when groupCiCdSettingsPath is present', () => {
+        it('displays link to the group settings', () => {
+          expect(findGroupCiCdSettingsLink(0)).toBe(
+            mockInheritedVariables[0].groupCiCdSettingsPath,
+          );
+          expect(findGroupCiCdSettingsLink(1)).toBe(
+            mockInheritedVariables[1].groupCiCdSettingsPath,
+          );
+        });
       });
 
-      it('displays static text when groupCiCdSettingsPath is null', () => {
-        createComponent({
-          props: { variables: variablesWithoutSettingsPath },
-          provide: { isInheritedGroupVars: true, ...provide },
+      describe('when groupCiCdSettingsPath is null', () => {
+        beforeEach(() => {
+          createComponent({
+            props: { variables: variablesWithoutSettingsPath },
+            provide: { isInheritedGroupVars: true, ...provide },
+          });
         });
 
-        expect(findAllGroupCiCdSettingsLinks()).toHaveLength(0);
+        it('displays static text', () => {
+          expect(findAllGroupCiCdSettingsLinks()).toHaveLength(0);
 
-        expect(findGroupNameSpan(0).text()).toBe(variablesWithoutSettingsPath[0].groupName);
-        expect(findGroupNameSpan(0).attributes('href')).toBeUndefined();
+          expect(findGroupNameSpan(0).text()).toBe(variablesWithoutSettingsPath[0].groupName);
+          expect(findGroupNameSpan(0).attributes('href')).toBeUndefined();
 
-        expect(findGroupNameSpan(1).text()).toBe(variablesWithoutSettingsPath[1].groupName);
-        expect(findGroupNameSpan(1).attributes('href')).toBeUndefined();
-      });
-
-      it('displays a tooltip for the insufficient permissions when groupCiCdSettingsPath is null', () => {
-        createComponent({
-          props: { variables: variablesWithoutSettingsPath },
-          provide: { isInheritedGroupVars: true, ...provide },
+          expect(findGroupNameSpan(1).text()).toBe(variablesWithoutSettingsPath[1].groupName);
+          expect(findGroupNameSpan(1).attributes('href')).toBeUndefined();
         });
 
-        expect(findGroupNameSpan(0).attributes('title')).toBe(
-          'Insufficient permissions to view Group CI/CD variable.',
-        );
+        it('displays a tooltip for the insufficient permissions', () => {
+          expect(findGroupNameSpan(0).attributes('title')).toBe(
+            'Insufficient permissions to view Group CI/CD variable.',
+          );
+        });
       });
     });
 
@@ -264,30 +269,40 @@ describe('Ci variable table', () => {
       });
 
       describe('when variable limit exists', () => {
-        it('hides alert when limit has not been reached', () => {
-          createComponent({ provide });
-
-          expect(findLimitReachedAlerts()).toHaveLength(0);
-        });
-
-        it('shows alert when limit has been reached', () => {
-          const exceedsVariableLimitText = generateExceedsVariableLimitText(
-            defaultProps.entity,
-            defaultProps.variables.length,
-            mockMaxVariableLimit,
-          );
-
-          createComponent({
-            props: { maxVariableLimit: mockMaxVariableLimit },
+        describe('when limit has not been reached', () => {
+          beforeEach(() => {
+            createComponent({ provide });
           });
 
-          expect(findLimitReachedAlerts()).toHaveLength(2);
+          it('hides alert', () => {
+            expect(findLimitReachedAlerts()).toHaveLength(0);
+          });
+        });
 
-          expect(findLimitReachedAlerts().at(0).props('dismissible')).toBe(false);
-          expect(findLimitReachedAlerts().at(0).text()).toContain(exceedsVariableLimitText);
+        describe('when limit has been reached', () => {
+          let exceedsVariableLimitText;
 
-          expect(findLimitReachedAlerts().at(1).props('dismissible')).toBe(false);
-          expect(findLimitReachedAlerts().at(1).text()).toContain(exceedsVariableLimitText);
+          beforeEach(() => {
+            exceedsVariableLimitText = generateExceedsVariableLimitText(
+              defaultProps.entity,
+              defaultProps.variables.length,
+              mockMaxVariableLimit,
+            );
+
+            createComponent({
+              props: { maxVariableLimit: mockMaxVariableLimit },
+            });
+          });
+
+          it('shows alert', () => {
+            expect(findLimitReachedAlerts()).toHaveLength(2);
+
+            expect(findLimitReachedAlerts().at(0).props('dismissible')).toBe(false);
+            expect(findLimitReachedAlerts().at(0).text()).toContain(exceedsVariableLimitText);
+
+            expect(findLimitReachedAlerts().at(1).props('dismissible')).toBe(false);
+            expect(findLimitReachedAlerts().at(1).text()).toContain(exceedsVariableLimitText);
+          });
         });
       });
     });
@@ -297,18 +312,20 @@ describe('Ci variable table', () => {
         createComponent({ provide });
       });
 
-      it('reveals secret values when button is clicked', async () => {
-        expect(findHiddenValues()).toHaveLength(
-          defaultProps.variables.filter((variable) => !variable.hidden).length,
-        );
-        expect(findRevealedValues()).toHaveLength(0);
+      describe('when button is clicked', () => {
+        it('reveals secret values', async () => {
+          expect(findHiddenValues()).toHaveLength(
+            defaultProps.variables.filter((variable) => !variable.hidden).length,
+          );
+          expect(findRevealedValues()).toHaveLength(0);
 
-        await findRevealButton().trigger('click');
+          await findRevealButton().trigger('click');
 
-        expect(findHiddenValues()).toHaveLength(0);
-        expect(findRevealedValues()).toHaveLength(
-          defaultProps.variables.filter((variable) => !variable.hidden).length,
-        );
+          expect(findHiddenValues()).toHaveLength(0);
+          expect(findRevealedValues()).toHaveLength(
+            defaultProps.variables.filter((variable) => !variable.hidden).length,
+          );
+        });
       });
 
       it('dispatches `setSelectedVariable` with correct variable to edit', async () => {
@@ -317,10 +334,12 @@ describe('Ci variable table', () => {
         expect(wrapper.emitted('set-selected-variable')).toEqual([[defaultProps.variables[0]]]);
       });
 
-      it('dispatches `setSelectedVariable` with no variable when adding a new one', async () => {
-        await findAddButton().trigger('click');
+      describe('when adding a new one', () => {
+        it('dispatches `setSelectedVariable` with no variable', async () => {
+          await findAddButton().trigger('click');
 
-        expect(wrapper.emitted('set-selected-variable')).toEqual([[null]]);
+          expect(wrapper.emitted('set-selected-variable')).toEqual([[null]]);
+        });
       });
     });
   });

@@ -22,12 +22,16 @@ describe('saveAlertToLocalStorage', () => {
     );
   });
 
-  it('does not save to local storage when localStorage is not available', () => {
-    jest.spyOn(AccessorUtilities, 'canUseLocalStorage').mockReturnValue(false);
+  describe('when localStorage is not available', () => {
+    beforeEach(() => {
+      jest.spyOn(AccessorUtilities, 'canUseLocalStorage').mockReturnValue(false);
 
-    saveAlertToLocalStorage(mockAlert);
+      saveAlertToLocalStorage(mockAlert);
+    });
 
-    expect(localStorage.setItem).not.toHaveBeenCalled();
+    it('does not save to local storage', () => {
+      expect(localStorage.setItem).not.toHaveBeenCalled();
+    });
   });
 
   it('saves complex alert options to local storage', () => {

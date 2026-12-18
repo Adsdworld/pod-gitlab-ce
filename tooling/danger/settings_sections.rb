@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
+
 module Tooling
   module Danger
     module SettingsSections
+      SKIPPED_FILES_REGEX = %r{\A(qa/|#{ProjectHelper::DOMAIN_PREFIX}(ee/)?(spec/|app/views/(admin|profiles)))}
+
       def check!
         return if helper.stable_branch?
 
@@ -41,9 +45,7 @@ module Tooling
       def filter_changed_lines(files, pattern)
         files_with_lines = {}
         files.each do |file|
-          next if file.start_with?('spec/', 'ee/spec/', 'qa/',
-            'app/views/admin', 'ee/app/views/admin',
-            'app/views/profiles', 'ee/app/views/profiles')
+          next if file.match?(SKIPPED_FILES_REGEX)
 
           matching_changed_lines = helper.changed_lines(file).select { |line| line =~ pattern }
           next unless matching_changed_lines.any?

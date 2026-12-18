@@ -20,6 +20,6 @@ export default {
 </script>
 <template>
   <gl-form-group :label-for="inputId" v-bind="$attrs">
-    <template v-if="glSlots().default" #default><slot v-bind="{ inputId }"></slot></template>
+    <template v-if="glSlots().default" #default><slot v-bind="{ inputId }" /></template>
   </gl-form-group>
 </template>

@@ -71,6 +71,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
     create(
       :merge_request,
       :simple,
+      :skip_diff_creation,
       author: user,
       source_project: project,
       target_project: project,
@@ -82,6 +83,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
     create(
       :merge_request,
       :simple,
+      :skip_diff_creation,
       author: user,
       source_project: private_mrs_project,
       target_project: private_mrs_project,
@@ -91,7 +93,6 @@ RSpec.describe API::Issues, feature_category: :team_planning do
 
   before do
     stub_licensed_features(multiple_issue_assignees: false, issue_weights: false)
-    stub_feature_flags(restrict_global_issues_scope_all: false)
   end
 
   shared_examples 'project issues statistics' do
@@ -132,9 +133,8 @@ RSpec.describe API::Issues, feature_category: :team_planning do
         expect_paginated_array_response([issue.id, closed_issue.id])
       end
 
-      it 'returns public project issues with scope=all even when restrict_global_issues_scope_all is enabled' do
+      it 'returns public project issues with scope=all on GitLab.com' do
         allow(Gitlab).to receive(:com?).and_return(true)
-        stub_feature_flags(restrict_global_issues_scope_all: true)
 
         get api("/projects/#{project.id}/issues"), params: { scope: 'all' }
 
@@ -551,6 +551,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
       expect(response).to have_gitlab_http_status(:ok)
       expect(json_response.last.keys).to include(*%w[id iid project_id title description])
       expect(json_response.last).not_to have_key('subscribed')
+      expect(json_response.last).not_to have_key('lock_version')
     end
 
     context 'issues_statistics' do
@@ -703,6 +704,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
       expect(json_response['author']).to be_a Hash
       expect(json_response['confidential']).to be_falsy
       expect(json_response['subscribed']).to be_truthy
+      expect(json_response['lock_version']).to eq(issue.lock_version)
     end
 
     context 'with skin tone thumbs awards' do
@@ -715,18 +717,6 @@ RSpec.describe API::Issues, feature_category: :team_planning do
         get api("/projects/#{project.id}/issues/#{issue.iid}", user)
 
         expect(json_response['upvotes']).to eq(2)
-      end
-
-      context 'when the emoji_skin_tone_preference feature flag is disabled' do
-        before do
-          stub_feature_flags(emoji_skin_tone_preference: false)
-        end
-
-        it 'counts the plain thumbs only' do
-          get api("/projects/#{project.id}/issues/#{issue.iid}", user)
-
-          expect(json_response['upvotes']).to eq(1)
-        end
       end
     end
 
@@ -900,13 +890,13 @@ RSpec.describe API::Issues, feature_category: :team_planning do
         target_branch: 'test',
         description: "See #{issue.to_reference}"
       }.merge(overrides)
-      create(:merge_request, attributes).tap do |merge_request|
+      create(:merge_request, :skip_diff_creation, attributes).tap do |merge_request|
         create(:note, :system, project: issue.project, noteable: issue, author: user, note: merge_request.to_reference(full: true))
       end
     end
 
     def create_explicitly_related_mr(project, issue, overrides = {})
-      create(:merge_request, { source_project: project, target_project: project }.merge(overrides)).tap do |merge_request|
+      create(:merge_request, :skip_diff_creation, { source_project: project, target_project: project }.merge(overrides)).tap do |merge_request|
         create(:merge_request_issue,
           issue: issue, merge_request: merge_request, link_type: :related, from_mr_description: false)
       end

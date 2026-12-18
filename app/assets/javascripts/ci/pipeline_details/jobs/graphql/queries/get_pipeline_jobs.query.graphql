@@ -17,6 +17,7 @@ query getPipelineJobs($fullPath: ID!, $iid: ID!, $after: String) {
               fileType
             }
           }
+          browseArtifactsPath
           allowFailure
           status
           scheduledAt

@@ -72,12 +72,8 @@ RSpec.describe Projects::NotesController, feature_category: :team_planning do
   end
 
   describe '#update' do
-    let_it_be(:user) { create(:user) }
+    let_it_be(:user) { create(:user, developer_of: project) }
     let_it_be(:note) { create(:note_on_issue, project: project, noteable: issue, author: user) }
-
-    before_all do
-      project.add_developer(user)
-    end
 
     before do
       sign_in(user)

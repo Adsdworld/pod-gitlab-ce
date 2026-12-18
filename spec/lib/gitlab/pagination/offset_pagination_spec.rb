@@ -218,11 +218,25 @@ RSpec.describe Gitlab::Pagination::OffsetPagination do
               expect(Rails.cache.read(cache_key)).to be_nil
             end
 
-            it 'checks the global write limit before caching the count' do
+            it 'checks the global write limit before counting, and charges it after caching the count' do
               expect(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
-                .with(:offset_pagination_count_cache_write, scope: { scope: :global }).once.and_call_original
+                .with(:offset_pagination_count_cache_write, scope: { scope: :global }, peek: true).once.ordered
+                .and_call_original
+              expect(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
+                .with(:offset_pagination_count_cache_write, scope: { scope: :global }, peek: false).once.ordered
+                .and_call_original
 
               paginate
+            end
+
+            it 'does not charge the global write limit when the count is not cached' do
+              allow(Rails.cache).to receive(:write).and_call_original
+              allow(Rails.cache).to receive(:write).with(cache_key, anything, anything).and_raise(ActiveRecord::QueryCanceled)
+              allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
+
+              expect { paginate }.to raise_error(ActiveRecord::QueryCanceled)
+              expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled?)
+                .with(:offset_pagination_count_cache_write, scope: { scope: :global }, peek: false)
             end
           end
 
@@ -248,7 +262,7 @@ RSpec.describe Gitlab::Pagination::OffsetPagination do
 
             before do
               allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
-                .with(:offset_pagination_count_cache_write, scope: { scope: :global }).and_return(true)
+                .with(:offset_pagination_count_cache_write, scope: { scope: :global }, peek: true).and_return(true)
             end
 
             it 'counts without caching the count' do

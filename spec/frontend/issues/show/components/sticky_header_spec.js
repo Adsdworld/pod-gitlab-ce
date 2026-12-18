@@ -23,8 +23,7 @@ describe('StickyHeader component', () => {
   const findImportedBadge = () => wrapper.findComponent(ImportedBadge);
   const findLockedBadge = () => wrapper.findComponent(LockedBadge);
   const findTitle = () => wrapper.findComponent(GlLink);
-  const findClosedStatusLink = () =>
-    wrapper.find('[data-testid="sticky-header-closed-status-link"');
+  const findClosedStatusLink = () => wrapper.findByTestId('sticky-header-closed-status-link');
   const findIssuableHeader = () => wrapper.findComponent(StickyHeader);
 
   const createComponent = (props = {}) => {

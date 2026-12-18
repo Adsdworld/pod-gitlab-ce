@@ -12,9 +12,7 @@ module API
           # https://github.com/flippercloud/flipper/commit/eee20f3ae278d168c8bf70a7a5fcc03bedf432b5
           value = model.gate_values.send(gate.key) # rubocop:disable GitlabSecurity/PublicSend
           # By default all gate values are populated. Only show relevant ones.
-          if (value.is_a?(Integer) && value == 0) || (value.is_a?(Set) && value.empty?)
-            next
-          end
+          next if (value.is_a?(Integer) && value == 0) || (value.is_a?(Set) && value.empty?)
 
           { key: gate.key, value: value }
         end.compact

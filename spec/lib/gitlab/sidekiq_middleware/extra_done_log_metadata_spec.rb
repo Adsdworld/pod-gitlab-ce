@@ -8,8 +8,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::ExtraDoneLogMetadata do
   let(:worker) { AdminEmailWorker.new }
 
   let(:worker_without_application_worker) do
-    Class.new do
-    end.new
+    Class.new.new
   end
 
   let(:job) { { 'jid' => 123 } }

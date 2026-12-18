@@ -122,8 +122,24 @@ RSpec.describe BulkImports::Groups::Transformers::GroupAttributesTransformer, fe
         )
       end
 
-      it 'normalizes the path but retains the .' do
-        expect(transformed_data[:path]).to eq('destination.slug-path.with-dots')
+      it 'keeps the path as is' do
+        expect(transformed_data[:path]).to eq('Destination.slug-path.With-dots')
+      end
+    end
+
+    context 'when the destination_slug has invalid characters and upper case letters' do
+      let(:entity) do
+        build_stubbed(
+          :bulk_import_entity,
+          bulk_import: bulk_import,
+          source_full_path: 'source/full/path',
+          destination_slug: '__My Group__',
+          destination_namespace: destination_namespace
+        )
+      end
+
+      it 'normalizes the path and keeps its case' do
+        expect(transformed_data[:path]).to eq('My-Group')
       end
     end
 
@@ -199,6 +215,22 @@ RSpec.describe BulkImports::Groups::Transformers::GroupAttributesTransformer, fe
 
           transformed_data = described_class.new.transform(context, data)
           expect(transformed_data['path']).to eq('destination-slug-path_5')
+        end
+
+        context 'when the paths differ only in case' do
+          let(:entity) do
+            build_stubbed(
+              :bulk_import_entity,
+              bulk_import: bulk_import,
+              source_full_path: 'source/full/path',
+              destination_slug: 'Destination-Slug-Path',
+              destination_namespace: destination_namespace
+            )
+          end
+
+          it 'makes the path unique by appending a counter' do
+            expect(transformed_data['path']).to eq('Destination-Slug-Path_1')
+          end
         end
       end
     end

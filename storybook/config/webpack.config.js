@@ -2,19 +2,15 @@
 
 const { statSync, existsSync } = require('fs');
 const path = require('path');
+const { styleText } = require('node:util');
 const glob = require('glob');
 const sass = require('sass');
 const webpack = require('webpack');
-const { red } = require('chalk');
 const MonacoWebpackPlugin = require('monaco-editor-webpack-plugin');
 const { VueLoaderPlugin } = require('vue-loader');
 const IS_EE = require('../../config/helpers/is_ee_env');
 const IS_JH = require('../../config/helpers/is_jh_env');
 
-// Storybook supports only Vue 3, so this overrides any VUE_VERSION the caller set.
-// Set before the GitLab config reads them on require.
-process.env.VUE_VERSION = '3';
-process.env.VUE_COMPILER_VERSION = '3';
 const gitlabWebpackConfig = require('../../config/webpack.config');
 
 const ROOT_PATH = path.resolve(__dirname, '..', '..');
@@ -310,7 +306,9 @@ module.exports = function storybookWebpackConfig({ config }) {
         config.resolve.alias.test_fixtures,
       );
       if (!existsSync(filename)) {
-        console.error(red(`\nFixture '${filename}' wasn't found.\n`));
+        console.error(
+          styleText('red', `\nFixture '${filename}' wasn't found.\n`, { stream: process.stderr }),
+        );
         resource.request = path.join(ROOT, 'storybook', 'fixture_stub.js');
       }
     }),

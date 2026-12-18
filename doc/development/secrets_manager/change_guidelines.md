@@ -57,3 +57,5 @@ Answer these questions for each change:
 1. Does the change assume entitlement stays the same during a multi-step operation, such as provisioning or a running pipeline?
 1. Does the deprovision worker or a cleanup cron call an entitlement check that could block it?
 1. Does the change handle loose read-only, where reads and deletes work but writes do not, separately from strict read-only?
+1. Does the change replace a code path, for example a direct call with an event subscriber? List each case where the new path acts differently from the old one, and say which differences are intended.
+1. Can a Sidekiq job for the change run late, run more than one time, or run after another event for the same project or group? Check what the job does when the state changed in between.

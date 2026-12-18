@@ -10,7 +10,6 @@ class Projects::GraphsController < Projects::ApplicationController
   before_action :assign_ref_vars
   before_action :validate_ref!
   before_action :authorize_read_repository_graphs!
-  before_action :check_unauthenticated_rate_limit!, only: :charts
 
   track_event :charts,
     name: 'p_analytics_repo',
@@ -33,10 +32,7 @@ class Projects::GraphsController < Projects::ApplicationController
     respond_to do |format|
       format.html
       format.json do
-        json = Rails.cache.read(contributor_graph_cache_key)
-        # Only a cache miss walks the commits, so cache hits don't count toward the limit.
-        check_unauthenticated_rate_limit! unless json
-        render json: json || cached_contributor_graph_json unless performed?
+        render json: cached_contributor_graph_json
       end
     end
   end
@@ -74,7 +70,9 @@ class Projects::GraphsController < Projects::ApplicationController
   # The payload depends only on the resolved commit, so repeat views of the
   # same ref skip the 6000-commit Gitaly walk until the ref moves.
   def cached_contributor_graph_json
-    Rails.cache.fetch(contributor_graph_cache_key, expires_in: CONTRIBUTOR_GRAPH_CACHE_EXPIRY) do
+    cache_key = ['projects', @project.id, 'contributor_graph', @commit.sha]
+
+    Rails.cache.fetch(cache_key, expires_in: CONTRIBUTOR_GRAPH_CACHE_EXPIRY) do
       commits = @project.repository.commits(ref, limit: MAX_COMMITS, skip_merges: true)
       log = commits.map do |commit|
         {
@@ -85,20 +83,6 @@ class Projects::GraphsController < Projects::ApplicationController
       end
 
       Gitlab::Json.dump(log)
-    end
-  end
-
-  def contributor_graph_cache_key
-    ['projects', @project.id, 'contributor_graph', @commit.sha]
-  end
-
-  # Anonymous callers can pick any ref, so each new ref is a fresh Gitaly walk on a shared shard.
-  def check_unauthenticated_rate_limit!
-    return if current_user
-
-    check_rate_limit!(:contributor_graphs_unauthenticated, scope: { project: @project }) do
-      message = _('You cannot view the contributor graphs. Please wait a minute or sign in and try again.')
-      render plain: message, status: :too_many_requests
     end
   end
 

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Cache::JsonCaches::JsonKeyed, feature_category: :shared do
+RSpec.describe Gitlab::Cache::JsonCaches::JsonKeyed, feature_category: :source_code_management do
   let_it_be(:broadcast_message) { create(:broadcast_message) }
 
   let(:backend) { instance_double(ActiveSupport::Cache::RedisCacheStore).as_null_object }

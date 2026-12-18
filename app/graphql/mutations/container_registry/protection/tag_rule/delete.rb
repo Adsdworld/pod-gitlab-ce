@@ -9,7 +9,7 @@ module Mutations
           description 'Deletes a protection rule that controls which user ' \
             'roles can modify container image tags matching a specified pattern.'
 
-          authorize :destroy_container_registry_protection_tag_rule
+          authorize :delete_container_registry_protection_tag_rule
           authorize_granular_token permissions: :delete_container_registry_protection_tag_rule,
             boundary_argument: :id, boundary: :project, boundary_type: :project
 

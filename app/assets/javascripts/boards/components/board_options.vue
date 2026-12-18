@@ -103,7 +103,6 @@ export default {
   },
   i18n: {
     toggleText: __('View options'),
-    showLabels: __('Show labels'),
   },
 };
 </script>
@@ -127,7 +126,7 @@ export default {
         />
         <gl-toggle
           :value="isShowingLabels"
-          :label="$options.i18n.showLabels"
+          :label="__('Show labels')"
           :data-track-property="trackProperty"
           data-track-action="toggle"
           data-track-label="show_labels"

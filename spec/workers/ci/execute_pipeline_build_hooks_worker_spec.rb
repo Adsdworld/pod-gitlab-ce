@@ -69,6 +69,19 @@ RSpec.describe Ci::ExecutePipelineBuildHooksWorker, feature_category: :continuou
         perform
       end
 
+      it 'uses the build creation time as the status change time' do
+        stub_job_hooks(hooks: true, integrations: false) do |proj|
+          expect(proj).to receive(:execute_hooks).twice do |data, _hook_type|
+            build = [build1, build2].find { |b| b.id == data[:build_id] }
+
+            expect(data['build_status_changed_at']).to eq(build.created_at)
+            expect(data['build_status_changed_at_iso']).to eq(build.created_at.iso8601)
+          end
+        end
+
+        perform
+      end
+
       context 'when a build has been retried' do
         let_it_be(:retried_build1) do
           create(:ci_build, :retried, name: build1.name, pipeline: pipeline, ci_stage: stage, project: project,

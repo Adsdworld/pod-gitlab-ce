@@ -235,6 +235,87 @@ RSpec.describe Participable, feature_category: :team_planning do
       end
     end
 
+    context 'with notes that have no user references' do
+      let_it_be(:mentioned_user) { create(:user, :with_namespace) }
+      let_it_be(:reporter) { create(:user, :with_namespace, reporter_of: project) }
+      let_it_be(:issue) { create(:issue, project: project, author: user1) }
+      let_it_be(:plain_note) { create(:note, noteable: issue, project: project, author: user2, note: 'No mentions') }
+      let_it_be(:issue_reference_note) do
+        create(:note, noteable: issue, project: project, author: user2, note: "See #{issue.to_reference}")
+      end
+
+      let_it_be(:mention_note) do
+        create(:note, noteable: issue, project: project, author: user2, note: "Hi #{mentioned_user.to_reference}")
+      end
+
+      let_it_be(:internal_mention_note) do
+        create(:note, :internal, noteable: issue, project: project, author: user2, note: "cc #{reporter.to_reference}")
+      end
+
+      def parsed_texts
+        texts = []
+        allow(Banzai::Renderer).to receive(:cache_collection_render).and_wrap_original do |method, items|
+          texts.concat(items.pluck(:text))
+          method.call(items)
+        end
+
+        Issue.find(issue.id).participants(user1)
+
+        texts
+      end
+
+      shared_examples 'participants of every note' do
+        it 'returns the note authors and the mentioned users' do
+          expect(Issue.find(issue.id).participants(user1)).to contain_exactly(user1, user2, mentioned_user, reporter)
+        end
+      end
+
+      it_behaves_like 'participants of every note'
+
+      it 'parses only the notes that reference users' do
+        expect(parsed_texts).to include(mention_note.note, internal_mention_note.note)
+          .and exclude(plain_note.note, issue_reference_note.note)
+      end
+
+      it 'returns the members of a group mentioned in a note' do
+        group = create(:group, :public)
+        group_member = create(:user, :with_namespace, developer_of: group)
+        group_issue = create(:issue, project: project, author: user1)
+        create(:note, noteable: group_issue, project: project, author: user2, note: "cc #{group.to_reference}")
+
+        expect(Issue.find(group_issue.id).participants(user1)).to include(group_member)
+      end
+
+      # Checking the note's HTML refreshes its empty cache, which must not drop the mentions queued before it.
+      it 'keeps users mentioned in the issue when the current user wrote a note with an empty cache' do
+        stale_issue = create(:issue, project: project, author: user2, description: "cc #{mentioned_user.to_reference}")
+        create(:note, noteable: stale_issue, project: project, author: user1, note: 'No mentions')
+          .update_column(:note_html, nil)
+
+        expect(Issue.find(stale_issue.id).participants(user1)).to include(mentioned_user)
+      end
+
+      it 'parses a note whose outdated cache has no user reference' do
+        old_issue = create(:issue, project: project, author: user1)
+        create(:note, noteable: old_issue, project: project, author: user2, note: "Hi #{mentioned_user.to_reference}")
+          .update_columns(note_html: '<p>Hi</p>', cached_markdown_version: 0)
+
+        expect(Issue.find(old_issue.id).participants(user1)).to include(mentioned_user)
+      end
+
+      context 'when participants_parse_only_notes_with_user_references is disabled' do
+        before do
+          stub_feature_flags(participants_parse_only_notes_with_user_references: false)
+        end
+
+        it_behaves_like 'participants of every note'
+
+        it 'parses every note' do
+          expect(parsed_texts).to include(mention_note.note, plain_note.note, issue_reference_note.note)
+        end
+      end
+    end
+
     it_behaves_like 'participants for issuable with read ability', :issue
     it_behaves_like 'participants for issuable with read ability', :merge_request
   end
@@ -356,6 +437,38 @@ RSpec.describe Participable, feature_category: :team_planning do
           expect(instance.participant?(user1)).to be false
         end
       end
+    end
+  end
+
+  describe 'participant walk budget', :request_store do
+    let_it_be(:author) { create(:user) }
+    let_it_be_with_refind(:issue) { create(:issue, project: project, author: author) }
+
+    let(:budget_scope) { { user: user1 } }
+
+    before do
+      allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
+      Gitlab::RateLimit::ParticipantWalkBudget.start(budget_scope)
+    end
+
+    it 'charges computing the participants to the budget the request started' do
+      expect(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
+        .once.with(:participant_walk_seconds, scope: budget_scope, cost: kind_of(Float))
+
+      expect(issue.participants(user1)).to contain_exactly(author)
+    end
+
+    it 'charges checking a user who is not a direct participant' do
+      expect(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
+        .once.with(:participant_walk_seconds, scope: budget_scope, cost: kind_of(Float))
+
+      expect(issue.participant?(user1)).to be false
+    end
+
+    it 'does not charge checking a direct participant' do
+      expect(Gitlab::ApplicationRateLimiter).not_to receive(:throttled?).with(:participant_walk_seconds, anything)
+
+      expect(issue.participant?(author)).to be true
     end
   end
 end

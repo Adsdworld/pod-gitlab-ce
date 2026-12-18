@@ -1,43 +1,117 @@
 <script>
 import { computed } from 'vue';
+import { debounce, isEmpty, isEqual, mapValues } from 'lodash-es';
 import {
   GlAlert,
   GlButton,
   GlDashboardLayout,
   GlEmptyState,
   GlExperimentBadge,
+  GlLink,
+  GlLoadingIcon,
+  GlSprintf,
   GlTabs,
   GlTab,
 } from '@gitlab/ui';
 import { s__ } from '~/locale';
 import { helpPagePath } from '~/helpers/help_page_helper';
-import { getParameterByName, setUrlParams, updateHistory } from '~/lib/utils/url_utility';
+import {
+  getParameterByName,
+  isAbsolute,
+  isRootRelative,
+  joinPaths,
+  setUrlParams,
+  updateHistory,
+} from '~/lib/utils/url_utility';
 import { createAlert } from '~/alert';
 import AnalyticsDashboardPanel from '~/explore/analytics_dashboards/components/analytics_dashboard_panel.vue';
-import { TYPENAME_GROUP, TYPENAME_PROJECT } from '~/graphql_shared/constants';
+import {
+  TYPENAME_GROUP,
+  TYPENAME_ORGANIZATION,
+  TYPENAME_PROJECT,
+  TYPENAME_WORKFORCE_UNIT,
+} from '~/graphql_shared/constants';
+import { convertToGraphQLId, getIdFromGraphQLId } from '~/graphql_shared/utils';
 import SectionHeader from '~/explore/analytics_dashboards/components/section_header.vue';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import {
   EXPLORE_DASHBOARD_MARK_PANELS_IN_VIEW_LOADED,
   EXPLORE_DASHBOARD_MARK_SCOPE_SET,
   EXPLORE_DASHBOARD_MEASURE_PANELS_IN_VIEW,
 } from '~/performance/constants';
-import DashboardFilters from '../components/dashboard_filters.vue';
-import DashboardLoader from '../components/dashboard_loader.vue';
-import { DATE_RANGE_OPTION_LAST_30_DAYS, SCOPE_FILTER_QUERY_NAME } from '../components/constants';
-import { EVENT_VIEW_DASHBOARD, trackDashboardEvent } from '../tracking';
-import { LOAD_TIMED_DASHBOARD_SLUGS } from '../constants';
-import { isSystemDashboardSlug } from '../utils';
+import DashboardFilters from 'ee_else_ce/explore/analytics_dashboards/components/dashboard_filters.vue';
 import {
+  CHART_STYLE_CLASSIC,
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '../components/visualizations/chart_styles';
+import DashboardLoader from '../components/dashboard_loader.vue';
+import {
+  DATE_RANGE_OPTION_LAST_30_DAYS,
+  SCOPE_FILTER_QUERY_NAME,
+  WORKFORCE_UNITS_QUERY_NAME,
+} from '../components/constants';
+import {
+  EVENT_VIEW_DASHBOARD,
+  EVENT_VIEW_DASHBOARD_BY_ORGANIZATION,
+  TRIGGER_DATE_RANGE,
+  TRIGGER_SCOPE,
+  TRIGGER_VIEW,
+  TRIGGER_WORKFORCE_UNIT,
+  trackDashboardEvent,
+  trackOrganizationDashboardEvent,
+} from '../tracking';
+import { LOAD_TIMED_DASHBOARD_SLUGS } from '../constants';
+import { dashboardThemeClass, isSystemDashboardSlug, resetButtonCategory } from '../utils';
+import {
+  dateRangeDayCount,
   dateRangeFilterFromQuery,
   dateRangeFilterToQueryParams,
   dateRangeFilterToUtc,
   dateRangeOptionToFilter,
   getDateRangeOption,
+  searchFiltersFromQuery,
+  searchFiltersToQueryParams,
 } from '../components/utils';
 import { markLoadStep, PanelsInViewTimer } from '../load_performance';
 
 const GLQL_VISUALIZATION_TYPE = 'Glql';
+
+// Match GridStack's initial DOM order for panels with missing coordinates.
+const UNPOSITIONED_GRID_COORDINATE = 10000;
+const compareGridPositions = (a, b) =>
+  (a?.yPos ?? UNPOSITIONED_GRID_COORDINATE) - (b?.yPos ?? UNPOSITIONED_GRID_COORDINATE) ||
+  (a?.xPos ?? UNPOSITIONED_GRID_COORDINATE) - (b?.xPos ?? UNPOSITIONED_GRID_COORDINATE);
+
+// Worked out once per panel list: a view's panels are the same array on every render.
+const titleTagsByPanels = new WeakMap();
+const titleTagsFor = (panels) => {
+  if (!titleTagsByPanels.has(panels)) {
+    let followsSection = false;
+    const tags = {};
+
+    panels
+      .toSorted((a, b) => compareGridPositions(a.gridAttributes, b.gridAttributes))
+      .forEach(({ id, section }) => {
+        tags[id] = followsSection ? 'h4' : 'h3';
+        if (section) followsSection = true;
+      });
+
+    titleTagsByPanels.set(panels, tags);
+  }
+
+  return titleTagsByPanels.get(panels);
+};
+
+// Numeric IDs only, so anything else a link carries is ignored.
+const workforceUnitsFromUrl = () =>
+  (getParameterByName(WORKFORCE_UNITS_QUERY_NAME) ?? '')
+    .split(',')
+    .filter((id) => /^\d+$/.test(id))
+    .map((id) => convertToGraphQLId(TYPENAME_WORKFORCE_UNIT, id));
+
+const FILTER_TRACKING_DEBOUNCE_MS = 1000;
 
 export default {
   name: 'ExploreAnalyticsDashboardDetails',
@@ -47,6 +121,9 @@ export default {
     GlDashboardLayout,
     GlEmptyState,
     GlExperimentBadge,
+    GlLink,
+    GlLoadingIcon,
+    GlSprintf,
     GlTabs,
     GlTab,
     AnalyticsDashboardPanel,
@@ -54,21 +131,8 @@ export default {
     DashboardFilters,
     DashboardLoader,
   },
-  mixins: [glSlotsMixin],
+  mixins: [glSlotsMixin, glFeatureFlagsMixin()],
   troubleshootingUrl: helpPagePath('user/analytics/analytics_dashboards'),
-  i18n: {
-    noNamespaceTitle: s__('AnalyticsDashboards|Select a group or project'),
-    noNamespaceDescription: s__(
-      'AnalyticsDashboards|Choose a group or project above to see this dashboard.',
-    ),
-    noQualifyingGroupsTitle: s__('AnalyticsDashboards|No groups available'),
-    noQualifyingGroupsDescription: s__(
-      'AnalyticsDashboards|This dashboard needs a group where GitLab Duo Agent Platform is turned on and you can view AI analytics.',
-    ),
-    reset: s__('AnalyticsDashboards|Reset'),
-    resetLabel: s__('AnalyticsDashboards|Reset filters'),
-    scopeError: s__('AnalyticsDashboards|Failed to load groups and projects. Please try again.'),
-  },
   // Provided as computed refs — options-API inject captures the value once
   // at setup, so plain values/getters won't propagate filter changes to panels.
   provide() {
@@ -86,6 +150,7 @@ export default {
       overviewCountsAggregationEnabled: null,
 
       isLoadTimed: computed(() => this.isLoadTimed),
+      [CHART_STYLER_INJECTION_KEY]: computed(() => createStyler(this.theme)),
       glqlPanelLoad: {
         register: (el) => this.panelsTimer?.register(el),
         settle: (el) => this.panelsTimer?.settle(el),
@@ -103,20 +168,46 @@ export default {
       viewCount: 0,
       filtersKey: 0,
       dashboardFilterConfig: null,
+      dashboardTheme: null,
       alert: null,
+      workforceAlert: null,
       // The picker enforces the upper limit, so hand everything over as-is.
       scopePaths: (getParameterByName(SCOPE_FILTER_QUERY_NAME) ?? '').split(',').filter(Boolean),
+      workforceUnits: workforceUnitsFromUrl(),
+      // Unknown until the picker reports; it may hide itself (no hierarchy or a failed load).
+      workforceUnitsAvailable: null,
+      workforceUnitFilterKey: 0,
     };
   },
   computed: {
     isLoadTimed() {
       return LOAD_TIMED_DASHBOARD_SLUGS.includes(this.$route?.params.slug);
     },
+    // A dashboard names its theme in its YAML. Until the flag is on, every dashboard is classic.
+    theme() {
+      return (
+        (this.glFeatures.analyticsDashboardThemes && this.dashboardTheme) || CHART_STYLE_CLASSIC
+      );
+    },
+    hasDashboardTheme() {
+      return this.theme !== CHART_STYLE_CLASSIC;
+    },
+    // On `body`, not the page root, because chart tooltips render in popovers attached to `body`.
+    themeClass() {
+      return dashboardThemeClass(this.theme);
+    },
+    resetCategory() {
+      return resetButtonCategory(this.theme);
+    },
     hasNamespace() {
       return this.selectedNamespaces.length > 0;
     },
     primaryNamespace() {
       return this.selectedNamespaces[0] ?? null;
+    },
+    // The organization is not an active filter, being what a blank scope already means.
+    selectedGroupsAndProjects() {
+      return this.selectedNamespaces.filter(({ type }) => type !== TYPENAME_ORGANIZATION);
     },
     selectedNamespaceFullPath() {
       return this.primaryNamespace?.fullPath ?? '';
@@ -127,16 +218,40 @@ export default {
     // The filters are held in local time, the way the picker and the URL work. Panel queries
     // run in whole UTC days, so the range is converted here to be passed to the panels.
     utcFilters() {
-      return dateRangeFilterToUtc(this.filters);
+      return {
+        ...dateRangeFilterToUtc(this.filters),
+        ...(this.activeWorkforceUnits.length && { workforceUnits: this.activeWorkforceUnits }),
+      };
     },
-    // A selected namespace always counts. The date range always has a value,
-    // so it only counts when it differs from the default the picker was seeded with.
+    workforceUnitFilterEnabled() {
+      return this.dashboardFilterConfig?.workforceUnit?.enabled === true;
+    },
+    // Only a visible picker owns a selection, so a stray URL param never reaches the panels.
+    activeWorkforceUnits() {
+      return this.workforceUnitFilterEnabled && this.workforceUnitsAvailable
+        ? this.workforceUnits
+        : [];
+    },
+    // Panels wait for the answer so they do not query once unfiltered and again filtered.
+    isAwaitingWorkforceUnits() {
+      return (
+        this.workforceUnitFilterEnabled &&
+        this.workforceUnits.length > 0 &&
+        this.workforceUnitsAvailable === null
+      );
+    },
+    // A selected group, project or token always counts, but the organization is what a blank
+    // scope already means. The date range always has a value, so it only counts when it differs
+    // from the default the picker was seeded with.
     hasActiveFilters() {
       const { dateRangeOption } = this.filters;
       const { dateRangeOption: defaultDateRangeOption } = this.defaultDateRangeFilter();
 
       return Boolean(
-        this.hasNamespace || (dateRangeOption && dateRangeOption !== defaultDateRangeOption),
+        this.selectedGroupsAndProjects.length ||
+        !isEmpty(this.filters.searchFilters) ||
+        this.activeWorkforceUnits.length ||
+        (dateRangeOption && dateRangeOption !== defaultDateRangeOption),
       );
     },
   },
@@ -149,19 +264,41 @@ export default {
       });
       this.cancelPanelsTimer();
 
-      if (this.hasNamespace) this.trackDashboardView();
+      if (this.hasNamespace) this.trackDashboardView(TRIGGER_VIEW);
+    },
+    themeClass(themeClass, previousThemeClass) {
+      if (previousThemeClass) document.body.classList.remove(previousThemeClass);
+      if (themeClass) document.body.classList.add(themeClass);
+    },
+    // The route reuses this page across dashboards, so drop the old theme until the next one loads.
+    '$route.params.slug': function resetTheme() {
+      this.dashboardTheme = null;
     },
   },
   created() {
     // Not reactive: only the tracking and the load timing read them.
     this.dashboardConfig = null;
     this.panelsTimer = null;
+
+    // Not reactive, since it can hold thousands of units. A remounted unit filter reuses it
+    // instead of fetching the whole tree again.
+    this.workforceUnitsLoaded = null;
+    // Stepping through dates fires once per click, so only the last change in a burst is sent.
+    // Assigned here because Vue re-binds `methods` and that drops lodash's `cancel`.
+    this.trackFilterChange = debounce((trigger) => {
+      if (this.hasNamespace) this.trackDashboardView(trigger);
+    }, FILTER_TRACKING_DEBOUNCE_MS);
+    // Set when an event is held back while the unit filter is still loading the selection.
+    this.hasPendingScopeView = false;
   },
   // createAlert renders into the global flash container, which outlives this page, so an alert
   // raised here would otherwise follow the user to the next dashboard.
-  beforeDestroy() {
+  beforeUnmount() {
     this.alert?.dismiss();
+    this.workforceAlert?.dismiss();
     this.cancelPanelsTimer();
+    if (this.themeClass) document.body.classList.remove(this.themeClass);
+    this.trackFilterChange.cancel();
   },
   methods: {
     // Set the active tab from the `view` query param on load. Default to the
@@ -169,13 +306,41 @@ export default {
     onDashboardLoaded({ config }) {
       this.dashboardConfig = config;
       this.dashboardFilterConfig = config.filters;
-      this.filters = this.initialDateRangeFilter();
+      this.dashboardTheme = config.theme ?? null;
+      this.filters = {
+        ...this.initialDateRangeFilter(),
+        ...(config.filters?.filteredSearch?.enabled === true && {
+          searchFilters: searchFiltersFromQuery(
+            window.location.search,
+            config.filters.filteredSearch.options,
+          ),
+        }),
+      };
 
       const viewParam = getParameterByName('view');
       const viewIndex = (config.views ?? []).findIndex((_, index) => `${index}` === viewParam);
 
       this.activeViewIndex = viewIndex === -1 ? 0 : viewIndex;
       this.viewCount = config.views?.length ?? 0;
+
+      // A dashboard served from the Apollo cache does not remount the unit filter. It checks a
+      // selection when it is created, so it is remounted for the units this URL names, and the
+      // panels wait for it as on a first load.
+      const unitsFromUrl = workforceUnitsFromUrl();
+      if (unitsFromUrl.length && !isEqual(unitsFromUrl, this.workforceUnits)) {
+        this.workforceUnitsAvailable = null;
+        this.workforceUnitFilterKey += 1;
+      }
+      this.workforceUnits = unitsFromUrl;
+    },
+    // Relative URLs get the instance's subpath; absolute ones leave GitLab, so open in a new tab.
+    descriptionLinkAttributes({ url }) {
+      if (isAbsolute(url)) return { href: url, target: '_blank', showExternalIcon: true };
+
+      return {
+        // eslint-disable-next-line @gitlab/no-hardcoded-urls -- dashboard YAML paths omit the relative URL root
+        href: isRootRelative(url) ? joinPaths(gon.relative_url_root || '', url) : url,
+      };
     },
     footerFor({ footer }) {
       const view = footer?.dashboardViewLink?.view;
@@ -201,7 +366,7 @@ export default {
     },
     getPanels(config) {
       // Every panel is namespace-scoped, render none until a namespace is specified
-      if (!this.hasNamespace) return [];
+      if (!this.hasNamespace || this.isAwaitingWorkforceUnits) return [];
 
       if (!this.hasViews(config)) return config.panels;
 
@@ -209,6 +374,9 @@ export default {
     },
     layoutConfig(config) {
       return { ...config, panels: this.switchingViews ? [] : this.getPanels(config) };
+    },
+    panelTitleTag(config, { id }) {
+      return titleTagsFor(this.getPanels(config))[id];
     },
     panelTestId({ visualization }) {
       return `panel-${(visualization?.slug ?? '').replaceAll('_', '-')}`;
@@ -225,6 +393,7 @@ export default {
       };
       this.syncDateRangeToUrl(this.filters);
       this.cancelPanelsTimer();
+      this.trackFilterChange(TRIGGER_DATE_RANGE);
     },
     // Written to history rather than through the router, for the same reason as the scope
     // filter below. Replaced, not pushed, so Back leaves the dashboard rather than walking
@@ -235,6 +404,17 @@ export default {
         replace: true,
       });
     },
+    setSearchFilters(searchFilters) {
+      this.filters = { ...this.filters, searchFilters };
+      const params = searchFiltersToQueryParams(searchFilters);
+      // A link can carry a token without `[]`, which `railsArraySyntax` leaves behind.
+      const url = setUrlParams(mapValues(params, () => null));
+      updateHistory({
+        url: setUrlParams(params, { url, railsArraySyntax: true }),
+        replace: true,
+      });
+      this.cancelPanelsTimer();
+    },
     // The picker emits every pick at once; each namespace's type says whether it belongs in the
     // groups list or the projects list, since panels read the two separately.
     setScopeFilter(namespaces) {
@@ -243,25 +423,122 @@ export default {
         ...this.filters,
         groups: this.pathsOfType(TYPENAME_GROUP),
         projects: this.pathsOfType(TYPENAME_PROJECT),
+        organization: this.pathsOfType(TYPENAME_ORGANIZATION).length > 0,
       };
 
-      this.scopePaths = namespaces.map(({ fullPath }) => fullPath);
+      // The organization is the default for a load with no scope, so it is not written to the URL.
+      this.scopePaths = namespaces
+        .filter(({ type }) => type !== TYPENAME_ORGANIZATION)
+        .map(({ fullPath }) => fullPath);
       this.syncScopeToUrl(this.scopePaths);
       this.startPanelsTimer();
 
-      if (this.hasNamespace) this.trackDashboardView();
+      this.trackScopeView();
+    },
+    // The picker emits once per close, so a pick is already a single change.
+    setWorkforceUnits(unitIds) {
+      this.applyWorkforceUnits(unitIds);
+      if (this.hasNamespace) this.trackDashboardView(TRIGGER_WORKFORCE_UNIT);
+    },
+    applyWorkforceUnits(unitIds) {
+      this.workforceUnits = unitIds;
+      this.syncWorkforceUnitsToUrl(unitIds);
+      this.cancelPanelsTimer();
+    },
+    // IDs the user cannot read (deleted by a sync, or from another hierarchy) would fail every
+    // panel, so the filter looks the selection up and only the units it found are kept.
+    onWorkforceUnitsReady(available, units = []) {
+      const wasAwaiting = this.isAwaitingWorkforceUnits;
+      this.workforceUnitsAvailable = available;
+
+      const readable = new Set(units.map(({ id }) => id));
+      const kept = this.workforceUnits.filter((id) => readable.has(id));
+      // Not a user pick, so it is not tracked.
+      if (kept.length !== this.workforceUnits.length) this.applyWorkforceUnits(kept);
+
+      this.restartPanelsTimerAfterHold(wasAwaiting);
+      this.flushPendingScopeView();
+    },
+    onWorkforceUnitsLoaded(units) {
+      this.workforceUnitsLoaded = units;
+    },
+    // A failed load can be transient, so the selection stays in the URL for the next visit. A
+    // selection the filter checked before the failure stays applied, as the filter still shows it.
+    onWorkforceUnitsError(error, isSelectionChecked = false) {
+      const wasAwaiting = this.isAwaitingWorkforceUnits;
+      if (!isSelectionChecked) this.workforceUnitsAvailable = false;
+      this.workforceAlert?.dismiss();
+      this.workforceAlert = createAlert({
+        message: s__('AnalyticsDashboards|Failed to load workforce units. Please try again.'),
+        error,
+        captureError: false,
+      });
+      this.restartPanelsTimerAfterHold(wasAwaiting);
+      this.flushPendingScopeView();
+    },
+    trackScopeView() {
+      if (!this.hasNamespace) return;
+
+      this.trackDashboardView(TRIGGER_SCOPE);
+    },
+    flushPendingScopeView() {
+      if (!this.hasPendingScopeView || this.isAwaitingWorkforceUnits) return;
+
+      this.hasPendingScopeView = false;
+      this.trackScopeView();
+    },
+    // The scope was set while the panels were held back, so the timer found none to wait for.
+    restartPanelsTimerAfterHold(wasAwaiting) {
+      if (wasAwaiting && !this.isAwaitingWorkforceUnits) this.startPanelsTimer();
+    },
+    // Numeric IDs keep the URL short; the GID is rebuilt on load.
+    syncWorkforceUnitsToUrl(unitIds) {
+      updateHistory({
+        url: setUrlParams({
+          [WORKFORCE_UNITS_QUERY_NAME]:
+            unitIds.map((gid) => getIdFromGraphQLId(gid)).join(',') || null,
+        }),
+        replace: true,
+      });
     },
     // System dashboards are routed by slug. Custom dashboards are routed by ID and their view
     // titles are user-written, so neither is sent.
-    trackDashboardView() {
+    trackDashboardView(trigger) {
+      // This event already carries the latest unit count and range, so a pending filter event
+      // would report the same state twice.
+      this.trackFilterChange.cancel();
+
+      // Until the filter reports, the unit count reads 0 even when the link names units, so the
+      // event waits for the answer. A scope is always set by then, so the one scope event
+      // sent afterwards carries the latest view, range and count.
+      if (this.isAwaitingWorkforceUnits) {
+        this.hasPendingScopeView = true;
+        return;
+      }
+
+      this.hasPendingScopeView = false;
+
       const slug = this.$route?.params.slug ?? '';
       const isCustom = !isSystemDashboardSlug(slug);
       const viewTitle = this.dashboardConfig?.views?.[this.activeViewIndex]?.title ?? '';
 
-      trackDashboardEvent(EVENT_VIEW_DASHBOARD, this.selectedNamespaces, {
+      const properties = {
         label: isCustom ? 'custom' : slug,
         property: isCustom ? '' : viewTitle,
-      });
+        trigger,
+        workforce_unit_count: this.activeWorkforceUnits.length,
+        date_range_days:
+          this.filters.startDate && this.filters.endDate
+            ? dateRangeDayCount(this.utcFilters)
+            : undefined,
+      };
+
+      // The picker never selects the organization together with a group or project.
+      if (this.filters.organization) {
+        trackOrganizationDashboardEvent(EVENT_VIEW_DASHBOARD_BY_ORGANIZATION, properties);
+      } else {
+        trackDashboardEvent(EVENT_VIEW_DASHBOARD, this.selectedGroupsAndProjects, properties);
+      }
     },
     // Measures from the scope being set until the GLQL panels in view have loaded. A view switch
     // or date range change before then re-queries other panels, so that measurement is dropped.
@@ -310,7 +587,7 @@ export default {
       // the handle it would be dismissed by is about to be overwritten.
       this.alert?.dismiss();
       this.alert = createAlert({
-        message: this.$options.i18n.scopeError,
+        message: s__('AnalyticsDashboards|Failed to load groups and projects. Please try again.'),
         error,
         captureError: false,
       });
@@ -351,8 +628,11 @@ export default {
       this.cancelPanelsTimer();
       this.scopePaths = [];
       this.syncScopeToUrl([]);
+      this.workforceUnits = [];
+      this.syncWorkforceUnitsToUrl([]);
       // Cleared rather than set to the default, so the URL only names a range the user chose.
       this.syncDateRangeToUrl({});
+      this.setSearchFilters({});
       this.filtersReady = false;
       // The controls own their selection, so remount them to clear it.
       this.filtersKey += 1;
@@ -363,6 +643,7 @@ export default {
 <template>
   <dashboard-loader @loaded="onDashboardLoaded">
     <template #dashboard="{ config, errors = [], cellHeight, minCellHeight, isSystemDashboard }">
+      <h1 class="gl-sr-only">{{ s__('Analytics|GitLab Intelligence') }}</h1>
       <gl-alert
         v-if="errors.length"
         data-testid="dashboard-invalid-config-alert"
@@ -390,10 +671,44 @@ export default {
           <gl-experiment-badge data-testid="dashboard-status-badge" :type="config.status" />
         </template>
 
-        <template v-if="glSlots()['description-append']" #description>
-          <p data-testid="description" class="gl-mb-0">
+        <template
+          v-if="
+            config.descriptionLink ||
+            glSlots()['description-append'] ||
+            (hasDashboardTheme && config.description)
+          "
+          #description
+        >
+          <p
+            data-testid="description"
+            class="gl-mb-0"
+            :class="{ 'gl-text-subtle': hasDashboardTheme }"
+          >
             {{ config.description }}
-            <slot name="description-append"></slot>
+            <gl-sprintf
+              v-if="config.descriptionLink && glSlots()['description-append']"
+              :message="s__('AnalyticsDashboards|%{descriptionLink} and %{appendedLink}')"
+            >
+              <template #descriptionLink>
+                <gl-link
+                  v-bind="descriptionLinkAttributes(config.descriptionLink)"
+                  data-testid="description-link"
+                  >{{ config.descriptionLink.text }}</gl-link
+                >
+              </template>
+              <template v-if="glSlots()['description-append']" #appendedLink>
+                <slot name="description-append"></slot>
+              </template>
+            </gl-sprintf>
+            <template v-else>
+              <gl-link
+                v-if="config.descriptionLink"
+                v-bind="descriptionLinkAttributes(config.descriptionLink)"
+                data-testid="description-link"
+                >{{ config.descriptionLink.text }}</gl-link
+              >
+              <slot name="description-append"></slot>
+            </template>
           </p>
         </template>
 
@@ -406,35 +721,58 @@ export default {
             v-if="hasViews(config)"
             v-model="activeViewIndex"
             class="gl-basis-full"
+            :class="{ 'explore-dashboard-pill-tabs': hasDashboardTheme }"
             content-class="gl-hidden"
+            :nav-class="{
+              'gl-inline-flex gl-grow-0 gl-gap-1 gl-rounded-xl gl-border-0 gl-bg-strong gl-p-2':
+                hasDashboardTheme,
+            }"
             sync-active-tab-with-query-params
             query-param-name="view"
             data-testid="dashboard-views"
           >
-            <gl-tab v-for="(view, index) in config.views" :key="index" :title="view.title" />
+            <gl-tab
+              v-for="(view, index) in config.views"
+              :key="index"
+              :title="view.title"
+              :title-link-class="{
+                'explore-dashboard-pill-tab gl-h-auto gl-rounded-lg gl-border-0 gl-px-4 gl-py-2 gl-font-semibold gl-text-subtle hover:gl-text-default':
+                  hasDashboardTheme,
+              }"
+            />
           </gl-tabs>
           <dashboard-filters
             :key="filtersKey"
             :dashboard-filters="config.filters"
             :scope-paths="scopePaths"
+            :workforce-units="workforceUnits"
+            :workforce-units-loaded="workforceUnitsLoaded"
+            :workforce-unit-filter-key="workforceUnitFilterKey"
             :date-range-filter="filters"
+            :search-filters="filters.searchFilters"
+            :has-namespace="hasNamespace"
             @set-date-range="setDateRangeFilter"
             @set-scope="setScopeFilter"
+            @set-search-filters="setSearchFilters"
+            @set-workforce-units="setWorkforceUnits"
+            @workforce-units-ready="onWorkforceUnitsReady"
+            @workforce-units-loaded="onWorkforceUnitsLoaded"
+            @workforce-units-error="onWorkforceUnitsError"
             @ready="filtersReady = true"
             @error="onScopeError"
             @no-qualifying-groups="hasNoQualifyingGroups = true"
           />
           <!-- Outside the filter bar so the remount above cannot destroy it mid-click. -->
           <gl-button
-            category="secondary"
+            :category="resetCategory"
             icon="retry"
             class="gl-basis-full md:gl-basis-auto md:gl-self-end"
-            :aria-label="$options.i18n.resetLabel"
+            :aria-label="s__('AnalyticsDashboards|Reset filters')"
             :disabled="!hasActiveFilters"
             data-testid="dashboard-filters-reset"
             @click="resetFilters"
           >
-            {{ $options.i18n.reset }}
+            {{ s__('AnalyticsDashboards|Reset') }}
           </gl-button>
           <slot
             name="filter-actions"
@@ -458,6 +796,7 @@ export default {
           <analytics-dashboard-panel
             v-else-if="panel.visualization"
             :title="panel.title"
+            :title-tag="panelTitleTag(config, panel)"
             :title-icon="panel.titleIcon || ''"
             :tooltip="panel.tooltip"
             :footer="footerFor(panel)"
@@ -471,18 +810,30 @@ export default {
           />
         </template>
 
-        <template v-if="filtersReady && !hasNamespace" #empty-state>
+        <template v-if="isAwaitingWorkforceUnits || (filtersReady && !hasNamespace)" #empty-state>
+          <gl-loading-icon
+            v-if="isAwaitingWorkforceUnits"
+            size="lg"
+            class="gl-my-8"
+            data-testid="workforce-units-loading"
+          />
           <gl-empty-state
-            v-if="hasNoQualifyingGroups"
-            :title="$options.i18n.noQualifyingGroupsTitle"
-            :description="$options.i18n.noQualifyingGroupsDescription"
+            v-else-if="hasNoQualifyingGroups"
+            :title="s__('AnalyticsDashboards|No groups available')"
+            :description="
+              s__(
+                'AnalyticsDashboards|This dashboard needs a group where GitLab Duo Agent Platform is turned on and you can view AI analytics.',
+              )
+            "
             illustration-name="empty-dashboard-md"
             data-testid="no-qualifying-groups-empty-state"
           />
           <gl-empty-state
             v-else
-            :title="$options.i18n.noNamespaceTitle"
-            :description="$options.i18n.noNamespaceDescription"
+            :title="s__('AnalyticsDashboards|Select a group or project')"
+            :description="
+              s__('AnalyticsDashboards|Choose a group or project above to see this dashboard.')
+            "
             illustration-name="empty-dashboard-md"
             data-testid="no-namespace-empty-state"
           />

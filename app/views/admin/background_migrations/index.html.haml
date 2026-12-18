@@ -9,21 +9,23 @@
   description: page_description,
   options: { data: { event_tracking_load: 'true', event_tracking: 'view_admin_background_migrations_pageload' } })
 
-= gl_tabs_nav do
-  = gl_tab_link_to admin_background_migrations_path({ tab: nil, database: params[:database] }), item_active: @current_tab == 'queued' do
-    = _('Queued')
-    = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['queued'])
-  = gl_tab_link_to admin_background_migrations_path({ tab: 'finalizing', database: params[:database] }), item_active: @current_tab == 'finalizing' do
-    = _('Finalizing')
-    = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['finalizing'])
-  = gl_tab_link_to admin_background_migrations_path({ tab: 'failed', database: params[:database] }), item_active: @current_tab == 'failed' do
-    = _('Failed')
-    = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['failed'])
-  = gl_tab_link_to admin_background_migrations_path({ tab: 'finished', database: params[:database] }), item_active: @current_tab == 'finished' do
-    = _('Finished')
-    = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['finished'])
+.gl-tabs-wrapper.gl-flex-wrap-reverse
+  = gl_tabs_nav do
+    = gl_tab_link_to admin_background_migrations_path({ tab: nil, database: params[:database] }), item_active: @current_tab == 'queued' do
+      = _('Queued')
+      = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['queued'])
+    = gl_tab_link_to admin_background_migrations_path({ tab: 'finalizing', database: params[:database] }), item_active: @current_tab == 'finalizing' do
+      = _('Finalizing')
+      = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['finalizing'])
+    = gl_tab_link_to admin_background_migrations_path({ tab: 'failed', database: params[:database] }), item_active: @current_tab == 'failed' do
+      = _('Failed')
+      = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['failed'])
+    = gl_tab_link_to admin_background_migrations_path({ tab: 'finished', database: params[:database] }), item_active: @current_tab == 'finished' do
+      = _('Finished')
+      = gl_tab_counter_badge limited_counter_with_delimiter(@relations_by_tab['finished'])
   - if @databases.size > 1
-    #js-database-listbox{ data: { databases: @databases, selected_database: @selected_database } }
+    .gl-ml-auto.gl-self-center
+      #js-database-listbox{ data: { databases: @databases, selected_database: @selected_database } }
 
 .tab-content.gl-tab-content.gl-pt-0
   - if @migrations.any?

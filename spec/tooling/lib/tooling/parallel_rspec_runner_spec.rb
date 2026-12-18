@@ -172,7 +172,7 @@ RSpec.describe Tooling::ParallelRSpecRunner, feature_category: :tooling do # rub
 
       def expect_dry_run_command(command)
         expect(runner).to receive(:system).with(
-          hash_including('NO_KNAPSACK' => '1', 'SIMPLECOV' => '0'),
+          hash_including('NO_KNAPSACK' => '1', 'SIMPLECOV' => '0', 'GLCI_PER_TEST_COVERAGE' => nil),
           *command
         ) do
           File.write(json_report_path, JSON.dump({ 'examples' => dry_run_examples }))

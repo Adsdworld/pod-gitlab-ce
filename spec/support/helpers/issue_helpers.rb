@@ -6,7 +6,7 @@ module IssueHelpers
   end
 
   def first_issue
-    page.all('ul.issues-list > li').first.text
+    page.first('ul.issues-list > li').text
   end
 
   def last_issue

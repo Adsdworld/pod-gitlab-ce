@@ -139,11 +139,17 @@ describe('Jobs Store Utils', () => {
       });
     });
 
-    it('parses a closed section as open when hash is present', () => {
-      const result = logLinesParser(mockContentSectionClosed, {}, '#L1');
+    describe('when hash is present', () => {
+      let result;
 
-      expect(result.sections['mock-closed-section']).toMatchObject({
-        isClosed: false,
+      beforeEach(() => {
+        result = logLinesParser(mockContentSectionClosed, {}, '#L1');
+      });
+
+      it('parses a closed section as open', () => {
+        expect(result.sections['mock-closed-section']).toMatchObject({
+          isClosed: false,
+        });
       });
     });
 

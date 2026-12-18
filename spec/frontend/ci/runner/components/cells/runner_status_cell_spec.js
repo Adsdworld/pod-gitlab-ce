@@ -72,15 +72,19 @@ describe('RunnerStatusCell', () => {
     expect(findPausedBadge().text()).toBe(I18N_PAUSED);
   });
 
-  it('Is empty when data is missing', () => {
-    createComponent({
-      runner: {
-        status: null,
-        jobExecutionStatus: null,
-      },
+  describe('when data is missing', () => {
+    beforeEach(() => {
+      createComponent({
+        runner: {
+          status: null,
+          jobExecutionStatus: null,
+        },
+      });
     });
 
-    expect(wrapper.text()).toBe('');
+    it('Is empty', () => {
+      expect(wrapper.text()).toBe('');
+    });
   });
 
   it('Displays runner job status', () => {

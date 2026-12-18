@@ -1,6 +1,5 @@
 <script>
 import { GlDisclosureDropdownItem, GlToggle } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import { InternalEvents } from '~/tracking';
 import HelpPopover from '~/vue_shared/components/help_popover.vue';
 import {
@@ -16,11 +15,6 @@ export default {
     HelpPopover,
   },
   mixins: [InternalEvents.mixin()],
-  i18n: {
-    yourPreferences: s__('WorkItems|Your preferences'),
-    openItemsInSidePanel: s__('WorkItems|Open items in side panel'),
-    optionsAppliedToAllViews: s__('WorkItems|Options applied to all views'),
-  },
   props: {
     commonPreferences: {
       type: Object,
@@ -92,9 +86,9 @@ export default {
 <template>
   <div data-testid="display-settings-user-preferences">
     <div>
-      <span class="gl-pl-4">{{ $options.i18n.yourPreferences }}</span>
+      <span class="gl-pl-4">{{ s__('WorkItems|Your preferences') }}</span>
       <help-popover icon="information-o">
-        {{ $options.i18n.optionsAppliedToAllViews }}
+        {{ s__('WorkItems|Options applied to all views') }}
       </help-popover>
     </div>
     <ul class="gl-m-0 gl-mt-2 gl-list-none gl-p-0">
@@ -105,7 +99,7 @@ export default {
         <template #list-item>
           <gl-toggle
             :value="shouldOpenItemsInSidePanel"
-            :label="$options.i18n.openItemsInSidePanel"
+            :label="s__('WorkItems|Open items in side panel')"
             class="gl-justify-between"
             label-position="left"
             :is-loading="isLoading"

@@ -141,10 +141,6 @@ RSpec.describe API::Issues, feature_category: :team_planning do
   end
 
   describe 'GET /issues' do
-    before do
-      stub_feature_flags(restrict_global_issues_scope_all: false)
-    end
-
     it_behaves_like 'issuable API rate-limited search' do
       let(:url) { '/issues' }
       let(:issuable) { issue }
@@ -155,10 +151,9 @@ RSpec.describe API::Issues, feature_category: :team_planning do
       let(:request) { get api('/issues', personal_access_token: pat), params: { scope: 'all' } }
     end
 
-    context 'when on GitLab.com with restrict_global_issues_scope_all feature flag enabled' do
+    context 'when on GitLab.com' do
       before do
         allow(Gitlab).to receive(:com?).and_return(true)
-        stub_feature_flags(restrict_global_issues_scope_all: true)
       end
 
       it 'rejects scope=all for an unauthenticated request', :aggregate_failures do
@@ -196,23 +191,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
       end
     end
 
-    context 'when on GitLab.com with restrict_global_issues_scope_all feature flag disabled' do
-      before do
-        allow(Gitlab).to receive(:com?).and_return(true)
-      end
-
-      it 'allows scope=all' do
-        get api('/issues', user), params: { scope: 'all' }
-
-        expect(response).to have_gitlab_http_status(:ok)
-      end
-    end
-
-    context 'when not on GitLab.com with restrict_global_issues_scope_all feature flag enabled' do
-      before do
-        stub_feature_flags(restrict_global_issues_scope_all: true)
-      end
-
+    context 'when not on GitLab.com' do
       it 'allows scope=all' do
         get api('/issues', user), params: { scope: 'all' }
 
@@ -1497,7 +1476,8 @@ RSpec.describe API::Issues, feature_category: :team_planning do
       let(:mcp_token) { create(:personal_access_token, user: user, scopes: [:mcp]) }
 
       it 'creates the issue, since this route is a registered mcp tool' do
-        post api("/projects/#{project.id}/issues", personal_access_token: mcp_token), params: { title: 'new issue' }
+        post api("/projects/#{project.id}/issues", personal_access_token: mcp_token),
+          params: { title: 'new issue' }, env: mcp_tool_dispatch_env
 
         expect(response).to have_gitlab_http_status(:created)
       end
@@ -1505,7 +1485,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
       it 'refuses quick actions in the description' do
         expect do
           post api("/projects/#{project.id}/issues", personal_access_token: mcp_token),
-            params: { title: 'new issue', description: "text\n/close" }
+            params: { title: 'new issue', description: "text\n/close" }, env: mcp_tool_dispatch_env
         end.not_to change { project.issues.count }
 
         expect(response).to have_gitlab_http_status(:forbidden)
@@ -1517,7 +1497,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
 
         it 'refuses quick actions in the description' do
           post api("/projects/#{project.id}/issues", personal_access_token: mcp_token),
-            params: { title: 'new issue', description: "text\n/close" }
+            params: { title: 'new issue', description: "text\n/close" }, env: mcp_tool_dispatch_env
 
           expect(response).to have_gitlab_http_status(:forbidden)
           expect(json_response['message']).to include('cannot be used with AI workflows')
@@ -1597,8 +1577,7 @@ RSpec.describe API::Issues, feature_category: :team_planning do
       end
 
       it 'does not allow other users to set the timestamp', :aggregate_failures do
-        reporter = create(:user)
-        project.add_developer(reporter)
+        reporter = create(:user, developer_of: project)
 
         put api("/projects/#{project.id}/issues/#{issue.iid}", reporter), params: { labels: 'label1', updated_at: updated_at }
 

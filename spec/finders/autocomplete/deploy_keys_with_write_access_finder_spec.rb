@@ -21,13 +21,25 @@ RSpec.describe Autocomplete::DeployKeysWithWriteAccessFinder, feature_category: 
     context 'when project is present' do
       let_it_be(:project) { create(:project, :public) }
 
-      context 'and current user cannot admin project' do
+      context 'and current user cannot read the deploy keys of the project' do
         it 'raises Gitlab::Access::AccessDeniedError' do
           expect { execute }.to raise_error(Gitlab::Access::AccessDeniedError)
         end
       end
 
-      context 'and current user can admin project' do
+      context 'and current user can read the deploy keys of the project but cannot admin it' do
+        let!(:deploy_key_project) { create(:deploy_keys_project, :write_access, project: project) }
+
+        before do
+          stub_ability(user, project, read_deploy_key: true)
+        end
+
+        it 'returns the deploy keys' do
+          expect(execute).to match_array([deploy_key_project.deploy_key])
+        end
+      end
+
+      context 'and current user is a maintainer' do
         before_all do
           project.add_maintainer(user)
         end

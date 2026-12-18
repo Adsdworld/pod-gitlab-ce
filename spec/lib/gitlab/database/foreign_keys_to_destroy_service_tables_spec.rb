@@ -45,13 +45,9 @@ RSpec.describe 'foreign keys to tables with destroy services', feature_category:
   end
 
   it 'does not keep stale handles_removal_of declarations', :aggregate_failures do
-    services_to_tables = tables_to_services.each_with_object({}) do |(table, services), map|
-      services.each { |service| (map[service] ||= []) << table }
-    end
-
     services_to_tables.each do |service_name, owned_tables|
       service_class = service_name.safe_constantize
-      next unless service_class.respond_to?(:own_handled_tables)
+      next unless service_class.respond_to?(:own_removal_handlers)
 
       constrained_tables = foreign_keys_to_guarded_tables
         .select { |fk| owned_tables.include?(fk.referenced_table_name) }
@@ -59,7 +55,7 @@ RSpec.describe 'foreign keys to tables with destroy services', feature_category:
 
       # Own declarations only: inherited ones are validated against the class
       # that declared them, not against every subclass's owned tables.
-      service_class.own_handled_tables.each do |declared_table|
+      service_class.own_removal_handlers.each_key do |declared_table|
         expect(constrained_tables).to include(declared_table),
           "#{service_name} declares `handles_removal_of :#{declared_table}`, but no foreign key from " \
             "`#{declared_table}` references #{owned_tables.join(' or ')} anymore. Remove the stale " \
@@ -68,10 +64,74 @@ RSpec.describe 'foreign keys to tables with destroy services', feature_category:
     end
   end
 
+  # EE modules define several of the methods and associations named by CE declarations.
+  it 'names a removal handler that exists for every handles_removal_of declaration', :aggregate_failures,
+    if: Gitlab.ee? do
+    services_to_tables.each do |service_name, owned_tables|
+      service_class = service_name.safe_constantize
+      next unless service_class.respond_to?(:own_removal_handlers)
+
+      service_class.own_removal_handlers.each do |table, by|
+        if by == :dependent
+          expect(dependent_association?(owned_tables, table)).to be(true),
+            "#{service_name} declares `handles_removal_of :#{table}, by: :dependent`, but no model of " \
+              "#{owned_tables.join(' or ')} has an association to `#{table}` with a `dependent:` option."
+        else
+          expect(service_class.method_defined?(by) || service_class.private_method_defined?(by)).to be(true),
+            "#{service_name} declares `handles_removal_of :#{table}, by: :#{by}`, but has no method `#{by}`."
+        end
+      end
+    end
+  end
+
+  it 'runs the handles_removal_of shared example for every service that declares a table', :aggregate_failures,
+    if: Gitlab.ee? do
+    shared_example = 'a service that removes its handles_removal_of rows'
+
+    services_to_tables.each_key do |service_name|
+      service_class = service_name.safe_constantize
+      next if service_class.try(:own_removal_handlers).blank?
+
+      spec_files = spec_files_for(service_class)
+      expect(spec_files.any? { |file| File.exist?(file) && File.read(file).include?(shared_example) }).to be(true),
+        "#{service_name} declares `handles_removal_of`. Add " \
+          "`it_behaves_like '#{shared_example}'`, defining `removal_service` and `removal_parent`, " \
+          "to one of #{spec_files.join(', ')}."
+    end
+  end
+
+  def services_to_tables
+    tables_to_services.each_with_object({}) do |(table, services), map|
+      services.each { |service| (map[service] ||= []) << table }
+    end
+  end
+
   def foreign_keys_to_guarded_tables
     @foreign_keys_to_guarded_tables ||= Gitlab::Database::PostgresForeignKey
       .not_inherited
       .by_referenced_table_name(tables_to_services.keys)
+  end
+
+  def dependent_association?(owner_tables, table)
+    owner_tables.flat_map { |owner| Gitlab::Database::Dictionary.any_entry(owner)&.classes.to_a }.any? do |name|
+      model = name.safe_constantize
+      next false unless model.respond_to?(:reflect_on_all_associations)
+
+      model.reflect_on_all_associations.any? do |association|
+        association.options[:dependent] && association.klass.table_name == table
+      rescue NameError
+        false
+      end
+    end
+  end
+
+  # The service's own spec files, CE and EE.
+  def spec_files_for(service_class)
+    path, = Object.const_source_location(service_class.name)
+    relative = Pathname(path).relative_path_from(Rails.root).to_s.sub(%r{\A(ee/)?app/}, '').sub(/\.rb\z/, '_spec.rb')
+    namespaced = relative.sub(%r{\Aservices/}, 'services/ee/')
+
+    ["spec/#{relative}", "ee/spec/#{relative}", "ee/spec/#{namespaced}"].uniq
   end
 
   def todo_entry_for(foreign_key)
@@ -91,7 +151,7 @@ RSpec.describe 'foreign keys to tables with destroy services', feature_category:
       service_class = service_name.safe_constantize
       next false unless service_class
 
-      service_class.respond_to?(:handled_tables) && service_class.handled_tables.include?(constrained_table)
+      service_class.respond_to?(:removal_handlers) && service_class.removal_handlers.key?(constrained_table)
     end
   end
 
@@ -101,12 +161,10 @@ RSpec.describe 'foreign keys to tables with destroy services', feature_category:
     service = services.join(' and ')
 
     "Foreign key `#{foreign_key.name}` (#{entry}) references `#{to_table}`, whose records are deleted " \
-      "through #{service}. Each of these services must delete or otherwise clean up the dependent " \
-      "records itself; the database-level cascade is only a backstop for manual admin deletes and does " \
-      "not run application cleanup. Once every listed service handles this, add " \
-      "`include Gitlab::HandlesRemovalOf` and `handles_removal_of :#{foreign_key.constrained_table_name}` " \
-      "to each of them. Alternatively, if this foreign key predates this rule, or a cascade-only delete " \
-      "is genuinely intended, add #{entry} under #{to_table} in #{todo_file_path} with a comment " \
-      "explaining why."
+      "through #{service}. Record how the dependent records are removed. If each of these services " \
+      "deletes or nullifies them itself, add `include Gitlab::HandlesRemovalOf` and " \
+      "`handles_removal_of :#{foreign_key.constrained_table_name}, by: :method_that_removes_them` to each " \
+      "of them, or `by: :dependent` for a `dependent:` option on the association. If the cascade is the " \
+      "intended cleanup, add #{entry} under #{to_table} in #{todo_file_path} with a comment explaining why."
   end
 end

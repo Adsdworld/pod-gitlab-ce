@@ -1,6 +1,7 @@
 <script>
 import { GlAvatar, GlBadge, GlButton, GlTab, GlTabs, GlSprintf, GlIcon, GlLink } from '@gitlab/ui';
 import VueRouter from 'vue-router';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import { __, s__, sprintf } from '~/locale';
 import TitleArea from '~/vue_shared/components/registry/title_area.vue';
 import { MODEL_ENTITIES } from '~/ml/model_registry/constants';
@@ -8,7 +9,6 @@ import ModelVersionList from '~/ml/model_registry/components/model_version_list.
 import ModelDetail from '~/ml/model_registry/components/model_detail.vue';
 import ActionsDropdown from '~/ml/model_registry/components/actions_dropdown.vue';
 import { convertToGraphQLId, getIdFromGraphQLId } from '~/graphql_shared/utils';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import getModelQuery from '~/ml/model_registry/graphql/queries/get_model.query.graphql';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
@@ -208,16 +208,7 @@ export default {
     },
   },
   i18n: {
-    createModelVersionLinkTitle: s__('MlModelRegistry|Create new version'),
-    editModelButtonLabel: s__('MlModelRegistry|Edit'),
-    tabModelCardTitle: s__('MlModelRegistry|Model card'),
-    tabVersionsTitle: s__('MlModelRegistry|Versions'),
-    versionCountTitle: s__('MlModelRegistry|Total versions'),
-    latestVersionTitle: s__('MlModelRegistry|Latest version'),
-    authorTitle: s__('MlModelRegistry|Publisher'),
     noneText: __('None'),
-    experimentTitle: s__('MlModelRegistry|Experiment'),
-    defaultExperimentPath: s__('MlModelRegistry|Default experiment'),
   },
   modelVersionEntity: MODEL_ENTITIES.modelVersion,
   ROUTE_DETAILS,
@@ -245,7 +236,7 @@ export default {
                 <template #author>
                   <gl-link
                     class="js-user-link gl-font-bold !gl-text-subtle"
-                    :href="model.author.webUrl"
+                    :href="model.author.webPath"
                     :data-user-id="authorId"
                   >
                     <span class="@sm/panel:gl-inline">{{ model.author.name }}</span>
@@ -260,14 +251,14 @@ export default {
               v-if="canWriteModelRegistry"
               data-testid="edit-model-button"
               :href="editModelPath"
-              >{{ $options.i18n.editModelButtonLabel }}</gl-button
+              >{{ s__('MlModelRegistry|Edit') }}</gl-button
             >
             <gl-button
               v-if="canWriteModelRegistry"
               data-testid="model-version-create-button"
               variant="confirm"
               :href="createModelVersionPath"
-              >{{ $options.i18n.createModelVersionLinkTitle }}</gl-button
+              >{{ s__('MlModelRegistry|Create new version') }}</gl-button
             >
 
             <actions-dropdown>
@@ -285,12 +276,12 @@ export default {
             <load-or-error-or-show :is-loading="isLoading" :error-message="errorMessage">
               <gl-tabs :value="tabIndex">
                 <gl-tab
-                  :title="$options.i18n.tabModelCardTitle"
+                  :title="s__('MlModelRegistry|Model card')"
                   @click="goTo($options.ROUTE_DETAILS)"
                 />
                 <gl-tab @click="goTo($options.ROUTE_VERSIONS)">
                   <template #title>
-                    {{ $options.i18n.tabVersionsTitle }}
+                    {{ s__('MlModelRegistry|Versions') }}
                     <gl-badge v-if="versionCount" class="gl-tab-counter-badge">{{
                       versionCount
                     }}</gl-badge>
@@ -309,13 +300,13 @@ export default {
           </div>
 
           <div class="gl-flex gl-flex-col gl-gap-5 @md/panel:gl-col-span-1">
-            <sidebar-item :title="$options.i18n.authorTitle" class="gl-border-t-0">
+            <sidebar-item :title="s__('MlModelRegistry|Publisher')" class="gl-border-t-0">
               <div class="gl-mt-2" data-testid="sidebar-author">
                 <gl-link
                   v-if="showModelAuthor"
                   data-testid="sidebar-author-link"
                   class="js-user-link gl-font-bold !gl-text-subtle"
-                  :href="model.author.webUrl"
+                  :href="model.author.webPath"
                 >
                   <gl-avatar :label="model.author.name" :src="model.author.avatarUrl" :size="24" />
                   {{ model.author.name }}
@@ -326,7 +317,7 @@ export default {
 
             <sidebar-item
               v-if="showDefaultExperiment"
-              :title="$options.i18n.experimentTitle"
+              :title="s__('MlModelRegistry|Experiment')"
               data-testid="sidebar-experiment"
             >
               <div data-testid="sidebar-experiment-label">
@@ -334,12 +325,12 @@ export default {
                   data-testid="sidebar-latest-experiment-link"
                   :href="model.defaultExperimentPath"
                 >
-                  {{ $options.i18n.defaultExperimentPath }}
+                  {{ s__('MlModelRegistry|Default experiment') }}
                 </gl-link>
               </div>
             </sidebar-item>
 
-            <sidebar-item :title="$options.i18n.latestVersionTitle">
+            <sidebar-item :title="s__('MlModelRegistry|Latest version')">
               <div data-testid="sidebar-latest-version">
                 <gl-link
                   v-if="showModelLatestVersion"
@@ -352,7 +343,7 @@ export default {
               </div>
             </sidebar-item>
 
-            <sidebar-item :title="$options.i18n.versionCountTitle">
+            <sidebar-item :title="s__('MlModelRegistry|Total versions')">
               <div data-testid="sidebar-version-count">
                 <span v-if="versionCount">
                   {{ versionCount }}

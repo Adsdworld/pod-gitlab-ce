@@ -326,7 +326,7 @@ describe('GlqlVisualization', () => {
   });
 
   // The dashboard panel merges `gl-overflow-y-hidden` onto this root, so a full-height root
-  // clips anything taller than the tile. Only a paged table wants that, to pin its controls.
+  // clips anything taller than the tile. Only displays that pin or fit themselves to it want that.
   describe('panel height', () => {
     beforeEach(async () => {
       await createWrapper({ data: 'type = Issue AND state = opened' });
@@ -336,11 +336,22 @@ describe('GlqlVisualization', () => {
       expect(wrapper.classes()).not.toContain('gl-h-full');
     });
 
-    it('fills the panel for a paged table', async () => {
+    it('fills the panel for a paged view', async () => {
       findResolver().vm.$emit('change', {
         data: { nodes: [{}] },
         config: { display: 'table' },
-        pagination: 'paged',
+        isPaged: true,
+      });
+      await nextTick();
+
+      expect(wrapper.classes()).toContain('gl-h-full');
+    });
+
+    it('fills the panel for a column chart', async () => {
+      findResolver().vm.$emit('change', {
+        data: { nodes: [{}] },
+        config: { display: 'columnChart' },
+        isPaged: false,
       });
       await nextTick();
 
@@ -348,16 +359,30 @@ describe('GlqlVisualization', () => {
     });
 
     it.each`
-      display           | pagination
-      ${'column_chart'} | ${'auto'}
-      ${'stat'}         | ${'auto'}
-      ${'list'}         | ${'load-more'}
-    `('is left to the content for a $display display', async ({ display, pagination }) => {
-      findResolver().vm.$emit('change', { data: { nodes: [{}] }, config: { display }, pagination });
+      display        | isPaged
+      ${'lineChart'} | ${false}
+      ${'stat'}      | ${false}
+      ${'list'}      | ${undefined}
+    `('is left to the content for a $display display', async ({ display, isPaged }) => {
+      findResolver().vm.$emit('change', { data: { nodes: [{}] }, config: { display }, isPaged });
       await nextTick();
 
       expect(wrapper.classes()).not.toContain('gl-h-full');
     });
+  });
+
+  it('provides the opt-in that makes charts fit the tile', () => {
+    const InjectingResolver = {
+      inject: ['fitChartToPanel'],
+      template: '<div data-testid="resolver" :data-fit="String(fitChartToPanel)" />',
+    };
+
+    wrapper = shallowMountExtended(GlqlVisualization, {
+      propsData: { data: 'type = Issue AND state = opened' },
+      stubs: { GlqlResolver: InjectingResolver },
+    });
+
+    expect(wrapper.findByTestId('resolver').attributes('data-fit')).toBe('true');
   });
 
   describe('breakdown', () => {
@@ -447,6 +472,34 @@ describe('GlqlVisualization', () => {
       ]);
     });
 
+    it('binds the organization as a blank value, which selects the current one', async () => {
+      await createWrapper({
+        data: glqlQuery,
+        filters: { groups: [], projects: [], organization: true },
+      });
+
+      expect(findResolver().props('bindings')).toEqual([
+        {
+          target: { kind: 'filter', field: 'organization' },
+          value: { kind: 'string', value: '' },
+        },
+      ]);
+    });
+
+    it('leaves out the organization when it is not selected', async () => {
+      await createWrapper({
+        data: glqlQuery,
+        filters: { groups: ['gitlab-org'], organization: false },
+      });
+
+      expect(findResolver().props('bindings')).toEqual([
+        {
+          target: { kind: 'filter', field: 'group' },
+          value: { kind: 'list', values: ['gitlab-org'] },
+        },
+      ]);
+    });
+
     it('leaves out a filter the dashboard has nothing selected for', async () => {
       await createWrapper({
         data: glqlQuery,
@@ -459,6 +512,28 @@ describe('GlqlVisualization', () => {
           value: { kind: 'list', values: ['gitlab-org/gitlab'] },
         },
       ]);
+    });
+  });
+
+  describe('the workforce unit binding', () => {
+    const glqlQuery = 'type = Issue AND state = opened';
+    const unitIds = ['gid://gitlab/Workforce::Unit/1', 'gid://gitlab/Workforce::Unit/2'];
+
+    it('binds the selected units onto the query', async () => {
+      await createWrapper({ data: glqlQuery, filters: { workforceUnits: unitIds } });
+
+      expect(findResolver().props('bindings')).toEqual([
+        {
+          target: { kind: 'filter', field: 'workforceUnit' },
+          value: { kind: 'list', values: unitIds },
+        },
+      ]);
+    });
+
+    it.each([[{}], [{ workforceUnits: [] }]])('adds no binding for %j', async (filters) => {
+      await createWrapper({ data: glqlQuery, filters });
+
+      expect(findResolver().props('bindings')).toEqual([]);
     });
   });
 
@@ -496,6 +571,33 @@ describe('GlqlVisualization', () => {
     });
   });
 
+  describe('the filter bindings', () => {
+    const glqlQuery = 'type = MergeRequest';
+    const filterBindings = [
+      {
+        target: { kind: 'filter', field: 'targetBranch' },
+        value: { kind: 'list', values: ['main'] },
+      },
+    ];
+    const comparisonDateRangeBinding = { field: 'merged', from: '2026-08-01', to: '2026-08-31' };
+
+    it('adds them to the query and the comparison', async () => {
+      await createWrapper({
+        data: glqlQuery,
+        options: { filterBindings, comparisonDateRangeBinding },
+      });
+
+      expect(findResolver().props('bindings')).toEqual(filterBindings);
+      expect(findResolver().props('comparison').bindings).toEqual([
+        ...filterBindings,
+        {
+          target: { kind: 'filter', field: 'merged' },
+          value: { kind: 'range', from: '2026-08-01', to: '2026-08-31' },
+        },
+      ]);
+    });
+  });
+
   describe('error handling', () => {
     const graphQLError = (extensions) => ({ graphQLErrors: [{ message: 'failed', extensions }] });
 
@@ -523,6 +625,42 @@ describe('GlqlVisualization', () => {
       expect(findResolver().exists()).toBe(false);
     });
 
+    describe('when a workforce unit selection exceeds the user limit', () => {
+      const message = 'The selected workforce units have more than 1000 users. Select fewer units.';
+      const extensions = { code: 'WORKFORCE_UNIT_USER_LIMIT_EXCEEDED' };
+
+      it.each`
+        shape                        | error
+        ${'with graphQLErrors'}      | ${{ graphQLErrors: [{ message, extensions }] }}
+        ${'as a bare GraphQL error'} | ${{ message, extensions }}
+      `('shows the backend message without a retry, $shape', async ({ error }) => {
+        findResolver().vm.$emit('change', { error });
+        await nextTick();
+
+        expect(findPanelState().props()).toMatchObject({
+          variant: 'error-no-retry',
+          description: message,
+        });
+      });
+
+      it('does not capture it in Sentry', async () => {
+        findResolver().vm.$emit('change', {
+          error: { graphQLErrors: [{ message, extensions }] },
+        });
+        await nextTick();
+
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+      });
+    });
+
+    it('treats the user limit message without its code as a generic error', async () => {
+      const message = 'The selected workforce units have more than 1000 users. Select fewer units.';
+      findResolver().vm.$emit('change', { error: { graphQLErrors: [{ message }] } });
+      await nextTick();
+
+      expect(findPanelState().props('description')).not.toBe(message);
+    });
+
     it('renders the error state compact for a stat display', async () => {
       findResolver().vm.$emit('change', { error: new Error('boom'), config: { display: 'stat' } });
       await nextTick();
@@ -539,15 +677,97 @@ describe('GlqlVisualization', () => {
       expect(findPanelState().props('compact')).toBe(false);
     });
 
-    it('keeps loaded rows instead of an error state when a continuation page fails', async () => {
-      findResolver().vm.$emit('change', {
-        data: { count: 4, nodes: [{ id: 1 }, { id: 2 }] },
-        error: new Error('page 2 failed'),
-      });
-      await nextTick();
+    describe('when a page turn fails', () => {
+      const data = { count: 4, nodes: [{ id: 1 }, { id: 2 }] };
+      const emitPageError = async (pageError) => {
+        findResolver().vm.$emit('change', { data, pageError, loading: false });
+        await nextTick();
+      };
 
-      expect(findPanelState().exists()).toBe(false);
-      expect(findResolver().exists()).toBe(true);
+      it('keeps the loaded rows instead of an error state', async () => {
+        await emitPageError(new Error('page 2 failed'));
+
+        expect(findPanelState().exists()).toBe(false);
+        expect(findResolver().exists()).toBe(true);
+      });
+
+      it('keeps the source and contents actions', async () => {
+        await emitPageError(new Error('page 2 failed'));
+
+        expect(lastActions().map((action) => action.text)).toEqual([
+          'View source',
+          'Copy source',
+          'Copy contents',
+          'Reload',
+        ]);
+      });
+
+      it('captures a generic failure in Sentry', async () => {
+        const pageError = graphQLError({ code: 'SOMETHING_UNEXPECTED' });
+        await emitPageError(pageError);
+
+        expect(Sentry.captureException).toHaveBeenCalledWith(pageError);
+      });
+
+      it('does not capture an expected failure in Sentry', async () => {
+        await emitPageError({ networkError: { statusCode: 503 } });
+
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+      });
+
+      it.each`
+        failure                     | pageError                                                                                                                          | message
+        ${'a generic failure'}      | ${graphQLError({ code: 'SOMETHING_UNEXPECTED' })}                                                                                  | ${"The next page couldn't be loaded. Try again."}
+        ${'an authorization error'} | ${graphQLError({ code: 'AGGREGATION_NOT_AUTHORIZED' })}                                                                            | ${"The next page couldn't be loaded. Try again."}
+        ${'a timeout'}              | ${{ networkError: { statusCode: 503 } }}                                                                                           | ${'The query timed out. Select a shorter date range and try again.'}
+        ${'a rate limit'}           | ${{ networkError: { statusCode: 429 } }}                                                                                           | ${'The query was rate limited. Try again later.'}
+        ${'a paused query'}         | ${{ networkError: { statusCode: 403, result: { errors: [{ message: 'Query temporarily blocked due to repeated timeouts.' }] } } }} | ${'The query timed out too often and is paused for up to 15 minutes. Select a shorter date range, or try again later.'}
+      `('shows a toast for $failure', async ({ pageError, message }) => {
+        await emitPageError(pageError);
+
+        expect(toastShow).toHaveBeenCalledTimes(1);
+        expect(toastShow).toHaveBeenCalledWith(message);
+      });
+
+      it('shows no toast once the next turn succeeds', async () => {
+        await emitPageError(new Error('page 2 failed'));
+        toastShow.mockClear();
+
+        findResolver().vm.$emit('change', { data, loading: false });
+        await nextTick();
+
+        expect(toastShow).not.toHaveBeenCalled();
+      });
+
+      // A retry remounts the resolver, which would drop the rows already loaded.
+      it('does not retry automatically when rate limited', async () => {
+        await emitPageError({
+          networkError: { statusCode: 429, response: { headers: { get: () => '2' } } },
+        });
+
+        expect(jest.getTimerCount()).toBe(0);
+      });
+
+      describe('after an automatic retry', () => {
+        const rateLimited = {
+          networkError: { statusCode: 429, response: { headers: { get: () => '2' } } },
+        };
+
+        beforeEach(async () => {
+          findResolver().vm.$emit('change', { error: rateLimited });
+          await nextTick();
+          jest.advanceTimersByTime(2000);
+          await nextTick();
+        });
+
+        it('does not count a failed page turn as the success a new retry needs', async () => {
+          await emitPageError(new Error('page 2 failed'));
+          findResolver().vm.$emit('change', { error: rateLimited });
+          await nextTick();
+
+          expect(jest.getTimerCount()).toBe(0);
+        });
+      });
     });
 
     it('describes a timeout with actionable copy', async () => {
@@ -583,8 +803,8 @@ describe('GlqlVisualization', () => {
       const rateLimited = (retryAfter) => ({
         networkError: { statusCode: 429, response: { headers: { get: () => retryAfter } } },
       });
-      const emitRateLimited = async (retryAfter, data) => {
-        findResolver().vm.$emit('change', { error: rateLimited(retryAfter), data });
+      const emitRateLimited = async (retryAfter) => {
+        findResolver().vm.$emit('change', { error: rateLimited(retryAfter) });
         await nextTick();
       };
 
@@ -602,13 +822,6 @@ describe('GlqlVisualization', () => {
         ${'no Retry-After'}     | ${null}
       `('leaves the retry to the user with $description', async ({ retryAfter }) => {
         await emitRateLimited(retryAfter);
-
-        expect(jest.getTimerCount()).toBe(0);
-      });
-
-      // A retry remounts the resolver, which would drop the rows already loaded.
-      it('does not retry automatically over a failed continuation page', async () => {
-        await emitRateLimited('2', { count: 4, nodes: [{ id: 1 }, { id: 2 }] });
 
         expect(jest.getTimerCount()).toBe(0);
       });

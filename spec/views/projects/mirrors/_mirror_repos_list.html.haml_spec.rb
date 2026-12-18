@@ -29,7 +29,7 @@ RSpec.describe 'projects/mirrors/_mirror_repos_list', feature_category: :source_
     render
 
     expect(rendered).to have_css('#js-mirror-table')
-    expect(rendered).not_to have_css('.table-responsive')
+    expect(rendered).to have_no_css('.table-responsive')
   end
 
   it 'renders the legacy HAML table when the feature flag is disabled' do

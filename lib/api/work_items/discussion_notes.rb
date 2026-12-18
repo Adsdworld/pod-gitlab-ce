@@ -118,7 +118,6 @@ module API
           end
         end
 
-        # Scoped to the work item's notes and the discussion, so a note id from another thread 404s.
         def find_discussion_note!(parent_work_item, preload: true)
           notes = build_discussion_notes_relation(parent_work_item, params[:discussion_id])
           # The entity preloads are wasted when the note is not presented, as on delete.
@@ -129,7 +128,7 @@ module API
           note
         end
 
-        # Not called `resolve_note`: NotesHelpers already defines one that takes different arguments.
+        # @note Named apart from {API::Helpers::NotesHelpers#resolve_note}, which takes different arguments.
         def resolve_discussion_note(parent_work_item, note)
           authorize! :resolve_note, note
 
@@ -154,7 +153,7 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -162,7 +161,6 @@ module API
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Get a paginated list of notes in a single discussion thread on a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             is_array true
@@ -173,7 +171,7 @@ module API
             use :work_item_discussion_notes_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -187,7 +185,6 @@ module API
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Adds a reply to an existing discussion thread on a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -197,7 +194,7 @@ module API
             use :work_item_discussion_reply_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary: -> { namespace_path_boundary },
@@ -211,7 +208,6 @@ module API
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Get a single note from a discussion thread on a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -221,7 +217,7 @@ module API
             use :work_item_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -235,7 +231,6 @@ module API
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Edit the body of a note or resolve/unresolve a single note in a discussion thread on a work item ' \
               'in a namespace. Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -245,7 +240,7 @@ module API
             use :work_item_update_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_issue_discussion_note,
             boundary: -> { namespace_path_boundary },
@@ -259,7 +254,6 @@ module API
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Deletes a single note from a discussion thread on a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success code: 204
             failure DELETE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -269,7 +263,7 @@ module API
             use :work_item_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_note,
             boundary: -> { namespace_path_boundary },
@@ -290,7 +284,6 @@ module API
           desc 'List notes in a discussion on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Get a paginated list of notes in a single discussion thread on a work item in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             is_array true
@@ -301,7 +294,7 @@ module API
             use :work_item_discussion_notes_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -314,7 +307,6 @@ module API
           desc 'Create a note in a discussion on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Adds a reply to an existing discussion thread on a work item in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -324,7 +316,7 @@ module API
             use :work_item_discussion_reply_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary_type: :project,
@@ -337,7 +329,6 @@ module API
           desc 'Get a note in a discussion on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Get a single note from a discussion thread on a work item in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -347,7 +338,7 @@ module API
             use :work_item_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -361,7 +352,6 @@ module API
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Edit the body of a note or resolve/unresolve a single note in a discussion thread on a work item ' \
               'in a project.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -371,7 +361,7 @@ module API
             use :work_item_update_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_issue_discussion_note,
             boundary_type: :project,
@@ -384,7 +374,6 @@ module API
           desc 'Delete a note from a discussion on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Deletes a single note from a discussion thread on a work item in a project.'
-            hidden true
             success code: 204
             failure DELETE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -394,7 +383,7 @@ module API
             use :work_item_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_note,
             boundary_type: :project,
@@ -415,7 +404,6 @@ module API
           desc 'List notes in a discussion on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Get a paginated list of notes in a single discussion thread on a work item in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             is_array true
@@ -426,7 +414,7 @@ module API
             use :work_item_discussion_notes_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,
@@ -439,7 +427,6 @@ module API
           desc 'Create a note in a discussion on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Adds a reply to an existing discussion thread on a work item in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -449,7 +436,7 @@ module API
             use :work_item_discussion_reply_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary_type: :group,
@@ -462,7 +449,6 @@ module API
           desc 'Get a note in a discussion on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Get a single note from a discussion thread on a work item in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -472,7 +458,7 @@ module API
             use :work_item_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,
@@ -486,7 +472,6 @@ module API
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Edit the body of a note or resolve/unresolve a single note in a discussion thread on a work item ' \
               'in a group.'
-            hidden true
             success ::API::Entities::Note
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -496,7 +481,7 @@ module API
             use :work_item_update_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_issue_discussion_note,
             boundary_type: :group,
@@ -509,7 +494,6 @@ module API
           desc 'Delete a note from a discussion on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Deletes a single note from a discussion thread on a work item in a group.'
-            hidden true
             success code: 204
             failure DELETE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -519,7 +503,7 @@ module API
             use :work_item_discussion_note_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_note,
             boundary_type: :group,

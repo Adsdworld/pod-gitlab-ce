@@ -62,7 +62,7 @@ export default {
     classList() {
       return this.isCodeSuggestion
         ? '!gl-p-0 suggestion-added-input'
-        : `gl-p-3 code highlight code-syntax-highlight-theme`;
+        : `gl-p-4 code highlight code-syntax-highlight-theme`;
     },
     lineOffset() {
       return langParamsToLineOffset(this.node.attrs.langParams);
@@ -156,7 +156,7 @@ export default {
 <template>
   <editor-state-observer :debounce="0" @transaction="updateNodeView">
     <node-view-wrapper
-      :class="classList"
+      :class="[classList, { 'content-editor-diagram': node.attrs.showPreview }]"
       class="content-editor-code-block gl-relative"
       as="pre"
       dir="auto"
@@ -165,7 +165,7 @@ export default {
         v-if="node.attrs.showPreview"
         :contenteditable="false"
         data-testid="sandbox-preview"
-        class="!-gl-ml-4 !-gl-mr-4 !-gl-mt-3 gl-mb-3 gl-border-b-1 gl-border-b-default !gl-bg-default gl-p-4 gl-border-b-solid"
+        class="!-gl-ml-4 !-gl-mr-4 !-gl-mt-4 gl-mb-3 gl-border-b-1 gl-border-b-default !gl-bg-default gl-p-4 gl-border-b-solid"
       >
         <sandboxed-mermaid v-if="useSandboxedMermaid" :source="diagramSource" />
         <img v-else ref="diagramContainer" :src="diagramUrl" />

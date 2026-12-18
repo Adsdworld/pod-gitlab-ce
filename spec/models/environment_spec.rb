@@ -346,7 +346,7 @@ RSpec.describe Environment, :use_clean_rails_memory_store_caching, :with_current
     end
 
     context 'when query is nil' do
-      let(:query) {}
+      let(:query) { nil }
 
       it 'raises an error' do
         expect { subject }.to raise_error(NoMethodError)
@@ -429,7 +429,7 @@ RSpec.describe Environment, :use_clean_rails_memory_store_caching, :with_current
     end
 
     context 'when query is nil' do
-      let(:query) {}
+      let(:query) { nil }
 
       it 'raises an error' do
         expect { subject }.to raise_error(NoMethodError)
@@ -1828,9 +1828,12 @@ RSpec.describe Environment, :use_clean_rails_memory_store_caching, :with_current
     end
 
     it "doesn't change when the slug is nil initially" do
+      slug = environment.slug
       environment.slug = nil
 
-      expect(environment.ref_path).to eq(environment.ref_path)
+      expect(slug).to be_present
+      expect(environment.ref_path).to eq("refs/environments/#{slug}")
+      expect(environment.ref_path).to eq("refs/environments/#{slug}")
     end
   end
 
@@ -1918,12 +1921,12 @@ RSpec.describe Environment, :use_clean_rails_memory_store_caching, :with_current
       shared_examples 'for given values expected result is set' do
         it 'sets auto_stop_in to the expected value or raises the expected error' do
           freeze_time do
-            if expected_result.is_a?(Integer) || expected_result.nil?
+            if expected_result.is_a?(Class)
+              expect { subject }.to raise_error(expected_result)
+            else
               subject
 
               expect(environment.auto_stop_in).to eq(expected_result)
-            else
-              expect { subject }.to raise_error(expected_result)
             end
           end
         end

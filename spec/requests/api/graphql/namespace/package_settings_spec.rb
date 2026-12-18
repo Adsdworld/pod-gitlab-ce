@@ -20,11 +20,11 @@ RSpec.describe 'getting namespace package settings in a namespace', feature_cate
     )
   end
 
-  subject { post_graphql(query, current_user: current_user) }
+  subject(:post_query) { post_graphql(query, current_user: current_user) }
 
   it_behaves_like 'a working graphql query' do
     before do
-      subject
+      post_query
     end
 
     it 'matches the JSON schema' do

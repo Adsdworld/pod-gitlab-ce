@@ -39,10 +39,9 @@ module Releases
     end
 
     def repository
-      strong_memoize(:repository) do
-        project.repository
-      end
+      project.repository
     end
+    strong_memoize_attr :repository
 
     def existing_tag
       repository.find_tag(tag_name)

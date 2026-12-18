@@ -118,6 +118,13 @@ describe('Board card component', () => {
     expect(wrapper.find('.board-card-title a').attributes('title')).toBe(issue.title);
   });
 
+  it('removes the hidden title link from the tab order', () => {
+    const link = wrapper.findByTestId('board-card-title-link');
+
+    expect(link.attributes('aria-hidden')).toBe('true');
+    expect(link.attributes('tabindex')).toBe('-1');
+  });
+
   it('does not render confidential icon', () => {
     expect(findConfidentialIcon().exists()).toBe(false);
   });
@@ -139,12 +146,12 @@ describe('Board card component', () => {
   it('renders issue ID with # when work item icon is present', () => {
     createWrapper({ props: { showWorkItemTypeIcon: true } });
     expect(findWorkItemIcon().exists()).toBe(true);
-    expect(wrapper.find('[data-testid="work-item-id-text"]').text()).toBe(`#${issue.iid}`);
+    expect(wrapper.findByTestId('work-item-id-text').text()).toBe(`#${issue.iid}`);
   });
 
   it('renders issue ID with #', () => {
     expect(findWorkItemIcon().exists()).toBe(false);
-    expect(wrapper.find('[data-testid="work-item-id-text"]').text()).toBe(`#${issue.iid}`);
+    expect(wrapper.findByTestId('work-item-id-text').text()).toBe(`#${issue.iid}`);
   });
 
   it('does not render assignee', () => {

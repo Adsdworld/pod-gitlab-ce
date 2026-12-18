@@ -5,7 +5,6 @@ module Mcp
     module WorkItems
       class GetSavedViewTool < BaseTool
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'namespace',
           graphql_operation: load_graphql('work_items/get_saved_view.query.graphql')
         }
 

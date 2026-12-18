@@ -150,6 +150,36 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Build::Associations, feature_categor
         it_behaves_like 'assigns pipeline variables'
       end
 
+      shared_examples 'allowing TRIGGER_REQUEST_BODY only when its flag is on' do
+        context 'with TRIGGER_REQUEST_BODY' do
+          let(:variables_attributes) do
+            [
+              { key: 'TRIGGER_PAYLOAD', value: 'some payload' },
+              { key: 'TRIGGER_REQUEST_BODY', value: 'some body' }
+            ]
+          end
+
+          it 'allows both variables' do
+            step.perform!
+
+            expect(step.break?).to be false
+            expect(pipeline.variables.map(&:key)).to contain_exactly('TRIGGER_PAYLOAD', 'TRIGGER_REQUEST_BODY')
+          end
+
+          context 'when the ci_trigger_request_body_variable flag is disabled' do
+            before do
+              stub_feature_flags(ci_trigger_request_body_variable: false)
+            end
+
+            it 'returns an insufficient permissions error' do
+              step.perform!
+
+              expect(pipeline.errors.full_messages).to eq(['Insufficient permissions to set pipeline variables'])
+            end
+          end
+        end
+      end
+
       context 'when source is :trigger with variables other then TRIGGER_PAYLOAD' do
         let(:source) { :trigger }
 
@@ -179,6 +209,8 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Build::Associations, feature_categor
         end
 
         it_behaves_like 'does not break the chain'
+
+        it_behaves_like 'allowing TRIGGER_REQUEST_BODY only when its flag is on'
       end
 
       context 'when source is :trigger with TRIGGER_PAYLOAD and trigger_api_request is false' do
@@ -238,6 +270,8 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Build::Associations, feature_categor
 
           expect(pipeline.variables.map(&:key)).to include('TRIGGER_PAYLOAD')
         end
+
+        it_behaves_like 'allowing TRIGGER_REQUEST_BODY only when its flag is on'
       end
 
       context 'when trigger_api_request is true with variables other than TRIGGER_PAYLOAD (CI_JOB_TOKEN path)' do

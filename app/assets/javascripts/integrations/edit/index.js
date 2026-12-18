@@ -60,6 +60,7 @@ function parseDatasetToProps(data) {
   } = data;
   const {
     manualActivation,
+    propagatable,
     activated,
     operating,
     activateDisabled,
@@ -87,6 +88,7 @@ function parseDatasetToProps(data) {
     initialActivated: activated,
     operating,
     manualActivation,
+    propagatable,
     activateDisabled,
     type,
     cancelPath,

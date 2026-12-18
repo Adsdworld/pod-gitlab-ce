@@ -18,7 +18,7 @@ class Projects::EnvironmentsController < Projects::ApplicationController
   before_action :authorize_create_environment!, only: [:new, :create]
   before_action :authorize_stop_environment!, only: [:stop]
   before_action :authorize_update_environment!, only: [:edit, :update, :cancel_auto_stop]
-  before_action :authorize_admin_environment!, only: [:terminal, :terminal_websocket_authorize]
+  before_action :authorize_create_environment_terminal!, only: [:terminal, :terminal_websocket_authorize]
   before_action :environment,
     only: [:show, :edit, :update, :stop, :terminal, :terminal_websocket_authorize, :cancel_auto_stop, :k8s]
   before_action :verify_api_request!, only: :terminal_websocket_authorize
@@ -223,6 +223,10 @@ class Projects::EnvironmentsController < Projects::ApplicationController
 
   def environment
     @environment ||= project.environments.find(permitted_params[:id])
+  end
+
+  def authorize_create_environment_terminal!
+    render_404 unless can?(current_user, :create_environment_terminal, environment)
   end
 
   def search_environments(type: nil)

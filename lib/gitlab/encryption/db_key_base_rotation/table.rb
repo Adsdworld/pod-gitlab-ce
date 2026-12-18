@@ -9,7 +9,8 @@ module Gitlab
 
         # @param name [String] the table name
         # @param model [Class] the model whose connection reads and writes the table
-        # @param encrypted_columns [Array<AttrEncryptedColumn, TokenColumn>] the encrypted columns
+        # @param encrypted_columns [Array<AttrEncryptedColumn, TokenColumn, ActiveRecordEncryptedColumn>] the
+        #   encrypted columns
         def initialize(name, model, encrypted_columns)
           @name = name
           @model = model
@@ -30,17 +31,6 @@ module Gitlab
         # @return [ActiveRecord::Relation] every row, ignoring default scopes
         def scope
           model.unscoped
-        end
-
-        # Narrows a batch to the rows worth re-encrypting, when the model defines
-        # `db_key_base_reencryption_filter`.
-        #
-        # @param relation [ActiveRecord::Relation] a batch of the table's rows
-        # @return [ActiveRecord::Relation]
-        def filter(relation)
-          return relation unless model.respond_to?(:db_key_base_reencryption_filter)
-
-          model.db_key_base_reencryption_filter(relation)
         end
       end
     end

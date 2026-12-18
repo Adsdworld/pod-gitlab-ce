@@ -4,6 +4,7 @@ module Types
   module BranchProtections
     class BaseAccessLevelType < Types::BaseObject
       authorize :read_protected_branch
+      authorize_granular_token parent_authorizes: :read_protected_branch
 
       # rubocop:disable Graphql::AccessLevelEnum -- Introduced before the cop
       field :access_level,

@@ -10,7 +10,7 @@ module Members
       def can_create_new_member?
         return false unless service_account_eligible_for_membership?
 
-        Ability.allowed?(current_user, :admin_group_member, member.group)
+        Ability.allowed?(current_user, :create_group_member, member.group)
       end
 
       def can_update_existing_member?

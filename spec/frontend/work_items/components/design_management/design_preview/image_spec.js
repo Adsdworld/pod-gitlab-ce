@@ -15,17 +15,8 @@ describe('Design management large image component', () => {
     wrapper.setData(data);
   }
 
-  it('renders loading state', () => {
-    createComponent({
-      isLoading: true,
-    });
-
-    expect(wrapper.element).toMatchSnapshot();
-  });
-
   it('renders image', () => {
     createComponent({
-      isLoading: false,
       image: 'test.jpg',
       name: 'test',
     });
@@ -35,7 +26,6 @@ describe('Design management large image component', () => {
 
   it('renders SVG with proper height and width', () => {
     createComponent({
-      isLoading: false,
       image: 'mockImage.svg',
       name: 'test',
     });
@@ -46,7 +36,6 @@ describe('Design management large image component', () => {
   it('sets correct classes and styles if imageStyle is set', async () => {
     createComponent(
       {
-        isLoading: false,
         image: 'test.jpg',
         name: 'test',
       },
@@ -63,7 +52,6 @@ describe('Design management large image component', () => {
 
   it('renders media broken icon on error', async () => {
     createComponent({
-      isLoading: false,
       image: 'test.jpg',
       name: 'test',
     });
@@ -82,7 +70,6 @@ describe('Design management large image component', () => {
     beforeEach(() => {
       createComponent(
         {
-          isLoading: false,
           image: 'test.jpg',
           name: 'test',
         },

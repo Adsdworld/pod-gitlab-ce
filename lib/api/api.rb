@@ -18,7 +18,11 @@ module API
     # nothing in production. Returning self from #clone keeps LOGGER the single emitting object, so specs
     # can stub LOGGER directly.
     LOGGER = Logger.new(LOG_FILENAME, level: ::Gitlab::Utils.to_rails_log_level(ENV["GITLAB_LOG_LEVEL"], :info))
-      .tap { |logger| def logger.clone = self }
+      .tap do |logger|
+        def logger.clone
+          self
+        end
+      end
 
     class MovedPermanentlyError < StandardError
       MSG_PREFIX = 'This resource has been moved permanently to'
@@ -386,6 +390,7 @@ module API
       mount ::API::Submodules
       mount ::API::Suggestions
       mount ::API::SupplyChain::Attestations
+      mount ::API::SwiftProjectPackages
       mount ::API::SystemHooks
       mount ::API::Tags
       mount ::API::Terraform::Modules::V1::NamespacePackages
@@ -476,6 +481,7 @@ module API
     mount ::API::Internal::Workhorse
     mount ::API::Internal::Shellhorse
     mount ::API::Internal::Gitaly
+    mount ::API::Internal::Gitway
     mount ::API::Internal::OrgMover
     mount ::API::Internal::ServicePing
 

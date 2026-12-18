@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Notifications::MobileDevicePushSubscriptions::RegisterService, feature_category: :notifications do
+RSpec.describe Notifications::MobileDevicePushSubscriptions::RegisterService, feature_category: :mobile do
   let_it_be(:user) { create(:user) }
 
   let(:device_token) { SecureRandom.hex(32) }
@@ -78,6 +78,56 @@ RSpec.describe Notifications::MobileDevicePushSubscriptions::RegisterService, fe
       expect(response).to be_success
       expect(response.payload[:subscription].id).to eq(existing.id)
       expect(existing.reload.user).to eq(user)
+    end
+
+    context 'when the reassigned token carries the previous owner\'s settings' do
+      let(:other_user) { create(:user) }
+      let(:previous_key) { Base64.strict_encode64(SecureRandom.random_bytes(32)) }
+      let!(:existing) do
+        create(:mobile_device_push_subscription, user: other_user, device_token: device_token,
+          content_key: previous_key, payload_mode: :id_only)
+      end
+
+      it 'discards the previous owner\'s content key and payload mode' do
+        response = register(user: user, device_token: device_token)
+
+        expect(response).to be_success
+        existing.reload
+        expect(existing.user).to eq(user)
+        expect(existing.content_key).to be_nil
+        expect(existing).to be_full_payload
+      end
+
+      it 'stores the key and payload mode sent with the reassigning registration' do
+        new_key = Base64.strict_encode64(SecureRandom.random_bytes(32))
+
+        response = register(user: user, device_token: device_token,
+          attributes: { content_key: new_key, payload_mode: 'id_only' })
+
+        expect(response).to be_success
+        existing.reload
+        expect(existing.content_key).to eq(new_key)
+        expect(existing).to be_id_only_payload
+      end
+
+      it 'reports the key current when the reassigning registration sends the stored key' do
+        response = register(user: user, device_token: device_token, attributes: { content_key: previous_key })
+
+        expect(response).to be_success
+        existing.reload
+        expect(existing.user).to eq(user)
+        expect(existing.content_key).to eq(previous_key)
+        expect(existing).to be_content_key_current
+      end
+
+      it 'keeps the settings when the same user re-registers' do
+        response = register(user: other_user, device_token: device_token)
+
+        expect(response).to be_success
+        existing.reload
+        expect(existing.content_key).to eq(previous_key)
+        expect(existing).to be_id_only_payload
+      end
     end
 
     it 'treats the same token in another environment as a separate subscription' do

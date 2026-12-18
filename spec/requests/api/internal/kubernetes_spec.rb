@@ -528,6 +528,28 @@ RSpec.describe API::Internal::Kubernetes, feature_category: :deployment_manageme
 
       include_examples 'agent token tracking'
 
+      context 'when the project is routed through gitway' do
+        let(:storage_settings) { Gitlab.config.repositories.storages[project.repository_storage].to_h }
+        # The same Gitaly, named differently: the request's own Gitaly calls for the project are routed there too.
+        let(:gitway_address) { storage_settings['gitaly_address'].sub(%r{([^/:]+)\z}, './\1') }
+
+        before do
+          stub_storage_settings(project.repository_storage => storage_settings.merge('gitway_address' => gitway_address))
+          stub_feature_flags(route_gitaly_through_gitway: false, route_gitaly_through_gitway_for_project: project)
+        end
+
+        it 'names the same Gitaly differently' do
+          expect(gitway_address).not_to eq(storage_settings['gitaly_address'])
+        end
+
+        it 'hands KAS the gitway_address' do
+          send_request(headers: agent_token_headers)
+
+          expect(response).to have_gitlab_http_status(:success)
+          expect(json_response.dig('gitaly_info', 'address')).to eq(gitway_address)
+        end
+      end
+
       it 'returns expected data', :aggregate_failures do
         send_request(headers: agent_token_headers)
 

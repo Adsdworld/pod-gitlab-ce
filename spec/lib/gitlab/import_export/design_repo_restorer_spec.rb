@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Gitlab::ImportExport::DesignRepoRestorer do
   describe 'bundle a design Git repo' do
     let(:user) { create(:user) }
-    let!(:project_with_design_repo) { create(:project, :design_repo) }
+    let!(:project_with_design_repo) { create(:design, :with_file).project }
     let!(:project) { create(:project) }
     let(:export_path) { "#{Dir.tmpdir}/project_tree_saver_spec" }
     let(:shared) { project.import_export_shared }
@@ -25,12 +25,13 @@ RSpec.describe Gitlab::ImportExport::DesignRepoRestorer do
 
     after do
       FileUtils.rm_rf(export_path)
-      project_with_design_repo.design_repository.remove
-      project.design_repository.remove
+      DesignManagement.repository_for(project_with_design_repo).remove
+      DesignManagement.repository_for(project).remove
     end
 
     it 'restores the repo successfully' do
       expect(restorer.restore).to be(true)
+      expect(DesignManagement.repository_for(project)).not_to be_empty
     end
   end
 end

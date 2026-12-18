@@ -20,10 +20,8 @@ module Gitlab
     # timeout to the worst case for a single chunk.
     MAX_RETRIES = 1
 
-    # Shared by every chunk an instance fetches, rather than allowed per chunk:
-    # a read walks the object BUFFER_SIZE bytes at a time, so a per-chunk
-    # allowance would let one unhealthy endpoint stretch a large read by the
-    # retry cost multiplied by the chunk count.
+    # Shared by all chunks an instance fetches: a per-chunk allowance would let one
+    # unhealthy endpoint stretch a large read by the retry cost times the chunk count.
     RETRY_BUDGET = 3
 
     # Doubled per retry and jittered, so concurrent readers of the same
@@ -35,6 +33,7 @@ module Gitlab
 
     InvalidURLError = Class.new(StandardError)
     FailedToGetChunkError = Class.new(StandardError)
+    ChunkRequestLimitExceededError = Class.new(FailedToGetChunkError)
 
     # Every error here fails within milliseconds, so a 100ms backoff is worth
     # paying. Timeouts are deliberately excluded: retrying one repeats the full
@@ -53,17 +52,22 @@ module Gitlab
       SocketError
     ].freeze
 
-    attr_reader :uri, :size
-    attr_reader :tell
-    attr_reader :chunk, :chunk_range
+    attr_reader :uri, :size, :tell, :chunk, :chunk_range
 
     alias_method :pos, :tell
 
-    def initialize(url, size)
+    # @param url [String]
+    # @param size [Integer]
+    # @param chunk_size [Integer] bytes fetched per Range request
+    # @param max_chunk_requests [Integer, nil] chunks this instance may fetch, or nil for no limit
+    def initialize(url, size, chunk_size: BUFFER_SIZE, max_chunk_requests: nil)
       raise InvalidURLError unless ::Gitlab::UrlSanitizer.valid?(url)
 
       @uri = URI(url)
       @size = size
+      @chunk_size = chunk_size
+      @max_chunk_requests = max_chunk_requests
+      @chunk_requests = 0
       @tell = 0
       @retries_used = 0
     end
@@ -140,7 +144,7 @@ module Gitlab
         data = get_chunk
         break if data.empty?
 
-        chunk_bytes = [BUFFER_SIZE - chunk_offset, length].min
+        chunk_bytes = [chunk_size - chunk_offset, length].min
         data_slice = data.byteslice(0, chunk_bytes)
 
         out ||= []
@@ -152,9 +156,7 @@ module Gitlab
       out = out&.join
 
       # If outbuf is passed, we put the output into the buffer. This supports IO.copy_stream functionality
-      if outbuf && out
-        outbuf.replace(out)
-      end
+      outbuf.replace(out) if outbuf && out
 
       out
     end
@@ -197,6 +199,8 @@ module Gitlab
 
     private
 
+    attr_reader :chunk_size, :max_chunk_requests
+
     ##
     # The below methods are not implemented in IO class
     #
@@ -206,11 +210,14 @@ module Gitlab
 
     def get_chunk
       unless in_range? || restore_previous_chunk
+        count_chunk_request
         retain_current_chunk
 
         response = fetch_chunk_response
 
-        raise FailedToGetChunkError, "Unexpected response code: #{response.code}" unless response.code == '200' || response.code == '206'
+        unless response.code == '200' || response.code == '206'
+          raise FailedToGetChunkError, "Unexpected response code: #{response.code}"
+        end
 
         @chunk = response.body.force_encoding(Encoding::BINARY)
         @chunk_range = chunk_range_from(response)
@@ -229,7 +236,7 @@ module Gitlab
         @chunk_range ||= (chunk_start...(chunk_start + @chunk.bytesize))
       end
 
-      @chunk[chunk_offset..BUFFER_SIZE]
+      @chunk[chunk_offset..chunk_size]
     end
 
     # Some S3-compatible providers (for example, Hammerspace) omit the `bytes` unit in Content-Range,
@@ -344,15 +351,8 @@ module Gitlab
       uri.scheme == 'https'
     end
 
-    # Reads that walk backwards step in units much smaller than BUFFER_SIZE
-    # (Gitlab::Ci::Trace::Stream#read_backward uses 4KB), so a step straddling
-    # a chunk boundary asks for the lower chunk, then the upper one to finish
-    # the step, then the lower one again for the next step. With a single
-    # cached chunk each of those is a request, so a backward pass costs three
-    # times the requests and bytes of a forward one. Keeping the chunk we just
-    # moved away from - the one such a pass asks for next - brings a boundary
-    # crossing back to a single request. Forward reads never revisit a chunk,
-    # so they are unaffected either way.
+    # Keeps the chunk we just left: a backward read asks for it next and
+    # would otherwise fetch it again at every chunk boundary.
     def restore_previous_chunk
       return false unless @previous_chunk_range&.include?(tell)
 
@@ -362,6 +362,14 @@ module Gitlab
       true
     end
 
+    def count_chunk_request
+      if max_chunk_requests && @chunk_requests >= max_chunk_requests
+        raise ChunkRequestLimitExceededError, "Reached the limit of #{max_chunk_requests} chunk requests"
+      end
+
+      @chunk_requests += 1
+    end
+
     def retain_current_chunk
       @previous_chunk = @chunk
       @previous_chunk_range = @chunk_range
@@ -369,20 +377,16 @@ module Gitlab
 
     def request
       Net::HTTP::Get.new(uri, { 'accept-encoding' => nil }).tap do |request|
-        request.set_range(chunk_start, BUFFER_SIZE)
+        request.set_range(chunk_start, chunk_size)
       end
     end
 
     def chunk_offset
-      tell % BUFFER_SIZE
+      tell % chunk_size
     end
 
     def chunk_start
-      (tell / BUFFER_SIZE) * BUFFER_SIZE
-    end
-
-    def chunk_end
-      [chunk_start + BUFFER_SIZE, size].min
+      (tell / chunk_size) * chunk_size
     end
   end
 end

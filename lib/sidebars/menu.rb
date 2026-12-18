@@ -72,6 +72,13 @@ module Sidebars
       false
     end
 
+    # Title for the sidebar's settings disclosure button, which sits outside
+    # the panel and so needs to name what it configures (e.g. "Project
+    # settings"). Everywhere else keeps the shorter #title.
+    def disclosure_title
+      title
+    end
+
     # Returns a tree-like representation of itself and all
     # renderable menu entries, with additional information
     # on whether the item(s) have an active route
@@ -82,6 +89,9 @@ module Sidebars
       {
         id: self.class.name.demodulize.underscore,
         title: title,
+        # Omitted when it matches #title, so only menus that need a qualified
+        # disclosure label pay for the extra field.
+        disclosure_title: (disclosure_title if disclosure_title != title),
         icon: sprite_icon,
         avatar: avatar,
         avatar_shape: avatar_shape,
@@ -90,6 +100,7 @@ module Sidebars
         is_active: is_active,
         pill_count: has_pill? ? pill_count : nil,
         pill_count_field: has_pill? ? pill_count_field : nil,
+        badge: badge,
         items: items,
         separated: separated?
       }.compact
@@ -106,6 +117,10 @@ module Sidebars
           item[:is_active] = active_routes ? @context.route_is_active.call(active_routes) : false
         end
       end
+    end
+
+    def badge
+      nil
     end
 
     def pick_into_super_sidebar?
@@ -146,9 +161,7 @@ module Sidebars
     def container_html_options
       super.tap do |html_options|
         # Flagging menus that can be rendered and with renderable menu items
-        if render? && has_renderable_items?
-          html_options[:class] = [*html_options[:class], 'has-sub-items'].join(' ')
-        end
+        html_options[:class] = [*html_options[:class], 'has-sub-items'].join(' ') if render? && has_renderable_items?
       end
     end
 

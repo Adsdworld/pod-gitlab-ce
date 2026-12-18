@@ -186,6 +186,79 @@ RSpec.describe Emails::Profile, feature_category: :user_profile do
     end
   end
 
+  describe 'user updated gpg key' do
+    let_it_be(:gpg_key) { create(:gpg_key) }
+    let(:subkey_fingerprint) { 'B549163445E929C75BE33C7EE481AAC4D2E3AE11' }
+    let(:user_id) { 'Nannie Bernhard <nannie.bernhard@example.org>' }
+    let(:html_text) { Nokogiri::HTML(mail.html_part.body.decoded).text.squish }
+    let(:plain_text) { mail.text_part.body.decoded.squish }
+
+    subject(:mail) { Notify.updated_gpg_key_email(gpg_key.id, [subkey_fingerprint], []) }
+
+    it_behaves_like 'an email sent from GitLab'
+    it_behaves_like 'it should not have Gmail Actions links'
+    it_behaves_like 'a user cannot unsubscribe through footer link'
+
+    it 'is sent to the key owner' do
+      is_expected.to deliver_to gpg_key.user.email
+    end
+
+    it 'has the correct subject' do
+      is_expected.to have_subject(/^GPG key in your account was updated$/i)
+    end
+
+    it 'contains the fingerprint of the key and of the added subkey', :aggregate_failures do
+      is_expected.to have_body_text(/#{gpg_key.fingerprint}/)
+      is_expected.to have_body_text(/New subkeys/)
+      is_expected.to have_body_text(/#{subkey_fingerprint}/)
+    end
+
+    it 'includes a link to gpg keys page' do
+      is_expected.to have_body_text(/#{user_settings_gpg_keys_path}/)
+    end
+
+    it 'says in both parts that the update added subkeys, and names no user ID' do
+      expect([html_text, plain_text]).to all(
+        include('The update added subkeys to the key with this fingerprint:', 'New subkeys:', subkey_fingerprint)
+          .and(exclude('user ID'))
+      )
+    end
+
+    it 'ends the plain-text part with the address of the GPG keys page' do
+      expect(plain_text)
+        .to include("If you did not update this key, revoke or remove it at #{user_settings_gpg_keys_url}")
+    end
+
+    context 'when only user IDs were added' do
+      subject(:mail) { Notify.updated_gpg_key_email(gpg_key.id, [], [user_id]) }
+
+      it 'says in both parts that the update added user IDs, and lists them' do
+        expect([html_text, plain_text]).to all(
+          include('The update added user IDs to the key with this fingerprint:', 'New user IDs:', user_id)
+            .and(exclude('subkey'))
+        )
+      end
+    end
+
+    context 'when subkeys and user IDs were added' do
+      subject(:mail) { Notify.updated_gpg_key_email(gpg_key.id, [subkey_fingerprint], [user_id]) }
+
+      it 'says in both parts that the update added both, and lists them' do
+        expect([html_text, plain_text]).to all(
+          include('The update added subkeys and user IDs to the key with this fingerprint:',
+            'New subkeys:', subkey_fingerprint, 'New user IDs:', user_id)
+        )
+      end
+    end
+
+    context 'with GPG key that does not exist' do
+      it 'builds no email' do
+        expect(Notify.updated_gpg_key_email(non_existing_record_id, [], []).message)
+          .to be_a(ActionMailer::Base::NullMail)
+      end
+    end
+  end
+
   describe 'user personal access token has been created' do
     context 'when valid' do
       subject { Notify.access_token_created_email(user, token.name) }
@@ -284,6 +357,14 @@ RSpec.describe Emails::Profile, feature_category: :user_profile do
 
       it { is_expected.to have_body_text('30') }
     end
+
+    context 'when the token expires in 1 day' do
+      subject(:mail) do
+        Notify.deploy_token_about_to_expire_email(user, token_name, project, days_to_expire: 1)
+      end
+
+      it { is_expected.to have_body_text('will expire in 1 day or less.') }
+    end
   end
 
   describe 'resource access token is about to expire' do
@@ -366,6 +447,18 @@ RSpec.describe Emails::Profile, feature_category: :user_profile do
         end
 
         it { is_expected.to have_body_text('42') }
+      end
+
+      context 'when the token expires in 1 day' do
+        subject do
+          Notify.bot_resource_access_token_about_to_expire_email(user, resource, expiring_token.name,
+            days_to_expire: 1)
+        end
+
+        it 'uses the singular form', :aggregate_failures do
+          is_expected.to have_subject(/^Your resource access tokens will expire in 1 day or less$/i)
+          is_expected.to have_body_text('will expire in 1 day or less.')
+        end
       end
     end
   end

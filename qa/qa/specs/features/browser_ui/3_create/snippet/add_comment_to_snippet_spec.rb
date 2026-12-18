@@ -62,8 +62,8 @@ module QA
       def verify_comment_deleted
         Page::Dashboard::Snippet::Show.perform do |snippet|
           snippet.within_notes_list do
-            expect(snippet).not_to have_content(comment_author.username)
-            expect(snippet).not_to have_content(edited_comment_content)
+            expect(snippet).to have_no_text(comment_author.username)
+            expect(snippet).to have_no_text(edited_comment_content)
           end
         end
       end

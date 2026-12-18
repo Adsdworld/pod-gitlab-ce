@@ -39,7 +39,7 @@ export default {
     readonly
   >
     <template v-for="slot in Object.keys(glSlots())" #[slot]>
-      <slot :name="slot"></slot>
+      <slot :name="slot" />
     </template>
   </input-copy-toggle-visibility>
 </template>

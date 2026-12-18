@@ -1,3 +1,4 @@
+# @feature_category: pipeline_composition
 mutation CiLint($projectPath: ID!, $content: String!, $ref: String, $dryRun: Boolean) {
   ciLint(input: { projectPath: $projectPath, content: $content, ref: $ref, dryRun: $dryRun }) {
     config {

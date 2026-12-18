@@ -11,5 +11,6 @@ request-property-removed err
 response-body-type-changed err
 response-media-type-removed err
 response-optional-property-removed err
+response-property-enum-value-added info
 response-property-type-changed err
 response-success-status-removed err

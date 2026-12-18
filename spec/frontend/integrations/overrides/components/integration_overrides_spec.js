@@ -133,7 +133,7 @@ describe('IntegrationOverrides', () => {
     it('displays error alert', () => {
       const alert = findAlert();
       expect(alert.exists()).toBe(true);
-      expect(alert.text()).toBe(IntegrationOverrides.i18n.defaultErrorMessage);
+      expect(alert.text()).toBe('An error occurred while loading projects using custom settings.');
     });
 
     it('hides overrides table', () => {

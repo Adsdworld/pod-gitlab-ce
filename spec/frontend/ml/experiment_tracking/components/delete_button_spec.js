@@ -49,12 +49,18 @@ describe('DeleteButton', () => {
       expect(findModalText().exists()).toBe(true);
     });
 
-    it('submits the form when primary action is clicked', () => {
-      const submitSpy = jest.spyOn(findForm().element, 'submit');
+    describe('when primary action is clicked', () => {
+      let submitSpy;
 
-      findModal().vm.$emit('primary');
+      beforeEach(() => {
+        submitSpy = jest.spyOn(findForm().element, 'submit');
 
-      expect(submitSpy).toHaveBeenCalled();
+        findModal().vm.$emit('primary');
+      });
+
+      it('submits the form', () => {
+        expect(submitSpy).toHaveBeenCalled();
+      });
     });
 
     it('displays form with correct action and inputs', () => {

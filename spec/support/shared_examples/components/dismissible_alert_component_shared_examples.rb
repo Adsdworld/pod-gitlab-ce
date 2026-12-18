@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.shared_examples 'dismissible alert component' do
+RSpec.shared_examples 'dismissible alert component' do |resource_data_attribute: nil|
   let(:user) { build_stubbed(:user) }
   let(:feature_id) { :test_feature }
   let(:component_args) { { title: 'Test Alert', dismiss_options: dismiss_options } }
@@ -35,11 +35,9 @@ RSpec.shared_examples 'dismissible alert component' do
     expect(rendered_component).to have_css("[data-feature-id='test_feature']")
   end
 
-  if defined?(resource_data_attribute)
-    it 'includes resource-specific data attribute' do
-      resource_id = dismiss_options[resource_data_attribute[:key]].id
-      expect(rendered_component).to have_css("[data-#{resource_data_attribute[:name]}='#{resource_id}']")
-    end
+  it 'includes resource-specific data attribute', if: resource_data_attribute do
+    resource_id = dismiss_options[resource_data_attribute[:key]].id
+    expect(rendered_component).to have_css("[data-#{resource_data_attribute[:name]}='#{resource_id}']")
   end
 
   context 'when user has dismissed the callout' do

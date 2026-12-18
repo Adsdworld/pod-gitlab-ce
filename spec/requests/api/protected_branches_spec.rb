@@ -434,6 +434,25 @@ RSpec.describe API::ProtectedBranches, feature_category: :source_code_management
           expect(json_response['error']).to eq 'allow_force_push is empty'
         end
       end
+
+      context 'when deleting the push access level of a deploy key' do
+        let_it_be(:deploy_key) { create(:deploy_key, write_access_to: project, user: maintainer) }
+
+        let!(:deploy_key_access_level) do
+          create(:protected_branch_push_access_level, protected_branch: protected_branch, deploy_key: deploy_key)
+        end
+
+        it 'deletes it' do
+          expect do
+            patch api(route, user), params: { allowed_to_push: [{ id: deploy_key_access_level.id, _destroy: true }] }
+          end.to change { ProtectedBranch::PushAccessLevel.exists?(deploy_key_access_level.id) }.from(true).to(false)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['push_access_levels']).to contain_exactly(
+            a_hash_including('access_level' => Gitlab::Access::MAINTAINER, 'deploy_key_id' => nil)
+          )
+        end
+      end
     end
 
     context 'when returned protected branch is invalid' do

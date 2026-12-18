@@ -104,13 +104,13 @@ module Gitlab
       def package_name_regex(other_accepted_chars_package_name = nil)
         strong_memoize_with(:package_name_regex, other_accepted_chars_package_name) do
           %r{
-              \A\@?
+              \A@?
               (?> # atomic group to prevent backtracking
-                (([\w\-\.\+]*)\/)*([\w\-\.]+)
+                (([\w\-.+]*)/)*([\w\-.]+)
               )
               @?
               (?> # atomic group to prevent backtracking
-                (([\w\-\.\+]*)\/)*([\w\-\.#{other_accepted_chars_package_name}]*)
+                (([\w\-.+]*)/)*([\w\-.#{other_accepted_chars_package_name}]*)
               )
               \z
             }x
@@ -118,15 +118,15 @@ module Gitlab
       end
 
       def maven_file_name_regex
-        @maven_file_name_regex ||= %r{\A[A-Za-z0-9\.\_\-\+]+\z}
+        @maven_file_name_regex ||= %r{\A[A-Za-z0-9._\-+]+\z}
       end
 
       def maven_path_regex
-        @maven_path_regex ||= %r{\A\@?(([\w\-\.]*)/)*([\w\-\.\+]*)\z}
+        @maven_path_regex ||= %r{\A@?(([\w\-.]*)/)*([\w\-.+]*)\z}
       end
 
       def maven_app_name_regex
-        @maven_app_name_regex ||= /\A[\w\-\.]+\z/
+        @maven_app_name_regex ||= /\A[\w\-.]+\z/
       end
 
       def maven_version_regex
@@ -139,7 +139,7 @@ module Gitlab
 
       def npm_package_name_regex(other_accepted_chars = nil)
         strong_memoize_with(:npm_package_name_regex, other_accepted_chars) do
-          %r{\A(?:@(#{Gitlab::PathRegex::NAMESPACE_FORMAT_REGEX})/)?[-+\.\_a-zA-Z0-9#{other_accepted_chars}]+\z}
+          %r{\A(?:@(#{Gitlab::PathRegex::NAMESPACE_FORMAT_REGEX})/)?[-+._a-zA-Z0-9#{other_accepted_chars}]+\z}
         end
       end
 
@@ -148,7 +148,7 @@ module Gitlab
       end
 
       def nuget_package_name_regex
-        @nuget_package_name_regex ||= %r{\A[-+\.\_a-zA-Z0-9]+\z}
+        @nuget_package_name_regex ||= %r{\A[-+._a-zA-Z0-9]+\z}
       end
 
       def nuget_version_regex
@@ -162,7 +162,7 @@ module Gitlab
       end
 
       def terraform_module_package_name_regex
-        @terraform_module_package_name_regex ||= %r{\A[-a-z0-9]+\/[-a-z0-9]+\z}
+        @terraform_module_package_name_regex ||= %r{\A[-a-z0-9]+/[-a-z0-9]+\z}
       end
 
       def pypi_version_regex
@@ -173,10 +173,10 @@ module Gitlab
             v?
             (?:([0-9]+)!)?                                                 (?# epoch)
             ([0-9]+(?:\.[0-9]+)*)                                          (?# release segment)
-            ([-_\.]?((a|b|c|rc|alpha|beta|pre|preview))[-_\.]?([0-9]+)?)?  (?# pre-release)
-            ((?:-([0-9]+))|(?:[-_\.]?(post|rev|r)[-_\.]?([0-9]+)?))?       (?# post release)
-            ([-_\.]?(dev)[-_\.]?([0-9]+)?)?                                (?# dev release)
-            (?:\+([a-z0-9]+(?:[-_\.][a-z0-9]+)*))?                         (?# local version)
+            ([-_.]?((a|b|c|rc|alpha|beta|pre|preview))[-_.]?([0-9]+)?)?    (?# pre-release)
+            ((?:-([0-9]+))|(?:[-_.]?(post|rev|r)[-_.]?([0-9]+)?))?         (?# post release)
+            ([-_.]?(dev)[-_.]?([0-9]+)?)?                                  (?# dev release)
+            (?:\+([a-z0-9]+(?:[-_.][a-z0-9]+)*))?                          (?# local version)
             )\z}xi
       end
 
@@ -186,7 +186,7 @@ module Gitlab
         # @debian_package_name_regex ||= %r{\A[a-z0-9][-+\._a-z0-9]*\z}i.freeze
         # But we prefer a more strict version from Lintian
         # https://salsa.debian.org/lintian/lintian/-/blob/5080c0068ffc4a9ddee92022a91d0c2ff53e56d1/lib/Lintian/Util.pm#L116
-        @debian_package_name_regex ||= %r{\A[a-z0-9][-+\.a-z0-9]+\z}
+        @debian_package_name_regex ||= %r{\A[a-z0-9][-+.a-z0-9]+\z}
       end
 
       def debian_version_regex
@@ -194,8 +194,8 @@ module Gitlab
         @debian_version_regex ||= %r{
           \A(?:
             (?:([0-9]{1,9}):)?            (?# epoch)
-            ([0-9][0-9a-z\.+~]*)          (?# version)
-            (-[0-9a-z\.+~]+){0,14}        (?# -revision)
+            ([0-9][0-9a-z.+~]*)           (?# version)
+            (-[0-9a-z.+~]+){0,14}         (?# -revision)
             (?<!-)
             )\z}xi
       end
@@ -320,7 +320,7 @@ module Gitlab
       end
 
       def generic_package_file_name_regex
-        @generic_package_file_name_regex ||= /\A(?!~)(?!@)[A-Za-z0-9\.\_\-\+~@]+(?<!~)(?<!@)\z/
+        @generic_package_file_name_regex ||= /\A(?!~)(?!@)[A-Za-z0-9._\-+~@]+(?<!~)(?<!@)\z/
       end
 
       def sha256_regex
@@ -338,7 +338,7 @@ module Gitlab
       private
 
       def conan_name_regex
-        @conan_name_regex ||= %r{[a-zA-Z0-9_][a-zA-Z0-9_\+\.-]{1,49}}
+        @conan_name_regex ||= %r{[a-zA-Z0-9_][a-zA-Z0-9_+.-]{1,49}}
       end
     end
   end

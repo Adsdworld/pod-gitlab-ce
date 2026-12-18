@@ -222,17 +222,18 @@ RSpec.describe Gitlab::Database::Partitioning::DetachedPartitionDropper, feature
         mark_pending_detach(:_test_partition)
       end
 
-      it 'finalizes the detach and then drops the partition' do
-        expect(dropper).to receive(:drop_partition).and_wrap_original do |drop_method, partition|
-          # A fully detached partition is absent in this pg view, which confirms it was finalized before dropping.
-          expect(Gitlab::Database::PostgresPartition.for_identifier(partition_identifier)).to be_empty
-
-          drop_method.call(partition)
-        end
+      it 'warns and keeps the pending partition and its scheduled drop' do
+        allow(Gitlab::AppLogger).to receive(:warn)
+        expect(Gitlab::AppLogger).to receive(:warn).with(hash_including(
+          'message' => 'Skipped dropping a pending detach partition: the finalizer has not finalized it',
+          'partition_name' => '_test_partition'
+        ))
 
         dropper.perform
 
-        expect_partition_removed(:_test_partition)
+        expect_partition_present(:_test_partition)
+        expect(Gitlab::Database::PostgresPartition.for_identifier(partition_identifier).first)
+          .to have_attributes(pending_detach: true)
       end
     end
 
@@ -386,7 +387,7 @@ RSpec.describe Gitlab::Database::Partitioning::DetachedPartitionDropper, feature
       expect_partition_present(:_test_partition)
     end
 
-    it 'finalizes and drops a partition whose detach has not finalized' do
+    it 'drops a partition whose detach has not finalized' do
       create_partition(
         name: :_test_partition,
         from: 2.months.ago,

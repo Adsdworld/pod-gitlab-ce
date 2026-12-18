@@ -2,7 +2,7 @@
 stage: Security Governance
 group: Security Controls
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
-description: Update group security settings in GitLab. Configure secret push protection and other security policies for all projects within a group.
+description: REST API to turn on secret push protection for projects in a group.
 title: Group security settings API
 ---
 
@@ -21,7 +21,7 @@ title: Group security settings API
 
 Every API call to group security settings must be [authenticated](rest/authentication.md).
 
-If a user isn't a member of a private group, requests to the private group return a `404 Not Found` status code.
+If a user is not a member of a private group, requests to the private group return a `404 Not Found` status code.
 
 ## Update group security settings
 

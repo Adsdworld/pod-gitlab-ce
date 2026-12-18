@@ -6,7 +6,7 @@ RSpec.describe Mutations::MergeRequests::SetSubscription, feature_category: :api
   let_it_be(:user) { create(:user) }
   let_it_be_with_reload(:project) { create(:project) }
 
-  let(:resource) { create(:merge_request, source_project: project, target_project: project) }
+  let(:resource) { create(:merge_request, :skip_diff_creation, source_project: project, target_project: project) }
 
   specify { expect(described_class).to require_graphql_authorizations(:update_subscription) }
 

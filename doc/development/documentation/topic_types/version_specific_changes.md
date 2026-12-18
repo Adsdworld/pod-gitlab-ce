@@ -342,8 +342,8 @@ Use the following SQL query to speed things up.
 - Affects: All installation methods
 - Affected versions:
 
-  | Release | Affected patch levels | Fixed patch level        |
-  |---------|-----------------------|--------------------------|
+  | Release | Affected patch levels | Fixed patch level |
+  |:--------|:----------------------|:------------------|
   | 18.8    | 18.8.2 and later      | N/A (intentional change) |
   | 18.7    | 18.7.2 and later      | N/A (intentional change) |
   | 18.6    | 18.6.4 and later      | N/A (intentional change) |

@@ -48,9 +48,9 @@ at both the group and project level.
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../duo_agent_platform/_index.md#prerequisites).
 - On GitLab.com, be a member of a top-level group that has
-  [turned on GitLab Duo experiment and beta features](../turn_on_off.md#on-gitlabcom-2).
+  [turned on GitLab Duo experiment and beta features](../turn_on_off.md#turn-on-beta-and-experimental-features).
 - On GitLab Self-Managed, your instance has
-  [GitLab Duo experiment and beta features turned on](../turn_on_off.md#on-gitlab-self-managed-2).
+  [GitLab Duo experiment and beta features turned on](../turn_on_off.md#turn-on-beta-and-experimental-features).
 - On GitLab Self-Managed, an administrator has enabled the `mcp_client`
   [feature flag](../../../administration/feature_flags/_index.md).
 - The MCP server must be a:
@@ -303,3 +303,18 @@ To allow the request, ask your instance administrator to do either of the follow
 - Add only the MCP server's domain or IP address (and port, if needed) to the outbound request
   allowlist. This option is more restrictive, because it does not open access to the entire
   local network.
+
+### MCP server tools missing from a session
+
+When a session starts, GitLab waits up to 10 seconds for MCP servers to connect and
+list their tools. If an MCP server takes longer, the session starts without that server's tools,
+and the agent cannot use them.
+
+To resolve this issue:
+
+- Check that the MCP server is available and responds to GitLab in less than 10 seconds.
+- Wait until the MCP server is ready, then start a new session.
+
+On GitLab Self-Managed, an administrator can confirm the cause in the
+[Workhorse logs](../../../administration/logs/_index.md#workhorse-logs). The log has a
+`Failed to initialize MCP server` entry with `context deadline exceeded` for that server.

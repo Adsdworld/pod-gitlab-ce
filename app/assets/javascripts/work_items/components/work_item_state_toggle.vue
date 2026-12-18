@@ -96,7 +96,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -117,7 +116,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -147,7 +145,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -277,7 +274,6 @@ export default {
               id: this.workItemId,
               stateEvent: this.isWorkItemOpen ? STATE_EVENT_CLOSE : STATE_EVENT_REOPEN,
             },
-            useWorkItemFeatures: true,
           },
           update: (cache) =>
             updateCountsForParent({
@@ -337,7 +333,7 @@ export default {
       <p>{{ blockedByModalBody }}</p>
       <ul>
         <li v-for="issue in blockerItems" :key="issue.workItem.iid">
-          <gl-link :href="issue.workItem.webUrl">#{{ issue.workItem.iid }}</gl-link>
+          <gl-link :href="issue.workItem.webPath">#{{ issue.workItem.iid }}</gl-link>
         </li>
       </ul>
     </gl-modal>

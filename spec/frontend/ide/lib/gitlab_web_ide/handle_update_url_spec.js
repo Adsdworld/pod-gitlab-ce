@@ -1,3 +1,4 @@
+import { useConfigurePathHelpers } from 'helpers/configure_path_helpers';
 import { handleUpdateUrl } from '~/ide/lib/gitlab_web_ide/handle_update_url';
 
 const MOCK_PROJECT_NAME = 'project-path';
@@ -28,16 +29,19 @@ describe('ide/handle_update_url', () => {
     expect(locationSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('includes the relative url root if it exists', () => {
-    window.gon.relative_url_root = RELATIVE_URL_ROOT;
-    const historySpy = jest.spyOn(window.history, 'replaceState');
-    handleUpdateUrl({ projectPath: MOCK_PROJECT_NAME, ref: MOCK_BRANCH_NAME });
+  describe('with a relative url root', () => {
+    useConfigurePathHelpers(RELATIVE_URL_ROOT);
 
-    expect(historySpy).toHaveBeenCalledTimes(1);
-    expect(historySpy).toHaveBeenCalledWith(
-      null,
-      '',
-      `${RELATIVE_URL_ROOT}/-/ide/project/${MOCK_PROJECT_NAME}/edit/${MOCK_BRANCH_NAME}/-/`,
-    );
+    it('includes the relative url root if it exists', () => {
+      const historySpy = jest.spyOn(window.history, 'replaceState');
+      handleUpdateUrl({ projectPath: MOCK_PROJECT_NAME, ref: MOCK_BRANCH_NAME });
+
+      expect(historySpy).toHaveBeenCalledTimes(1);
+      expect(historySpy).toHaveBeenCalledWith(
+        null,
+        '',
+        `${RELATIVE_URL_ROOT}/-/ide/project/${MOCK_PROJECT_NAME}/edit/${MOCK_BRANCH_NAME}/-/`,
+      );
+    });
   });
 });

@@ -84,6 +84,8 @@ func (s *sendFileResponseWriter) WriteHeader(status int) {
 	}
 
 	s.status = status
+	lastModified := s.Header().Get(headers.GitlabWorkhorseSendfileLastModifiedHeader)
+	s.Header().Del(headers.GitlabWorkhorseSendfileLastModifiedHeader)
 	if s.status != http.StatusOK {
 		s.rw.WriteHeader(s.status)
 		return
@@ -96,7 +98,7 @@ func (s *sendFileResponseWriter) WriteHeader(status int) {
 
 		// Serve the file
 		nginx.DisableResponseBuffering(s.rw)
-		sendFileFromDisk(s.rw, s.req, file)
+		sendFileFromDisk(s.rw, s.req, file, lastModified)
 		return
 	}
 
@@ -108,7 +110,7 @@ func (s *sendFileResponseWriter) Unwrap() http.ResponseWriter {
 	return s.rw
 }
 
-func sendFileFromDisk(w http.ResponseWriter, r *http.Request, file string) {
+func sendFileFromDisk(w http.ResponseWriter, r *http.Request, file, lastModified string) {
 	log.WithContextFields(r.Context(), log.Fields{
 		"file":   file,
 		"method": r.Method,
@@ -155,7 +157,12 @@ func sendFileFromDisk(w http.ResponseWriter, r *http.Request, file string) {
 		w.Header().Set(headers.ContentDispositionHeader, contentDisposition)
 	}
 
-	http.ServeContent(w, r, "", fi.ModTime(), content)
+	modTime := fi.ModTime()
+	if parsed, err := http.ParseTime(lastModified); err == nil {
+		modTime = parsed
+	}
+
+	http.ServeContent(w, r, "", modTime, content)
 }
 
 func countSendFileMetrics(size int64, r *http.Request) {

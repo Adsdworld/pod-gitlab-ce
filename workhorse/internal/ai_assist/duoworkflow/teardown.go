@@ -23,6 +23,10 @@ const (
 	// panel, or stopped the flow.
 	teardownClientNormalClose
 
+	// teardownClientNoStatusClose means the client closed the WebSocket with an
+	// empty close frame (1005, no status code).
+	teardownClientNoStatusClose
+
 	// teardownClientPongTimeout means the client stopped answering pings.
 	teardownClientPongTimeout
 
@@ -43,8 +47,8 @@ const (
 	// teardownRunLimit means a detached run reached its time limit.
 	teardownRunLimit
 
-	// teardownStopRequested means Rails signaled that a server-side run's
-	// workflow was stopped.
+	// teardownStopRequested means Rails signaled that the run's workflow was
+	// stopped.
 	teardownStopRequested
 
 	// teardownClientInvalidEvent means the client sent an event that is not
@@ -57,6 +61,8 @@ func (t teardownReason) String() string {
 	switch t {
 	case teardownClientNormalClose:
 		return "client_normal_close"
+	case teardownClientNoStatusClose:
+		return "client_no_status_close"
 	case teardownClientPongTimeout:
 		return "client_pong_timeout"
 	case teardownClientKeepaliveFailed:
@@ -85,6 +91,8 @@ func clientDisconnectReason(reason string) teardownReason {
 		return teardownClientPongTimeout
 	case reason == reasonRunLimit:
 		return teardownRunLimit
+	case reason == reasonCloseNoStatus:
+		return teardownClientNoStatusClose
 	case strings.HasPrefix(reason, reasonClosePrefix):
 		return teardownClientNormalClose
 	default:

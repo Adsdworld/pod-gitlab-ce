@@ -38,22 +38,15 @@ class Analytics::CycleAnalytics::Aggregation < ApplicationRecord
     find(top_level_namespace.id)
   end
 
-  # @param last_run_at [Time] loads aggregations last run before this time, or never run
-  # @param column_to_query [Symbol] :last_incremental_run_at, :last_full_run_at, or :last_consistency_check_updated_at
-  # @param batch_size [Integer]
-  # @param organization [Organizations::Organization, nil] limits the batch to one organization; nil loads
-  #   every organization
-  # @return [ActiveRecord::Relation<Analytics::CycleAnalytics::Aggregation>]
-  def self.load_batch(last_run_at, column_to_query = :last_incremental_run_at, batch_size = 100, organization: nil)
-    scope = Analytics::CycleAnalytics::Aggregation.enabled
-    scope = scope.for_organization(organization) if organization
-
-    last_run_at_not_set = scope
+  def self.load_batch(last_run_at, column_to_query = :last_incremental_run_at, batch_size = 100)
+    last_run_at_not_set = Analytics::CycleAnalytics::Aggregation
+      .enabled
       .where(column_to_query => nil)
       .priority_order(column_to_query)
       .limit(batch_size)
 
-    last_run_at_before = scope
+    last_run_at_before = Analytics::CycleAnalytics::Aggregation
+      .enabled
       .where(arel_table[column_to_query].lt(last_run_at))
       .priority_order(column_to_query)
       .limit(batch_size)

@@ -49,7 +49,6 @@ class SnippetsFinder < UnionFinder
   include FinderMethods
   include Gitlab::Utils::StrongMemoize
   include CreatedAtFilter
-  include Gitlab::Allowable
 
   attr_reader :current_user, :params, :organization_id
 
@@ -105,7 +104,7 @@ class SnippetsFinder < UnionFinder
   def return_all_available_and_permitted?
     # Currently limited to access_levels `admin` and `auditor`
     # See policies/base_policy.rb files for specifics.
-    params[:all_available] && can?(current_user, :read_all_resources)
+    params[:all_available] && Ability.allowed?(current_user, :read_all_resources)
   end
 
   def all_snippets
@@ -144,7 +143,7 @@ class SnippetsFinder < UnionFinder
     queries = []
     queries << personal_snippets unless only_project?
 
-    if can?(current_user, :read_cross_project)
+    if Ability.allowed?(current_user, :read_cross_project)
       queries << snippets_of_visible_projects
       queries << snippets_of_authorized_projects if current_user
     end
@@ -235,31 +234,29 @@ class SnippetsFinder < UnionFinder
     return false if project.present?
     return false if return_all_available_and_permitted?
 
-    ::Gitlab::Organizations::Isolation.enabled?
+    ::Gitlab::Organizations::Isolation.isolated_organization.present?
   end
 
   def hide_created_by_banned_user(snippets)
     # if admin -> return all snippets, if not-admin -> filter out snippets by banned user
-    return snippets if can?(current_user, :read_all_resources)
+    return snippets if Ability.allowed?(current_user, :read_all_resources)
 
     snippets.without_created_by_banned_user
   end
 
   def author
-    strong_memoize(:author) do
-      next unless params[:author].present?
+    return unless params[:author].present?
 
-      params[:author].is_a?(User) ? params[:author] : User.find_by_id(params[:author])
-    end
+    params[:author].is_a?(User) ? params[:author] : User.find_by_id(params[:author])
   end
+  strong_memoize_attr :author
 
   def project
-    strong_memoize(:project) do
-      next unless params[:project].present?
+    return unless params[:project].present?
 
-      params[:project].is_a?(Project) ? params[:project] : Project.find_by_id(params[:project])
-    end
+    params[:project].is_a?(Project) ? params[:project] : Project.find_by_id(params[:project])
   end
+  strong_memoize_attr :project
 
   def sort_param
     params[:sort].presence || 'id_desc'

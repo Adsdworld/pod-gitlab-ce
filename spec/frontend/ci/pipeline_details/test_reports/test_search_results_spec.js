@@ -68,7 +68,7 @@ describe('TestSearchResults', () => {
     });
 
     wrapper = mountFn(TestSearchResults, {
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         GlTable: false,
       },

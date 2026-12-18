@@ -175,7 +175,7 @@ export default {
   created() {
     listenSystemColorSchemeChange(this.setColorScheme);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     removeListenerSystemColorSchemeChange(this.setColorScheme);
   },
   methods: {

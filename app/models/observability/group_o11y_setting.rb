@@ -4,6 +4,7 @@ module Observability
   class GroupO11ySetting < ApplicationRecord
     include Gitlab::Utils::StrongMemoize
 
+    GITLAB_O11Y_HOST_REGEX = /\A(?<name>.+)\.gitlab-o11y\.com\z/i
     SAAS_HUMANIZED_ATTRIBUTES = {
       o11y_service_url: 'O11y service name'
     }.freeze
@@ -12,6 +13,9 @@ module Observability
     }.freeze
     SETUP_WINDOW = 5.minutes
     URL_ATTRIBUTES = %i[o11y_service_url o11y_otel_url o11y_mcp_url].freeze
+    EXPORT_VARIABLE_KEY = 'GITLAB_OBSERVABILITY_EXPORT'
+
+    ExportVariable = Data.define(:variable, :inherited)
 
     belongs_to :namespace, foreign_key: :group_id, inverse_of: :observability_group_o11y_setting
     # Deprecated aliases retained until Part 2 (issue #119) lands and call sites are
@@ -40,7 +44,7 @@ module Observability
         message: 'is invalid'
       }
 
-    scope :with_namespace, -> { includes(:namespace) }
+    scope :with_namespace, -> { includes(namespace: :route) }
     # Deprecated alias retained until call sites migrate to `with_namespace`.
     scope :with_group, -> { with_namespace }
     scope :search_by_group_id, ->(group_id) { where(group_id: group_id) }
@@ -89,14 +93,34 @@ module Observability
         .first
     end
 
+    # @note Nearest group wins, matching how pipelines resolve group CI/CD variables.
+    #   Environment scope is ignored, as in #gitlab_observability_export_variable.
+    # @param group [Group]
+    # @return [ExportVariable, nil] the variable, and whether it comes from an ancestor
+    def self.nearest_export_variable_for(group)
+      hierarchy_ids = group.traversal_ids.reverse
+      variable = ::Ci::GroupVariable.for_groups(hierarchy_ids).by_key(EXPORT_VARIABLE_KEY)
+        .min_by { |group_variable| hierarchy_ids.index(group_variable.group_id) }
+      return unless variable
+
+      ExportVariable.new(variable: variable, inherited: variable.group_id != group.id)
+    end
+
     def o11y_service_name
       @o11y_service_name || name_from_url || name_from_group
+    end
+
+    def form_o11y_service_name
+      @o11y_service_name.presence || name_from_url
     end
 
     def name_from_url
       return unless o11y_service_url
 
-      o11y_service_url.to_s.gsub(%r{https://|\.gitlab-o11y\.com}, '')
+      match = Addressable::URI.parse(o11y_service_url).host&.match(GITLAB_O11Y_HOST_REGEX)
+      match[:name] if match
+    rescue Addressable::URI::InvalidURIError
+      nil
     end
 
     def name_from_group
@@ -139,7 +163,7 @@ module Observability
     def gitlab_observability_export_variable
       return unless namespace.is_a?(Group)
 
-      namespace.variables.by_key('GITLAB_OBSERVABILITY_EXPORT').first
+      namespace.variables.by_key(EXPORT_VARIABLE_KEY).first
     end
     strong_memoize_attr :gitlab_observability_export_variable
 
@@ -150,7 +174,7 @@ module Observability
       if namespace.is_a?(Group)
         gitlab_observability_export_variable
       elsif project
-        project.variables.by_key('GITLAB_OBSERVABILITY_EXPORT').first
+        project.variables.by_key(EXPORT_VARIABLE_KEY).first
       end
     end
 
@@ -159,32 +183,47 @@ module Observability
     end
 
     def otel_http_endpoint
-      "http://#{otel_address}:4318"
+      address = otel_address
+      return unless address
+
+      "http://#{address}:4318"
     end
 
     def otel_grpc_endpoint
-      "http://#{otel_address}:4317"
+      address = otel_address
+      return unless address
+
+      "http://#{address}:4317"
     end
 
     def otel_https_endpoint
-      uri = Addressable::URI.parse(o11y_otel_url)
+      otel_url = o11y_otel_url
+      return unless otel_url
+
+      uri = Addressable::URI.parse(otel_url)
       "https://#{uri.host}:#{uri.port || 14318}"
     end
 
     def otel_grpcs_endpoint
-      "https://#{otel_address}:14317"
+      address = otel_address
+      return unless address
+
+      "https://#{address}:14317"
     end
 
     def otel_address
-      Addressable::URI.parse(o11y_otel_url).host
+      otel_url = o11y_otel_url
+      return unless otel_url
+
+      Addressable::URI.parse(otel_url).host
     end
 
     def o11y_otel_url
-      super.presence || "https://#{o11y_service_name}.otel.gitlab-o11y.com:14318"
+      super.presence || default_service_url { |name| "https://#{name}.otel.gitlab-o11y.com:14318" }
     end
 
     def o11y_mcp_url
-      super.presence || "https://#{o11y_service_name}.mcp.gitlab-o11y.com/mcp"
+      super.presence || default_service_url { |name| "https://#{name}.mcp.gitlab-o11y.com/mcp" }
     end
 
     def read_attribute_for_validation(attribute)
@@ -194,6 +233,17 @@ module Observability
     end
 
     private
+
+    def default_service_url
+      url_name = name_from_url
+      return unless default_service_url?(url_name)
+
+      yield(@o11y_service_name || url_name || name_from_group)
+    end
+
+    def default_service_url?(url_name)
+      url_name.present? || (self.class.hosted_service? && o11y_service_url.blank?)
+    end
 
     def within_provisioning_window?
       return false unless persisted?

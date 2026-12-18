@@ -13,6 +13,9 @@ import { queueRedisHllEvents } from '~/diffs/utils/queue_events';
 import { linkTreeNodes, sortTree } from '~/ide/stores/utils';
 import { generateTreeList } from '~/diffs/utils/tree_worker_utils';
 
+// JSON keeps the pair unambiguous: a path can contain any separator we'd join it with
+export const blobPathsKey = (oldPath, newPath) => JSON.stringify([oldPath, newPath]);
+
 export const useFileBrowser = defineStore('fileBrowser', {
   state() {
     return {
@@ -102,6 +105,14 @@ export const useFileBrowser = defineStore('fileBrowser', {
       };
       walk(this.tree);
       return blobs;
+    },
+    blobIndexByPaths() {
+      return new Map(
+        this.flatBlobsList.map((entry, index) => [
+          blobPathsKey(entry.filePaths.old, entry.filePaths.new),
+          index,
+        ]),
+      );
     },
     allBlobs() {
       return this.flatBlobsList.reduce((acc, file) => {

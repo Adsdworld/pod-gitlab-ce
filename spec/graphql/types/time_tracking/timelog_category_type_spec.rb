@@ -6,6 +6,7 @@ RSpec.describe GitlabSchema.types['TimeTrackingTimelogCategory'], feature_catego
   let(:fields) do
     %w[
       id
+      namespace
       name
       description
       color

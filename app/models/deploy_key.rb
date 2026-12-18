@@ -59,6 +59,12 @@ class DeployKey < Key
     super || ghost_user
   end
 
+  # @note Skips Rails' nested-records check so saving a new key's deploy_keys_projects row
+  #   does not save the key again and clear the saved changes {Cells::Claimable} reads.
+  def changed_for_autosave?
+    new_record? || has_changes_to_save? || marked_for_destruction?
+  end
+
   def audit_details
     title
   end

@@ -11,6 +11,7 @@ module API
       end
 
       params :mirror_branches_setting_ee do
+        # Overridden in EE
       end
 
       params :mirror_branches_setting do

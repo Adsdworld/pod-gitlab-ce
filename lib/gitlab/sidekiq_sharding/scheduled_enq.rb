@@ -15,7 +15,10 @@ module Gitlab
         def push(job_hash)
           return @client.push(job_hash) unless Gitlab::SidekiqSharding::Router.enabled?
 
-          job_class = job_hash["class"].to_s.safe_constantize
+          # Resolved at promotion so routing changes made after scheduling are honoured.
+          routing_worker = job_hash['routing_worker']&.safe_constantize
+
+          job_class = routing_worker || job_hash["class"].to_s.safe_constantize
           store_name = if job_class.nil?
                          # if job class cannot be safe_constantize-d, the job may be scheduled by a newer gitlab
                          # process.

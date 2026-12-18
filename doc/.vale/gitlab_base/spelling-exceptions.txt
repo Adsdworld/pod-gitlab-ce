@@ -436,6 +436,7 @@ gitlabsos
 Gitleaks
 Gitpod
 Gitter
+Gitway
 glab
 GLab
 GLM
@@ -462,6 +463,7 @@ Grafana
 Grafonnet
 gravatar
 Grayson
+Groq
 Grype
 GUIs
 Gzip
@@ -752,6 +754,7 @@ packfile
 packfiles
 Packwerk
 paginator
+Pandoc
 parallelization
 parallelizations
 parsable

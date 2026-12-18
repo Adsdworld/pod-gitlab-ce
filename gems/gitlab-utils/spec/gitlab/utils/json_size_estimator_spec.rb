@@ -19,7 +19,7 @@ RSpec.describe Gitlab::Utils::JsonSizeEstimator, feature_category: :scalability 
     [1, "str", 3.14, ["str", { a: -1 }]],
     {},
     { a: {} },
-    { a: { b: { c: [1, 2, 3], e: Time.now, f: nil } } },
+    { a: { b: { c: [1, 2, 3], e: Time.now.utc, f: nil } } },
     { 100 => 500 },
     { '狸' => '狸' },
     nil

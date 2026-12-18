@@ -27,6 +27,7 @@ class CreateCodeSuggestions < ClickHouse::Migration
       ) ENGINE = AggregatingMergeTree
       PARTITION BY toYYYYMM(timestamp)
       ORDER BY (namespace_path, user_id, uid)
+      #{allow_dimensions_outside_sorting_key}
     SQL
 
     execute <<~SQL

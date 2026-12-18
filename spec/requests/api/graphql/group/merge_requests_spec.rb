@@ -166,18 +166,100 @@ RSpec.describe 'Query.group.mergeRequests', feature_category: :code_review_workf
       <<~GQL
       query($path: ID!) {
         group(fullPath: $path) {
-          mergeRequests(includeSubgroups: true) { timeLimitedCount }
+          mergeRequests(includeSubgroups: true) { timeLimitedCount(limit: 1) }
         }
       }
       GQL
     end
 
-    it 'returns the exact count without a time limit' do
-      expect(ApplicationRecord).not_to receive(:with_fast_read_statement_timeout)
+    let(:variables) { { path: group.full_path } }
+    let(:count_path) { %i[group merge_requests time_limited_count] }
+    let(:time_limited_count) { graphql_data_at(*count_path) }
 
-      post_graphql(query, current_user: user, variables: { path: group.full_path })
+    def run_query
+      post_graphql(query, current_user: user, variables: variables)
+    end
 
-      expect(graphql_data_at(:group, :merge_requests, :time_limited_count)).to eq(6)
+    it 'returns the limited count within the fast read statement timeout' do
+      expect(ApplicationRecord).to receive(:with_fast_read_statement_timeout).and_call_original
+
+      run_query
+
+      expect(time_limited_count).to eq(2)
+    end
+
+    context 'when no limit is given' do
+      let(:query) do
+        <<~GQL
+        query($path: ID!) {
+          group(fullPath: $path) {
+            mergeRequests(includeSubgroups: true) { timeLimitedCount }
+          }
+        }
+        GQL
+      end
+
+      it 'returns the exact count' do
+        run_query
+
+        expect(time_limited_count).to eq(6)
+      end
+    end
+
+    context 'when the count exceeds the time limit' do
+      let(:log_fields) { { Labkit::Fields::GL_NAMESPACE_ID => group.id } }
+
+      before do
+        allow(ApplicationRecord).to receive(:with_fast_read_statement_timeout).and_raise(ActiveRecord::QueryCanceled)
+      end
+
+      shared_examples 'a timed out count' do
+        it 'returns null and logs the timeout with the parent', :aggregate_failures do
+          expect(Gitlab::ErrorTracking).to receive(:log_exception).with(
+            an_instance_of(ActiveRecord::QueryCanceled),
+            { Labkit::Fields::ADDITIONAL_DETAILS => 'merge_request_connection_time_limited_count' }.merge(log_fields)
+          )
+
+          run_query
+
+          expect(graphql_errors).to be_nil
+          expect(time_limited_count).to be_nil
+        end
+      end
+
+      it_behaves_like 'a timed out count'
+
+      context 'when the parent is a project' do
+        let(:query) do
+          <<~GQL
+          query($path: ID!) {
+            project(fullPath: $path) { mergeRequests { timeLimitedCount(limit: 1) } }
+          }
+          GQL
+        end
+
+        let(:variables) { { path: project_a.full_path } }
+        let(:count_path) { %i[project merge_requests time_limited_count] }
+        let(:log_fields) { { Labkit::Fields::GL_PROJECT_ID => project_a.id } }
+
+        it_behaves_like 'a timed out count'
+      end
+
+      context 'when the parent is not a group or a project' do
+        let(:query) do
+          <<~GQL
+          query {
+            currentUser { authoredMergeRequests { timeLimitedCount(limit: 1) } }
+          }
+          GQL
+        end
+
+        let(:variables) { {} }
+        let(:count_path) { %i[current_user authored_merge_requests time_limited_count] }
+        let(:log_fields) { {} }
+
+        it_behaves_like 'a timed out count'
+      end
     end
   end
 

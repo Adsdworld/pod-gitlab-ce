@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Types::Analytics::Aggregation::OrderType, feature_category: :database do
+RSpec.describe Types::Analytics::Aggregation::OrderType, feature_category: :value_stream_management do
   specify { expect(described_class.graphql_name).to eq('AggregationOrder') }
 
   it 'has the correct arguments' do

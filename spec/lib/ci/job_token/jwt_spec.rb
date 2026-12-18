@@ -159,6 +159,69 @@ RSpec.describe Ci::JobToken::Jwt, feature_category: :secrets_management do
             expect(decoded_token.job).to eq(job)
           end
         end
+
+        context 'with token created under an instance prefix that is no longer configured' do
+          before do
+            stub_application_setting(instance_token_prefix: instance_prefix)
+            encoded_token
+          end
+
+          context 'when the instance prefix changes' do
+            before do
+              stub_application_setting(instance_token_prefix: 'otherprefix')
+            end
+
+            it 'successfully decodes the token with subject' do
+              expect(encoded_token).to start_with("#{instance_prefix}-#{Ci::Build::TOKEN_PREFIX}")
+              expect(decoded_token.job).to eq(job)
+            end
+          end
+
+          context 'when the instance prefix is cleared' do
+            before do
+              stub_application_setting(instance_token_prefix: '')
+            end
+
+            it 'successfully decodes the token with subject' do
+              expect(decoded_token.job).to eq(job)
+            end
+          end
+
+          context 'when feature flag custom_prefix_for_all_token_types is disabled' do
+            before do
+              stub_feature_flags(custom_prefix_for_all_token_types: false)
+            end
+
+            it 'successfully decodes the token with subject' do
+              expect(decoded_token.job).to eq(job)
+            end
+          end
+        end
+
+        context 'when the configured instance prefix contains a hyphen' do
+          before do
+            # Saved before the format validation allowed only letters and digits
+            stub_application_setting(instance_token_prefix: 'my-org')
+          end
+
+          it 'successfully decodes the token with subject' do
+            expect(encoded_token).to start_with("my-org-#{Ci::Build::TOKEN_PREFIX}")
+            expect(decoded_token.job).to eq(job)
+          end
+        end
+
+        context 'with a well-formed instance prefix and the signature of another token' do
+          let_it_be(:other_job) { create(:ci_build, user: user) }
+
+          let(:encoded_token) do
+            header_and_payload = described_class.encode(job).rpartition('.').first
+            other_signature = described_class.encode(other_job).rpartition('.').last
+
+            "otherprefix-#{header_and_payload}.#{other_signature}"
+          end
+
+          it { is_expected.to be_nil }
+        end
       end
     end
 
@@ -380,8 +443,44 @@ RSpec.describe Ci::JobToken::Jwt, feature_category: :secrets_management do
     let(:encoded_token) { described_class.encode(job) }
     let(:decoded_token) { described_class.decode(encoded_token) }
 
-    it 'is encoded with the job as subject' do
+    it 'looks up the build in the current partition only once', :aggregate_failures do
+      stub_feature_flags(ci_partition_current_cache: false)
+      create(:ci_partition, :current, id: job.partition_id)
+      decoded_token
+
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        Ci::Build.none.scoping do
+          2.times { expect(decoded_token.job).to eq(job) }
+        end
+      end
+
+      expect(recorder.log.grep(/FROM "p_ci_builds"/)).to contain_exactly(/WHERE .*"p_ci_builds"."partition_id" =/)
+    end
+
+    it 'still finds a build outside the current partition' do
+      create(:ci_partition, :current, id: job.partition_id + 1)
+      create(:ci_partition, :active, id: job.partition_id)
+
       expect(decoded_token.job).to eq(job)
+    end
+
+    it 'rejects a subject of another type even when its ID matches a build' do
+      gid = Gitlab::GlobalId.build(model_name: 'CommitStatus', id: job.id)
+      jwt = Authn::Tokens::Jwt.new(payload: { 'sub' => gid.to_s }, subject_type: Ci::Build)
+
+      expect(described_class.new(jwt).job).to be_nil
+    end
+
+    context 'when ci_job_token_jwt_partition_pruning is disabled' do
+      before do
+        stub_feature_flags(ci_job_token_jwt_partition_pruning: false)
+      end
+
+      it 'resolves the signed subject without using the partition-aware finder' do
+        expect(Ci::Build).not_to receive(:find_by_id)
+
+        expect(decoded_token.job).to eq(job)
+      end
     end
   end
 

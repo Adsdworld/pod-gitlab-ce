@@ -65,6 +65,22 @@ RSpec.describe 'Creation of a new merge request', feature_category: :code_review
       end
     end
 
+    context 'when adding labels past the merge request labels limit' do
+      let(:extra_params) { { labels: %w[one two] } }
+
+      before do
+        stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
+      end
+
+      it 'returns the error in the mutation errors without creating the merge request', :aggregate_failures do
+        expect { post_graphql_mutation(mutation, current_user: current_user) }.not_to change { MergeRequest.count }
+
+        expect(response).to have_gitlab_http_status(:success)
+        expect(mutation_response['mergeRequest']).to be_nil
+        expect(mutation_response['errors']).to eq(['Cannot add more than 1 labels to a merge request.'])
+      end
+    end
+
     context 'when the description uses the work item closing pattern', :sidekiq_inline do
       let(:work_item) { create(:work_item, :task, project: project) }
       let(:extra_params) { { description: "Closes #{Gitlab::UrlBuilder.build(work_item)}" } }

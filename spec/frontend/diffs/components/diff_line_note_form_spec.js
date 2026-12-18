@@ -43,7 +43,7 @@ describe('DiffLineNoteForm', () => {
 
     wrapper = shallowMount(DiffLineNoteForm, {
       propsData,
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

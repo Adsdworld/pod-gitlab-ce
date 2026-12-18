@@ -169,7 +169,6 @@ RSpec.describe Packages::Maven::CreatePackageService, feature_category: :package
           ref(:package_name)                  | :maintainer | 'protected package'
           ref(:package_name)                  | :owner      | 'protected package'
           ref(:package_name)                  | :admin      | 'protected package'
-
           ref(:package_name_pattern_no_match) | :admin      | 'valid package'
         end
 

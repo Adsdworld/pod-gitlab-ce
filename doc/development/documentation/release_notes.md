@@ -60,6 +60,31 @@ Release notes use two different link formats. Mixing them up breaks the CI pipel
 The link linter checks body links against the repository. GitLab converts the metadata link into a full
 URL when it publishes the note.
 
+## Create a feature release note with GitLab Duo
+
+For issues in `gitlab-org/gitlab`, use the
+[Release Notes agent](https://gitlab.com/components/agents-and-flows/release-notes-writer)
+to draft a release note and open a merge request.
+The agent follows the rules on this page.
+
+Prerequisites:
+
+- The Developer, Maintainer, or Owner role for `gitlab-org/gitlab`.
+- A public issue that the release note can link to.
+
+To create a feature release note with GitLab Duo:
+
+1. In the issue, mention `@ai-release-notes-writer-gitlab-org` in a comment and ask for a draft
+   (for example, `@ai-release-notes-writer-gitlab-org write a release note for this`).
+1. Review the draft the agent posts as a comment.
+   To change the draft, mention the agent and describe the change.
+1. When the draft is ready, ask the agent to open a merge request
+   (for example, `@ai-release-notes-writer-gitlab-org open a merge request`).
+1. Assign the merge request to an Engineering Manager and Technical Writer for review.
+
+To report a problem or suggest an improvement, share your feedback in the
+[feedback issue](https://gitlab.com/components/agents-and-flows/release-notes-writer/-/work_items/2).
+
 ## Write the release note text
 
 Explain the value of the change. Use phrases that start with, "In previous versions of GitLab, you couldn't... Now you can..."
@@ -92,11 +117,15 @@ which causes the job to fail.
 
 To skip this validation, add the `pipeline:skip-release-note-categories` label to your merge request.
 
-## Add a notable contributor
+## Add Co-Create release content
 
-Developer Relations creates a merge request for each release that adds a few sentences about the notable contributor.
-This information needs to be added to the minor release index file.
-For example, `doc/releases/19/gitlab-19-1-released/index.md`.
+The [Co-Create and Community Engineering team](https://handbook.gitlab.com/handbook/marketing/developer-relations/engineering/)
+creates several merge requests each month to add contributions and headline features to the release notes.
+
+### Add a notable contributor
+
+The Co-Create team creates a merge request for each release that adds a few sentences about the notable contributor.
+This information must be added to the minor release index file, for example `doc/releases/19/gitlab-19-1-released/index.md`.
 
 Use the following template after the existing introductory text:
 
@@ -109,6 +138,36 @@ as this month's [Notable Contributor](https://contributors.gitlab.com/notable-co
 
 This merge request can be merged at any point before the release, though
 you can check with the author to confirm.
+
+### Add co-created contributions
+
+The Co-Create team also creates a merge request to add co-created contributions to the release notes.
+These contributions are often missed because they were driven by contributors and not by the product team.
+
+List the contributors at the end, with the contributor's name, a link to their profile,
+and links to the relevant merge requests. For example,
+[`doc/releases/19/gitlab-19-5-released/cancel-auto-merge-api.md`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/releases/19/gitlab-19-5-released/cancel-auto-merge-api.md?ref_type=heads&plain=1).
+
+Co-create entries might combine many smaller contributions into one entry. For the metadata
+in these entries, use links from the first mentioned contribution.
+
+### Update the in-product What's new section
+
+The Co-Create team also creates a merge request every month to
+add notable new features to the [What's new](../../administration/whats-new.md) section in GitLab.
+
+These entries are similar to release notes, and:
+
+- Include five to seven headline features selected from the release's marketing page (<https://about.gitlab.com/whats-new/>).
+- Are added as a new YAML file in [`data/whats_new`](https://gitlab.com/gitlab-org/gitlab/-/tree/master/data/whats_new).
+- Follow [the template](https://gitlab.com/gitlab-org/gitlab/-/blob/master/data/whats_new/templates/YYYYMMDD0001_XX_YY.yml).
+
+You can verify the entries render as expected in the GDK, though you might need to edit the `YYYYMMDD` in the YAML filename to a date in the past.
+Entries flagged as `self-managed: false` do not show up in the GDK by default.
+
+After the release, check if the addition made it into the stable branch. If not, backport the changes.
+Use the same process as [backporting release notes](#backport-final-release-notes),
+but skip the last step (do not create a pipeline in `docs-gitlab-com`).
 
 ## Review a feature release note
 

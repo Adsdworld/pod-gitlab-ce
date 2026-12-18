@@ -481,6 +481,52 @@ RSpec.describe Ci::CreatePipelineService, feature_category: :pipeline_compositio
         end
       end
 
+      context 'with CI_ENVIRONMENT_TIER and CI_ENVIRONMENT_URL from a persisted environment' do
+        let(:config) do
+          <<-YAML
+          review:
+            script: "deploy"
+            environment: review/$CI_COMMIT_REF_NAME
+            rules:
+              - if: $CI_ENVIRONMENT_TIER == "staging" && $CI_ENVIRONMENT_URL == "https://review.example.com"
+
+          review-production:
+            script: "deploy"
+            environment: review/$CI_COMMIT_REF_NAME
+            rules:
+              - if: $CI_ENVIRONMENT_TIER == "production"
+
+          new-environment:
+            script: "deploy"
+            environment: new/$CI_COMMIT_REF_NAME
+            rules:
+              - if: $CI_ENVIRONMENT_URL == null
+          YAML
+        end
+
+        before do
+          create(:environment, project: project, name: 'review/master', tier: :staging,
+            external_url: 'https://review.example.com')
+        end
+
+        shared_examples 'jobs filtered by the persisted environment' do
+          it 'keeps the jobs whose rules match the persisted values' do
+            expect(pipeline).to be_persisted
+            expect(build_names).to contain_exactly('review', 'new-environment')
+          end
+        end
+
+        it_behaves_like 'jobs filtered by the persisted environment'
+
+        context 'when ci_variables_lazy_persisted_environment is disabled' do
+          before do
+            stub_feature_flags(ci_variables_lazy_persisted_environment: false)
+          end
+
+          it_behaves_like 'jobs filtered by the persisted environment'
+        end
+      end
+
       context 'with simple if: clauses' do
         let(:config) do
           <<-YAML

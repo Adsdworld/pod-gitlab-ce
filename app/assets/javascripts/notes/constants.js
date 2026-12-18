@@ -25,6 +25,8 @@ export const NOTE_UNDERSCORE = 'note_';
 export const TIME_DIFFERENCE_VALUE = 10;
 export const ASC = 'asc';
 export const DESC = 'desc';
+export const MR_DISCUSSIONS_SORT_STORAGE_KEY = 'sort_direction_merge_request';
+export const MR_DISCUSSIONS_SORT_COOKIE_NAME = 'mr_discussions_sort';
 
 export const DISCUSSIONS_SORT_ENUM = {
   [ASC]: 'CREATED_ASC',

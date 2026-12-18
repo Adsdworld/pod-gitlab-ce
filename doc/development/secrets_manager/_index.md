@@ -71,7 +71,7 @@ Use this table to find where a given kind of Secrets Manager code lives.
 | GraphQL types, mutations, resolvers | `ee/app/graphql/{types,mutations,resolvers}/secrets_management/` |
 | Workers | `ee/app/workers/secrets_management/` |
 | Policies | `ee/app/policies/secrets_management/` |
-| OpenBao client, JWT, availability | `ee/lib/secrets_management/` |
+| OpenBao client, JWT, availability, CI/CD variable scanner | `ee/lib/secrets_management/` |
 | Rake tasks | `ee/lib/tasks/gitlab/secrets_management/` |
 | Helpers | `ee/app/helpers/secrets_management/` |
 | Frontend | `ee/app/assets/javascripts/ci/secrets/` |
@@ -129,6 +129,12 @@ For the full list, see [Project and group differences](states_and_side_effects.m
 Deleting a secrets manager row fires a database trigger that records a deprovision task.
 A worker reads the task and runs the OpenBao cleanup.
 Cleanup can then finish after the parent project or group is already gone.
+
+### Feature flags start with `secrets_manager_`
+
+Name every Secrets Manager feature flag with the `secrets_manager_` prefix.
+The GitLab Duo review instructions for Secrets Manager match flag definitions by that prefix, so a flag named otherwise is reviewed without them.
+A flag that changes the frontend also gets a row in [the frontend guide](frontend.md#feature-flags-that-change-the-frontend).
 
 ## Related documentation
 

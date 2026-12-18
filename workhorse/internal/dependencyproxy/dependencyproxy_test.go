@@ -193,6 +193,46 @@ func TestSuccessfullRequest(t *testing.T) {
 	require.Equal(t, "Upstream", response.Header().Get("AnotherCustomHeader"))
 }
 
+func TestUploadLastModified(t *testing.T) {
+	const clientDate = "Thu, 01 Jan 2026 00:00:00 GMT"
+	const upstreamDate = "Fri, 02 Jan 2026 00:00:00 GMT"
+
+	for _, tc := range []struct {
+		name         string
+		upstreamDate string
+		want         []string
+	}{
+		{name: "upstream sends a date", upstreamDate: upstreamDate, want: []string{upstreamDate}},
+		{name: "upstream omits the date"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tc.upstreamDate != "" {
+					w.Header().Set("Last-Modified", tc.upstreamDate)
+				}
+				_, _ = io.WriteString(w, "artifact")
+			}))
+			defer upstream.Close()
+
+			uploadHandler := &fakeUploadHandler{
+				handler: func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusOK)
+				},
+			}
+			injector := NewInjector()
+			injector.SetUploadHandler(uploadHandler)
+
+			r := httptest.NewRequest(http.MethodGet, "/target", nil)
+			r.Header.Set("Last-Modified", clientDate)
+			response := makeCustomRequest(t, injector, tokenJSON+upstream.URL+urlJSON, r)
+
+			require.Equal(t, http.StatusOK, response.Code)
+			require.NotNil(t, uploadHandler.request)
+			require.Equal(t, tc.want, uploadHandler.request.Header.Values("Last-Modified"))
+		})
+	}
+}
+
 func TestValidUploadConfiguration(t *testing.T) {
 	content := []byte("content")
 	contentLength := strconv.Itoa(len(content))

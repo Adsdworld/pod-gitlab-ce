@@ -1,14 +1,12 @@
-import { GlSprintf } from '@gitlab/ui';
+import { GlDisclosureDropdownItem } from '@gitlab/ui';
 import VueApollo from 'vue-apollo';
 import Vue, { nextTick } from 'vue';
-import TimeAgo from '~/vue_shared/components/time_ago_tooltip.vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
-import PageHeading from '~/vue_shared/components/page_heading.vue';
 import WikiHeader from '~/wikis/components/wiki_header.vue';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import wikiPageQuery from '~/wikis/graphql/wiki_page.query.graphql';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import WikiSidebarToggle from '~/wikis/components/wiki_sidebar_toggle.vue';
+import WikiMoreDropdown from '~/wikis/components/wiki_more_dropdown.vue';
 import { queryVariables, wikiPageQueryMockData } from '../notes/mock_data';
 
 Vue.use(VueApollo);
@@ -43,25 +41,13 @@ describe('wikis/components/wiki_header', () => {
       },
       apolloProvider: fakeApollo,
       provide: {
-        pageHeading: 'Wiki page heading',
         queryVariables,
         isPageTemplate: false,
         showEditButton: true,
         showRestoreVersionButton: false,
         wikiUrl: 'http://wiki.url',
-        lastVersion: '2024-06-03T01:53:28.000Z',
-        pageVersion: {
-          author_name: 'Test author',
-          authored_date: '2024-06-03T01:53:28.000Z',
-        },
         pagePersisted: true,
-        authorUrl: 'http://author.url',
         ...provide,
-      },
-      stubs: {
-        GlSprintf,
-        TimeAgo,
-        PageHeading,
       },
       mocks: {
         $toast: {
@@ -76,14 +62,13 @@ describe('wikis/components/wiki_header', () => {
     });
   }
 
-  const findPageHeading = () => wrapper.findByTestId('page-heading');
   const findEditButton = () => wrapper.findByTestId('wiki-edit-button');
   const findSubscribeButton = () => wrapper.findComponentByTestId('wiki-subscribe-button');
-  const findLastVersion = () => wrapper.findByTestId('wiki-page-last-version');
-  const findSidebarToggle = () => wrapper.findComponent(WikiSidebarToggle);
   const findRestoreVersionButton = () => wrapper.findByTestId('wiki-restore-version-button');
   const findCreateFromTemplateButton = () =>
     wrapper.findByTestId('wiki-create-from-template-button');
+  const findMoreDropdownItems = () =>
+    wrapper.findComponent(WikiMoreDropdown).findAllComponents(GlDisclosureDropdownItem);
 
   describe('create from template functionality', () => {
     it('renders create from template button if it is a template page', () => {
@@ -92,7 +77,23 @@ describe('wikis/components/wiki_header', () => {
       buildWrapper({ isPageTemplate: true, createFromTemplateUrl });
 
       expect(findCreateFromTemplateButton().exists()).toBe(true);
-      expect(findCreateFromTemplateButton().attributes('href')).toBe(createFromTemplateUrl);
+      expect(findCreateFromTemplateButton().attributes('href')).toBe(
+        `${createFromTemplateUrl}&back_url=${encodeURIComponent(window.location.href)}`,
+      );
+      expect(findCreateFromTemplateButton().classes()).toEqual(
+        expect.arrayContaining(['gl-hidden', '@md/panel:gl-inline-flex']),
+      );
+    });
+
+    it('offers create from template in the more actions dropdown on narrow screens', () => {
+      const createFromTemplateUrl =
+        'http://gdk.local/gitlab-org/gitlab/wiki/template/new?template_id=3';
+      buildWrapper({ isPageTemplate: true, createFromTemplateUrl });
+
+      expect(findMoreDropdownItems().at(0).props('item')).toMatchObject({
+        text: 'Create from template',
+        href: `${createFromTemplateUrl}&back_url=${encodeURIComponent(window.location.href)}`,
+      });
     });
 
     it('does not render create from template button if it is not a template page', () => {
@@ -113,6 +114,24 @@ describe('wikis/components/wiki_header', () => {
       buildWrapper({ showRestoreVersionButton: true });
 
       expect(findRestoreVersionButton().exists()).toBe(true);
+      expect(findRestoreVersionButton().classes()).toEqual(
+        expect.arrayContaining(['gl-hidden', '@md/panel:gl-inline-flex']),
+      );
+    });
+
+    it('offers restore version in the more actions dropdown on narrow screens', () => {
+      buildWrapper({ showRestoreVersionButton: true });
+
+      expect(findMoreDropdownItems().at(0).props('item')).toMatchObject({
+        text: 'Restore this version',
+      });
+      expect(glModalDirective).toHaveBeenCalledTimes(2);
+    });
+
+    it('adds no items to the more actions dropdown without these actions', () => {
+      buildWrapper({ showRestoreVersionButton: false });
+
+      expect(findMoreDropdownItems()).toHaveLength(0);
     });
 
     it('does not render restore version button if user does not have permission', () => {
@@ -160,10 +179,6 @@ describe('wikis/components/wiki_header', () => {
       expect(document.removeEventListener).not.toHaveBeenCalled();
     });
 
-    it('renders correct page heading', () => {
-      expect(findPageHeading().text()).toBe('Wiki page heading');
-    });
-
     it('renders edit button if url is set', () => {
       expect(findEditButton().exists()).toBe(true);
 
@@ -171,18 +186,24 @@ describe('wikis/components/wiki_header', () => {
 
       expect(findEditButton().exists()).toBe(false);
     });
+  });
 
-    it('renders last version information', () => {
-      expect(findLastVersion().text()).toBe('Last edited by Test author Jun 3, 2024');
+  describe('subscribe button visibility', () => {
+    it('hides the subscribe button for signed-out users', () => {
+      window.gon = { ...window.gon, current_user_id: undefined };
+      buildWrapper();
 
-      buildWrapper({ lastVersion: false });
-
-      expect(findLastVersion().exists()).toBe(false);
+      expect(findSubscribeButton().exists()).toBe(false);
     });
 
-    it('renders sidebar toggle', () => {
-      expect(findSidebarToggle().exists()).toBe(true);
-      expect(findSidebarToggle().props('action')).toBe('open');
+    it('disables the subscribe button when the wiki page no longer exists', async () => {
+      window.gon = { ...window.gon, current_user_id: 1 };
+      buildWrapper({}, { wikiPage: null });
+
+      await wrapper.vm.$apollo.queries.wikiPage.refetch();
+      await nextTick();
+
+      expect(findSubscribeButton().props('disabled')).toBe(true);
     });
   });
 
@@ -190,6 +211,7 @@ describe('wikis/components/wiki_header', () => {
     let mutateSpy;
 
     beforeEach(async () => {
+      window.gon = { ...window.gon, current_user_id: 1 };
       buildWrapper();
       mutateSpy = jest.spyOn(wrapper.vm.$apollo.provider.defaultClient, 'mutate');
 
@@ -240,6 +262,21 @@ describe('wikis/components/wiki_header', () => {
           },
         }),
       );
+    });
+
+    it('is not selected when notifications are off', () => {
+      expect(findSubscribeButton().props('selected')).toBe(false);
+      expect(findSubscribeButton().attributes('aria-pressed')).toBe('false');
+    });
+
+    it('is selected when notifications are on', async () => {
+      buildWrapper({}, { wikiPage: { ...wikiPageQueryMockData, subscribed: true } });
+
+      await wrapper.vm.$apollo.queries.wikiPage.refetch();
+      await nextTick();
+
+      expect(findSubscribeButton().props('selected')).toBe(true);
+      expect(findSubscribeButton().attributes('aria-pressed')).toBe('true');
     });
 
     it('calls the toast method if the mutation succeeds', async () => {

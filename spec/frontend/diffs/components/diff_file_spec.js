@@ -125,7 +125,7 @@ describe('DiffFile', () => {
 
   function createComponent({ first = false, last = false, options = {}, props = {} } = {}) {
     wrapper = shallowMountExtended(DiffFileComponent, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         file: useLegacyDiffs().diffFiles[0],
         canCurrentUserFork: false,

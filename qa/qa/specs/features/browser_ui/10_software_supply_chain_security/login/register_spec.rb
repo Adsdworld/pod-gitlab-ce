@@ -131,15 +131,6 @@ module QA
           Flow::Login.sign_in(as: user, skip_page_validation: true)
 
           Flow::UserOnboarding.onboard_user
-          # In development env and .com the user is asked to create a group and a project.
-          # onboard_user clicks "Get started", which navigates; an immediate text check can race
-          # the DOM swap and raise a transient Chrome inspector error ("Node with given id does
-          # not belong to the document") that Capybara does not retry. Retry the check ourselves
-          # before deciding whether the project-creation step is shown. See gitlab-org/gitlab#594514.
-          first_project_prompt_shown = Support::Retrier.retry_on_exception(max_attempts: 3, sleep_interval: 2) do
-            page.has_text?("Create or import your first project")
-          end
-          Flow::UserOnboarding.create_initial_project if first_project_prompt_shown
           Runtime::Browser.visit(:gitlab, Page::Dashboard::Welcome)
 
           expect(Page::Main::Menu.perform(&:has_personal_area?)).to be_truthy

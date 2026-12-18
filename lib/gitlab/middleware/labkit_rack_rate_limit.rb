@@ -13,7 +13,9 @@ module Gitlab
     #                             and short-circuits; otherwise the request falls
     #                             through to Rack::Attack, which still enforces.
     #
-    # PlanRules also starts it, independently of the cohorts.
+    # PlanRules also starts it, independently of the cohorts. The cost-mode
+    # limiters (Limiters::COST_MODE) run with the rest: peeked on the way in, and
+    # charged a measurement of the request on the way out.
     #
     # Mounted directly above Rack::Attack (see config/application.rb), so it wraps it
     # and observes every request after Warden has resolved auth. On the way in it
@@ -26,20 +28,30 @@ module Gitlab
     # with nothing to read.
     #
     # The middleware blocks only when an enforcing cohort's rule blocks, or when a
-    # rule with no registry entry (a plan rule) blocks, otherwise it never blocks.
+    # rule with no registry entry (a plan or cost rule) blocks, otherwise it never
+    # blocks.
     # The request's own errors propagate (@app.call is not wrapped), and so do ours
     # on the way in: the flag reads and request.labkit_facts can reach Redis and the
-    # database, and if those are down the request fails anyway. Outbound decoration
-    # stays guarded, since it runs after @app.call and must never turn a good
-    # response into a 500.
+    # database, and if those are down the request fails anyway. The exception is a
+    # regex timeout in the facts, which fails open as Labkit does. Work after the
+    # decision (instrumentation, block logging and counting, outbound headers) is
+    # guarded: in production it must never turn a good response into a 500.
     #
     # Collaborators are referenced lazily inside methods rather than via class-body
-    # constants: this file is require_dependency'd from config/application.rb before
+    # constants: this file is required from config/application.rb before
     # Zeitwerk autoloading is active, so it must not resolve autoloaded siblings at
     # load time.
     class LabkitRackRateLimit
+      # PublicCacheCheck is required explicitly in config/application.rb before this
+      # class is loaded. Do not remove that require or move this include before it,
+      # or the constant will not resolve at load time.
+      include Gitlab::Middleware::PublicCacheCheck
+
       BLOCK_MESSAGE = 'Rate_Limit_Block'
       COUNT_HEADERS = %w[RateLimit-Limit RateLimit-Observed RateLimit-Remaining].freeze
+      # Read by Rack::Attack's throttle_user_allowlist safelist, so it can log the
+      # allowlist without resolving the requester a second time.
+      USER_ALLOWLISTED_ENV_KEY = 'gitlab.rate_limit.user_allowlisted'
       # The logging team set these to keep lines low on gprd. Raise them with that team.
       BLOCK_SUMMARY_INTERVAL_SECONDS = 900
       BLOCK_SUMMARY_MAX_PAIRS = 5
@@ -60,38 +72,68 @@ module Gitlab
       end
 
       def call(env)
-        decision = run(env)
+        return @app.call(env) unless any_active_cohort? || plan_rules.active?
 
-        return decision[:response] if decision && decision[:response]
+        request = build_request(env)
+        context = classify(request)
+        return @app.call(env) unless context
 
-        status, headers, body = @app.call(env)
+        # Read once, so one request never uses both limiter sets.
+        active = limiters.all
+        decision = run(request, context, active)
+        # On the real env: build_request gives ClassifiedRequest a dup that Rack::Attack never sees.
+        env[USER_ALLOWLISTED_ENV_KEY] = true if user_allowlisted?(decision[:results])
 
-        guard { annotate_rate_limit_headers(status, headers, decision[:results]) } if decision
+        return decision[:response] if decision[:response]
+
+        status, headers, body = charge_cost_budget(context, active) { @app.call(env) }
+
+        guard { annotate_rate_limit_headers(status, headers, decision[:results]) }
 
         [status, headers, body]
       end
 
       private
 
-      # Inbound: build the request facts and run them through every limiter's full
-      # ordered rule set. Each limiter returns its first matching rule's result (an
-      # :allow for a bypassed/skipped/unmatched request, otherwise the matched
-      # throttle's decision). Returns those results (read again on the way out) and
-      # the byte-identical 429 to return in place of calling the app (nil unless an
-      # enforcing cohort's rule blocks), or nil when nothing enabled it.
-      def run(env)
-        return unless any_active_cohort? || plan_rules.active?
+      # Counted with the labels Labkit gives a check or peek that fails open, so the
+      # fail-open alert sees it, although no limiter ran.
+      def classify(request)
+        with_isolated_throttle_instrumentation { request.labkit_facts }
+      rescue Regexp::TimeoutError => e
+        # Reported about once per process, as in block_endpoint. The counters below carry the volume.
+        ::Gitlab::ErrorTracking.track_exception(e) unless @facts_timeout_reported
+        @facts_timeout_reported = true
 
-        request = build_request(env)
-        context = with_isolated_throttle_instrumentation { request.labkit_facts }
-        checks = limiters.all.transform_values { |limiter| limiter.check(context, rule_context: context) }
+        limiters.all.each_key do |name|
+          if limiters.cost_mode?(name)
+            ::Labkit::RateLimit::Metrics.safe_increment(:peeks_total, { rate_limiter: name, error: 'true' })
+          else
+            ::Labkit::RateLimit::Metrics.safe_increment(
+              :checks_total, { rate_limiter: name, action: 'allow', matched: 'false', error: 'true' }
+            )
+          end
+        end
+
+        nil
+      end
+
+      # Inbound: run the request facts through every limiter's full ordered rule
+      # set. Each limiter returns its first matching rule's result (an :allow for a
+      # bypassed/skipped/unmatched request, otherwise the matched rule's decision).
+      # A cost-mode limiter is peeked, not checked: its cost is only known once the
+      # request finishes. Returns those results (read again on the way out) and the
+      # byte-identical 429 to return in place of calling the app (nil unless an
+      # enforcing rule blocks).
+      def run(request, context, active)
+        checks = active.to_h do |name, limiter|
+          [name, limiters.cost_mode?(name) ? limiter.peek(context) : limiter.check(context, rule_context: context)]
+        end
         results = checks.values
         blocked = enforced_block(results)
         decision = { results: results, response: blocked && throttled_response(blocked) }
 
-        # Its own guard, not run's. Sharing run's would let a raise here return
-        # nil for the whole decision, dropping a 429 the rules had already
-        # counted, so instrumentation could switch enforcement off.
+        # Each post-decision step has its own guard, so in production a raise in one
+        # cannot drop the 429 or skip the steps after it.
         guard { ::Gitlab::Instrumentation::RateLimitState.track(checks) }
 
         # Its own guard, same reason as above. Must follow track: the line reads the
@@ -103,6 +145,23 @@ module Gitlab
         decision
       end
 
+      # Outbound: charges each cost-mode limiter the measurement it declares. In
+      # ensure, so a request that raises still pays.
+      def charge_cost_budget(context, active)
+        started_at = ::Gitlab::Metrics::System.monotonic_time
+        yield
+      ensure
+        guard do
+          measurement = { duration_s: ::Gitlab::Metrics::System.monotonic_time - started_at }
+
+          active.each_pair do |name, limiter|
+            next unless limiters.cost_mode?(name)
+
+            limiter.check(context, cost: measurement.fetch(limiters.cost_measurement(name)))
+          end
+        end
+      end
+
       # Outbound: proactive RateLimit-* headers for non-429 responses (a 429 already
       # carries its own), added only once labkit fully owns enforcement - until then
       # Rack::Attack still evaluates throttles and RackAttackHeaders builds these.
@@ -110,6 +169,7 @@ module Gitlab
       # under-limit result reports the claim rule, which carries no counter info).
       def annotate_rate_limit_headers(status, headers, results)
         return if status == 429 || !registry.fully_enforced?
+        return if publicly_cacheable?(headers)
 
         evaluation = most_constraining_enforced(results)
         return unless evaluation
@@ -136,6 +196,12 @@ module Gitlab
         end
 
         evaluation
+      end
+
+      def user_allowlisted?(results)
+        allowlist_rule_name = ::Gitlab::RackAttack::LabkitRateLimit::Limiters::ALLOWLIST_RULE_NAME
+
+        results.any? { |result| result.rule&.name == allowlist_rule_name }
       end
 
       # The first blocking rule that enforces: a registry rule whose cohort enforces,
@@ -211,19 +277,24 @@ module Gitlab
           :rate_limiter_endpoint_block_summary, ::Feature.current_request, type: :gitlab_com_derisk
         )
 
+        endpoint_id, feature_category = block_endpoint(request)
+        rack_metrics = ::Gitlab::Metrics::RequestsRackMiddleware
+
+        # The same defaults the request SLIs record, so log filters match the metrics.
         self.class.block_summary.add(
-          endpoint_id: block_endpoint_id(request) || ::Gitlab::Metrics::RequestsRackMiddleware::ENDPOINT_MISSING,
-          rule: blocked.rule.name
+          endpoint_id: endpoint_id || rack_metrics::ENDPOINT_MISSING,
+          rule: blocked.rule.name,
+          feature_category: feature_category.presence || rack_metrics::FEATURE_CATEGORY_DEFAULT
         )
       end
 
       # Reported about once per process: a path that raises would raise on every block of an attack.
-      def block_endpoint_id(request)
-        ::Gitlab::RackAttack::LabkitRateLimit::EndpointResolver.instance.endpoint_id(request.env)
+      def block_endpoint(request)
+        endpoint_resolver.resolve(request.env)
       rescue StandardError => e
         ::Gitlab::ErrorTracking.track_exception(e) unless @endpoint_error_reported
         @endpoint_error_reported = true
-        nil
+        [nil, nil]
       end
 
       # The first block is one past the limit. After that only the doublings, so a
@@ -266,7 +337,7 @@ module Gitlab
       end
 
       # The throttle Entry a matched Labkit rule name resolves to, memoized on first
-      # use (the first request, past initialization, so the require_dependency'd
+      # use (the first request, past initialization, so the required
       # middleware never resolves its registry sibling at load time). Keyed by Labkit
       # rule name, from which both the enforce cohort (Entry#cohort) and the 429 header
       # name (Entry#name, the backing throttle) resolve. Synthetic and plan rules have
@@ -282,8 +353,10 @@ module Gitlab
       # carries no instrumentation side effect. This guard is now defensive - if any
       # fact the shadow reads were to touch the safelist again, it is saved and
       # restored (only when actually changed) so the shadow leaves the real request's
-      # instrumentation untouched; Rack::Attack sets the safelist itself via its own
-      # auth path regardless.
+      # instrumentation untouched. Under full enforcement Rack::Attack never reaches
+      # throttled_identifer, so #call flags allowlisted users for the
+      # throttle_user_allowlist safelist instead
+      # (https://gitlab.com/gitlab-org/gitlab/-/work_items/635759).
       def with_isolated_throttle_instrumentation
         instrumentation = ::Gitlab::Instrumentation::Throttle
         original = instrumentation.safelist
@@ -309,15 +382,21 @@ module Gitlab
         ::Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest.new(shadow_env)
       end
 
+      # Raises in development and test so our bugs surface. In production it tracks
+      # and returns nil, so the request keeps the decision it already has.
       def guard
         yield
       rescue StandardError => e
-        ::Gitlab::ErrorTracking.track_exception(e)
+        ::Gitlab::ErrorTracking.track_and_raise_for_dev_exception(e)
         nil
       end
 
       def registry
         ::Gitlab::RackAttack::LabkitRateLimit::ThrottleRegistry
+      end
+
+      def endpoint_resolver
+        ::Gitlab::RackAttack::LabkitRateLimit::EndpointResolver.instance
       end
 
       def limiters

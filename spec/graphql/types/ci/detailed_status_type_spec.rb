@@ -18,12 +18,29 @@ RSpec.describe Types::Ci::DetailedStatusType do
     )
   end
 
+  it 'skips granular token authorization because the parent authorizes' do
+    directive = described_class.directives.find { |d| d.is_a?(::Directives::Authz::GranularScope) }
+
+    expect(directive.arguments[:skip_reason]).to eq('parent_authorizes')
+    expect(directive.arguments[:parent_authorizes]).to eq(%w[read_pipeline])
+  end
+
   describe 'id field' do
     it 'correctly renders the field' do
       status = stage.detailed_status(stage.pipeline.user)
       expected_id = "#{status.id}-#{stage.id}"
 
       expect(resolve_field('id', status, extras: { parent: stage }, arg_style: :internal)).to eq(expected_id)
+    end
+
+    context 'when the parent has no ID' do
+      it 'renders the field with the ID of what the status describes' do
+        status = stage.detailed_status(stage.pipeline.user)
+        expected_id = "#{status.id}-#{stage.id}"
+        parent = { name: 'a-branch', pipeline_status: status }
+
+        expect(resolve_field('id', status, extras: { parent: parent }, arg_style: :internal)).to eq(expected_id)
+      end
     end
   end
 

@@ -14,17 +14,17 @@ RSpec.describe GroupMemberPresenter do
         expect(group_member).to receive(:invite?).and_return(true)
       end
 
-      context 'and user can admin_group_member' do
+      context 'and user can create_group_member' do
         before do
-          allow(presenter).to receive(:can?).with(user, :admin_group_member, group).and_return(true)
+          allow(presenter).to receive(:can?).with(user, :create_group_member, group).and_return(true)
         end
 
         it { expect(presenter.can_resend_invite?).to be(true) }
       end
 
-      context 'and user cannot admin_group_member' do
+      context 'and user cannot create_group_member' do
         before do
-          allow(presenter).to receive(:can?).with(user, :admin_group_member, group).and_return(false)
+          allow(presenter).to receive(:can?).with(user, :create_group_member, group).and_return(false)
         end
 
         it { expect(presenter.can_resend_invite?).to be(false) }
@@ -36,17 +36,17 @@ RSpec.describe GroupMemberPresenter do
         expect(group_member).to receive(:invite?).and_return(false)
       end
 
-      context 'and user can admin_group_member' do
+      context 'and user can create_group_member' do
         before do
-          allow(presenter).to receive(:can?).with(user, :admin_group_member, group).and_return(true)
+          allow(presenter).to receive(:can?).with(user, :create_group_member, group).and_return(true)
         end
 
         it { expect(presenter.can_resend_invite?).to be(false) }
       end
 
-      context 'and user cannot admin_group_member' do
+      context 'and user cannot create_group_member' do
         before do
-          allow(presenter).to receive(:can?).with(user, :admin_group_member, group).and_return(false)
+          allow(presenter).to receive(:can?).with(user, :create_group_member, group).and_return(false)
         end
 
         it { expect(presenter.can_resend_invite?).to be(false) }
@@ -92,17 +92,17 @@ RSpec.describe GroupMemberPresenter do
   end
 
   describe '#can_remove?' do
-    context 'when user can destroy_group_member' do
+    context 'when user can delete_group_member' do
       before do
-        allow(presenter).to receive(:can?).with(user, :destroy_group_member, presenter).and_return(true)
+        allow(presenter).to receive(:can?).with(user, :delete_group_member, presenter).and_return(true)
       end
 
       it { expect(presenter.can_remove?).to be(true) }
     end
 
-    context 'when user cannot destroy_group_member' do
+    context 'when user cannot delete_group_member' do
       before do
-        allow(presenter).to receive(:can?).with(user, :destroy_group_member, presenter).and_return(false)
+        allow(presenter).to receive(:can?).with(user, :delete_group_member, presenter).and_return(false)
       end
 
       it { expect(presenter.can_remove?).to be(false) }

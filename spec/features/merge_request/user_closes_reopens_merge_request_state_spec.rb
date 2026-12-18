@@ -3,11 +3,14 @@
 require 'spec_helper'
 
 RSpec.describe 'User closes/reopens a merge request', :js, feature_category: :code_review_workflow do
-  let(:project) { create(:project, :repository) }
-  let(:user) { create(:user) }
+  let_it_be(:project) { create(:project, :repository) }
+  let_it_be(:user) { create(:user) }
+
+  before_all do
+    project.add_developer(user)
+  end
 
   before do
-    project.add_developer(user)
     sign_in(user)
   end
 

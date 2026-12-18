@@ -20,7 +20,7 @@ export default {
   created() {
     eventHub.$on(GLOBAL_ALERTS_DISMISS_EVENT, this.onDismissById);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off(GLOBAL_ALERTS_DISMISS_EVENT, this.onDismissById);
   },
   mounted() {

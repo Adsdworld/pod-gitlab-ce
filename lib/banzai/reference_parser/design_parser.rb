@@ -6,7 +6,7 @@ module Banzai
       self.reference_type = :design
 
       def references_relation
-        DesignManagement::Design
+        reference_resolver.records(DesignManagement::Design)
       end
 
       def nodes_visible_to_user(user, nodes)
@@ -23,7 +23,7 @@ module Banzai
       end
 
       def issues_for_nodes(nodes)
-        relation = Issue.includes(project: [:project_feature])
+        relation = reference_resolver.records(Issue).includes(project: [:project_feature])
         grouped_objects_for_nodes(nodes, relation, 'data-issue')
       end
     end

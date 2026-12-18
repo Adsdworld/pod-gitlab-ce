@@ -34,10 +34,14 @@ describe('SelectGroupsTab', () => {
   const findResults = () => wrapper.findByTestId('groups-results');
 
   describe('group list', () => {
-    it('displays empty state when not loading and there are no groups', () => {
-      createComponent({ currentPageGroups: [] });
+    describe('when not loading and there are no groups', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: [] });
+      });
 
-      expect(findNoGroupsEmptyState().exists()).toBe(true);
+      it('displays empty state', () => {
+        expect(findNoGroupsEmptyState().exists()).toBe(true);
+      });
     });
 
     it('renders one GroupRow per group', () => {
@@ -59,11 +63,15 @@ describe('SelectGroupsTab', () => {
       });
     });
 
-    it('marks a row checked when its id is in selectedIds', () => {
-      createComponent({ selectedIds: ['gid://glab/Group/1'] });
+    describe('when a group id is in selectedIds', () => {
+      beforeEach(() => {
+        createComponent({ selectedIds: ['gid://glab/Group/1'] });
+      });
 
-      expect(findAllRows().at(0).props('checked')).toBe(true);
-      expect(findAllRows().at(1).props('checked')).toBe(false);
+      it('marks a row checked', () => {
+        expect(findAllRows().at(0).props('checked')).toBe(true);
+        expect(findAllRows().at(1).props('checked')).toBe(false);
+      });
     });
   });
 
@@ -114,70 +122,111 @@ describe('SelectGroupsTab', () => {
       expect(findCount().text()).toBe('1 group selected');
     });
 
-    it('emits toggle with the group when a row is selected', () => {
-      createComponent();
-      findAllRows().at(1).vm.$emit('toggle');
+    describe('when a row is selected', () => {
+      beforeEach(() => {
+        createComponent();
+        findAllRows().at(1).vm.$emit('toggle');
+      });
 
-      expect(wrapper.emitted('toggle')).toEqual([[mockGroups[1]]]);
+      it('emits toggle with the group', () => {
+        expect(wrapper.emitted('toggle')).toEqual([[mockGroups[1]]]);
+      });
     });
 
-    it('emits select-current-page when Select all is clicked', () => {
-      createComponent();
-      findSelectCurrentPage().vm.$emit('click');
+    describe('when Select all is clicked', () => {
+      beforeEach(() => {
+        createComponent();
+        findSelectCurrentPage().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('select-current-page')).toHaveLength(1);
+      it('emits select-current-page', () => {
+        expect(wrapper.emitted('select-current-page')).toHaveLength(1);
+      });
     });
 
-    it('emits deselect-all when Deselect all is clicked', () => {
-      createComponent({ selectedIds: ['gid://glab/Group/1'] });
-      findDeselectAll().vm.$emit('click');
+    describe('when Deselect all is clicked', () => {
+      beforeEach(() => {
+        createComponent({ selectedIds: ['gid://glab/Group/1'] });
+        findDeselectAll().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('deselect-all')).toHaveLength(1);
+      it('emits deselect-all', () => {
+        expect(wrapper.emitted('deselect-all')).toHaveLength(1);
+      });
     });
 
-    it('disables Select all when every group is already selected', () => {
-      createComponent({ selectedIds: mockGroups.map((group) => group.id) });
-      expect(findSelectCurrentPage().props('disabled')).toBe(true);
+    describe('when every group is already selected', () => {
+      beforeEach(() => {
+        createComponent({ selectedIds: mockGroups.map((group) => group.id) });
+      });
+
+      it('disables Select all', () => {
+        expect(findSelectCurrentPage().props('disabled')).toBe(true);
+      });
     });
 
-    it('disables Deselect all when nothing is selected', () => {
-      createComponent();
+    describe('when nothing is selected', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findDeselectAll().props('disabled')).toBe(true);
-      expect(findNoGroupsSelectedError().exists()).toBe(false);
+      it('disables Deselect all', () => {
+        expect(findDeselectAll().props('disabled')).toBe(true);
+        expect(findNoGroupsSelectedError().exists()).toBe(false);
+      });
     });
 
-    it('error is shown when nothing is selected and showSelectError is passed as true', () => {
-      createComponent({ selectedIds: [], showSelectError: true });
+    describe('when nothing is selected and showSelectError is passed as true', () => {
+      beforeEach(() => {
+        createComponent({ selectedIds: [], showSelectError: true });
+      });
 
-      expect(findNoGroupsSelectedError().text()).toBe('Select at least one group to continue');
+      it('error is shown', () => {
+        expect(findNoGroupsSelectedError().text()).toBe('Select at least one group to continue');
+      });
     });
 
-    it('hides error when a group becomes selected even if showSelectError is true', () => {
-      createComponent({ selectedIds: ['gid://glab/Group/1'], showSelectError: true });
+    describe('when a group becomes selected even if showSelectError is true', () => {
+      beforeEach(() => {
+        createComponent({ selectedIds: ['gid://glab/Group/1'], showSelectError: true });
+      });
 
-      expect(findNoGroupsSelectedError().exists()).toBe(false);
-      expect(findCount().exists()).toBe(true);
+      it('hides error', () => {
+        expect(findNoGroupsSelectedError().exists()).toBe(false);
+        expect(findCount().exists()).toBe(true);
+      });
     });
   });
 
   describe('pagination', () => {
-    it('is not rendered when there is just one page', () => {
-      createComponent({ pageInfo: { hasNextPage: false, hasPreviousPage: false } });
+    describe('when there is just one page', () => {
+      beforeEach(() => {
+        createComponent({ pageInfo: { hasNextPage: false, hasPreviousPage: false } });
+      });
 
-      expect(findPagination().exists()).toBe(false);
+      it('is not rendered', () => {
+        expect(findPagination().exists()).toBe(false);
+      });
     });
 
-    it('renders when there is a next page', () => {
-      createComponent({ pageInfo: { hasNextPage: true, hasPreviousPage: false } });
+    describe('when there is a next page', () => {
+      beforeEach(() => {
+        createComponent({ pageInfo: { hasNextPage: true, hasPreviousPage: false } });
+      });
 
-      expect(findPagination().exists()).toBe(true);
+      it('renders', () => {
+        expect(findPagination().exists()).toBe(true);
+      });
     });
 
-    it('renders when there is a previous page', () => {
-      createComponent({ pageInfo: { hasNextPage: false, hasPreviousPage: true } });
+    describe('when there is a previous page', () => {
+      beforeEach(() => {
+        createComponent({ pageInfo: { hasNextPage: false, hasPreviousPage: true } });
+      });
 
-      expect(findPagination().exists()).toBe(true);
+      it('renders', () => {
+        expect(findPagination().exists()).toBe(true);
+      });
     });
 
     it('disables pagination while a refetch is loading', () => {
@@ -204,14 +253,24 @@ describe('SelectGroupsTab', () => {
   });
 
   describe('search', () => {
-    it('is unavailable when there are no groups and no active search is passed', () => {
-      createComponent({ currentPageGroups: [], searchTerm: '' });
-      expect(findSearchBox().exists()).toBe(false);
+    describe('when there are no groups and no active search is passed', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: [], searchTerm: '' });
+      });
+
+      it('is unavailable', () => {
+        expect(findSearchBox().exists()).toBe(false);
+      });
     });
 
-    it('is available when there are groups available', () => {
-      createComponent({ currentPageGroups: mockGroups, searchTerm: '' });
-      expect(findSearchBox().exists()).toBe(true);
+    describe('when there are groups available', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: mockGroups, searchTerm: '' });
+      });
+
+      it('is available', () => {
+        expect(findSearchBox().exists()).toBe(true);
+      });
     });
 
     it('term is correctly passed to input search box', () => {
@@ -219,30 +278,50 @@ describe('SelectGroupsTab', () => {
       expect(findSearchBox().props('value')).toBe('flight');
     });
 
-    it('term is emitted when the search input changes', () => {
-      createComponent();
-      findSearchBox().vm.$emit('input', 'flight');
-      expect(wrapper.emitted('search')).toEqual([['flight']]);
+    describe('when the search input changes', () => {
+      beforeEach(() => {
+        createComponent();
+        findSearchBox().vm.$emit('input', 'flight');
+      });
+
+      it('term is emitted', () => {
+        expect(wrapper.emitted('search')).toEqual([['flight']]);
+      });
     });
 
-    it('stays shown when a search returns no matches, so it can be cleared', () => {
-      createComponent({ currentPageGroups: [], searchTerm: 'no match' });
-      expect(findSearchBox().exists()).toBe(true);
+    describe('when a search returns no matches', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: [], searchTerm: 'no match' });
+      });
+
+      it('stays shown, so it can be cleared', () => {
+        expect(findSearchBox().exists()).toBe(true);
+      });
     });
   });
 
   describe('empty state', () => {
-    it('when user owns no groups informs the user that there are no groups', () => {
-      createComponent({ currentPageGroups: [] });
-      expect(findNoGroupsEmptyState().props('title')).toBe(
-        'You have no groups available to export',
-      );
+    describe('when user owns no groups', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: [] });
+      });
+
+      it('informs the user that there are no groups', () => {
+        expect(findNoGroupsEmptyState().props('title')).toBe(
+          'You have no groups available to export',
+        );
+      });
     });
 
-    it('when search does not return a match informs the user there is no match', () => {
-      createComponent({ currentPageGroups: [], searchTerm: 'no match' });
-      expect(findSearchBox().exists()).toBe(true);
-      expect(findNoGroupsEmptyState().props('title')).toBe('No groups match your search');
+    describe('when search does not return a match', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: [], searchTerm: 'no match' });
+      });
+
+      it('informs the user there is no match', () => {
+        expect(findSearchBox().exists()).toBe(true);
+        expect(findNoGroupsEmptyState().props('title')).toBe('No groups match your search');
+      });
     });
   });
 
@@ -253,19 +332,28 @@ describe('SelectGroupsTab', () => {
       expect(findSearchBox().exists()).toBe(false);
     });
 
-    it('is not shown when hasFetchError is false', () => {
-      createComponent();
+    describe('when hasFetchError is false', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findGroupsFetchError().exists()).toBe(false);
+      it('is not shown', () => {
+        expect(findGroupsFetchError().exists()).toBe(false);
+      });
     });
 
-    it('is shown when hasFetchError is true', () => {
-      createComponent({ currentPageGroups: [], hasFetchError: true });
-      expect(findResults().exists()).toBe(false);
-      expect(findNoGroupsEmptyState().exists()).toBe(false);
-      expect(findGroupsFetchError().props()).toMatchObject({
-        title: 'Something went wrong retrieving your groups',
-        description: 'Try again, or refresh the page.',
+    describe('when hasFetchError is true', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: [], hasFetchError: true });
+      });
+
+      it('is shown', () => {
+        expect(findResults().exists()).toBe(false);
+        expect(findNoGroupsEmptyState().exists()).toBe(false);
+        expect(findGroupsFetchError().props()).toMatchObject({
+          title: 'Something went wrong retrieving your groups',
+          description: 'Try again, or refresh the page.',
+        });
       });
     });
 
@@ -276,12 +364,16 @@ describe('SelectGroupsTab', () => {
       expect(findNoGroupsSelectedError().exists()).toBe(false);
     });
 
-    it('emits retry-fetch when the retry button is clicked', () => {
-      createComponent({ currentPageGroups: [], hasFetchError: true });
+    describe('when the retry button is clicked', () => {
+      beforeEach(() => {
+        createComponent({ currentPageGroups: [], hasFetchError: true });
 
-      findRetryButton().vm.$emit('click');
+        findRetryButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('retry-fetch')).toHaveLength(1);
+      it('emits retry-fetch', () => {
+        expect(wrapper.emitted('retry-fetch')).toHaveLength(1);
+      });
     });
   });
 });

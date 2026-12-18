@@ -49,7 +49,7 @@ export default {
 <template>
   <button
     v-if="approvalCount"
-    v-gl-tooltip.viewport.top="tooltipTitle"
+    v-gl-tooltip.top="tooltipTitle"
     :aria-label="tooltipTitle"
     class="!gl-cursor-default gl-rounded-pill gl-border-none gl-bg-transparent gl-p-0"
     data-testid="mr-approvals"

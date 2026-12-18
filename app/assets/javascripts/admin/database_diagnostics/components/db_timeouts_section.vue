@@ -53,14 +53,14 @@ export default {
   },
   methods: {
     formatValue(value, unit) {
-      if (value === UNLIMITED) return this.$options.i18n.unlimited;
+      if (value === UNLIMITED) return s__('DatabaseDiagnostics|unlimited');
 
       return unit ? `${value} ${unit}` : String(value);
     },
     formatSource(setting) {
       if (!setting.source_location) return setting.source;
 
-      return sprintf(this.$options.i18n.sourceWithLocation, {
+      return sprintf(s__('DatabaseDiagnostics|%{source} (%{location})'), {
         source: setting.source,
         location: setting.source_location,
       });
@@ -80,16 +80,7 @@ export default {
   ],
   timeoutsDocsUrl: TIMEOUTS_DOCS_URL,
   i18n: {
-    title: s__('DatabaseDiagnostics|Timeouts'),
-    learnMore: s__('DatabaseDiagnostics|Learn more about recommended PostgreSQL timeout settings.'),
-    overridesTitle: s__('DatabaseDiagnostics|Role and database defaults'),
-    empty: s__('DatabaseDiagnostics|No timeout settings could be read.'),
-    unlimited: s__('DatabaseDiagnostics|unlimited'),
     all: s__('DatabaseDiagnostics|All'),
-    sourceWithLocation: s__('DatabaseDiagnostics|%{source} (%{location})'),
-    sessionDescription: s__(
-      'DatabaseDiagnostics|Session is the value on the connection GitLab uses. Cluster default is the value every other session gets.',
-    ),
   },
 };
 </script>
@@ -97,13 +88,19 @@ export default {
 <template>
   <section>
     <diagnostics-section
-      :title="$options.i18n.title"
+      :title="s__('DatabaseDiagnostics|Timeouts')"
       :severity="timeouts.severity"
       :findings="findings"
       :foldable="hasSettings"
       testid-prefix="timeouts"
     >
-      <p class="gl-text-sm gl-text-subtle">{{ $options.i18n.sessionDescription }}</p>
+      <p class="gl-text-sm gl-text-subtle">
+        {{
+          s__(
+            'DatabaseDiagnostics|Session is the value on the connection GitLab uses. Cluster default is the value every other session gets.',
+          )
+        }}
+      </p>
 
       <gl-table-lite
         :items="settingRows"
@@ -117,7 +114,9 @@ export default {
       </gl-table-lite>
 
       <template v-if="overrideRows.length">
-        <h5 class="gl-heading-5 gl-mt-5">{{ $options.i18n.overridesTitle }}</h5>
+        <h5 class="gl-heading-5 gl-mt-5">
+          {{ s__('DatabaseDiagnostics|Role and database defaults') }}
+        </h5>
 
         <gl-table-lite
           :items="overrideRows"
@@ -133,13 +132,13 @@ export default {
 
       <p class="gl-mt-3 gl-text-sm">
         <gl-link :href="$options.timeoutsDocsUrl" target="_blank">{{
-          $options.i18n.learnMore
+          s__('DatabaseDiagnostics|Learn more about recommended PostgreSQL timeout settings.')
         }}</gl-link>
       </p>
     </diagnostics-section>
 
     <p v-if="!hasSettings" class="gl-mt-3 gl-text-sm gl-text-subtle" data-testid="timeouts-empty">
-      {{ $options.i18n.empty }}
+      {{ s__('DatabaseDiagnostics|No timeout settings could be read.') }}
     </p>
   </section>
 </template>

@@ -41,6 +41,7 @@ module Notifications
 
         begin
           subscription = MobileDevicePushSubscription.find_or_initialize_for_device(device_token, apns_environment)
+          subscription.reset_owner_settings if subscription.persisted? && subscription.user_id != user.id
           subscription.assign_attributes(registration)
           subscription.save
 

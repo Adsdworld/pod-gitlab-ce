@@ -26,7 +26,7 @@ RSpec.describe Network::Graph, feature_category: :source_code_management do
     it 'sorts children before parents for commits with the same timestamp' do
       commits_by_time = graph.commits.group_by(&:date)
 
-      commits_by_time.each do |_, commits|
+      commits_by_time.each_value do |commits|
         commit_ids = commits.map(&:id)
 
         commits.each_with_index do |commit, index|

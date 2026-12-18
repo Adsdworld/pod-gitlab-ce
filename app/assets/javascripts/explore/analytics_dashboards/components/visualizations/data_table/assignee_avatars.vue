@@ -42,7 +42,7 @@ export default {
     collapsed
   >
     <template #avatar="{ avatar }">
-      <gl-avatar-link v-gl-tooltip target="_blank" :href="avatar.webUrl" :title="avatar.name">
+      <gl-avatar-link v-gl-tooltip target="_blank" :href="avatar.webPath" :title="avatar.name">
         <gl-avatar :src="avatar.avatarUrl" :size="$options.avatarSize" />
       </gl-avatar-link>
     </template>

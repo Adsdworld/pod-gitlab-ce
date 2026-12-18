@@ -21,7 +21,7 @@ describe('IntegrationSectionJiraIssueCreation', () => {
       customState: { ...mockIntegrationProps },
     });
     wrapper = shallowMount(IntegrationSectionJiraIssueCreation, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

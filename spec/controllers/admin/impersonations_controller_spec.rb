@@ -100,6 +100,16 @@ RSpec.describe Admin::ImpersonationsController, feature_category: :system_access
 
                 expect(session[:bitbucket_token]).to be_nil
               end
+
+              it 'clears the GitHub reuse session keys' do
+                session[:github_reused_user_login] = 'octocat'
+                session[:github_reuse_suppressed] = true
+
+                delete :destroy
+
+                expect(session[:github_reused_user_login]).to be_nil
+                expect(session[:github_reuse_suppressed]).to be_nil
+              end
             end
 
             # base case

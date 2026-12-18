@@ -49,7 +49,7 @@ const createWrapper = () => {
       projectId,
       commitsPath,
     },
-    pinia,
+    global: { plugins: [pinia] },
   });
 };
 

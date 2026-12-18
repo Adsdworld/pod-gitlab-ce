@@ -66,10 +66,15 @@ module Gitlab
           next_min, next_max = next_bounds
           max_cursor = worker.max_cursor
 
-          return if cursor_greater_than_or_equal?(next_min, max_cursor)
+          cursor_comparison = next_min <=> max_cursor
+          return if cursor_comparison > 0 || (cursor_comparison == 0 && max_cursor_covered?(worker))
 
           next_max = cursor_min(next_max, max_cursor)
           [next_min, next_max]
+        end
+
+        def max_cursor_covered?(worker)
+          worker.last_job&.max_cursor == worker.max_cursor
         end
 
         def finish_active_operation(worker)
@@ -80,10 +85,6 @@ module Gitlab
           else
             worker.finish!
           end
-        end
-
-        def cursor_greater_than_or_equal?(cursor1, cursor2)
-          (cursor1 <=> cursor2) >= 0
         end
 
         def cursor_min(cursor1, cursor2)

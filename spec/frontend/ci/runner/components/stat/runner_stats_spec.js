@@ -78,21 +78,25 @@ describe('RunnerStats', () => {
     });
   });
 
-  it('Does not display counts when total is 0', () => {
-    createComponent({
-      mountFn: mount,
-      stubs: {
-        RunnerCount: {
-          ...RunnerCount,
-          data() {
-            return {
-              count: 0,
-            };
+  describe('when total is 0', () => {
+    beforeEach(() => {
+      createComponent({
+        mountFn: mount,
+        stubs: {
+          RunnerCount: {
+            ...RunnerCount,
+            data() {
+              return {
+                count: 0,
+              };
+            },
           },
         },
-      },
+      });
     });
 
-    expect(wrapper.find('*').exists()).toBe(false);
+    it('does not display counts', () => {
+      expect(wrapper.find('*').exists()).toBe(false);
+    });
   });
 });

@@ -89,7 +89,6 @@ describe('content_editor/services/content_editor', () => {
     beforeEach(() => {
       window.gon = {
         iframe_rendering_providers: iframeProviders(),
-        features: { allowIframesInMarkdown: true },
       };
     });
 

@@ -6,9 +6,8 @@ class UserProjectAccessChangedService
   HIGH_PRIORITY = :high
   MEDIUM_PRIORITY = :medium
   LOW_PRIORITY = :low
-  # For changes that can only grant access, such as a new membership. Resolved per user: medium
-  # when the user's project access is read from memberships, since only lists and search then
-  # wait for the table, and high for everyone else.
+  # For changes that can only grant access, such as a new membership. A user's own project access is read
+  # from memberships, so only lists, search and lookups for many users at once wait for a medium priority refresh.
   GRANT_PRIORITY = :grant
 
   SAFETY_NET_REFRESH_PURPOSE = 'safety_net'
@@ -55,19 +54,10 @@ class UserProjectAccessChangedService
   end
 
   def execute_grant_refresh
-    deferrable_user_ids, immediate_user_ids = @user_ids.partition { |user_id| defer_grant_refresh?(user_id) }
-
-    execute_high_priority_refresh(immediate_user_ids) if immediate_user_ids.any?
-    return if deferrable_user_ids.empty?
-
-    execute_medium_priority_refresh(deferrable_user_ids)
+    execute_medium_priority_refresh(@user_ids)
     # The membership was just written. Keep the user on the primary so their next request
     # resolves access from it rather than from a replica that has not caught up.
-    ::User.sticking.bulk_stick(:user, deferrable_user_ids)
-  end
-
-  def defer_grant_refresh?(user_id)
-    Authz::UserProjectGrants.resolves_from_memberships?(user_id)
+    ::User.sticking.bulk_stick(:user, @user_ids)
   end
 
   def execute_low_priority_refresh

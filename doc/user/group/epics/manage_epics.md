@@ -156,6 +156,7 @@ To update multiple epics at the same time:
 When bulk editing epics in a group, you can edit the following attributes:
 
 - State (open or closed)
+- [Status](../../work_items/status.md)
 - [Assignees](#assignees)
 - [Labels](../../project/labels.md)
 - [Health status](#health-status)
@@ -188,6 +189,7 @@ This setting is remembered and affects all issues, tasks, epics, objectives, and
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181184) in GitLab 17.10.
+- [Moved](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/275811) from the actions menu to the page header in GitLab 19.7.
 
 {{< /history >}}
 
@@ -195,14 +197,13 @@ Epic attributes are shown in a sidebar to the right of the description when spac
 
 To hide the sidebar and increase space for the description:
 
-1. On an epic, in the upper-right corner, select {{< ui text="More actions" >}} ({{< icon name="ellipsis_v" >}}).
-1. Select {{< ui text="WorkItem|Hide sidebar" >}}.
+- On an epic, in the upper-right corner, select {{< ui text="Hide sidebar" >}} ({{< icon name="sidebar-right" >}}).
 
 This setting is remembered and affects all issues, tasks, epics, objectives, and key results.
 
-To show the sidebar again:
+To show the sidebar again, select {{< ui text="Show sidebar" >}} ({{< icon name="sidebar-right" >}}).
 
-- Repeat the previous steps and select {{< ui text="WorkItem|Show sidebar" >}}.
+On narrow screens, the sidebar appears below the description, and you cannot hide it.
 
 ## Assignees
 
@@ -315,6 +316,10 @@ The epic's color is updated.
 Prerequisites:
 
 - You must have the Planner or Owner role for the epic's group.
+
+> [!warning]
+> Deleting an epic is permanent and cannot be reversed.
+> In GitLab Ultimate, the audit event for the deletion is available only through [audit event streaming](../../compliance/audit_event_streaming.md).
 
 To delete an epic:
 

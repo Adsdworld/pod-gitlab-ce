@@ -2,8 +2,8 @@ import {
   TIMESTAMP_TYPE_UPDATED_AT,
   TIMESTAMP_TYPES,
 } from '~/vue_shared/components/resource_lists/constants';
+import { items as mockItems } from 'jest/vue_shared/components/nested_groups_projects_list/mock_data';
 import NestedGroupsProjectsList from './nested_groups_projects_list.vue';
-import { items as mockItems } from './mock_data';
 import { LIST_ITEM_TYPE_GROUP } from './constants';
 
 export default {

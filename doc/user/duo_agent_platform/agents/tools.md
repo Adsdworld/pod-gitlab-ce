@@ -11,14 +11,21 @@ The following tools are available to custom agents.
 
 {{< history >}}
 
+- GitLab API Get and GitLab GraphQL tools [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/213625) in GitLab 18.7.
+- GitLab API Get and GitLab GraphQL tools [hidden](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/217025) from the **Tools** dropdown list in GitLab 18.8 [with a feature flag](../../../administration/feature_flags/_index.md) named `use_generic_gitlab_api_tools`. Disabled by default.
 - Get Previous Session Context tool [renamed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254136) to Get Session Context in GitLab 19.4.
 
 {{< /history >}}
+
+> [!flag]
+> The availability of the GitLab API Get and GitLab GraphQL tools in the **Tools** dropdown list is controlled by a feature flag.
+> For more information, see the history.
 
 | Name | Tool | Description |
 |------|------|-------------|
 | Add Merge Request Reviewers | `add_merge_request_reviewers` | Add reviewers to a merge request without removing existing reviewers. |
 | Add New Task | `add_new_task` | Add a task. |
+| Attach Security Scan Profile | `attach_security_scan_profile` | Attach security scan profiles to projects or groups. |
 | Build Review Merge Request Context | `build_review_merge_request_context` | Build comprehensive merge request context for code review. |
 | CI Linter | `ci_linter` | Validate CI/CD YAML configurations against CI/CD syntax rules. |
 | Confirm Vulnerability | `confirm_vulnerability` | Change the state of a vulnerability in a project to `CONFIRMED`. |
@@ -42,7 +49,6 @@ The following tools are available to custom agents.
 | Get Current User | `get_current_user` | Get the following information about the current user: username, job title, and preferred languages. |
 | Get Downstream Pipelines | `get_downstream_pipelines` | Get the URLs for downstream pipelines. |
 | Get Epic | `get_epic` | Get an epic in a group. |
-| Get Epic Note | `get_epic_note` | Get a note from an epic. |
 | Get Failing Bridge Jobs | `get_failing_bridge_jobs` | Get the failed bridge jobs in a pipeline and the URL of each downstream pipeline. |
 | Get Issue | `get_issue` | Get an issue from a project. |
 | Get Issue Note | `get_issue_note` | Get a note from an issue. |
@@ -55,17 +61,18 @@ The following tools are available to custom agents.
 | Get Repository File | `get_repository_file` | Get the contents of a file from a remote repository. |
 | Get Repository Files | `get_repository_files` | Get the contents of multiple files from a repository in a single call. |
 | Get Security Finding Details | `get_security_finding_details` | Get the details of a potential vulnerability by its ID and the ID of the pipeline scan that identified it. |
-| Get Session Context | `get_session_context` | Get context from a running or finished session. |
+| Get Security Scan Coverage | `get_security_scan_coverage` | Get the security scan coverage for each scanner in a group or project. |
+| Get Session Context | `get_session_context` | Get context from a running or finished session. You cannot select this tool for custom agents. |
 | Get Vulnerability Details | `get_vulnerability_details` | Get the following information about a vulnerability specified by ID: basic vulnerability information, location details, CVE enrichment data, detection pipeline information, and detailed vulnerability report data. |
 | Get Wiki Page | `get_wiki_page` | Get a wiki page from a project or group, including all its comments. |
 | Get Work Item | `get_work_item` | Get a work item from a group or project. |
 | Get Work Item Notes | `get_work_item_notes` | Get all notes for a work item. |
 | Get Work Item Statuses | `get_work_item_statuses` | Get the available work item statuses for a group or project. |
-| GitLab API Get | `gitlab_api_get` | Make read-only GET requests to any REST API endpoint. |
+| GitLab API Get | `gitlab_api_get` | Make read-only GET requests to any REST API endpoint. You can select this tool for custom agents only when the `use_generic_gitlab_api_tools` feature flag is enabled. For more information, see the history. |
 | GitLab Blob Search | `gitlab_blob_search` | Search for the contents of files in a group, project, or instance. To search across a group or in an instance, you must turn on either [advanced](../../../integration/advanced_search/elasticsearch.md#enable-code-search-with-advanced-search) or [exact code](../../../integration/zoekt/_index.md#enable-exact-code-search) search.  |
 | GitLab Commit Search | `gitlab_commit_search` | Search for commits in a project or group. |
 | GitLab Documentation Search | `gitlab_documentation_search` | Search the GitLab documentation for information. |
-| GitLab GraphQL | `gitlab_graphql` | Execute read-only GraphQL queries against the GraphQL API. |
+| GitLab GraphQL | `gitlab_graphql` | Execute read-only GraphQL queries against the GraphQL API. You can select this tool for custom agents only when the `use_generic_gitlab_api_tools` feature flag is enabled. For more information, see the history. |
 | GitLab Group Project Search | `gitlab_group_project_search` | Search for projects in a group. |
 | GitLab Issue Search | `gitlab_issue_search` | Search for issues in a project or group. |
 | GitLab Merge Request Search | `gitlab_merge_request_search` | Search for merge requests in a project or group. |
@@ -88,6 +95,7 @@ The following tools are available to custom agents.
 | List Project Audit Events | `list_project_audit_events` | List audit events for a project. You must have the Owner role to access project audit events. |
 | List Repository Tree | `list_repository_tree` | List files and directories in a repository. |
 | List Security Findings | `list_security_findings` | List ephemeral security findings from a specific pipeline security scan. |
+| List Security Scan Profiles | `list_security_scan_profiles` | List the SAST, secret detection, and dependency scanning profiles available to a group or project. |
 | List Vulnerabilities | `list_vulnerabilities` | List security vulnerabilities in a project. |
 | List Work Items | `list_work_items` | List work items in a project or group. |
 | Post SAST FP Analysis To GitLab | `post_sast_fp_analysis_to_gitlab` | Post SAST false positive detection analysis results. |

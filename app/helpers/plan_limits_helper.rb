@@ -5,6 +5,8 @@ module PlanLimitsHelper
     case limit_name
     when :ci_instance_level_variables
       s_('AdminSettings|Maximum number of Instance-level CI/CD variables that can be defined')
+    when :ci_pipeline_inputs_count
+      s_('AdminSettings|Maximum number of CI/CD inputs in a single pipeline')
     when :ci_pipeline_size
       s_('AdminSettings|Maximum number of jobs in a single pipeline')
     when :ci_pipeline_variables_count
@@ -25,6 +27,12 @@ module PlanLimitsHelper
       s_('AdminSettings|Maximum number of needs dependencies that a job can have')
     when :ci_job_variables_count
       s_('AdminSettings|Maximum number of job variables in a single job')
+    when :ci_project_variables_count
+      s_('AdminSettings|Maximum number of CI/CD variables in a project')
+    when :ci_group_variables_count
+      s_('AdminSettings|Maximum number of CI/CD variables in a group')
+    when :ci_pipeline_schedule_variables_count
+      s_('AdminSettings|Maximum number of variables in a single pipeline schedule')
     when :ci_registered_group_runners
       s_('AdminSettings|Maximum number of runners created or active in a group during the past seven days')
     when :ci_registered_project_runners

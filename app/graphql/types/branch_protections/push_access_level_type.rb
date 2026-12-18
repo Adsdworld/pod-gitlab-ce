@@ -10,7 +10,9 @@ module Types
       field :deploy_key,
         Types::AccessLevels::DeployKeyType,
         null: true,
-        description: 'Deploy key assigned to the access level.'
+        description: 'Deploy key assigned to the access level.',
+        directives: granular_scope_directive(
+          permissions: :read_deploy_key, boundary: :protected_ref_project, boundary_type: :project)
     end
   end
 end

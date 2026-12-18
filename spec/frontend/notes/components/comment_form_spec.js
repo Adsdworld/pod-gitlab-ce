@@ -111,7 +111,7 @@ describe('issue_comment_form component', () => {
           ...initialData,
         };
       },
-      pinia,
+      global: { plugins: [pinia] },
       stubs,
     });
   };

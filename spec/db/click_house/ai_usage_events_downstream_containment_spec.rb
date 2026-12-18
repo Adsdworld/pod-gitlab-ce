@@ -60,5 +60,10 @@ RSpec.describe 'ai_usage_events downstream containment', :click_house, feature_c
     it 'still receives the legacy path format' do
       expect(paths_in(downstream_table)).to contain_exactly(legacy_path)
     end
+
+    it 'receives the org-prefixed traversal_path' do
+      traversal_paths = connection.select("SELECT DISTINCT traversal_path FROM #{downstream_table}")
+      expect(traversal_paths.pluck('traversal_path')).to contain_exactly(org_scoped_path)
+    end
   end
 end

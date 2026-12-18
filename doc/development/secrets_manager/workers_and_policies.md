@@ -7,6 +7,7 @@ ignore_in_report: true
 ---
 
 Secrets Manager runs its background work as Sidekiq workers under `ee/app/workers/secrets_management/`.
+The CI/CD variable scan is the exception: it runs on the shared `ReactiveCaching::LowUrgencyWorker`.
 Authorization runs in two layers.
 Rails policies live under `ee/app/policies/secrets_management/`.
 OpenBao access control lists (ACLs) are checked against the caller's JSON Web Token (JWT).
@@ -33,13 +34,15 @@ OpenBao also calls back into GitLab through an internal API to deliver audit log
 | `SecretRotationReminderBatchWorker` | Deprecated, does nothing, replaced by the two workers below | None. It is no longer scheduled. |
 | `ProjectSecretRotationReminderBatchWorker` | Sends rotation reminders for project secrets | Cron |
 | `GroupSecretRotationReminderBatchWorker` | Sends rotation reminders for group secrets | Cron |
+| `CiVariablesMigration::RunWorker` | Creates the secret for one item of a CI/CD variable migration run, then queues itself for the next item or finishes the run, and can start a GitLab Duo session that updates the jobs | Itself, after each item. `CiVariablesMigration::StartService` and `CiVariablesMigration::RetryService`, for the first job. |
 | `AuditLogWorker` | Processes one OpenBao audit log line into a GitLab audit event and a billing event | `API::Internal::SecretsManager` |
+| `ReactiveCaching::LowUrgencyWorker` (shared) | Runs the Secret Detection scan of a project's CI/CD variables for `CiVariablesMigration::VariableScanService`. Its feature category is `not_owned`. | `VariableScanService#execute` on the first read, and on the first read after an hour without one, then itself every 10 minutes while the result is read |
 
 For the business meaning of the billing events, see [Secrets Manager fulfillment and entitlement](fulfillment.md).
 For the destroy and transfer flows that create deprovision maintenance tasks, see [Secrets Manager states and side effects](states_and_side_effects.md).
 
-All workers set `feature_category :secrets_management` and `idempotent!`.
-The provision and deprovision workers also set `worker_has_external_dependencies!`, because they call OpenBao.
+All workers except the shared `ReactiveCaching::LowUrgencyWorker` set `feature_category :secrets_management` and `idempotent!`.
+The provision, deprovision, and CI/CD variable migration workers also set `worker_has_external_dependencies!`, because they call OpenBao.
 
 ## Cron schedules
 
@@ -80,7 +83,7 @@ A task that reaches `MAX_RETRIES` drops out of the `retryable` scope and is neve
 `ProjectSecretsManagerReapOrphanTasksCronWorker` and `GroupSecretsManagerReapOrphanTasksCronWorker`, both inheriting from `SecretsManagement::BaseReapOrphanTasksCronWorker`, are the safety net for these stuck rows.
 They select tasks with `retry_count` at or above `MAX_RETRIES` and `last_processed_at` older than `GRACE_PERIOD` (30 minutes).
 They then call the deprovision service directly, regardless of whether the task's `action` was `provision` or `deprovision`.
-The deprovision service tears down whatever OpenBao state exists at the task's snapshot paths, deletes the secrets manager row if it still exists, and deletes the task.
+The deprovision service tears down whatever OpenBao state exists at the task's snapshot paths, deletes the secrets manager row if it still exists, deletes the task, and deletes the rotation information rows for the project or group.
 After this pass the parent project or group has no secrets manager and no maintenance task, so the user can initialize again.
 
 If the deprovision service raises, the reaper increments the task's `retry_count` and sets `last_processed_at` to the current time.
@@ -90,6 +93,64 @@ Until a reap succeeds, the parent project or group cannot initialize Secrets Man
 
 The `GRACE_PERIOD` is longer than both `STALE_THRESHOLD` and the provisioning and deprovisioning lease duration.
 So the reaper never races a worker that is about to retry naturally, or a lease that is about to expire on its own.
+
+## CI/CD variable migration worker
+
+`CiVariablesMigration::RunWorker` takes a run ID and calls `CiVariablesMigration::ProcessNextItemService`.
+It also takes a `params` hash, which it passes on to the next job unchanged, so later options need no multi-step Sidekiq release.
+In `params`, `update_job_references` says whether GitLab Duo updates the jobs.
+`session_item_ids` lists the retried items that the GitLab Duo session covers, with the run's other items of the same variables.
+Without `session_item_ids`, the session covers the whole run.
+Each job creates at most one secret, so each create signs a fresh user token and the project's secret operation lease is free between creates.
+Only one job runs per run, so creates in one project never run in parallel.
+The worker uses the default `until_executing` deduplication, which lets a running job queue the next one.
+
+Each job, in this order:
+
+1. Returns unless the run is `running` and the `secrets_manager_ci_variables_migration_phase1` flag is on.
+   With the flag off, the run stops getting heartbeats, so after 15 minutes it's stale and a new start can replace it.
+1. Checks the whole run with `CiVariablesMigration::RunChecks`: the project is active, the user is active and has `read_variable`, the secrets manager is `active`, the entitlement permits writes (with `JOB_PICKUP_CACHE_TTL`), and the user has `create_project_secrets`.
+   An entitlement lookup error raises, so Sidekiq retries the job before it claims an item.
+1. Locks the run row.
+   `Run#interrupt_creating_items!` fails an item left `creating` as `interrupted`, because the job that claimed it died, possibly after a partial create.
+   When a whole-run check failed, it ends the run through `Run#close!`, failing the waiting items with that reason.
+   Otherwise `Run#claim_next_item!` moves the lowest-ID waiting item to `creating` and touches the run, which is the run's heartbeat.
+1. Reloads the variable and checks it again.
+   It fails the item with `variable_changed` when the variable is gone, its key or environment scope changed, its branch fails `Analysis#branch_allowed?`, or its value can't be read or, unless the variable is `raw`, contains `$` or `%`.
+   The branch check catches a protected branch removed since the start.
+   A protected flag that changed doesn't fail the item: the secret keeps the branch chosen at start.
+   A decryption error isn't logged or tracked, because its message could quote the value.
+1. Creates the secret with a new `ProjectSecrets::CreateService`, passing `migrated_from_variable_id:` and a 5-second `openbao_timeout:`.
+1. Finishes the run when no item is waiting and the run is still `running`, or queues the next job.
+   When the run was asked to update the jobs, the job that finishes it calls `UpdateJobsWithDuoService` with the items the session covers, and records the session in `DuoSessions`, also when it didn't start.
+   The job that closes the run records a session with the reason the run closed, and doesn't start it, so the user can start it again for the secrets created before the close.
+   An error that `UpdateJobsWithDuoService` raises is tracked and recorded as a session that didn't start, because the run is already finished and a Sidekiq retry would return early.
+
+| Create outcome | Item failure reason |
+|----------------|---------------------|
+| Lease held (`secret_operation_in_progress`) | `secret_operation_in_progress` |
+| Secret exists (`secret_exists`) | `secret_exists` |
+| Secrets manager not active | `secrets_manager_inactive` |
+| OpenBao timeout, 5xx, redirect, or connection error | `openbao_unavailable` |
+| OpenBao permission denied | `access_lost` |
+| Any other error response, or any other error raised | `create_failed` |
+
+A failed item stays failed, even when the cause was brief, such as a held lease.
+A new start migrates its variable again.
+The exception is a variable whose key another secret now has, for example a variable with the same key that migrated in the same run.
+That variable stays hidden, and its secret has to be created by hand.
+
+A create that fails after its first OpenBao write can leave a partly created secret.
+If its metadata was written, the secret records the variable, so the variable counts as migrated and the list leaves it out.
+If only its value was written, the secret records nothing, and the list leaves the variable out only when the secret is named after its key.
+Otherwise the variable is listed again, and a new start under the same name is rejected because the name is taken.
+Delete the partly created secret before migrating the variable again.
+
+An OpenBao permission error fails the item as `access_lost` and isn't tracked, because a revoked grant is expected.
+Any other OpenBao API or authentication error is tracked with `ErrorMapping#redacted_exception`, which removes the quoted secret paths from its message.
+Any other raised error is tracked by its class only, because its message could quote the value.
+OpenBao timeouts, 5xx responses, redirects, and connection errors aren't tracked.
+The job log records only the item ID.
 
 ## Rotation reminder workers
 
@@ -125,8 +186,11 @@ Both follow the same shape:
 - A condition checks whether Secrets Manager is available for the subject (`SecretsManagement::Availability.for_project?` or `.for_group?`). When it is not, abilities such as `admin_project_secrets_manager`, `read_project_secrets`, `create_project_secrets`, `update_project_secrets`, `delete_project_secrets`, and `create_secrets_manager_api_jwt` (project), or `provision_secrets_manager`, `read_secrets_manager`, `read_secrets_permission`, `update_secrets_permission`, and `delete_secrets_permission` (group), are all prevented.
 - When entitlement awareness is active, further conditions call `SecretsManagement::Entitlement.for` and prevent reads, writes, or JWT issuance based on the entitlement state.
 - When the top-level group is `trial_eligible` and the namespace is not in the beta cohort, conditions on every project and every group that is not the top-level group prevent reads and deletes on the entitlement-aware path, because only the top-level group can start a trial.
+- On `EE::ProjectPolicy`, `provision_secrets_manager` is prevented for projects in a user namespace, because `ProjectSecretsManagers::InitializeService` never provisions them.
+- On `EE::ProjectPolicy`, the Reporter role grants `create_secret` together with `create_project_secrets`, and the same conditions prevent both. Granular tokens check `create_secret`, so a mutation can check the same permission for users and tokens.
 - On `EE::GroupPolicy`, a separate enrollment-allowed condition controls the enrollment and trial abilities (`create_secrets_manager_enrollment`, `delete_secrets_manager_enrollment`, `read_secrets_manager_enrollment`, `enable_secrets_manager_add_on`, `start_secrets_manager_trial`).
 - On `EE::GroupPolicy`, the Maintainer role grants `read_secrets_manager_entitlement` in every state. The Reporter role grants the private `_read_secrets_manager_entitlement` instead. It enables `read_secrets_manager_entitlement` only when the entitlement conditions above leave `read_secret` allowed.
+- `read_secrets_manager_settings` (Owner, project and group) is deliberately outside these conditions. It only opens the settings page, which an Owner should still reach when a trial has lapsed or the entitlement is blocked. Its own condition is the secrets manager being `active`, because the entry point renders on the secrets page and has nothing to open before provisioning.
 
 A Rails ability passing is not enough on its own.
 OpenBao ACL policies are a second, independent layer: the caller's JWT must also carry the right OpenBao policy for the operation to succeed.
@@ -134,15 +198,24 @@ A user with the Rails ability but no matching OpenBao policy still gets a permis
 
 ## Internal API
 
-`ee/lib/api/internal/secrets_manager.rb` exposes `POST /api/v4/internal/secrets_manager/audit_logs`.
-OpenBao, not a user, calls this endpoint to deliver one audit log line per operation.
+`ee/lib/api/internal/secrets_manager.rb` exposes these audit log endpoints:
+
+- `POST /api/v4/internal/secrets_manager/projects/:project_id/audit_logs`
+- `POST /api/v4/internal/secrets_manager/groups/:group_id/audit_logs`
+- `POST /api/v4/internal/secrets_manager/audit_logs`
+
+The HTTP Router reads the project and group IDs in the URL to send the request to the cell that owns the project or group.
+Rails reads the IDs from the request body and logs a warning when the ID in the URL does not match.
+Single-cell installs, and the GitLab chart by default, use the endpoint without an ID.
+
+OpenBao, not a user, calls these endpoints to deliver one audit log line per operation.
 
 Request handling:
 
 - The request body is capped at 1 megabyte.
 - Authentication is a shared secret compared against the `Gitlab-Openbao-Auth-Token` header. The secret is read from a file at a path from `Gitlab.config.openbao.authentication_token_secret_file_path`.
-That path is resolved with `Pathname#realpath` and checked against an allowlist of root paths (`Rails.root`, or `/etc/gitlab/` outside development and test), to block symlink-based path traversal.
-- OpenBao emits two lines per operation, one `request` type and one `response` type. Only the `response` line carries the outcome, so `request` lines are dropped before any processing.
+  That path is resolved with `Pathname#realpath` and checked against an allowlist of root paths (`Rails.root`, or `/etc/gitlab/` outside development and test), to block symlink-based path traversal.
+- OpenBao emits two lines per operation, one `request` type and one `response` type. Only the `response` line carries the outcome, so `request` lines are dropped before a job is enqueued.
 - Processing is asynchronous: the endpoint enqueues `SecretsManagement::AuditLogWorker` and returns `202 Accepted` without waiting on the database.
 
 ## Audit log processing

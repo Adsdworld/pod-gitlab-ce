@@ -10,7 +10,7 @@ module ProtectedRefs
     end
 
     def access_levels
-      role_based_access_level + deploy_key_access_levels
+      role_based_access_level + deploy_key_access_levels + destroy_access_levels
     end
 
     private
@@ -42,8 +42,19 @@ module ProtectedRefs
       deploy_key_entries(allowed_to_params)
     end
 
+    def destroy_access_levels
+      allowed_to_params = params[:"allowed_to_#{type}"]
+      return [] if allowed_to_params.blank?
+
+      allowed_to_params.select { |entry| destroy_entry?(entry) }
+    end
+
     def deploy_key_entries(allowed_to_params)
       allowed_to_params.select { |entry| entry[:deploy_key_id].present? }
+    end
+
+    def destroy_entry?(entry)
+      entry[:id].present? && entry[:deploy_key_id].blank? && Gitlab::Utils.to_boolean(entry[:_destroy])
     end
   end
 end

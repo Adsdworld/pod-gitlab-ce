@@ -19,7 +19,7 @@ Gem::Specification.new do |spec|
   spec.files         = Dir["lib/**/*.rb", "scripts/**/*.star", "schemas/**/*.json", "manifest.json", "README.md"]
   spec.require_paths = ["lib"]
 
-  spec.add_development_dependency "gitlab-styles", "~> 14.0"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "rspec", "~> 3.0"
   spec.add_development_dependency "rubocop", "~> 1.50"
   spec.add_development_dependency "rubocop-rspec", "~> 3.0"

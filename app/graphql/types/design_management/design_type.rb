@@ -7,6 +7,7 @@ module Types
       description 'A single design'
 
       authorize :read_design
+      authorize_granular_token permissions: :read_design, boundary: :project, boundary_type: :project
 
       alias_method :design, :object
 

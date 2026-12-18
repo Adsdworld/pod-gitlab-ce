@@ -14,7 +14,7 @@ describe('k8s_integration_helper', () => {
   describe('getAge', () => {
     useFakeDate(2023, 10, 23, 10, 10);
 
-    it.each`
+    describe.each`
       condition                          | measures     | timestamp                 | expected
       ${'timestamp > 1 day'}             | ${'days'}    | ${'2023-07-31T11:50:59Z'} | ${'114d'}
       ${'timestamp = 1 day'}             | ${'days'}    | ${'2023-11-21T11:50:59Z'} | ${'1d'}
@@ -24,8 +24,10 @@ describe('k8s_integration_helper', () => {
       ${'timestamp = 1 minute'}          | ${'minutes'} | ${'2023-11-23T10:08:59Z'} | ${'1m'}
       ${'1 minute > timestamp'}          | ${'seconds'} | ${'2023-11-23T10:09:17Z'} | ${'43s'}
       ${'timestamp = 1 second'}          | ${'seconds'} | ${'2023-11-23T10:09:59Z'} | ${'1s'}
-    `('returns age in $measures when $condition', ({ timestamp, expected }) => {
-      expect(getAge(timestamp)).toBe(expected);
+    `('when $condition', ({ measures, timestamp, expected }) => {
+      it(`returns age in ${measures}`, () => {
+        expect(getAge(timestamp)).toBe(expected);
+      });
     });
   });
 
@@ -49,13 +51,15 @@ describe('k8s_integration_helper', () => {
       ],
     };
 
-    it.each`
+    describe.each`
       condition                                        | status     | expected
       ${'Available is false and Progressing is true'}  | ${pending} | ${'Pending'}
       ${'Available is true and Progressing is false'}  | ${ready}   | ${'Ready'}
       ${'Available is false and Progressing is false'} | ${failed}  | ${'Failed'}
-    `('returns status as $expected when $condition', ({ status, expected }) => {
-      expect(calculateDeploymentStatus({ status })).toBe(expected);
+    `('when $condition', ({ status, expected }) => {
+      it(`returns status as ${expected}`, () => {
+        expect(calculateDeploymentStatus({ status })).toBe(expected);
+      });
     });
   });
 
@@ -69,12 +73,14 @@ describe('k8s_integration_helper', () => {
       spec: { replicas: 2 },
     };
 
-    it.each`
+    describe.each`
       condition                                                  | item      | expected
       ${'there are less readyReplicas than replicas in spec'}    | ${failed} | ${'Failed'}
       ${'there are the same amount of readyReplicas as in spec'} | ${ready}  | ${'Ready'}
-    `('returns status as $expected when $condition', ({ item, expected }) => {
-      expect(calculateStatefulSetStatus(item)).toBe(expected);
+    `('when $condition', ({ item, expected }) => {
+      it(`returns status as ${expected}`, () => {
+        expect(calculateStatefulSetStatus(item)).toBe(expected);
+      });
     });
   });
 
@@ -86,12 +92,14 @@ describe('k8s_integration_helper', () => {
       status: { numberMisscheduled: 1, numberReady: 1, desiredNumberScheduled: 2 },
     };
 
-    it.each`
+    describe.each`
       condition                                                                                        | item      | expected
       ${'there are less numberReady than desiredNumberScheduled or the numberMisscheduled is present'} | ${failed} | ${'Failed'}
       ${'there are the same amount of numberReady and desiredNumberScheduled'}                         | ${ready}  | ${'Ready'}
-    `('returns status as $expected when $condition', ({ item, expected }) => {
-      expect(calculateDaemonSetStatus(item)).toBe(expected);
+    `('when $condition', ({ item, expected }) => {
+      it(`returns status as ${expected}`, () => {
+        expect(calculateDaemonSetStatus(item)).toBe(expected);
+      });
     });
   });
 
@@ -109,13 +117,15 @@ describe('k8s_integration_helper', () => {
       spec: { completions: 2 },
     };
 
-    it.each`
+    describe.each`
       condition                                                                          | item             | expected
       ${'there are no failed and succeeded amount is equal to completions number'}       | ${completed}     | ${'Completed'}
       ${'there are some failed statuses'}                                                | ${failed}        | ${'Failed'}
       ${'there are some failed and succeeded amount is not equal to completions number'} | ${anotherFailed} | ${'Failed'}
-    `('returns status as $expected when $condition', ({ item, expected }) => {
-      expect(calculateJobStatus(item)).toBe(expected);
+    `('when $condition', ({ item, expected }) => {
+      it(`returns status as ${expected}`, () => {
+        expect(calculateJobStatus(item)).toBe(expected);
+      });
     });
   });
 
@@ -133,13 +143,15 @@ describe('k8s_integration_helper', () => {
       spec: { suspend: 1 },
     };
 
-    it.each`
+    describe.each`
       condition                                                          | item         | expected
       ${'there are no active and the lastScheduleTime is present'}       | ${ready}     | ${'Ready'}
       ${'there are some active and the lastScheduleTime is not present'} | ${failed}    | ${'Failed'}
       ${'there are some suspend in the spec'}                            | ${suspended} | ${'Suspended'}
-    `('returns status as $expected when $condition', ({ item, expected }) => {
-      expect(calculateCronJobStatus(item)).toBe(expected);
+    `('when $condition', ({ item, expected }) => {
+      it(`returns status as ${expected}`, () => {
+        expect(calculateCronJobStatus(item)).toBe(expected);
+      });
     });
   });
 
@@ -152,14 +164,16 @@ describe('k8s_integration_helper', () => {
       expect(generateServicePortsString([])).toBe('');
     });
 
-    it('returns port and protocol when provided', () => {
-      expect(generateServicePortsString([{ port, protocol }])).toBe(`${port}/${protocol}`);
-    });
+    describe('when a single port is provided', () => {
+      it('returns port and protocol', () => {
+        expect(generateServicePortsString([{ port, protocol }])).toBe(`${port}/${protocol}`);
+      });
 
-    it('returns port, protocol and nodePort when provided', () => {
-      expect(generateServicePortsString([{ port, protocol, nodePort }])).toBe(
-        `${port}:${nodePort}/${protocol}`,
-      );
+      it('returns port, protocol and nodePort', () => {
+        expect(generateServicePortsString([{ port, protocol, nodePort }])).toBe(
+          `${port}:${nodePort}/${protocol}`,
+        );
+      });
     });
 
     it('returns joined strings of ports if multiple are provided', () => {
@@ -177,75 +191,83 @@ describe('k8s_integration_helper', () => {
       expect(getPodStatusText()).toBe('');
     });
 
-    it('returns phase when no containerStatuses or reason exists', () => {
-      const status = {
-        phase: 'Running',
-      };
+    describe('when no containerStatuses or reason exists', () => {
+      it('returns phase', () => {
+        const status = {
+          phase: 'Running',
+        };
 
-      expect(getPodStatusText(status)).toBe('Running');
+        expect(getPodStatusText(status)).toBe('Running');
+      });
     });
 
-    it('returns status reason when it exists and no containerStatuses', () => {
-      const status = {
-        phase: 'Running',
-        reason: 'NodeLost',
-      };
+    describe('when reason exists and no containerStatuses', () => {
+      it('returns status reason', () => {
+        const status = {
+          phase: 'Running',
+          reason: 'NodeLost',
+        };
 
-      expect(getPodStatusText(status)).toBe('NodeLost');
+        expect(getPodStatusText(status)).toBe('NodeLost');
+      });
     });
 
-    it('returns waiting reason from container when it exists', () => {
-      const status = {
-        phase: 'Pending',
-        containerStatuses: [
-          {
-            state: {
-              waiting: {
-                reason: 'ContainerCreating',
+    describe('when containerStatuses exist', () => {
+      it('returns waiting reason from container', () => {
+        const status = {
+          phase: 'Pending',
+          containerStatuses: [
+            {
+              state: {
+                waiting: {
+                  reason: 'ContainerCreating',
+                },
               },
             },
-          },
-        ],
-      };
+          ],
+        };
 
-      expect(getPodStatusText(status)).toBe('ContainerCreating');
-    });
+        expect(getPodStatusText(status)).toBe('ContainerCreating');
+      });
 
-    it('returns terminated reason from container when it exists', () => {
-      const status = {
-        phase: 'Failed',
-        containerStatuses: [
-          {
-            state: {
-              terminated: {
-                reason: 'Error',
+      it('returns terminated reason from container', () => {
+        const status = {
+          phase: 'Failed',
+          containerStatuses: [
+            {
+              state: {
+                terminated: {
+                  reason: 'Error',
+                },
               },
             },
-          },
-        ],
-      };
+          ],
+        };
 
-      expect(getPodStatusText(status)).toBe('Error');
+        expect(getPodStatusText(status)).toBe('Error');
+      });
     });
 
-    it('returns the first container with waiting reason when multiple containers exist', () => {
-      const status = {
-        phase: 'Pending',
-        containerStatuses: [
-          {
-            state: {},
-          },
-          {
-            state: {
-              waiting: {
-                reason: 'ImagePullBackOff',
+    describe('when multiple containers exist', () => {
+      it('returns the first container with waiting reason', () => {
+        const status = {
+          phase: 'Pending',
+          containerStatuses: [
+            {
+              state: {},
+            },
+            {
+              state: {
+                waiting: {
+                  reason: 'ImagePullBackOff',
+                },
               },
             },
-          },
-        ],
-      };
+          ],
+        };
 
-      expect(getPodStatusText(status)).toBe('ImagePullBackOff');
+        expect(getPodStatusText(status)).toBe('ImagePullBackOff');
+      });
     });
 
     it('prioritizes waiting reason over terminated reason', () => {

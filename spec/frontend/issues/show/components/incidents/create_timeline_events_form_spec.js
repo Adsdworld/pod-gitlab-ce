@@ -20,6 +20,14 @@ import {
 Vue.use(VueApollo);
 
 jest.mock('~/alert');
+jest.mock('~/locale', () => {
+  const { __: translate, ...locale } = jest.requireActual('~/locale');
+
+  return {
+    ...locale,
+    __: (text) => (text === 'Start time' ? '시작 시간' : translate(text)),
+  };
+});
 
 const fakeDate = '2020-07-08T00:00:00.000Z';
 
@@ -118,7 +126,8 @@ describe('Create Timeline events', () => {
         await waitForPromises();
       });
 
-      it('should call the mutation with the right variables', () => {
+      it('sends the canonical name for the translated tag', () => {
+        expect(findListboxItems().at(0).text()).toBe('시작 시간');
         expect(responseSpy).toHaveBeenCalledWith(expectedData);
       });
 

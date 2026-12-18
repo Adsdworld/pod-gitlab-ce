@@ -1,18 +1,12 @@
 <script>
-import { GlButton, GlIcon, GlLink, GlTooltipDirective } from '@gitlab/ui';
+import { GlBadge, GlButton, GlIcon, GlLink, GlTooltipDirective } from '@gitlab/ui';
 import { sprintf, __, s__ } from '~/locale';
-import { TIERS, ITEM_VARIANTS } from './constants';
+import { TIERS, ITEM_VARIANTS, LABEL_TYPE_ENHANCED } from './constants';
 
 export default {
   name: 'FeatureLibraryItem',
-  components: { GlButton, GlIcon, GlLink },
+  components: { GlBadge, GlButton, GlIcon, GlLink },
   directives: { GlTooltip: GlTooltipDirective },
-  i18n: {
-    pinLabel: s__('FeatureLibrary|Pin %{title}'),
-    pinTooltip: s__('FeatureLibrary|Pin'),
-    unpinTooltip: s__('FeatureLibrary|Unpin'),
-    learnMoreLabel: s__('FeatureLibrary|Learn more about %{title}'),
-  },
   props: {
     supportsPins: {
       type: Boolean,
@@ -28,6 +22,8 @@ export default {
       required: false,
       default: false,
     },
+    // Set when the tile sits on an already-tinted surface, so the hovered
+    // tile gets a solid fill under its shadow.
     solidBackground: {
       type: Boolean,
       required: false,
@@ -41,32 +37,40 @@ export default {
     },
   },
   emits: ['pin-toggle', 'navigate', 'learn-more'],
+  data() {
+    return {
+      descriptionTruncated: false,
+    };
+  },
   computed: {
-    isLocked() {
-      return this.variant === ITEM_VARIANTS.LOCKED;
+    descriptionTooltip() {
+      return this.descriptionTruncated ? this.item.description : '';
+    },
+    isExploreItem() {
+      return this.variant === ITEM_VARIANTS.EXPLORE;
     },
     showPin() {
-      return !this.isLocked && this.supportsPins;
+      return !this.isExploreItem && this.supportsPins;
     },
-    showLearnMore() {
-      return this.isLocked && Boolean(this.item.docs_url);
+    showPinnedState() {
+      return this.showPin && this.pinned;
     },
-    cardClasses() {
-      // A locked card isn't a link, so it has no hover state.
-      if (this.isLocked) return 'gl-bg-section';
-
-      return this.solidBackground
-        ? 'gl-bg-default hover:gl-shadow-md'
-        : 'gl-bg-section hover:gl-bg-subtle';
+    titleHref() {
+      return this.isExploreItem ? this.item.docs_url : this.item.link;
     },
-    // A locked item shows the label the catalog endpoint sends, such as "New with Premium".
-    footerLabel() {
-      return this.isLocked ? this.item.label?.text || '' : this.tierLabel;
+    rowClasses() {
+      return [
+        this.showPinnedState ? 'gl-border-subtle' : 'gl-border-transparent',
+        this.solidBackground ? 'hover:gl-bg-default' : 'hover:gl-bg-section',
+      ];
     },
-    learnMoreAriaLabel() {
-      return sprintf(this.$options.i18n.learnMoreLabel, { title: this.item.title });
+    enhancedLabel() {
+      return this.item.label?.type === LABEL_TYPE_ENHANCED ? this.item.label.text : '';
     },
     tierLabel() {
+      // The server sends tierGated: false when the viewer's plan already includes the tier.
+      if (this.item.tierGated === false) return '';
+
       switch (this.item.tier) {
         case TIERS.PREMIUM:
           return __('Premium');
@@ -75,99 +79,123 @@ export default {
         case TIERS.ADD_ON:
           return __('Add-on');
         default:
-          return __('Free');
+          return '';
       }
     },
+    learnMoreAriaLabel() {
+      return sprintf(s__('FeatureLibrary|Learn more about %{title}'), { title: this.item.title });
+    },
     pinAriaLabel() {
-      return sprintf(this.$options.i18n.pinLabel, { title: this.item.title });
+      return sprintf(s__('FeatureLibrary|Pin %{title}'), { title: this.item.title });
     },
     pinIconName() {
       return this.pinned ? 'thumbtack-solid' : 'thumbtack';
     },
     pinTooltipText() {
-      return this.pinned ? this.$options.i18n.unpinTooltip : this.$options.i18n.pinTooltip;
+      return this.pinned
+        ? s__('FeatureLibrary|Unpin from navigation')
+        : s__('FeatureLibrary|Pin to navigation');
     },
   },
   methods: {
+    // Measured on hover rather than with a ResizeObserver per row.
+    checkDescriptionTruncated() {
+      const el = this.$refs.description;
+      this.descriptionTruncated = Boolean(el) && el.scrollHeight > el.clientHeight;
+    },
     onPinClick() {
       this.$emit('pin-toggle', this.item.id, !this.pinned, this.item.title);
     },
-    onNavigate() {
-      this.$emit('navigate', this.item.id);
-    },
-    onLearnMoreClick() {
-      this.$emit('learn-more', this.item.id);
+    onTitleClick() {
+      if (this.isExploreItem) {
+        this.$emit('learn-more', this.item.id);
+      } else {
+        this.$emit('navigate', this.item.id);
+      }
     },
     // eslint-disable-next-line vue/no-unused-properties -- invoked externally via this.$refs.searchResultItems in feature_library_modal.vue
     focus() {
       this.$refs.titleLink?.$el?.focus();
     },
   },
+  exploreTitleClasses:
+    "gl-text-lg gl-leading-24 !gl-no-underline focus-visible:gl-outline-none focus-visible:after:gl-rounded-xl focus-visible:after:gl-content-[''] focus-visible:after:gl-focus-inset",
 };
 </script>
 
 <template>
   <li
-    class="gl-flex gl-flex-col gl-rounded-xl gl-border-1 gl-border-solid gl-border-section gl-pt-4"
-    :class="cardClasses"
+    class="gl-group gl-border gl-relative gl-flex gl-items-start gl-gap-3 gl-rounded-xl gl-p-3 gl-transition-all hover:gl-shadow-sm motion-reduce:gl-transition-none"
+    :class="rowClasses"
+    @mouseenter="checkDescriptionTruncated"
   >
-    <!-- The title link stretches over this wrapper only, so the pin action
-         stays outside the link's click target. -->
-    <div class="gl-relative gl-grow gl-px-4" data-testid="feature-library-item-content">
-      <span class="gl-inline-flex gl-items-center gl-gap-2">
-        <gl-icon :name="item.icon" class="gl-shrink-0" />
+    <span
+      class="gl-border gl-flex gl-h-7 gl-w-7 gl-shrink-0 gl-items-center gl-justify-center gl-rounded-xl gl-transition-background motion-reduce:gl-transition-none"
+      :class="
+        showPinnedState
+          ? 'feature-library-pinned-icon gl-border-transparent'
+          : 'gl-border-subtle gl-bg-subtle group-focus-within:gl-bg-strong group-hover:gl-bg-strong'
+      "
+      data-testid="feature-library-item-icon"
+    >
+      <gl-icon :name="item.icon" :variant="showPinnedState ? 'current' : 'subtle'" />
+    </span>
+
+    <!-- The tooltip sits here because the title link's overlay covers the description. -->
+    <div
+      v-gl-tooltip.hover="descriptionTooltip"
+      class="gl-min-w-0 gl-grow"
+      data-testid="feature-library-item-content"
+    >
+      <div class="gl-flex gl-flex-wrap gl-items-center gl-gap-x-2">
         <gl-link
-          v-if="!isLocked"
           ref="titleLink"
           variant="meta"
-          :href="item.link"
-          class="gl-text-lg gl-font-semibold gl-stretched-link"
+          :href="titleHref"
+          :target="isExploreItem ? '_blank' : null"
+          :aria-label="isExploreItem ? learnMoreAriaLabel : null"
+          class="gl-font-semibold !gl-text-strong !gl-no-underline gl-stretched-link"
+          :class="isExploreItem ? $options.exploreTitleClasses : null"
           data-testid="feature-library-item-title"
-          @click="onNavigate"
+          @click="onTitleClick"
         >
           {{ item.title }}
         </gl-link>
-        <span
-          v-else
-          class="gl-text-lg gl-font-semibold gl-text-strong"
-          data-testid="feature-library-item-title"
+        <gl-badge
+          v-if="isExploreItem && enhancedLabel"
+          variant="info"
+          data-testid="feature-library-item-badge"
         >
-          {{ item.title }}
-        </span>
-      </span>
-
-      <p data-testid="feature-library-item-description" class="gl-mb-0 gl-mt-1 gl-text-subtle">
+          {{ enhancedLabel }}
+        </gl-badge>
+        <gl-badge
+          v-if="!isExploreItem && tierLabel"
+          variant="tier"
+          data-testid="feature-library-item-badge"
+        >
+          {{ tierLabel }}
+        </gl-badge>
+      </div>
+      <p
+        ref="description"
+        data-testid="feature-library-item-description"
+        class="gl-mb-0 gl-line-clamp-2 gl-text-sm gl-leading-16 gl-text-subtle"
+      >
         {{ item.description }}
       </p>
     </div>
-    <div
-      class="gl-mt-3 gl-flex gl-items-center gl-justify-between gl-border-t-1 gl-border-t-section gl-py-3 gl-pl-4 gl-pr-3 gl-border-t-solid"
-    >
-      <span data-testid="feature-library-item-footer-label" class="gl-text-sm gl-text-subtle">
-        {{ footerLabel }}
-      </span>
-      <gl-button
-        v-if="showPin"
-        v-gl-tooltip.hover="pinTooltipText"
-        category="tertiary"
-        size="small"
-        :icon="pinIconName"
-        :aria-label="pinAriaLabel"
-        :aria-pressed="String(pinned)"
-        :selected="pinned"
-        @click="onPinClick"
-      />
-      <gl-link
-        v-else-if="showLearnMore"
-        :href="item.docs_url"
-        target="_blank"
-        class="gl-text-sm gl-font-semibold"
-        :aria-label="learnMoreAriaLabel"
-        data-testid="feature-library-item-learn-more"
-        @click="onLearnMoreClick"
-      >
-        {{ __('Learn more') }}
-      </gl-link>
-    </div>
+
+    <gl-button
+      v-if="showPin"
+      v-gl-tooltip.hover="pinTooltipText"
+      category="tertiary"
+      size="small"
+      class="gl-relative gl-z-1 gl-shrink-0"
+      :class="{ '!gl-text-subtle hover:!gl-text-default': !pinned }"
+      :icon="pinIconName"
+      :aria-label="pinAriaLabel"
+      :aria-pressed="String(pinned)"
+      @click="onPinClick"
+    />
   </li>
 </template>

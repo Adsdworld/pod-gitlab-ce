@@ -6,7 +6,7 @@ RSpec.describe Gitlab::GitalyClient::RefService, feature_category: :gitaly do
   let_it_be(:project) { create(:project, :small_repo, create_tag: 'test') }
 
   let(:storage_name) { project.repository_storage }
-  let(:relative_path) { project.disk_path + '.git' }
+  let(:relative_path) { "#{project.disk_path}.git" }
   let(:repository) { project.repository }
   let(:client) { described_class.new(repository) }
 
@@ -653,7 +653,7 @@ RSpec.describe Gitlab::GitalyClient::RefService, feature_category: :gitaly do
 
       refs = client.find_refs_by_oid(oid: oid, limit: 1, ref_patterns: [Gitlab::Git::TAG_REF_PREFIX])
 
-      expect(refs.to_a).to eq([Gitlab::Git::TAG_REF_PREFIX + 'test'])
+      expect(refs.to_a).to eq(["#{Gitlab::Git::TAG_REF_PREFIX}test"])
     end
   end
 end

@@ -61,7 +61,7 @@ For information about the security of flows, see [the composite identity documen
 <!-- Note: These prerequisites are duplicated on each flow sub-page. Update all pages when editing. -->
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../_index.md#prerequisites).
-- Turn on **Allow foundational flows** [for the top-level group](foundational_flows/_index.md#turn-foundational-flows-on-or-off).
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select the flows you want under {{< ui text="DuoAgentPlatform|Foundational flows" >}} [for the top-level group](foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 - [Configure push rules to allow a service account](../troubleshooting.md#configure-push-rules-to-allow-a-service-account).
 - [Configure your own runners](execution/_index.md#configure-runners-to-execute-flows) or turn on [GitLab hosted runners](../../../ci/runners/hosted_runners/_index.md) for your project.
 - Recommended. Create an [agent configuration file](execution/_index.md#create-the-agent-configuration-file) so that flows in CI/CD have access to your project's toolchain and dependencies.
@@ -87,7 +87,8 @@ To view a history of flows you've run in your project:
 ## Customize flows with `AGENTS.md`
 
 Use `AGENTS.md` files to provide context and instructions for GitLab Duo to follow while executing
-foundational and custom flows.
+foundational and custom flows, excluding Code Review Flow.
+To customize Code Review Flow, use [custom review instructions](../customize/review_instructions.md).
 
 For more information, see [`AGENTS.md` customization files](../customize/agents_md.md).
 

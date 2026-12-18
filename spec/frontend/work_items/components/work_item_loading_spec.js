@@ -19,13 +19,18 @@ describe('Work Item Loading spec', () => {
   const findLoaders = () =>
     findWorkItemAttributesXsSmLoading().findAll('.gl-animate-skeleton-loader');
 
-  const createComponent = () => {
-    wrapper = shallowMountExtended(WorkItemLoading);
+  const createComponent = (propsData = {}) => {
+    wrapper = shallowMountExtended(WorkItemLoading, { propsData });
   };
 
   describe('Work Item Two Column loading view', () => {
     beforeEach(() => {
       createComponent();
+    });
+
+    it('announces the loading state to screen readers', () => {
+      expect(wrapper.attributes('role')).toBe('status');
+      expect(wrapper.find('.gl-sr-only').text()).toBe('Loading');
     });
 
     it('renders the two column loading', () => {
@@ -54,6 +59,21 @@ describe('Work Item Loading spec', () => {
 
     it('renders the notes loading skeleton', () => {
       expect(findWorkItemNotesLoading().exists()).toBe(true);
+    });
+  });
+
+  describe('without the sidebar', () => {
+    beforeEach(() => {
+      createComponent({ sidebar: false });
+    });
+
+    it('renders one column at md and up', () => {
+      expect(findWorkItemTwoColumnLoading().classes()).toContain('sidebar-hidden');
+      expect(findWorkItemAttributesMdUpLoading().exists()).toBe(false);
+    });
+
+    it('keeps the attributes loading skeleton for stacked widths', () => {
+      expect(findWorkItemAttributesXsSmLoading().exists()).toBe(true);
     });
   });
 });

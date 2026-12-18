@@ -29,7 +29,7 @@ RSpec.describe Gitlab::Database::Migrations::SwapColumns, feature_category: :dat
 
     subject(:execute_service) { perform_swap }
 
-    # `subject` memoizes, so a rollback, which repeats the same swap, calls this instead.
+    # @note `subject` memoizes, so a rollback, which repeats the same swap, calls this instead.
     def perform_swap
       described_class.new(
         migration_context: migration_context,
@@ -402,7 +402,7 @@ RSpec.describe Gitlab::Database::Migrations::SwapColumns, feature_category: :dat
         SQL
       end
 
-      # What the cleanup migration does once the swap has shipped.
+      # @note Mirrors what the cleanup migration does once the swap has shipped.
       def drop_retiring_column
         connection.execute("ALTER TABLE #{table} DROP COLUMN #{column2}")
       end
@@ -461,38 +461,6 @@ RSpec.describe Gitlab::Database::Migrations::SwapColumns, feature_category: :dat
           drop_retiring_column
 
           expect(check_constraint_names).to eq(%w[check_int])
-        end
-
-        context 'when the migration exchanges the names itself' do
-          let(:swap_options) { { swap_check_constraint_names: false } }
-
-          it_behaves_like 'swapping columns correctly'
-
-          # The option turns off the exchange, never the verification.
-          context 'when a constraint on the retiring column has no counterpart' do
-            before do
-              connection.execute("ALTER TABLE #{table} DROP CONSTRAINT check_bigint")
-            end
-
-            it 'still raises' do
-              expect { execute_service }
-                .to raise_error(/Add `.*#{column2}.*` as NOT VALID/)
-                .and not_change { find_column_by(column1).sql_type }
-            end
-          end
-
-          it 'leaves each name on the physical column it was created for' do
-            expect { execute_service }
-              .to change { check_constraint_expression(:check_int) }
-              .from("(#{column1} > 0)").to("(#{column2} > 0)")
-          end
-
-          it 'leaves the canonical name on the column that cleanup drops' do
-            execute_service
-            drop_retiring_column
-
-            expect(check_constraint_names).to eq(%w[check_bigint])
-          end
         end
       end
 
@@ -824,7 +792,7 @@ RSpec.describe Gitlab::Database::Migrations::SwapColumns, feature_category: :dat
           ).execute
         end
 
-        # What the cleanup migration leaves behind.
+        # @note Mirrors what the cleanup migration leaves behind.
         def drop_conversion_columns
           connection.execute(<<~SQL)
             ALTER TABLE #{table}

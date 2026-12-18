@@ -227,12 +227,7 @@ export default {
     },
   },
   i18n: {
-    title: s__('TwoFactorAuth|Authenticate with your email'),
-    description: s__(
-      'TwoFactorAuth|We sent a code to %{email} to verify your identity. Keep this window open while checking your code.',
-    ),
     submitButton: I18N_SUBMIT_BUTTON,
-    useAnotherEmailButton: s__('TwoFactorAuth|Use another email'),
     didntGetCodeResendLink: I18N_DIDNT_GET_CODE_RESEND_LINK,
     resendCodeIn: I18N_RESEND_CODE_IN,
     resendCode: I18N_RESEND_CODE,
@@ -246,7 +241,10 @@ export default {
 </script>
 
 <template>
-  <verification-layout :svg-path="$options.illustration" :title="$options.i18n.title">
+  <verification-layout
+    :svg-path="$options.illustration"
+    :title="s__('TwoFactorAuth|Authenticate with your email')"
+  >
     <email-form
       v-if="activeForm === $options.forms.anotherEmailForm"
       :form-info="$options.i18n.anotherEmailGuide"
@@ -257,7 +255,13 @@ export default {
     />
     <gl-form v-else id="email-otp-form" data-testid="verify-code-form">
       <section class="gl-mb-5 gl-text-subtle">
-        <gl-sprintf :message="$options.i18n.description">
+        <gl-sprintf
+          :message="
+            s__(
+              'TwoFactorAuth|We sent a code to %{email} to verify your identity. Keep this window open while checking your code.',
+            )
+          "
+        >
           <template #email>
             <strong>{{ email }}</strong>
           </template>
@@ -315,7 +319,7 @@ export default {
           >{{ $options.i18n.submitButton }}</gl-button
         >
         <gl-button block data-testid="use-another-email-button" @click="showAnotherEmailForm">{{
-          $options.i18n.useAnotherEmailButton
+          s__('TwoFactorAuth|Use another email')
         }}</gl-button>
         <gl-button block :href="newUserSessionPath()" data-testid="back-to-sign-in-button">{{
           s__('TwoFactorAuth|Back to sign-in')

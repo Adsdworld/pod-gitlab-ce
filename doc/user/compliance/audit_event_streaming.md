@@ -30,6 +30,11 @@ For the maximum number of destinations and the rate limit on creating and updati
 GitLab can stream a single event more than once to the same destination. Use the `id` key in the payload to deduplicate
 incoming data.
 
+For Google Cloud Logging destinations, each log entry's `insertId` is the event `id`. If the event was created
+in the last day, the entry's `timestamp` is the time the event was created, and Cloud Logging uses these fields
+to remove duplicate entries from query results. Older events get the time Cloud Logging received them, and are
+not deduplicated. Logs exported from Cloud Logging, for example to BigQuery, can still contain duplicates.
+
 Audit events are sent using the POST request method protocol supported by HTTP.
 
 > [!warning]
@@ -48,6 +53,7 @@ Audit events are sent using the POST request method protocol supported by HTTP.
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/249354) in GitLab 19.3 [with a feature flag](../../administration/feature_flags/_index.md) named `audit_event_streaming_via_nats`. Disabled by default.
+- Batched delivery for destinations created on or after December 1, 2026 [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/616472) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -56,10 +62,17 @@ Audit events are sent using the POST request method protocol supported by HTTP.
 > For more information, see the history.
 
 By default, GitLab sends each audit event to a streaming destination in its own request.
-When the `audit_event_streaming_via_nats` feature flag is enabled for a top-level group,
-GitLab sends the audit events of the group in batches instead.
+Instead, GitLab sends audit events in batches to:
+
+- Destinations created on or after December 1, 2026.
+- All destinations of a top-level group, when the `audit_event_streaming_via_nats` feature flag
+  is enabled for the group.
+
 A batch can contain events of different types, and can contain a single event.
-The batch format applies to every delivery to the destinations of the group.
+A request to an HTTP destination can be up to 25 MB, so make sure your endpoint accepts
+requests of that size.
+If your endpoint rejects a request because of its size, for example with HTTP `413`,
+the events in that request are not delivered.
 
 If a delivery to a destination fails, GitLab redelivers the whole batch,
 which can duplicate every event in it.
@@ -256,6 +269,8 @@ To update a streaming destination's event filters:
 
 When this feature is enabled for a group, you can permit users to filter streamed audit events per destination.
 If the feature is enabled with no filters, the destination receives all audit events.
+A group filter includes events for the group, its subgroups, and their projects.
+A project filter includes only events for that project.
 
 A streaming destination that has a namespace filter set has a **filtered** ({{< icon name="filter" >}}) label.
 
@@ -289,9 +304,9 @@ Before setting up Google Cloud Logging streaming audit events, you must:
 
 1. Enable [Cloud Logging API](https://console.cloud.google.com/marketplace/product/google/logging.googleapis.com) on your Google Cloud project.
 1. Create a service account for Google Cloud with the appropriate credentials and permissions. This account is used to configure audit log streaming authentication.
-   For more information, see [Creating and managing service accounts in the Google Cloud documentation](https://cloud.google.com/iam/docs/service-accounts-create#creating).
-1. Enable the **Logs Writer** role for the service account to enable logging on Google Cloud. For more information, see [Access control with IAM](https://cloud.google.com/logging/docs/access-control#logging.logWriter).
-1. Create a JSON key for the service account. For more information, see [Creating a service account key](https://cloud.google.com/iam/docs/keys-create-delete#creating).
+   For more information, see [Creating and managing service accounts in the Google Cloud documentation](https://docs.cloud.google.com/iam/docs/service-accounts-create#creating).
+1. Enable the **Logs Writer** role for the service account to enable logging on Google Cloud. For more information, see [Access control with IAM](https://docs.cloud.google.com/logging/docs/access-control#logging.logWriter).
+1. Create a JSON key for the service account. For more information, see [Creating a service account key](https://docs.cloud.google.com/iam/docs/keys-create-delete#creating).
 
 ### Add a new Google Cloud Logging destination
 

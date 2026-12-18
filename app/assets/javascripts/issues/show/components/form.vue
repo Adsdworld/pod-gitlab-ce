@@ -109,7 +109,7 @@ export default {
   mounted() {
     this.initAutosave();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('update-issuable', this.resetAutosave);
     eventHub.$off('close-form', this.resetAutosave);
   },

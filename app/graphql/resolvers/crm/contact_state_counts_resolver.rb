@@ -6,6 +6,7 @@ module Resolvers
       include Gitlab::Graphql::Authorize::AuthorizeResource
 
       authorize :read_crm_contact
+      authorize_granular_token permissions: :read_crm_contact, boundary: :crm_group, boundary_type: :group
 
       type Types::CustomerRelations::ContactStateCountsType, null: true
 

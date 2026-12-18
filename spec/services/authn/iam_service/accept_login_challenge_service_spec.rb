@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Authn::IamService::AcceptLoginChallengeService, feature_category: :system_access do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be(:user) { create(:user) }
 
   let(:iam_service_url) { 'https://iam.example.com' }
@@ -53,6 +55,36 @@ RSpec.describe Authn::IamService::AcceptLoginChallengeService, feature_category:
           expect(grpc_client).to have_received(:accept_login_challenge).with(
             hash_including(auth_time: Google::Protobuf::Timestamp.new(seconds: signed_in_at.to_i, nanos: 123_456_000))
           )
+        end
+
+        context 'with a newer sign-in time from the caller' do
+          let(:service) do
+            described_class.new(challenge: challenge, user: user, signed_in_at: signed_in_at + 30.minutes,
+              client: grpc_client)
+          end
+
+          it 'reports the newer time' do
+            result
+
+            expect(grpc_client).to have_received(:accept_login_challenge).with(
+              hash_including(auth_time: Google::Protobuf::Timestamp.from_time(signed_in_at + 30.minutes))
+            )
+          end
+        end
+
+        context 'with an older sign-in time from the caller' do
+          let(:service) do
+            described_class.new(challenge: challenge, user: user, signed_in_at: signed_in_at - 30.minutes,
+              client: grpc_client)
+          end
+
+          it 'reports the user sign-in time' do
+            result
+
+            expect(grpc_client).to have_received(:accept_login_challenge).with(
+              hash_including(auth_time: Google::Protobuf::Timestamp.from_time(signed_in_at))
+            )
+          end
         end
       end
     end
@@ -162,15 +194,36 @@ RSpec.describe Authn::IamService::AcceptLoginChallengeService, feature_category:
       end
     end
 
-    context 'when the gRPC client raises a RequestError' do
-      before do
-        allow(grpc_client).to receive(:accept_login_challenge)
-          .and_raise(Authn::IamService::GrpcClient::RequestError, 'Failed to connect to IAM service')
+    context 'when IAM answers with an error' do
+      where(:grpc_reason, :expected_reason) do
+        :invalid_request     | :invalid_request
+        :not_found           | :invalid_request
+        :failed_precondition | :invalid_request
+        :unavailable         | :service_unavailable
+        :timeout             | :service_unavailable
+        :conflict            | :service_unavailable
+        :unknown             | :service_unavailable
       end
 
-      include_examples 'iam service error response with user',
-        reason: :service_unavailable,
-        message: 'Failed to connect to IAM service'
+      with_them do
+        let(:error) do
+          Authn::IamService::GrpcClient::RequestError.new(
+            'IAM service request failed', reason: grpc_reason, rpc: :accept_login_challenge)
+        end
+
+        before do
+          allow(grpc_client).to receive(:accept_login_challenge).and_raise(error)
+          allow(Gitlab::AuthLogger).to receive(:error)
+        end
+
+        it 'maps the gRPC error reason and logs it', :aggregate_failures do
+          expect(result).to be_error
+          expect(result.reason).to eq(expected_reason)
+          expect(result.message).to eq('IAM service request failed')
+          expect(Gitlab::AuthLogger).to have_received(:error)
+            .with(hash_including(Labkit::Fields::GL_USER_ID => user.id, reason: grpc_reason.to_s))
+        end
+      end
     end
 
     context 'when the response is missing redirect_to' do

@@ -2,7 +2,8 @@
 
 require 'spec_helper'
 
-RSpec.describe Mutations::Organizations::Update, feature_category: :organization do
+RSpec.describe Mutations::Organizations::Update, :clean_gitlab_redis_rate_limiting,
+  feature_category: :organization do
   include GraphqlHelpers
   include WorkhorseHelpers
 
@@ -53,6 +54,40 @@ RSpec.describe Mutations::Organizations::Update, feature_category: :organization
 
       expect(organization.name).to eq(initial_name)
       expect(organization.path).to eq(initial_path)
+    end
+  end
+
+  context 'when rate limiting the mutation' do
+    let(:current_user) { user }
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_update, graphql: true do
+      def request
+        post_graphql_mutation(mutation, current_user: current_user)
+      end
+
+      def request_with_second_scope
+        post_graphql_mutation(mutation, current_user: create(:user, owner_of: organization))
+      end
+    end
+
+    context 'when the organization_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(organization_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        post_graphql_mutation(mutation, current_user: current_user)
+
+        expect(rate_limit_state)
+          .to include('applimiter_organization_update:limit_organization_updates_by_user_log:allow')
+      end
     end
   end
 

@@ -22,7 +22,8 @@ module Enums
           pipeline_ref_creation_failure: 29,
           filtered_by_no_pipeline: 30,
           gitaly_unavailable: 31,
-          seed_timeout: 32
+          seed_timeout: 32,
+          job_candidates_limit_exceeded: 33
         }
       end
 

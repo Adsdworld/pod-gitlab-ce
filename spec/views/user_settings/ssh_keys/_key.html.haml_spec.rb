@@ -30,6 +30,22 @@ RSpec.describe 'user_settings/ssh_keys/_key.html.haml', feature_category: :syste
       expect(rendered).to have_button('Remove')
     end
 
+    it 'displays the key type and size' do
+      render
+
+      expect(rendered).to have_css('[data-testid="type"]', text: "RSA #{key.public_key.bits}")
+    end
+
+    context 'when the key does not parse' do
+      let(:key) { build_stubbed(:key, user: user, key: 'ssh-rsa not-a-key') }
+
+      it 'renders "Unknown" for the type' do
+        render
+
+        expect(rendered).to have_css('[data-testid="type"]', text: _('Unknown'))
+      end
+    end
+
     it 'displays the correct last used date' do
       render
 
@@ -115,7 +131,8 @@ RSpec.describe 'user_settings/ssh_keys/_key.html.haml', feature_category: :syste
       using RSpec::Parameterized::TableSyntax
 
       where(:valid, :expiry, :result) do
-        false | 2.days.from_now | 'Key type is forbidden. Must be DSA, ECDSA, ED25519, ECDSA_SK, or ED25519_SK'
+        false | 2.days.from_now | 'Key type is forbidden. Must be DSA, ECDSA, ED25519, ECDSA_SK, ' \
+          'ED25519_SK, or MLDSA44_ED25519'
         true  | 2.days.from_now | ''
       end
 

@@ -26,7 +26,7 @@ describe('SignInGitlabCom', () => {
     const pinia = createTestingPinia();
 
     wrapper = shallowMount(SignInGitlabCom, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         ...defaultProvide,
       },
@@ -40,7 +40,7 @@ describe('SignInGitlabCom', () => {
   describe('template', () => {
     describe.each`
       scenario                   | hasSubscriptions | signInButtonText
-      ${'with subscriptions'}    | ${true}          | ${SignInGitlabCom.i18n.signInButtonTextWithSubscriptions}
+      ${'with subscriptions'}    | ${true}          | ${'Sign in to link groups'}
       ${'without subscriptions'} | ${false}         | ${I18N_DEFAULT_SIGN_IN_BUTTON_TEXT}
     `('$scenario', ({ hasSubscriptions, signInButtonText }) => {
       beforeEach(() => {

@@ -157,7 +157,7 @@ export default {
           <activity-events :agent-name="agentName" :project-path="projectPath" />
         </gl-tab>
 
-        <slot name="ee-security-tab" :cluster-agent-id="clusterAgent.id"></slot>
+        <slot name="ee-security-tab" :cluster-agent-id="clusterAgent.id" />
 
         <gl-tab query-param-value="tokens">
           <template #title>
@@ -179,7 +179,7 @@ export default {
           </div>
         </gl-tab>
 
-        <slot name="ee-workspaces-tab" :agent-name="agentName" :project-path="projectPath"></slot>
+        <slot name="ee-workspaces-tab" :agent-name="agentName" :project-path="projectPath" />
       </gl-tabs>
 
       <connect-to-agent-modal

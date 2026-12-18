@@ -8,57 +8,103 @@ class OtelSpanNetworkUsage
   # OTLP int values are signed 64-bit; a larger value would invalidate the whole span payload.
   MAX_INT64 = (1 << 63) - 1
 
+  STATUS_UNSUPPORTED_PLATFORM = 'unsupported_platform'
+  STATUS_NO_ACTIVE_INTERFACE = 'no_active_interface'
+  STATUS_MULTIPLE_ACTIVE_INTERFACES = 'multiple_active_interfaces'
+  STATUS_INVENTORY_MISMATCH = 'inventory_mismatch'
+  STATUS_INVALID_COUNTERS = 'invalid_counters'
+  STATUS_IDENTITY_CHANGED = 'identity_changed'
+  STATUS_COUNTER_RESET = 'counter_reset'
+  STATUS_MISSING_SNAPSHOT = 'missing_snapshot'
+  STATUSES = [
+    STATUS_UNSUPPORTED_PLATFORM,
+    STATUS_NO_ACTIVE_INTERFACE,
+    STATUS_MULTIPLE_ACTIVE_INTERFACES,
+    STATUS_INVENTORY_MISMATCH,
+    STATUS_INVALID_COUNTERS,
+    STATUS_IDENTITY_CHANGED,
+    STATUS_COUNTER_RESET,
+    STATUS_MISSING_SNAPSHOT
+  ].freeze
+
   def initialize(counters_file: '/proc/net/dev', namespace_file: '/proc/self/ns/net')
     @counters_file = counters_file
     @namespace_file = namespace_file
   end
 
-  # @return [Hash{String => Array, Integer, String}] single-interface snapshot, or {} when unavailable or ambiguous
   def snapshot
-    return {} unless RUBY_PLATFORM.include?('linux')
+    return status_snapshot(STATUS_UNSUPPORTED_PLATFORM) unless RUBY_PLATFORM.include?('linux')
 
     namespace = namespace_identity
     interfaces = inventory
     # Inactive interfaces, such as tunnels added by kernel modules, carry no traffic and would make selection ambiguous.
     eligible = interfaces.select { |_, _, loopback, up| up && !loopback }
-    return {} unless eligible.size == 1
+    return status_snapshot(STATUS_NO_ACTIVE_INTERFACE) if eligible.empty?
+    return status_snapshot(STATUS_MULTIPLE_ACTIVE_INTERFACES) if eligible.size > 1
 
     name = eligible.first.first
     counters = read_counters
-    return {} unless counters.keys.sort == interfaces.map(&:first).sort
-    return {} unless interfaces == inventory
+    return status_snapshot(STATUS_INVENTORY_MISMATCH) if counters.keys.sort != interfaces.map(&:first).sort
+    return status_snapshot(STATUS_INVENTORY_MISMATCH) if interfaces != inventory
+
+    receive_bytes, transmit_bytes = counters.fetch(name)
+    return status_snapshot(STATUS_INVALID_COUNTERS) unless counter?(receive_bytes) && counter?(transmit_bytes)
 
     {
       'identity' => [namespace, interfaces],
       'interface_name' => name,
-      'receive_bytes' => counters.fetch(name).first,
-      'transmit_bytes' => counters.fetch(name).last
+      'receive_bytes' => receive_bytes,
+      'transmit_bytes' => transmit_bytes
     }
   rescue SystemCallError, IOError, ArgumentError
-    {}
+    status_snapshot(STATUS_INVALID_COUNTERS)
   end
 
-  # @param previous [Hash, nil] start network snapshot
-  # @param current [Hash, nil] end network snapshot
-  # @return [Hash{String => Integer, String}] byte deltas and scope, or {} for invalid counters or identity changes
   def attributes(previous, current)
-    return {} unless previous.is_a?(Hash) && current.is_a?(Hash)
-    return {} unless current['identity'] && previous['identity'] == current['identity']
+    reason = omission_status(previous, current)
+    return status_attributes(reason) if reason
 
-    values = %w[receive_bytes transmit_bytes].filter_map do |key|
-      start = previous[key]
-      finish = current[key]
-      next unless counter?(start) && counter?(finish) && finish >= start
-
-      ["#{PREFIX}#{key}", finish - start]
-    end.to_h
-    return {} unless values.size == 2
-
-    values.merge("#{PREFIX}scope" => 'current_network_namespace',
-      "#{PREFIX}interface.name" => current['interface_name'])
+    {
+      "#{PREFIX}receive_bytes" => current['receive_bytes'] - previous['receive_bytes'],
+      "#{PREFIX}transmit_bytes" => current['transmit_bytes'] - previous['transmit_bytes'],
+      "#{PREFIX}scope" => 'current_network_namespace',
+      "#{PREFIX}interface.name" => current['interface_name']
+    }
   end
 
   private
+
+  def omission_status(previous, current)
+    return STATUS_MISSING_SNAPSHOT unless previous.is_a?(Hash) && current.is_a?(Hash)
+
+    snapshot_status = recorded_status(previous) || recorded_status(current)
+    return snapshot_status if snapshot_status
+    return STATUS_MISSING_SNAPSHOT unless previous['identity'] && current['identity']
+    return STATUS_IDENTITY_CHANGED if previous['identity'] != current['identity']
+
+    counter_status(previous, current)
+  end
+
+  def recorded_status(snapshot)
+    status = snapshot['status']
+    status if STATUSES.include?(status)
+  end
+
+  def counter_status(previous, current)
+    pairs = %w[receive_bytes transmit_bytes].map { |key| [previous[key], current[key]] }
+    return STATUS_INVALID_COUNTERS unless pairs.flatten(1).all? { |value| counter?(value) }
+    return STATUS_COUNTER_RESET if pairs.any? { |start, finish| finish < start }
+
+    nil
+  end
+
+  def status_snapshot(status)
+    { 'status' => status }
+  end
+
+  def status_attributes(status)
+    { "#{PREFIX}status" => status }
+  end
 
   def counter?(value)
     value.is_a?(Integer) && value.between?(0, MAX_INT64)
@@ -81,7 +127,10 @@ class OtelSpanNetworkUsage
     text = File.open(@counters_file) { |file| file.read(MAX_BYTES + 1).to_s }
     raise ArgumentError if text.bytesize > MAX_BYTES
 
-    text.lines.drop(2).to_h do |line|
+    rows = text.lines.drop(2)
+    raise ArgumentError if rows.empty?
+
+    rows.to_h do |line|
       name, fields = line.strip.split(':', 2)
       values = fields.to_s.split
       raise ArgumentError unless values.size == 16 && values.all? { |value| value.match?(/\A[0-9]+\z/) }

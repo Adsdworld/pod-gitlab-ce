@@ -4,8 +4,11 @@ module Mcp
   module Tools
     module Projects
       class ListProjectMembersService < Base::GraphqlService
-        register_version '0.1.0', {
+        ACCESS_LEVELS = %w[guest planner reporter security_manager developer maintainer owner].freeze
+
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'List the members of a GitLab project.',
           description: 'List the members of a GitLab project with their role and access level. ' \
             'Direct members only, unless include_inherited is true.',
           input_schema: {
@@ -15,6 +18,15 @@ module Mcp
               project_id: {
                 type: 'string',
                 description: 'ID or full path of the project'
+              },
+              access_levels: {
+                type: 'array',
+                description: 'Return only members with one of these access levels.',
+                items: {
+                  type: 'string',
+                  enum: ACCESS_LEVELS
+                },
+                maxItems: ACCESS_LEVELS.size
               },
               include_inherited: {
                 type: 'boolean',
@@ -43,11 +55,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

@@ -1,33 +1,19 @@
 <script>
 import { defineAsyncComponent } from 'vue';
-import {
-  GlButton,
-  GlKeysetPagination,
-  GlLoadingIcon,
-  GlSkeletonLoader,
-  GlToastMixin,
-} from '@gitlab/ui';
+import { GlButton, GlKeysetPagination, GlSkeletonLoader, GlToastMixin } from '@gitlab/ui';
 import { isEmpty } from 'lodash-es';
 import IssuableBulkEditSidebar from '~/vue_shared/issuable/list/components/issuable_bulk_edit_sidebar.vue';
 import { evictNamespaceWorkItems } from '~/work_items/list/graphql/cache_updates';
-import getWorkItemsQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_full.query.graphql';
-import getWorkItemsSlimQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_slim.query.graphql';
 import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
 import { CREATED_DESC } from '~/work_items/list/constants';
 import { scrollUp } from '~/lib/utils/scroll_utils';
 import { s__, sprintf } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { DEFAULT_PAGE_SIZE, DEFAULT_SKELETON_COUNT } from '~/vue_shared/issuable/list/constants';
-import glFeatureFlagMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { getParameterByName, removeParams, updateHistory } from '~/lib/utils/url_utility';
 import { DETAIL_VIEW_QUERY_PARAM_NAME } from '../constants';
 import { orderByIds, reorderIds } from '../utils/ordering';
-import {
-  combineWorkItemLists,
-  findDetailPanelWorkItem,
-  getSortedWorkItems,
-  getWorkItemsConnection,
-} from '../utils';
+import { findDetailPanelWorkItem, getSortedWorkItems, getWorkItemsConnection } from '../utils';
 import { COLUMN_DIRECTION, TABLE_COLUMNS } from './constants';
 import WorkItemTableColumnActions from './components/work_item_table_column_actions.vue';
 import WorkItemTableRow from './components/work_item_table_row.vue';
@@ -38,7 +24,6 @@ export default {
   components: {
     GlButton,
     GlKeysetPagination,
-    GlLoadingIcon,
     GlSkeletonLoader,
     IssuableBulkEditSidebar,
     WorkItemTableColumnActions,
@@ -47,7 +32,7 @@ export default {
       () => import('~/work_items/list/components/work_item_bulk_edit_sidebar.vue'),
     ),
   },
-  mixins: [glFeatureFlagMixin(), GlToastMixin],
+  mixins: [GlToastMixin],
   inject: [
     'hasIssuableHealthStatusFeature',
     'hasIssueWeightsFeature',
@@ -65,16 +50,8 @@ export default {
   // prop, so keep the rest from landing on the root element.
   inheritAttrs: false,
   apollo: {
-    workItemsFull() {
-      const query = this.createWorkItemQuery(getWorkItemsQuery);
-      if (this.useRestApi) {
-        return { ...query, skip: true };
-      }
-      return query;
-    },
-    workItemsSlim() {
-      const query = this.useRestApi ? getWorkItemsRestQuery : getWorkItemsSlimQuery;
-      return this.createWorkItemQuery(query);
+    restWorkItems() {
+      return this.createWorkItemQuery(getWorkItemsRestQuery);
     },
   },
   props: {
@@ -105,6 +82,11 @@ export default {
       type: Number,
       required: false,
       default: DEFAULT_PAGE_SIZE,
+    },
+    isViewModeKnown: {
+      type: Boolean,
+      required: false,
+      default: true,
     },
     isSortKeyInitialized: {
       type: Boolean,
@@ -150,8 +132,7 @@ export default {
   ],
   data() {
     return {
-      workItemsFull: [],
-      workItemsSlim: [],
+      restWorkItems: [],
       isInitialLoadComplete: false,
       bulkEditInProgress: false,
       namespaceId: null,
@@ -160,12 +141,8 @@ export default {
     };
   },
   computed: {
-    useRestApi() {
-      return Boolean(this.glFeatures.workItemRestApiFrontendUsers);
-    },
     workItems() {
-      const combined = combineWorkItemLists(this.workItemsSlim, this.workItemsFull);
-      return getSortedWorkItems(combined, this.queryVariables.sort || CREATED_DESC);
+      return getSortedWorkItems(this.restWorkItems, this.queryVariables.sort || CREATED_DESC);
     },
     // Includes hidden columns, so a move can slot the new order around them and they keep
     // their spot when shown again.
@@ -194,13 +171,16 @@ export default {
       return this.workItems.filter((workItem) => this.checkedIssuableIds.includes(workItem.id));
     },
     isLoading() {
-      return this.$apollo.queries.workItemsSlim.loading;
+      return this.$apollo.queries.restWorkItems.loading;
     },
     showPaginationControls() {
       return !this.isLoading && (this.pageInfo.hasNextPage || this.pageInfo.hasPreviousPage);
     },
     shouldLoad() {
       return !this.isInitialLoadComplete || (!this.isSortKeyInitialized && !this.error);
+    },
+    showSkeleton() {
+      return this.isLoading || this.shouldLoad;
     },
     skeletonRowCount() {
       const { workItemsCount, pageSize } = this;
@@ -210,7 +190,7 @@ export default {
       return Math.min(workItemsCount, pageSize);
     },
     showListEmptyState() {
-      return !this.isLoading && !this.error && this.workItems.length === 0;
+      return !this.showSkeleton && !this.error && this.workItems.length === 0;
     },
   },
   watch: {
@@ -245,7 +225,7 @@ export default {
           return this.queryVariables;
         },
         update(data) {
-          return getWorkItemsConnection(data, this.useRestApi)?.nodes ?? [];
+          return getWorkItemsConnection(data, true)?.nodes ?? [];
         },
         skip() {
           return isEmpty(this.queryVariables) || this.skipQuery;
@@ -263,7 +243,7 @@ export default {
       };
     },
     handleTableDataResults(data) {
-      this.pageInfo = getWorkItemsConnection(data, this.useRestApi)?.pageInfo ?? {};
+      this.pageInfo = getWorkItemsConnection(data, true)?.pageInfo ?? {};
       this.$emit('page-info', this.pageInfo);
       this.namespaceId = data?.namespace?.id;
 
@@ -325,7 +305,7 @@ export default {
         this.$emit('refetch-data', 'counts');
       }
       evictNamespaceWorkItems(this.$apollo.provider.defaultClient.cache, this.namespaceId, {
-        useRestApi: this.useRestApi,
+        useRestApi: true,
       });
     },
     handleNextPage() {
@@ -415,7 +395,9 @@ export default {
 </script>
 
 <template>
-  <gl-loading-icon v-if="shouldLoad" class="gl-mt-5" size="lg" />
+  <div v-if="!isViewModeKnown && !error" role="status">
+    <span class="gl-sr-only">{{ __('Loading') }}</span>
+  </div>
 
   <div v-else class="issuable-list-container" data-testid="table-view">
     <div class="gl-sr-only" aria-live="polite" data-testid="table-announcement">
@@ -452,7 +434,7 @@ export default {
     </issuable-bulk-edit-sidebar>
 
     <div
-      v-if="workItems.length > 0 || isLoading"
+      v-if="workItems.length > 0 || showSkeleton"
       class="gl-border gl-overflow-x-auto gl-rounded-lg"
     >
       <table
@@ -485,7 +467,7 @@ export default {
               <div class="gl-flex gl-items-center gl-gap-2">
                 <span class="gl-min-w-0 gl-grow gl-truncate">{{ column.label }}</span>
                 <work-item-table-column-actions
-                  v-if="canManageColumns && !column.fixed"
+                  v-if="canManageColumns && !column.fixed && isSortKeyInitialized"
                   class="-gl-my-2 gl-shrink-0 gl-opacity-0 gl-transition-opacity focus-within:gl-opacity-10 group-hover:gl-opacity-10"
                   :column-label="column.label"
                   :can-move-left="canMoveColumn(column, $options.COLUMN_DIRECTION.LEFT)"
@@ -498,7 +480,7 @@ export default {
             </th>
           </tr>
         </thead>
-        <tbody v-if="isLoading" :aria-busy="isLoading">
+        <tbody v-if="showSkeleton" aria-busy="true">
           <tr v-for="row in skeletonRowCount" :key="`skeleton-${row}`" class="gl-border-b">
             <td v-if="showBulkEditSidebar" class="gl-border-r gl-px-4 gl-py-3"></td>
             <td

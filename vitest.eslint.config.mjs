@@ -10,7 +10,10 @@ export default defineConfig({
     alias: { graphql: require.resolve('graphql') },
   },
   test: {
-    include: ['./spec/tooling/frontend/eslint-config/eslint-local-rules/*_spec.mjs'],
+    include: [
+      './spec/tooling/frontend/eslint-config/*_spec.mjs',
+      './spec/tooling/frontend/eslint-config/eslint-local-rules/*_spec.mjs',
+    ],
     setupFiles: ['spec/tooling/frontend/eslint-config/eslint-local-rules/setup.mjs'],
   },
 });

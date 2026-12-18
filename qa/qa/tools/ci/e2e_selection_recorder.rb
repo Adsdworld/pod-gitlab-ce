@@ -17,10 +17,12 @@ module QA
         # @param pipeline_tier [String] the pipeline::tier-N label
         # @param changed_files [Array<String>] paths relative to the repository root
         # @param selected_specs [Array<String>] spec paths relative to the qa directory
-        def initialize(pipeline_tier:, changed_files:, selected_specs:, clickhouse_client: nil)
+        # @param decision_reason [Symbol] why E2E ran the way it did
+        def initialize(pipeline_tier:, changed_files:, selected_specs:, decision_reason:, clickhouse_client: nil)
           @pipeline_tier = pipeline_tier
           @changed_files = changed_files
           @selected_specs = selected_specs
+          @decision_reason = decision_reason
           @clickhouse_client = clickhouse_client
         end
 
@@ -32,7 +34,7 @@ module QA
 
         private
 
-        attr_reader :pipeline_tier, :changed_files, :selected_specs
+        attr_reader :pipeline_tier, :changed_files, :selected_specs, :decision_reason
 
         def row
           {
@@ -46,7 +48,8 @@ module QA
             pipeline_tier: pipeline_tier.to_s,
             changed_files: changed_files,
             # The table stores paths from the repository root
-            selected_specs: selected_specs.map { |spec| "qa/#{spec}" }
+            selected_specs: selected_specs.map { |spec| "qa/#{spec}" },
+            decision_reason: decision_reason.to_s
           }
         end
 

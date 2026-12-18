@@ -1,4 +1,5 @@
 <% source_hostname = @source_user.source_hostname %>
+<% destination_hostname = Gitlab.config.gitlab.url %>
 <% source_name = @source_user.source_name %>
 <% source_username = "@#{@source_user.source_username}" %>
 <% reassign_to_name = @reassign_to_user.name %>
@@ -7,11 +8,11 @@
 <% reassigned_by_name = reassigned_by.name %>
 <% reassigned_by_username = "#{reassigned_by.to_reference} - #{user_url(reassigned_by)}" %>
 <% destination_group = "#{@source_user.namespace.name} (/#{@source_user.namespace.full_path})" %>
-<%= s_('UserMapping|You\'ve been reassigned contributions and memberships in %{destination_group} on %{source_hostname}.') % { reassigned_by_name: reassigned_by_name,
+<%= s_('UserMapping|You\'ve been reassigned contributions and memberships in %{destination_group} on %{destination_hostname}.') % { reassigned_by_name: reassigned_by_name,
     reassigned_by_username: reassigned_by_username,
     source_name: source_name,
     source_username: source_username,
-    source_hostname: source_hostname,
+    destination_hostname: destination_hostname,
     destination_group: destination_group } %>
 <% if @admin_bypass_enabled %>
 <%= s_('UserMapping|For more information, contact %{reassigned_by_name} or another administrator.') %

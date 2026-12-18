@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Packages::Debian::ComponentFileUploader, feature_category: :package_registry do
   [:project, :group].each do |container_type|
-    context "Packages::Debian::#{container_type.capitalize}ComponentFile" do
+    context "with Packages::Debian::#{container_type.capitalize}ComponentFile" do
       let_it_be(:factory) { "debian_#{container_type}_component_file" }
       let_it_be(:component_file) { create(:"#{factory}") }
       let(:uploader) { described_class.new(component_file, :file) }
@@ -19,7 +19,7 @@ RSpec.describe Packages::Debian::ComponentFileUploader, feature_category: :packa
         cache_dir: %r{/packages/tmp/cache$},
         work_dir: %r{/packages/tmp/work$}
 
-      context 'object store is remote' do
+      context 'when object store is remote' do
         before do
           stub_package_file_object_storage
         end

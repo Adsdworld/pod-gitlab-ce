@@ -281,7 +281,7 @@ export default {
       this.isLoadingCollapsedContent = false;
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.activePolls.forEach((poll) => poll.stop());
   },
   methods: {
@@ -362,9 +362,6 @@ export default {
     },
   },
   failedStatusIcon: EXTENSION_ICONS.failed,
-  i18n: {
-    learnMore: __('Learn more'),
-  },
 };
 </script>
 
@@ -372,7 +369,6 @@ export default {
   <content-row
     v-if="level === 2"
     :level="2"
-    :widget-name="widgetName"
     :status-icon-name="summaryStatusIcon"
     :is-loading="shouldShowLoadingIcon"
     :help-popover="helpPopover"
@@ -395,11 +391,7 @@ export default {
   <section v-else class="media-section" data-testid="widget-extension">
     <div class="gl-flex gl-items-center gl-px-5 gl-py-4 gl-pr-4">
       <slot name="status-icon">
-        <status-icon
-          :name="widgetName"
-          :is-loading="shouldShowLoadingIcon"
-          :icon-name="summaryStatusIcon"
-        />
+        <status-icon :is-loading="shouldShowLoadingIcon" :icon-name="summaryStatusIcon" />
       </slot>
       <div
         class="media-body gl-flex !gl-flex-row gl-items-center gl-self-center"
@@ -434,7 +426,7 @@ export default {
                 :href="helpPopover.content.learnMorePath"
                 target="_blank"
                 class="gl-text-sm"
-                >{{ $options.i18n.learnMore }}</gl-link
+                >{{ __('Learn more') }}</gl-link
               >
             </template>
           </help-popover>
@@ -476,12 +468,7 @@ export default {
         <gl-loading-icon size="sm" inline /> {{ loadingText }}
       </div>
       <div v-else class="gl-flex gl-pl-5" :class="{ 'gl-pr-5': glSlots().content }">
-        <content-row
-          v-if="contentError"
-          :level="2"
-          :status-icon-name="$options.failedStatusIcon"
-          :widget-name="widgetName"
-        >
+        <content-row v-if="contentError" :level="2" :status-icon-name="$options.failedStatusIcon">
           <template #body>
             {{ contentError }}
           </template>
@@ -501,7 +488,6 @@ export default {
                   <dynamic-content
                     :key="item.id || index"
                     :data="item"
-                    :widget-name="widgetName"
                     :level="2"
                     :row-index="index"
                     data-testid="extension-list-item"

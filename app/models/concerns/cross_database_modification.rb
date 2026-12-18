@@ -80,7 +80,7 @@ module CrossDatabaseModification
     end
 
     def transaction(**options, &block)
-      super(**options) do
+      super do
         # Hook into current transaction to ensure that once
         # the `COMMIT` is executed the `gitlab_transactions_stack`
         # will be allowing to execute `after_commit_queue`
@@ -97,15 +97,15 @@ module CrossDatabaseModification
     end
 
     def gitlab_schema
-      dbname, conn = Gitlab::Database.all_database_connections.find { |(_, conn)| conn.klass.name == self.name }
+      dbname, conn = Gitlab::Database.all_database_connections.find { |(_, conn)| conn.klass.name == name }
 
       if conn
         :"gitlab_#{dbname}"
       # DB connections do not reference ApplicationRecord directly as they are used to apply load balancing,
       # so instead we use the module to determine if we are in the main database
-      elsif self.name == 'ApplicationRecord'
+      elsif name == 'ApplicationRecord'
         :gitlab_main
-      elsif self.name == 'PackageMetadata::ApplicationRecord'
+      elsif name == 'PackageMetadata::ApplicationRecord' # rubocop:disable Gitlab/PackageMetadataBoundary -- the abstract PMDB record has no table to look its schema up from
         :gitlab_pm
       elsif table_name
         Gitlab::Database::GitlabSchema.table_schema(table_name)

@@ -74,7 +74,7 @@ export default {
       </div>
     </div>
 
-    <slot name="cloud-options"></slot>
+    <slot name="cloud-options" />
 
     <div class="gl-mb-6 gl-mt-3">
       <label>{{ s__('Runners|Containers') }}</label>

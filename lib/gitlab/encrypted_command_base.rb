@@ -95,7 +95,9 @@ module Gitlab
           error_contents = e.message
         end
 
-        puts "WARNING: Content was not a valid #{self::DISPLAY_NAME} secret yml file. #{error_contents}" if error_contents
+        if error_contents
+          puts "WARNING: Content was not a valid #{self::DISPLAY_NAME} secret yml file. #{error_contents}"
+        end
 
         contents
       end

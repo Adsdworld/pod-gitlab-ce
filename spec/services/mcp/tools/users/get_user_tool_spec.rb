@@ -11,33 +11,11 @@ RSpec.describe Mcp::Tools::Users::GetUserTool, feature_category: :mcp_server do
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do
       expect(tool.graphql_operation).to include('query mcpGetUser')
-    end
-  end
-
-  describe '#operation_name' do
-    it 'is user when looking up by username' do
-      expect(tool.operation_name).to eq('user')
-    end
-
-    context 'when looking up by id' do
-      let(:params) { { id: other_user.id } }
-
-      it 'is user' do
-        expect(tool.operation_name).to eq('user')
-      end
-    end
-
-    context 'when looking up the authenticated user' do
-      let(:params) { { me: true } }
-
-      it 'is currentUser' do
-        expect(tool.operation_name).to eq('currentUser')
-      end
     end
   end
 
@@ -96,6 +74,20 @@ RSpec.describe Mcp::Tools::Users::GetUserTool, feature_category: :mcp_server do
   end
 
   describe '#execute' do
+    shared_examples 'a query with a single inferred root field' do |root_field|
+      it "resolves only the #{root_field} root field and returns its payload", :aggregate_failures do
+        root_fields = nil
+        allow(GitlabSchema).to receive(:execute).and_wrap_original do |original, *args, **kwargs|
+          original.call(*args, **kwargs).tap { |result| root_fields = result['data'].keys }
+        end
+
+        result = tool.execute
+
+        expect(root_fields).to eq([root_field])
+        expect(result[:isError]).to be(false)
+      end
+    end
+
     context 'when looking up by username' do
       it 'executes the query as the current user' do
         allow(GitlabSchema).to receive(:execute).and_call_original
@@ -122,6 +114,8 @@ RSpec.describe Mcp::Tools::Users::GetUserTool, feature_category: :mcp_server do
           web_url: Gitlab::Routing.url_helpers.user_url(other_user)
         )
       end
+
+      it_behaves_like 'a query with a single inferred root field', 'user'
     end
 
     context 'when looking up by id' do
@@ -133,6 +127,8 @@ RSpec.describe Mcp::Tools::Users::GetUserTool, feature_category: :mcp_server do
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent]).to include(id: other_user.id, username: other_user.username)
       end
+
+      it_behaves_like 'a query with a single inferred root field', 'user'
     end
 
     context 'when looking up the authenticated user' do
@@ -144,6 +140,8 @@ RSpec.describe Mcp::Tools::Users::GetUserTool, feature_category: :mcp_server do
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent]).to include(id: current_user.id, username: current_user.username)
       end
+
+      it_behaves_like 'a query with a single inferred root field', 'currentUser'
     end
 
     context 'when the user does not exist' do

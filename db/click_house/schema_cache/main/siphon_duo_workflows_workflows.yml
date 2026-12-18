@@ -143,3 +143,7 @@ columns:
   type: Bool
   default_kind: DEFAULT
   default_expression: 'false'
+- name: billing_subject
+  type: Int16
+  default_kind: DEFAULT
+  default_expression: '0'

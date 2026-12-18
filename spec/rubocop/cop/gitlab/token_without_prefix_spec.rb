@@ -4,7 +4,9 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/gitlab/token_without_prefix'
 
 RSpec.describe RuboCop::Cop::Gitlab::TokenWithoutPrefix, feature_category: :secret_detection do
-  let(:msg) { described_class::MSG }
+  let(:msg) do
+    'Tokens should be prefixed. See doc/development/secure_coding_guidelines.md#token-prefixes for more information.'
+  end
 
   it 'registers offense for single predicate method with allow_nil:true' do
     expect_offense(<<~RUBY)

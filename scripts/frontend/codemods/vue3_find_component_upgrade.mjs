@@ -31,44 +31,18 @@
  *   node scripts/frontend/generate_eslint_todo_list.mjs local-rules/vue3-find-component-upgrade
  */
 
-import path from 'node:path';
-import fs from 'node:fs';
 import { ESLint } from 'eslint';
 import { program } from 'commander';
-import * as prettier from 'prettier';
-import eslintConfig from '../../../eslint.config.mjs';
+import {
+  collectSites,
+  getOverrideConfig,
+  printFixable,
+  printResidual,
+  writeFormatted,
+} from './lib/eslint_codemod.mjs';
 
 const RULE = 'local-rules/vue3-find-component-upgrade';
-const ROOT_PATH = path.resolve(import.meta.dirname, '../../../');
 const DEFAULT_PATHS = ['./spec/frontend/**/*.js', './ee/spec/frontend/**/*.js'];
-
-/**
- * Strips the repo ESLint config down to the codemod rule only. Configs that
- * turn the rule off (the generated `.eslint_todo` exemption list) are
- * bypassed so that exempted files still get fixed.
- */
-function getOverrideConfig() {
-  return eslintConfig.map((config) => {
-    // Keep global-ignore objects untouched: adding any other key would turn
-    // them into scoped configs and drop the global ignores.
-    if (config.ignores && !config.files && !config.rules) {
-      return config;
-    }
-    const ruleSeverity = config.rules?.[RULE];
-    // With every other rule stripped, all existing eslint-disable comments
-    // would be reported as unused and *removed* by the fix pass, so unused
-    // directive reporting must stay off.
-    const linterOptions = { ...config.linterOptions, reportUnusedDisableDirectives: 'off' };
-    if (ruleSeverity && ruleSeverity !== 'off') {
-      return { ...config, linterOptions, rules: { [RULE]: ruleSeverity } };
-    }
-    return { ...config, linterOptions, rules: {} };
-  });
-}
-
-function formatMessage(filePath, message) {
-  return `${path.relative(ROOT_PATH, filePath)}:${message.line}:${message.column}`;
-}
 
 async function main() {
   program
@@ -82,7 +56,7 @@ async function main() {
 
   const eslint = new ESLint({
     overrideConfigFile: true,
-    overrideConfig: getOverrideConfig(),
+    overrideConfig: getOverrideConfig(RULE),
     fix: !options.list,
     cache: false,
   });
@@ -90,52 +64,16 @@ async function main() {
   console.log(`Linting ${lintPaths.join(', ')} with ${RULE}...`);
   const results = await eslint.lintFiles(lintPaths);
 
-  const fixable = [];
-  const residual = [];
-  let touchedFiles = 0;
-
-  await Promise.all(
-    results.map(async (result) => {
-      if (result.output !== undefined) {
-        touchedFiles += 1;
-        const prettierConfig = await prettier.resolveConfig(result.filePath);
-        const formatted = await prettier.format(result.output, {
-          ...prettierConfig,
-          filepath: result.filePath,
-        });
-        fs.writeFileSync(result.filePath, formatted);
-      }
-
-      result.messages.forEach((message) => {
-        if (message.ruleId !== RULE) {
-          return;
-        }
-        // In fix mode, `messages` only contains what could not be fixed. In
-        // list mode, fixable messages carry a `fix` property.
-        if (options.list && message.fix) {
-          fixable.push(formatMessage(result.filePath, message));
-        } else {
-          residual.push(formatMessage(result.filePath, message));
-        }
-      });
-    }),
-  );
+  const fixed = results.filter((result) => result.output !== undefined);
+  await Promise.all(fixed.map((result) => writeFormatted(result.filePath, result.output)));
+  const { fixable, residual } = collectSites(results, RULE, options.list);
 
   if (options.list) {
-    if (fixable.length > 0) {
-      console.log(`\n${fixable.length} fixable site(s):`);
-      fixable.forEach((site) => console.log(`  ${site}`));
-    }
+    printFixable(fixable);
   } else {
-    console.log(`\nFixed and formatted ${touchedFiles} file(s).`);
+    console.log(`\nFixed and formatted ${fixed.length} file(s).`);
   }
-
-  if (residual.length > 0) {
-    console.log(`\n${residual.length} residual site(s) this codemod will NOT touch:`);
-    residual.forEach((site) => console.log(`  ${site}`));
-  } else {
-    console.log('\nNo residual sites.');
-  }
+  printResidual(residual);
 }
 
 main();

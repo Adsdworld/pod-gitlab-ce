@@ -398,7 +398,7 @@ module Keeps
         '--name-only',
         pattern,
         '--',
-        *(GREP_IGNORE.map { |path| ":^#{path}" })
+        *GREP_IGNORE.map { |path| ":^#{path}" }
       )
     rescue ::Gitlab::Housekeeper::Shell::Error
       # git grep returns error status if nothing is found

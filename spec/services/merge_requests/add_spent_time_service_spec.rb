@@ -5,7 +5,9 @@ require 'spec_helper'
 RSpec.describe MergeRequests::AddSpentTimeService, feature_category: :code_review_workflow do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :public, :small_repo, developers: user) }
-  let_it_be_with_reload(:merge_request) { create(:merge_request, :simple, :unique_branches, source_project: project) }
+  let_it_be_with_reload(:merge_request) do
+    create(:merge_request, :skip_diff_creation, :simple, :unique_branches, source_project: project)
+  end
 
   let(:duration) { 1500 }
   let(:params) { { spend_time: { duration: duration, summary: 'summary', user_id: user.id } } }
@@ -31,7 +33,7 @@ RSpec.describe MergeRequests::AddSpentTimeService, feature_category: :code_revie
     end
 
     it 'is more efficient than using the full update-service' do
-      other_mr = create(:merge_request, :simple, :unique_branches, source_project: project)
+      other_mr = create(:merge_request, :skip_diff_creation, :simple, :unique_branches, source_project: project)
 
       update_service = ::MergeRequests::UpdateService.new(project: project, current_user: user, params: params)
       other_mr.reload

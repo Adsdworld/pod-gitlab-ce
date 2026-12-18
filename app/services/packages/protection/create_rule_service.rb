@@ -13,7 +13,7 @@ module Packages
       ].freeze
 
       def execute
-        unless can?(current_user, :admin_package, project)
+        unless Ability.allowed?(current_user, :admin_package, project)
           error_message = _('Unauthorized to create a package protection rule')
           return service_response_error(message: error_message)
         end

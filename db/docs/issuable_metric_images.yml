@@ -3,7 +3,7 @@ table_name: issuable_metric_images
 classes:
 - IssuableMetricImage
 feature_categories:
-- observability
+- incident_management
 description: Stores metric chart images uploaded to incidents to visualize the monitoring
   conditions that triggered the incident.
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/46845

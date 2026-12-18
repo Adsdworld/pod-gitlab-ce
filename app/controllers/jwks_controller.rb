@@ -21,6 +21,17 @@ class JwksController < Doorkeeper::OpenidConnect::DiscoveryController
     render json: { keys: payload }
   end
 
+  # @note IAM Auth fetches each cell's keys here, because /oauth/discovery/keys can be routed to
+  #   IAM Auth itself. The short cache keeps a rotated key's lag short.
+  # @see https://gitlab.com/gitlab-org/gitlab/-/work_items/635763
+  def iam_keys
+    # IAM Auth's cell routing cookie would otherwise start a session and add Set-Cookie to a public response.
+    request.session_options[:skip] = true
+    expires_in 5.minutes, public: true, must_revalidate: true, 'no-transform': true
+
+    render json: { keys: payload }
+  end
+
   def provider
     if request.path_info.in?(OAUTH_PATHS)
       expires_in 24.hours, public: true, must_revalidate: true, 'no-transform': true
@@ -30,6 +41,10 @@ class JwksController < Doorkeeper::OpenidConnect::DiscoveryController
         response_hash[:registration_endpoint] = Gitlab::Utils.append_path(
           Gitlab.config.gitlab.url, DYNAMIC_REGISTRATION_PATH
         )
+      end
+
+      if Feature.enabled?(:oauth_client_id_metadata_documents, :instance)
+        response_hash[:client_id_metadata_document_supported] = true
       end
 
       render json: response_hash

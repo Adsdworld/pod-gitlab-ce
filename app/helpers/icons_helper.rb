@@ -180,7 +180,7 @@ module IconsHelper
       when '.jpg', '.jpeg', '.jif', '.jfif',
            '.jp2', '.jpx', '.j2k', '.j2c',
            '.apng', '.png', '.gif', '.tif', '.tiff',
-           '.svg', '.ico', '.bmp', '.webp'
+           '.svg', '.ico', '.bmp', '.webp', '.avif'
         'doc-image'
       when '.zip', '.zipx', '.tar', '.gz', '.gzip', '.tgz', '.bz', '.bzip',
            '.bz2', '.bzip2', '.car', '.tbz', '.xz', 'txz', '.rar', '.7z',

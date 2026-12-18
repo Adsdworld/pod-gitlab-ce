@@ -265,6 +265,37 @@ RSpec.describe Gitlab::Graphql::Authz::AuthorizeGranularToken, feature_category:
     end
   end
 
+  describe 'per_target:' do
+    it 'marks every directive as checked per target' do
+      test_mutation.authorize_granular_token permissions: :read_project, per_target: true,
+        boundaries: [{ boundary_type: :project }, { boundary_type: :group }]
+
+      expect(test_mutation.directives.map { |directive| directive.arguments.to_h }).to eq([
+        { permissions: ['read_project'], boundary_type: 'project', per_target: true },
+        { permissions: ['read_project'], boundary_type: 'group', per_target: true }
+      ])
+    end
+
+    it 'leaves the argument out of other directives' do
+      test_mutation.authorize_granular_token permissions: :read_project, boundary_type: :project
+
+      expect(test_mutation.directives.first.arguments.to_h).not_to have_key(:per_target)
+    end
+
+    it 'raises when combined with a boundary argument' do
+      expect do
+        test_mutation.authorize_granular_token permissions: :read_project, per_target: true,
+          boundary_argument: :project_path, boundary_type: :project
+      end.to raise_error(ArgumentError, /per_target/)
+    end
+
+    it 'raises without a boundary type' do
+      expect do
+        test_mutation.authorize_granular_token permissions: :read_project, per_target: true
+      end.to raise_error(ArgumentError, /per_target/)
+    end
+  end
+
   describe 'boundaries: validation' do
     shared_examples 'raises on invalid boundaries' do |method|
       it 'raises ArgumentError when an entry is not a Hash' do

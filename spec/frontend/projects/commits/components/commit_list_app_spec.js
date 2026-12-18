@@ -1,7 +1,8 @@
 import Vue, { nextTick } from 'vue';
+import timezoneMock from 'timezone-mock';
 import VueApollo from 'vue-apollo';
 import VueRouter from 'vue-router';
-import { GlButton, GlEmptyState, GlKeysetPagination } from '@gitlab/ui';
+import { GlButton, GlEmptyState, GlKeysetPagination, GlSprintf } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { useMockInternalEventsTracking } from 'helpers/tracking_internal_events_helper';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -31,6 +32,7 @@ import {
   mockCommitsQueryResponseWithNextPage,
   mockCommitsQueryResponseSecondPage,
   mockEmptyCommitsQueryResponse,
+  mockCommitsWithNullNodeQueryResponse,
   mockCommitsWithSignaturesQueryResponse,
   mockSshSignature,
   mockX509Signature,
@@ -498,6 +500,157 @@ describe('CommitListApp', () => {
     });
   });
 
+  describe('date range validation', () => {
+    const findInvalidDateRangeState = () =>
+      wrapper.findComponentByTestId('commits-invalid-date-range-state');
+
+    describe('when the URL has a committed after date later than the committed before date', () => {
+      beforeEach(async () => {
+        createComponent(
+          commitsQueryHandler,
+          { committed_after: '2025-12-31', committed_before: '2025-01-01' },
+          { stubs: { GlEmptyState, GlSprintf } },
+        );
+        await waitForPromises();
+      });
+
+      it('renders the invalid date range state', () => {
+        expect(findInvalidDateRangeState().props()).toMatchObject({
+          title: 'Invalid date range',
+          illustrationName: 'empty-search-md',
+        });
+        expect(findClearFiltersButton().text()).toBe('Clear filters');
+      });
+
+      it('explains how to fix the range', () => {
+        expect(findInvalidDateRangeState().text()).toContain(
+          "Choose a Committed after date that's on or before the Committed before date.",
+        );
+      });
+
+      it('does not fetch commits with date filters or render commits', () => {
+        expect(commitsQueryHandler).not.toHaveBeenCalledWith(
+          expect.objectContaining({ committedAfter: expect.anything() }),
+        );
+        expect(commitsQueryHandler).not.toHaveBeenCalledWith(
+          expect.objectContaining({ committedBefore: expect.anything() }),
+        );
+        expect(findDailyCommits()).toHaveLength(0);
+      });
+
+      describe('when clicking Clear filters', () => {
+        beforeEach(async () => {
+          findClearFiltersButton().vm.$emit('click');
+          await waitForPromises();
+        });
+
+        it('fetches and renders commits without date filters', () => {
+          expect(commitsQueryHandler).toHaveBeenLastCalledWith(
+            expect.objectContaining({ committedAfter: null, committedBefore: null }),
+          );
+          expect(findInvalidDateRangeState().exists()).toBe(false);
+          expect(findDailyCommits()).toHaveLength(2);
+        });
+      });
+    });
+
+    describe('when the filter bar applies a reversed date range', () => {
+      beforeEach(async () => {
+        createComponent(commitsQueryHandler, {}, { stubs: { GlEmptyState } });
+        await waitForPromises();
+        commitsQueryHandler.mockClear();
+
+        findCommitFilteredSearch().vm.$emit('filter', [
+          { type: TOKEN_TYPE_COMMITTED_AFTER, value: { data: '2025-12-31' } },
+          { type: TOKEN_TYPE_COMMITTED_BEFORE, value: { data: '2025-01-01' } },
+        ]);
+        await waitForPromises();
+      });
+
+      it('replaces the loaded commits with the invalid date range state', () => {
+        expect(findInvalidDateRangeState().exists()).toBe(true);
+        expect(findDailyCommits()).toHaveLength(0);
+      });
+
+      it('does not fetch commits', () => {
+        expect(commitsQueryHandler).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when both date filters are the same day', () => {
+      beforeEach(async () => {
+        createComponent(
+          commitsQueryHandler,
+          { committed_after: '2025-06-23', committed_before: '2025-06-23' },
+          { stubs: { GlEmptyState } },
+        );
+        await waitForPromises();
+      });
+
+      it('fetches commits for that day', () => {
+        expect(commitsQueryHandler).toHaveBeenCalledWith(
+          expect.objectContaining({
+            committedAfter: '2025-06-23T00:00:00.000Z',
+            committedBefore: '2025-06-23T23:59:59.000Z',
+          }),
+        );
+        expect(findInvalidDateRangeState().exists()).toBe(false);
+        expect(findDailyCommits()).toHaveLength(2);
+      });
+    });
+
+    describe('when browser navigation moves to a reversed date range', () => {
+      let router;
+
+      beforeEach(async () => {
+        router = createRouter({ committed_after: '2025-06-01', committed_before: '2025-06-30' });
+        createComponent(commitsQueryHandler, {}, { router, stubs: { GlEmptyState } });
+        await waitForPromises();
+        commitsQueryHandler.mockClear();
+        await router.push({
+          query: { committed_after: '2025-06-30', committed_before: '2025-06-01' },
+        });
+        await waitForPromises();
+      });
+
+      it('replaces the commits with the invalid date range state without fetching', () => {
+        expect(findInvalidDateRangeState().exists()).toBe(true);
+        expect(findDailyCommits()).toHaveLength(0);
+        expect(commitsQueryHandler).not.toHaveBeenCalled();
+      });
+
+      describe('when navigating back to the valid range', () => {
+        beforeEach(async () => {
+          router.back();
+          await waitForPromises();
+        });
+
+        it('renders the commits again', () => {
+          expect(findInvalidDateRangeState().exists()).toBe(false);
+          expect(findDailyCommits()).toHaveLength(2);
+        });
+      });
+    });
+
+    describe('when a date filter is malformed', () => {
+      beforeEach(async () => {
+        createComponent(
+          commitsQueryHandler,
+          { committed_after: '2025-01-01', committed_before: '1' },
+          { stubs: { GlEmptyState } },
+        );
+        await waitForPromises();
+      });
+
+      it('leaves the error to the API instead of showing the invalid date range state', () => {
+        expect(findInvalidDateRangeState().exists()).toBe(false);
+        expect(commitsQueryHandler).toHaveBeenCalledWith(
+          expect.objectContaining({ committedBefore: '1' }),
+        );
+      });
+    });
+  });
+
   describe('when query fails', () => {
     it('shows error alert with error message', async () => {
       createComponent(jest.fn().mockRejectedValue(new Error('Custom error message')));
@@ -521,6 +674,56 @@ describe('CommitListApp', () => {
           message: 'Something went wrong while loading commits. Please try again.',
           captureError: true,
         }),
+      );
+    });
+
+    describe('when a field fails on some commits', () => {
+      beforeEach(async () => {
+        createAlert.mockClear();
+        createComponent(
+          jest.fn().mockResolvedValue({
+            ...mockCommitsWithNullNodeQueryResponse,
+            errors: [
+              [0, 'latestPipeline'],
+              [1, 'latestPipeline'],
+              [3, 'sha'],
+            ].map(([index, field]) => ({
+              message: "Can't load this field",
+              path: ['project', 'repository', 'commits', 'nodes', index, field],
+            })),
+          }),
+        );
+        await waitForPromises();
+      });
+
+      it('keeps the commits that loaded and drops the failed one', () => {
+        expect(groupCommitsByDay).toHaveBeenLastCalledWith(
+          mockCommitsNodes.map(({ id }) => expect.objectContaining({ id })),
+        );
+      });
+
+      it('shows each error once', () => {
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: "Some commit details couldn't be loaded: Can't load this field",
+            captureError: true,
+          }),
+        );
+      });
+    });
+
+    it('shows error alert when the commits fail to load', async () => {
+      createAlert.mockClear();
+      createComponent(
+        jest.fn().mockResolvedValue({
+          data: { project: null },
+          errors: [{ message: 'Commits failed', path: ['project'] }],
+        }),
+      );
+      await waitForPromises();
+
+      expect(createAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Commits failed', captureError: true }),
       );
     });
   });
@@ -750,8 +953,11 @@ describe('CommitListApp', () => {
   });
 
   describe('filtering', () => {
+    let router;
+
     beforeEach(async () => {
-      createComponent();
+      router = createRouter();
+      createComponent(commitsQueryHandler, {}, { router });
       await waitForPromises();
     });
 
@@ -812,26 +1018,34 @@ describe('CommitListApp', () => {
 
       expect(commitsQueryHandler).toHaveBeenCalledWith(
         expect.objectContaining({
-          committedAfter: '2025-01-01',
+          committedAfter: '2025-01-01T00:00:00.000Z',
           committedBefore: null,
         }),
       );
     });
 
-    it('refetches commits with committed-before filter when filter is applied', async () => {
-      commitsQueryHandler.mockClear();
+    describe('when the committed-before filter is applied', () => {
+      beforeEach(async () => {
+        commitsQueryHandler.mockClear();
 
-      findCommitFilteredSearch().vm.$emit('filter', [
-        { type: TOKEN_TYPE_COMMITTED_BEFORE, value: { data: '2025-12-31' } },
-      ]);
-      await waitForPromises();
+        findCommitFilteredSearch().vm.$emit('filter', [
+          { type: TOKEN_TYPE_COMMITTED_BEFORE, value: { data: '2025-12-31' } },
+        ]);
+        await waitForPromises();
+      });
 
-      expect(commitsQueryHandler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          committedAfter: null,
-          committedBefore: '2025-12-31',
-        }),
-      );
+      it('refetches commits up to the end of the chosen day', () => {
+        expect(commitsQueryHandler).toHaveBeenCalledWith(
+          expect.objectContaining({
+            committedAfter: null,
+            committedBefore: '2025-12-31T23:59:59.000Z',
+          }),
+        );
+      });
+
+      it('keeps the chosen day in the URL', () => {
+        expect(router.currentRoute.query).toEqual({ committed_before: '2025-12-31' });
+      });
     });
 
     it('refetches commits with date range filters when both are applied', async () => {
@@ -845,8 +1059,8 @@ describe('CommitListApp', () => {
 
       expect(commitsQueryHandler).toHaveBeenCalledWith(
         expect.objectContaining({
-          committedAfter: '2025-01-01',
-          committedBefore: '2025-12-31',
+          committedAfter: '2025-01-01T00:00:00.000Z',
+          committedBefore: '2025-12-31T23:59:59.000Z',
         }),
       );
     });
@@ -1143,6 +1357,69 @@ describe('CommitListApp', () => {
         await waitForPromises();
 
         expect(handler).toHaveBeenCalledWith(expect.objectContaining({ first: 20 }));
+      });
+
+      describe('when the URL has date filters', () => {
+        beforeEach(async () => {
+          createComponent(commitsQueryHandler, {
+            committed_after: '2025-06-01',
+            committed_before: '2025-06-30',
+          });
+          await waitForPromises();
+        });
+
+        it('fetches commits from the start of the first day to the end of the last day', () => {
+          expect(commitsQueryHandler).toHaveBeenCalledWith(
+            expect.objectContaining({
+              committedAfter: '2025-06-01T00:00:00.000Z',
+              committedBefore: '2025-06-30T23:59:59.000Z',
+            }),
+          );
+        });
+
+        it('keeps the chosen days in the filter tokens', () => {
+          expect(findCommitFilteredSearch().props('initialFilterTokens')).toEqual([
+            { type: 'committed-after', value: { data: '2025-06-01', operator: '=' } },
+            { type: 'committed-before', value: { data: '2025-06-30', operator: '=' } },
+          ]);
+        });
+      });
+
+      describe('when the browser is not in UTC', () => {
+        beforeEach(async () => {
+          timezoneMock.register('US/Pacific');
+          createComponent(commitsQueryHandler, {
+            committed_after: '2025-06-01',
+            committed_before: '2025-06-30',
+          });
+          await waitForPromises();
+        });
+
+        afterEach(() => {
+          timezoneMock.unregister();
+        });
+
+        it('sends the bounds of the local days', () => {
+          expect(commitsQueryHandler).toHaveBeenCalledWith(
+            expect.objectContaining({
+              committedAfter: '2025-06-01T07:00:00.000Z',
+              committedBefore: '2025-07-01T06:59:59.000Z',
+            }),
+          );
+        });
+      });
+
+      it.each`
+        value
+        ${'2025-13-45'}
+        ${'1'}
+      `('sends a malformed date ($value) to the API unchanged', async ({ value }) => {
+        createComponent(commitsQueryHandler, { committed_after: value, committed_before: value });
+        await waitForPromises();
+
+        expect(commitsQueryHandler).toHaveBeenCalledWith(
+          expect.objectContaining({ committedAfter: value, committedBefore: value }),
+        );
       });
     });
 

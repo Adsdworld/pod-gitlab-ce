@@ -46,11 +46,7 @@ module Gitlab
       private
 
       def cache_key
-        CACHE_KEY % {
-          project: project.id,
-          type: cache_key_type,
-          iid: cache_key_iid
-        }
+        format(CACHE_KEY, project: project.id, type: cache_key_type, iid: cache_key_iid)
       end
 
       # Returns the identifier to use for cache keys.

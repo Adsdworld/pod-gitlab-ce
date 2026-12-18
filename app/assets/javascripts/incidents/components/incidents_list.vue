@@ -499,7 +499,7 @@ export default {
                       :key="avatar.username"
                       v-gl-tooltip
                       target="_blank"
-                      :href="avatar.webUrl"
+                      :href="avatar.webPath"
                       :title="avatar.name"
                     >
                       <gl-avatar

@@ -77,8 +77,9 @@ If your group does not have one, GitLab creates it when you save your first poli
 1. Select **Secure** > **Policies**.
 1. Select **New policy**.
 1. In **Dependency firewall policy**, select **Select policy**.
-   <!-- markdownlint-disable-next-line MD044 -->
+   <!-- vale gitlab_docs.Capitalization = NO -->
 1. The editor opens in rule mode, a form. To paste the policy instead, select **.yaml mode**.
+   <!-- vale gitlab_docs.Capitalization = YES -->
 1. Replace the contents of the editor with the following policy:
 
    ```yaml
@@ -107,7 +108,7 @@ malicious. Because `enforcement_type` is `warn`, nothing is blocked.
 
 ## Install a package through the firewall
 
-The [GitLab CLI](../../../editor_extensions/gitlab_cli/_index.md) sends each package to GitLab,
+The [GitLab CLI](https://docs.gitlab.com/cli/) sends each package to GitLab,
 which evaluates it against your policies. Install and authenticate the CLI first.
 
 Clone the project the policy applies to, then install its dependencies with `glab df` in front
@@ -154,13 +155,15 @@ When the warnings match what you expect to block, change the policy to enforce t
 
 1. Select **Secure** > **Policies**.
 1. In the policy row, select **Edit**.
-   <!-- markdownlint-disable-next-line MD044 -->
+   <!-- vale gitlab_docs.Capitalization = NO -->
 1. For **Enforcement mode**, select **Enforce**. In **.yaml mode**, set `enforcement_type` to
    `enforced`.
+   <!-- vale gitlab_docs.Capitalization = YES -->
 1. Select **Configure with a merge request**, then review and merge it.
 
-Matching packages are now refused. The package manager receives a `403 Forbidden` response and
-the install fails, which stops the package from reaching the machine or the pipeline.
+Matching packages are now refused. The package manager receives a `403` response and the
+install fails, which stops the package from reaching the machine or the pipeline. To find out why
+a package was blocked, see [troubleshooting the dependency firewall](troubleshooting.md#error-403-forbidden).
 
 Roll out enforcement gradually. Use [`policy_scope`](_index.md#policy-scope) to apply a policy
 to a few projects first, and [bypass settings](_index.md#bypass-settings) to exempt a service
@@ -170,3 +173,5 @@ account that must keep publishing.
 
 - Add rules for [licenses](_index.md#license-rules), or tune the
   [risk severity thresholds](_index.md#risk-severity-rules).
+- If a package is blocked unexpectedly, or the CLI does not evaluate packages, see
+  [Troubleshooting the dependency firewall](troubleshooting.md).

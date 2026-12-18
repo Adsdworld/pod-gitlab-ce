@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.shared_context 'with published Debian package' do
+RSpec.shared_context 'with published Debian package' do |package_name = 'sample'|
   let_it_be(:group, freeze: false) { create(:group, :public) }
   let_it_be(:project, freeze: false) { create(:project, :public, group: group) }
   let_it_be(:project_distribution, freeze: false) { create(:debian_project_distribution, container: project, codename: 'unstable', valid_time_duration_seconds: 48.hours.to_i) }
@@ -11,7 +11,7 @@ RSpec.shared_context 'with published Debian package' do
     create(:debian_package_file, :deb, package: duplicate_package, file_name: 'libsample0_1.2.3~alpha2_amd64.deb')
   end
 
-  let_it_be(:package, freeze: false) { create(:debian_package, project: project, published_in: project_distribution, with_symbols_file: true) }
+  let_it_be(:package, freeze: false) { create(:debian_package, name: package_name, project: project, published_in: project_distribution, with_symbols_file: true) }
 end
 
 RSpec.shared_context 'with Debian distribution' do |container_type|

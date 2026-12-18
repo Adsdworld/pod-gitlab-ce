@@ -23,9 +23,7 @@ module Gitlab
         def text
           message = ["**#{status_text(resource)}**"]
 
-          if resource.upvotes == 0 && resource.downvotes == 0 && resource.user_notes_count == 0
-            return message.join
-          end
+          return message.join if resource.upvotes == 0 && resource.downvotes == 0 && resource.user_notes_count == 0
 
           message << " · "
           message << ":+1: #{resource.upvotes} " unless resource.upvotes == 0

@@ -8,6 +8,8 @@ module Types
         graphql_name 'SastCiConfigurationAnalyzersEntity'
         description 'Represents an analyzer entity in SAST CI configuration'
 
+        authorize_granular_token parent_authorizes: :read_security_configuration
+
         field :name, GraphQL::Types::String, null: true,
           description: 'Name of the analyzer.'
 
@@ -25,6 +27,7 @@ module Types
           null: true,
           description: 'List of supported variables.'
       end
+      # rubocop: enable Graphql/AuthorizeTypes
     end
   end
 end

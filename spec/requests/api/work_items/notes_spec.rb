@@ -347,13 +347,15 @@ RSpec.describe API::WorkItems::Notes, feature_category: :portfolio_management do
       end
     end
 
-    context 'when authenticated with a token that has the ai_workflows scope' do
-      let(:oauth_token) { create(:oauth_access_token, user: user, scopes: [:ai_workflows]) }
-
-      it 'updates the note and returns 200' do
+    it_behaves_like 'allows access with the ai_workflows scope' do
+      let(:api_request) do
         put api(note_path.call(comment.id), oauth_access_token: oauth_token), params: { body: 'Updated body' }
+      end
 
-        expect(response).to have_gitlab_http_status(:ok)
+      it 'updates the note' do
+        api_request
+
+        expect(comment.reload.note).to eq('Updated body')
       end
     end
   end
@@ -403,14 +405,11 @@ RSpec.describe API::WorkItems::Notes, feature_category: :portfolio_management do
       end
     end
 
-    context 'when authenticated with a token that has the ai_workflows scope' do
-      let(:oauth_token) { create(:oauth_access_token, user: user, scopes: [:ai_workflows]) }
+    it_behaves_like 'denies access with the ai_workflows scope' do
+      let(:api_request) { delete api(note_path.call(comment.id), oauth_access_token: oauth_token) }
 
-      it 'returns forbidden' do
-        expect { delete api(note_path.call(comment.id), oauth_access_token: oauth_token) }
-          .not_to change { Note.exists?(comment.id) }
-
-        expect(response).to have_gitlab_http_status(:forbidden)
+      it 'keeps the note' do
+        expect { api_request }.not_to change { Note.exists?(comment.id) }
       end
     end
   end
@@ -478,13 +477,11 @@ RSpec.describe API::WorkItems::Notes, feature_category: :portfolio_management do
       end
     end
 
-    context 'when authenticated with a token that has the ai_workflows scope' do
-      let(:oauth_token) { create(:oauth_access_token, user: user, scopes: [:ai_workflows]) }
+    it_behaves_like 'allows access with the ai_workflows scope', :created do
+      let(:api_request) { post api(api_request_path, oauth_access_token: oauth_token), params: { body: 'hi!' } }
 
-      it 'creates a note and returns 201' do
-        post api(api_request_path, oauth_access_token: oauth_token), params: { body: 'hi!' }
-
-        expect(response).to have_gitlab_http_status(:created)
+      it 'creates the note' do
+        expect { api_request }.to change { work_item.notes.count }.by(1)
       end
     end
   end

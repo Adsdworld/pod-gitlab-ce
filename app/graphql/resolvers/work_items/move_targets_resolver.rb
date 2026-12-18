@@ -15,7 +15,6 @@ module Resolvers
     # `::WorkItems::Types::MoveTargetsService` and is shared with the move
     # mutation's validation so the dropdown and the action stay consistent.
     class MoveTargetsResolver < BaseResolver
-      include ::Gitlab::Utils::StrongMemoize
       include ::Gitlab::Graphql::Authorize::AuthorizeResource
 
       type [::Types::WorkItems::MoveTargetType], null: true

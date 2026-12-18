@@ -60,7 +60,7 @@ export default {
       <template #user>
         <gl-link
           class="js-user-link gl-font-bold gl-text-inherit"
-          :href="createdBy.webUrl"
+          :href="createdBy.webPath"
           :data-user-id="createdById"
           :data-username="createdBy.username"
           :data-name="createdBy.name"

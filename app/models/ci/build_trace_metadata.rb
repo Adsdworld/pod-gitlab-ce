@@ -11,17 +11,17 @@ module Ci
     before_validation :set_project_id
 
     belongs_to :build,
-      ->(trace_metadata) { in_partition(trace_metadata) },
       class_name: 'Ci::Build',
-      partition_foreign_key: :partition_id,
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :trace_metadata
 
     belongs_to :trace_artifact, # rubocop:disable Rails/InverseOf -- No clear relation to be used
-      ->(metadata) { in_partition(metadata) },
       class_name: 'Ci::JobArtifact',
-      partition_foreign_key: :partition_id
+      foreign_key: [:trace_artifact_id, :partition_id],
+      primary_key: [:id, :partition_id]
 
-    partitionable scope: :build, partitioned: { detach_archived: true }
+    partitionable partitioned: { detach_archived: true }
 
     validates :build, presence: true
     validates :archival_attempts, presence: true

@@ -88,10 +88,46 @@ RSpec.describe Projects::IssuesController, feature_category: :team_planning do
         issue_titles = Nokogiri::XML(response.body).css('feed entry title').map(&:text)
         expect(issue_titles).to match_array(issues.map(&:title))
       end
+
+      it 'returns the feed when Atom is not the first accepted type' do
+        get project_issues_path(project), headers: { 'Accept' => 'application/rss+xml, application/atom+xml;q=0.9' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+
+        issue_titles = Nokogiri::XML(response.body).css('feed entry title').map(&:text)
+        expect(issue_titles).to match_array(issues.map(&:title))
+      end
+    end
+
+    context 'when requesting a format the action cannot render' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:format, :headers) do
+        nil   | { 'Accept' => '*/*' }
+        :json | {}
+        :txt  | {}
+        nil   | { 'Accept' => 'application/json, text/calendar' }
+      end
+
+      with_them do
+        it 'returns not found without querying the issues', :aggregate_failures do
+          expect { get project_issues_path(project, format: format), headers: headers }
+            .not_to exceed_query_limit(0).for_model(Issue)
+
+          expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
     end
 
     it 'redirects to work items page' do
       get_index
+
+      expect(response).to redirect_to(project_work_items_path(project))
+    end
+
+    it 'redirects without querying the issues when HTML is preferred over Atom', :aggregate_failures do
+      expect { get project_issues_path(project), headers: { 'Accept' => 'text/html, application/atom+xml' } }
+        .not_to exceed_query_limit(0).for_model(Issue)
 
       expect(response).to redirect_to(project_work_items_path(project))
     end

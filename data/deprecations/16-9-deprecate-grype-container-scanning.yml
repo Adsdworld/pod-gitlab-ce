@@ -10,7 +10,7 @@
     GitLab 16.9.
 
     From GitLab 17.0, the Grype analyzer will no longer be maintained, except for limited fixes as
-    explained in our [statement of support](https://about.gitlab.com/support/statement-of-support/#version-support).
+    explained in our [statement of support](https://support.gitlab.com/hc/en-us/articles/11625911285404-Statement-of-Support#user-content-version-support).
 
     Users are advised to use the default setting for `CS_ANALYZER_IMAGE`, which uses the Trivy
     scanner.

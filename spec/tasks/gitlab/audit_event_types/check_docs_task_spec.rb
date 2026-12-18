@@ -10,7 +10,7 @@ RSpec.describe Tasks::Gitlab::AuditEventTypes::CheckDocsTask, feature_category: 
   let(:docs_path) { Rails.root.join(docs_dir, 'audit_event_types.md') }
   let(:template_erb_path) { Rails.root.join("tooling/audit_events/docs/templates/audit_event_types.md.erb") }
 
-  let(:stub_definitions) do
+  def stub_definitions
     expect(Gitlab::Audit::Type::Definition).to receive(:definitions).and_return(updated_definitions)
   end
 

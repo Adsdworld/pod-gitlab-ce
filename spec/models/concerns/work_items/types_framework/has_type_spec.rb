@@ -44,6 +44,47 @@ RSpec.describe WorkItems::TypesFramework::HasType, feature_category: :team_plann
         expect(work_item.work_item_type).to be_nil
       end
     end
+
+    context 'when called repeatedly' do
+      let(:task_type) { build(:work_item_system_defined_type, :task) }
+
+      it 'resolves the type through the provider once per work_item_type_id' do
+        provider = work_item.send(:work_items_types_provider)
+        expect(provider).to receive(:fetch_work_item_type).twice.and_call_original
+
+        2.times { expect(work_item.work_item_type).to eq(system_defined_type) }
+
+        work_item.work_item_type_id = task_type.id
+
+        2.times { expect(work_item.work_item_type).to eq(task_type) }
+      end
+
+      it 'returns the new type after work_item_type=' do
+        expect(work_item.work_item_type).to eq(system_defined_type)
+
+        work_item.work_item_type = task_type
+
+        expect(work_item.work_item_type).to eq(task_type)
+      end
+
+      it 'returns nil after work_item_type_id is cleared' do
+        expect(work_item.work_item_type).to eq(system_defined_type)
+
+        work_item.work_item_type_id = nil
+
+        expect(work_item.work_item_type).to be_nil
+      end
+
+      it 'keeps the type of a dup separate from the original' do
+        expect(work_item.work_item_type).to eq(system_defined_type)
+
+        copy = work_item.dup
+        copy.work_item_type_id = task_type.id
+
+        expect(copy.work_item_type).to eq(task_type)
+        expect(work_item.work_item_type).to eq(system_defined_type)
+      end
+    end
   end
 
   describe '#icon_name' do

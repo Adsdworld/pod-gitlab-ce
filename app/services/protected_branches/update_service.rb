@@ -18,7 +18,7 @@ module ProtectedBranches
     end
 
     def authorized?(protected_branch)
-      can?(current_user, :update_protected_branch, protected_branch)
+      Ability.allowed?(current_user, :update_protected_branch, protected_branch)
     end
   end
 end

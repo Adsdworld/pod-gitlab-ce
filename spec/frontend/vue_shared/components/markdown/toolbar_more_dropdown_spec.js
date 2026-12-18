@@ -46,14 +46,16 @@ describe('ToolbarMoreDropdown', () => {
     expect(findGlTooltip().props('placement')).toBe('top');
   });
 
-  it('hides tooltip when dropdown is open', async () => {
-    expect(findGlTooltip().text()).toBe('More options');
+  describe('when the dropdown is open', () => {
+    beforeEach(async () => {
+      findGlDisclosureDropdown().vm.$emit('shown');
 
-    findGlDisclosureDropdown().vm.$emit('shown');
+      await nextTick();
+    });
 
-    await nextTick();
-
-    expect(findGlTooltip().exists()).toBe(false);
+    it('hides the tooltip', () => {
+      expect(findGlTooltip().exists()).toBe(false);
+    });
   });
 
   it.each`

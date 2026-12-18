@@ -32,7 +32,7 @@ module Types
       # Add automatic array size validation if no explicit length validation exists
       add_automatic_array_validation!(kwargs) if add_validation?(argument_type, validates_option)
 
-      super(*args, **kwargs, &block)
+      super
     end
 
     private

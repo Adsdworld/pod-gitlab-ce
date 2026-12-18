@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::ProjectErrorTrackingSetting, feature_category: :observability do
+RSpec.describe ErrorTracking::ProjectErrorTrackingSetting, feature_category: :incident_management do
   include ReactiveCachingHelpers
   include Gitlab::Routing
 
@@ -209,16 +209,6 @@ RSpec.describe ErrorTracking::ProjectErrorTrackingSetting, feature_category: :ob
   describe '.reactive_cache_work_type' do
     it 'uses the dedicated error tracking worker' do
       expect(described_class.reactive_cache_work_type).to eq(:error_tracking)
-    end
-
-    context 'when the feature flag is disabled' do
-      before do
-        stub_feature_flags(error_tracking_dedicated_reactive_caching_worker: false)
-      end
-
-      it 'keeps the shared external dependency worker' do
-        expect(described_class.reactive_cache_work_type).to eq(:external_dependency)
-      end
     end
   end
 
@@ -455,7 +445,7 @@ RSpec.describe ErrorTracking::ProjectErrorTrackingSetting, feature_category: :ob
         it 'raises error' do
           setting.update!(sentry_project_id: sentry_project_id + 1)
 
-          expect { result }.to raise_error(/The Sentry issue appers to be outside/)
+          expect { result }.to raise_error(/The Sentry issue appears to be outside/)
         end
       end
     end

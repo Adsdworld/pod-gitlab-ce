@@ -26,12 +26,6 @@ export default {
   },
   i18n: {
     addViewButtonText: s__('WorkItem|Add view'),
-    newViewTitle: s__('WorkItem|New view'),
-    existingViewDropdownTitle: s__('WorkItem|Browse views'),
-    subscriptionLimitWarningMessage: s__(
-      'WorkItem|You have reached the maximum number of views in your list.',
-    ),
-    learnMore: s__('WorkItem|Learn more.'),
   },
   savedViewLimitsHelpPath: helpPagePath('user/work_items/saved_views.md', {
     anchor: 'saved-view-limits',
@@ -95,23 +89,23 @@ export default {
     >
       <gl-disclosure-dropdown-item @action="isNewViewModalVisible = true">
         <template #list-item>
-          <span>{{ $options.i18n.newViewTitle }}</span>
+          <span>{{ s__('WorkItem|New view') }}</span>
         </template>
       </gl-disclosure-dropdown-item>
       <gl-disclosure-dropdown-item @action="openExistingViewModal">
         <template #list-item>
-          <span>{{ $options.i18n.existingViewDropdownTitle }}</span>
+          <span>{{ s__('WorkItem|Browse views') }}</span>
         </template>
       </gl-disclosure-dropdown-item>
       <div
         v-if="showSubscriptionLimitWarning"
-        class="gl-mx-2 gl-flex gl-gap-3 gl-rounded-base gl-bg-orange-50 gl-p-3"
+        class="gl-mx-2 gl-flex gl-gap-3 gl-rounded-base gl-bg-feedback-warning gl-p-3"
       >
         <gl-icon name="warning" :size="16" class="gl-mt-1 gl-shrink-0" variant="warning" />
         <span class="gl-text-sm">
-          {{ $options.i18n.subscriptionLimitWarningMessage }}
+          {{ s__('WorkItem|You have reached the maximum number of views in your list.') }}
           <gl-link :href="$options.savedViewLimitsHelpPath" target="_blank">
-            {{ $options.i18n.learnMore }}
+            {{ s__('WorkItem|Learn more.') }}
           </gl-link>
         </span>
       </div>

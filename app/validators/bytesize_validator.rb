@@ -18,12 +18,8 @@ class BytesizeValidator < ActiveModel::EachValidator
     size = value.to_s.bytesize
     max_size = options[:maximum].call
 
-    return if size <= max_size
-
-    error_message = format(_('is too long (%{size}). The maximum size is %{max_size}.'), {
-      size: ActiveSupport::NumberHelper.number_to_human_size(size),
-      max_size: ActiveSupport::NumberHelper.number_to_human_size(max_size)
-    })
+    error_message = Gitlab::Utils::Bytesize.too_long_message(size, max_size)
+    return unless error_message
 
     record.errors.add(attr, error_message)
   end

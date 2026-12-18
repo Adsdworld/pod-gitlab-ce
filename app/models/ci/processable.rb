@@ -19,41 +19,37 @@ module Ci
     has_one :sourced_pipeline, class_name: 'Ci::Sources::Pipeline', foreign_key: :source_job_id, inverse_of: :source_job
     has_one :trigger, through: :pipeline
     has_one :job_environment, class_name: 'Environments::Job', inverse_of: :job
-    has_one :job_definition_instance, ->(job) { in_partition(job) },
+    has_one :job_definition_instance,
       class_name: 'Ci::JobDefinitionInstance',
-      foreign_key: :job_id,
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job,
       autosave: true
 
-    has_one :job_definition, ->(job) { in_partition(job) },
+    has_one :job_definition,
       class_name: 'Ci::JobDefinition',
-      foreign_key: :job_id,
-      partition_foreign_key: :partition_id,
       through: :job_definition_instance
 
     has_many :job_messages,
-      ->(build) { in_partition(build) },
       class_name: 'Ci::JobMessage',
-      foreign_key: :job_id,
-      inverse_of: :job,
-      partition_foreign_key: :partition_id
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :job
 
     has_many :error_job_messages,
-      ->(build) { in_partition(build).error.order(:id) },
+      -> { error.order(:id) },
       class_name: 'Ci::JobMessage',
-      foreign_key: :job_id,
-      inverse_of: :job,
-      partition_foreign_key: :partition_id
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :job
 
     belongs_to :resource_group, class_name: 'Ci::ResourceGroup', inverse_of: :processables
 
     has_one :job_source,
-      ->(job) { in_partition(job) },
       class_name: 'Ci::BuildSource',
-      foreign_key: :build_id,
-      inverse_of: :job,
-      partition_foreign_key: :partition_id
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :job
 
     has_one :supply_chain_attestation, class_name: 'SupplyChain::Attestation', foreign_key: :build_id, inverse_of:
       :build
@@ -144,9 +140,10 @@ module Ci
 
     def self.fabricate(partition_id:, **attrs)
       definition_attrs = attrs.extract!(*Ci::JobDefinition::CONFIG_ATTRIBUTES)
-      attrs[:partition_id] = partition_id
 
-      new(attrs).tap do |job|
+      # `partition_id` must come first: nested attributes that follow it take their
+      # composite keys from the new, unsaved job.
+      new({ partition_id: partition_id }.merge(attrs)).tap do |job|
         job_definition = ::Ci::JobDefinition.fabricate(
           config: definition_attrs,
           project_id: job.project_id,
@@ -264,7 +261,7 @@ module Ci
 
     def needs_attributes
       strong_memoize(:needs_attributes) do
-        needs.map { |need| need.attributes.except('id', 'build_id') }
+        needs.map { |need| need.attributes.except('id', 'build_id', 'partition_id') }
       end
     end
 
@@ -275,7 +272,7 @@ module Ci
       dependencies_with_accessible_artifacts = job_dependencies_with_accessible_artifacts(all_dependencies)
 
       variables.concat(
-        Ci::JobVariable.where(job: dependencies_with_accessible_artifacts).dotenv_source
+        Ci::JobVariable.for_jobs(dependencies_with_accessible_artifacts.select(:id)).dotenv_source
       )
     end
 
@@ -301,6 +298,11 @@ module Ci
 
     def manual_confirmation_message
       options[:manual_confirmation] if manual_job? && playable?
+    end
+
+    # Not `description`: commit statuses keep their own value in that column.
+    def job_description
+      options[:description]
     end
 
     def redis_state

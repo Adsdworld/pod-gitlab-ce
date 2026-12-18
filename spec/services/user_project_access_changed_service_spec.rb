@@ -74,40 +74,6 @@ RSpec.describe UserProjectAccessChangedService, feature_category: :system_access
 
         execute
       end
-
-      context 'when `resolve_project_access_from_memberships` is disabled' do
-        before do
-          stub_feature_flags(resolve_project_access_from_memberships: false)
-        end
-
-        it 'refreshes immediately and sticks the users' do
-          expect(AuthorizedProjectsWorker).to receive(:bulk_perform_async).with(user_ids.map { |id| [id] })
-          expect(ApplicationRecord.sticking).to receive(:bulk_stick).with(:user, user_ids)
-          expect(AuthorizedProjectUpdate::UserRefreshWithLowUrgencyWorker).not_to receive(:bulk_perform_async)
-
-          execute
-        end
-      end
-
-      context 'when only one user resolves project access from memberships' do
-        let(:deferred_user) { users.first }
-        let(:immediate_user) { users.last }
-
-        before do
-          stub_feature_flags(resolve_project_access_from_memberships: deferred_user)
-        end
-
-        it 'refreshes each user at the priority for that user' do
-          expect(AuthorizedProjectUpdate::UserRefreshWithLowUrgencyWorker).to(
-            receive(:bulk_perform_async).with([[deferred_user.id]])
-          )
-          expect(AuthorizedProjectsWorker).to receive(:bulk_perform_async).with([[immediate_user.id]])
-          expect(ApplicationRecord.sticking).to receive(:bulk_stick).with(:user, [immediate_user.id])
-          expect(ApplicationRecord.sticking).to receive(:bulk_stick).with(:user, [deferred_user.id])
-
-          execute
-        end
-      end
     end
 
     context 'for low priority operation' do

@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Contributions
 ---
@@ -17,6 +17,8 @@ title: Contributions
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/21212) in GitLab 19.2.
 - Configurable `granularity` parameter [introduced](https://gitlab.com/gitlab-org/glql/-/issues/130) in GitLab 19.3.
 - `!=` and `not in` operators on the `user` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/537) in GitLab 19.5.
+- `organization` scope [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/585) in GitLab 19.7.
+- `workforceUnit` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/592) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `workforce_unit_filter`. Disabled by default.
 
 {{< /history >}}
 
@@ -34,9 +36,9 @@ your projects or groups.
 | --------- | ------------------------------------------------------------------------ |
 | `project` | Query contributions in a specific project.                               |
 | `group`   | Query contributions across all projects in a group, including subgroups. |
+| `organization` | Query contributions across an [organization](_index.md#organization). |
 
-To aggregate contributions across multiple groups or projects, use a list with the `in` operator.
-For more information, see [multiple groups and projects](_index.md#multiple-groups-and-projects).
+To aggregate contributions across [multiple groups and projects](_index.md#multiple-groups-and-projects), use a list with the `in` operator.
 
 ## Query filters
 
@@ -46,8 +48,9 @@ Use these fields in the `query` parameter to filter your results.
 | -------------------------- | --------- | ------------------------- |
 | [Created at](#created-at)  | `created` | `=`, `>`, `<`, `>=`, `<=` |
 | [User](#user)              | `user`    | `=`, `!=`, `in`, `not in` |
+| [Workforce unit](#workforce-unit) | `workforceUnit` | `=`, `in`                 |
 
-### Created at {#created-at}
+### Created at
 
 **Description**: Filter contributions by date when they were created.
 
@@ -57,11 +60,11 @@ Use these fields in the `query` parameter to filter your results.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months) or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, GLQL considers the time range from 00:00 to 23:59 in the user's time zone.
 
-### User {#user}
+### User
 
 **Description**: Filter by the user who made the contributions.
 
@@ -72,6 +75,37 @@ Use these fields in the `query` parameter to filter your results.
 
 > [!note]
 > Support for username filtering is being tracked in [GLQL issue 143](https://gitlab.com/gitlab-org/glql/-/work_items/143).
+
+### Workforce unit
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+> [!flag]
+> The availability of the `workforceUnit` filter is controlled by a feature flag.
+> For more information, see the history.
+> This filter is available for testing, but not ready for production use.
+
+**Description**: Filter results to the members of workforce units and their descendant units.
+
+**Allowed value types**:
+
+- `String` (a workforce unit global ID, for example `"gid://gitlab/Workforce::Unit/1"`)
+- `List` (use the `in` operator for multiple workforce unit global IDs)
+
+**Additional details**:
+
+- Workforce units are imported by the [Workday integration](../../../api/group_integrations.md#workday).
+  To find the global ID of a unit, use the GraphQL [`workforceHierarchies`](../../../api/graphql/reference/queries.md#workforcehierarchies) query.
+- Scope the query to a group, an organization, or a list of groups and projects with `in`.
+  A query scoped to a single project with `project =` returns an error.
+- A query can use `workforceUnit` only once.
+- The selected units and their descendant units can include at most 1,000 users.
+  A larger selection returns an error.
 
 ## Dimensions
 
@@ -144,5 +178,19 @@ information, see [analytics mode sorting](../_index.md#sorting).
   mode: analytics
   query: type = Contribution and group = "gitlab-org" and created >= -90d
   metrics: totalCount as "Total", usersCount as "Contributors"
+  ```
+  ````
+
+- Monthly contribution trend across an organization:
+
+  ````yaml
+  ```glql
+  title: "Monthly contributions across an organization"
+  display: table
+  mode: analytics
+  query: type = Contribution and organization = "gid://gitlab/Organizations::Organization/1" and created >= -365d
+  dimensions: created as "Month"
+  metrics: totalCount as "Total", usersCount as "Contributors"
+  sort: created desc
   ```
   ````

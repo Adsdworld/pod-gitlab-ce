@@ -89,6 +89,22 @@ RSpec.describe ClickHouse::WriteBuffer, :clean_gitlab_redis_shared_state, featur
       end
     end
 
+    context 'when the length check fails' do
+      before do
+        allow(described_class).to receive(:pending).and_raise(Redis::CannotConnectError, 'boom')
+      end
+
+      it 'admits the event and tracks the error' do
+        expect(Gitlab::ErrorTracking).to receive(:track_exception)
+          .with(instance_of(Redis::CannotConnectError), table: table_name)
+
+        described_class.add(table_name, { n: 1 })
+
+        expect(described_class.pop(table_name, 1)).to eq([{ n: 1 }])
+        expect(dropped).not_to have_received(:increment)
+      end
+    end
+
     context 'when the flag is off' do
       before do
         stub_feature_flags(analytics_write_buffer_protection: false)

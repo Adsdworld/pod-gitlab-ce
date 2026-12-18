@@ -7,7 +7,7 @@ title: Semantic Code Search
 
 ## Overview
 
-Semantic Code Search is the first feature offered under Semantic Search. It enables Duo Chat and other AI features to find relevant code snippets from a repository. The feature is available as an [MCP tool (`semantic_code_search`)](../../../user/model_context_protocol/mcp_server_tools.md#semantic_search) that can be used by GitLab Duo Agent Platform and other AI platforms.
+Semantic Code Search is the first feature offered under Semantic Search. It enables Duo Chat and other AI features to find relevant code snippets from a repository. The feature is available as an MCP tool ([`semantic_search`](../../../user/model_context_protocol/mcp_server_tools_core.md#semantic_search), with `scope` set to `code`), that can be used by GitLab Duo Agent Platform and other AI platforms.
 
 ## Architecture
 
@@ -97,6 +97,13 @@ Semantic Code Search uses two [queues](active_context.md#queues):
 Both queues read `number_of_shards` and `shard_limit` from the collection record
 (`queue_shard_count` and `queue_shard_limit`), with defaults of `1` and `1000`.
 
+Failed refs of both queues go to the `code_retry` queue.
+The code collection record stores the shard count of this queue as `retry_queue_shard_count`, with a default of `1`.
+To change a shard count, send `PUT /api/v4/admin/active_context/collections/:id` with `queue_shard_count` for the code and code backfill queues, or with `retry_queue_shard_count` for the `code_retry` queue.
+When you lower the shard count of `code_retry`, GitLab moves the refs of the removed shards into the remaining shards.
+The moved refs wait five minutes before the next attempt, like any other ref added to this queue.
+A change applies within one minute.
+
 Throughput is limited on instances other than GitLab.com that use a GitLab-managed embedding model.
 When throughput is limited, the queue uses one shard,
 and `shard_limit` is capped at 20 times the embedding request batch size, which is about 20 embedding requests a minute.
@@ -133,7 +140,20 @@ Semantic Code Search indexes all files in a repository. Currently, results are p
 
 For more information about GitLab MCP implementation and available clients, see the [GitLab MCP documentation](../../../user/gitlab_duo/model_context_protocol/mcp_clients.md) and the [runbook](https://gitlab.com/gitlab-com/runbooks/-/tree/master/docs/ai-active-context).
 
-Currently, the Semantic Code Search tool is available in IDEs when GitLab MCP is configured. With the rollout of the `mcp_client` feature flag, it will be available on the web.
+The `semantic_search` tool is available in IDEs that have GitLab MCP configured, and in the GitLab UI with the `mcp_client` feature flag.
+
+### GitLab Duo Non-Agentic Chat integration
+
+The following table shows how a GitLab Duo Non-Agentic Chat request with a repository or directory gets semantic search results:
+
+| Action | Details |
+| ------ | ------- |
+| User adds a repository or directory to the question | Uses the `/include` command. |
+| Client calls the `aiAction` GraphQL mutation | Sends the selection in `chat.additionalContext` with the `repository` or `directory` category. |
+| `Gitlab::Llm::Completions::Chat` runs [`Gitlab::Llm::Chain::Tools::CodebaseSearch::Executor`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/ee/lib/gitlab/llm/chain/tools/codebase_search/executor.rb) | Runs before `Gitlab::Duo::Chat::ReactExecutor` executes the chat. |
+| `CodebaseSearch::Executor` runs a semantic search for each item | Calls `Ai::ActiveContext::Queries::Code` with the user's question as the search term, filtered to the project and, for a directory, to the directory path. |
+| `CodebaseSearch::Executor` updates each item's `content` | Adds the search results to the additional context item. |
+| `ReactExecutor` sends the request to the AI gateway | Includes the updated items with the rest of the additional context. |
 
 ## Enabling Semantic Code Search
 
@@ -334,7 +354,7 @@ To index a repository without Rails, build the indexer and run it in `chunk` mod
 To set up the MCP server locally for development and testing, see the [MCP server development guide](../../duo_agent_platform/mcp/_index.md).
 
 > [!note]
-> Ask for the `semantic_code_search` tool in your prompt to ensure the tool is used.
+> Ask for the `semantic_search` tool in your prompt to ensure the tool is used.
 
 ## Using Semantic Code Search
 
@@ -385,6 +405,7 @@ To resolve this issue, do one of the following:
 
   ```ruby
   Ai::ActiveContext::Queues::Code.clear_tracking!
+  Ai::ActiveContext::Queues::CodeRetry.clear_tracking!
   ActiveContext::Queues.retry_chain.each(&:clear_tracking!)
   ActiveContext::DeadQueue.clear_tracking!
   ```

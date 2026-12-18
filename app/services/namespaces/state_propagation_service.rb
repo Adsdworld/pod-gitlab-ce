@@ -6,20 +6,31 @@ module Namespaces
   # Takes the namespace's outbox records oldest first, one at a time. For each, it
   # computes the overwritable states, marks the record `processing`, walks the
   # descendant subtree in batches applying a conditional bulk update, and deletes
-  # the record on completion. A record runs only after every older one finished,
-  # so its `source_state` matches what descendants inherit.
+  # the record on completion. A record runs only after every older one on the
+  # namespace, its ancestors and its descendants finished, so its `source_state`
+  # matches what descendants inherit.
   #
   # See https://handbook.gitlab.com/handbook/engineering/architecture/design-documents/group_and_project_operations_and_state_management/decisions/003_state_propagation_model/
   class StatePropagationService
     include Gitlab::Loggable
 
     STATE_PROPAGATION_ITERATOR_BATCH_SIZE = 200
+    MAX_WAKE_UPS = 100
 
     # Checked only between records, so a job may overrun by one record's walk.
     MAX_RUNTIME = 3.minutes
 
     # Key under which a descendant's pre-deletion state is preserved, shared with StatePreservation.
     DELETION_PRESERVATION_KEY = 'schedule_deletion'
+
+    # Events published once a propagation completes, keyed by the state the change enters
+    # (forward) or leaves (reversal). Unarchiving keeps publishing GroupArchivedEvent.
+    COMPLETION_EVENTS = {
+      archived: {
+        forward: ::Namespaces::Groups::GroupArchivedEvent,
+        reversal: ::Namespaces::Groups::GroupArchivedEvent
+      }
+    }.freeze
 
     def initialize(namespace_id)
       @namespace_id = namespace_id
@@ -33,6 +44,7 @@ module Namespaces
         # An older record that is still processing blocks the rest until it finishes or
         # StatePropagationCronWorker resets it.
         break if propagation.nil? || propagation.status_processing?
+        break if counting_failures(propagation.target_state) { propagation.blocked? }
 
         if runtime_limiter.was_over_time?
           # Dropped as a duplicate while this job holds the until_executed key; `reschedule_once`
@@ -42,6 +54,8 @@ module Namespaces
         end
 
         break unless counting_failures(propagation.target_state) { apply(propagation) }
+
+        wake_overlapping_namespaces(propagation)
 
         # Records the check; the next pass re-enqueues only if a record remains.
         runtime_limiter.over_time?
@@ -75,6 +89,7 @@ module Namespaces
 
       # Nothing to propagate: drop the outbox record without a wasted status write.
       if overwritable_states.empty?
+        publish_completion_event(propagation)
         propagation.destroy!
         return true
       end
@@ -99,6 +114,7 @@ module Namespaces
 
       duration = Gitlab::Metrics::System.monotonic_time - start_time
 
+      publish_completion_event(propagation)
       propagation.destroy!
 
       Gitlab::NamespaceStatePropagation::Metrics.observe_duration(propagation.target_state, duration)
@@ -106,6 +122,50 @@ module Namespaces
       log_completed(propagation, result, duration)
 
       true
+    end
+
+    def wake_overlapping_namespaces(propagation)
+      Namespaces::StatePropagationWorker.bulk_perform_async_with_contexts(
+        propagation.overlapping_namespaces(MAX_WAKE_UPS),
+        arguments_proc: ->(namespace) { [namespace.id] },
+        context_proc: ->(namespace) { { namespace: namespace } }
+      )
+    end
+
+    # Publishes the event for a completed propagation, if its transition has one.
+    # A publish failure is tracked instead of raised: a retried record would block the namespace's queue.
+    #
+    # @param propagation [Namespaces::StatePropagation]
+    # @return [void]
+    def publish_completion_event(propagation)
+      event_class = completion_event_class(propagation)
+      return unless event_class
+
+      namespace = propagation.namespace
+      event = event_class.new(data: {
+        group_id: namespace.id,
+        root_namespace_id: namespace.root_ancestor.id
+      })
+
+      Gitlab::EventStore.publish(event)
+    rescue StandardError => e
+      Gitlab::ErrorTracking.track_and_raise_for_dev_exception(e, namespace_id: namespace_id,
+        propagation_id: propagation.id)
+    end
+
+    # Looks up the event for the state a forward propagation enters or a reversal leaves.
+    #
+    # @param propagation [Namespaces::StatePropagation]
+    # @return [Class, nil] the event class, or nil when the transition publishes no event
+    def completion_event_class(propagation)
+      source_state = propagation.source_state.to_sym
+      target_state = propagation.target_state.to_sym
+
+      if Namespaces::Stateful::StatePrecedence.reversal?(source_state, target_state)
+        COMPLETION_EVENTS.dig(source_state, :reversal)
+      else
+        COMPLETION_EVENTS.dig(target_state, :forward)
+      end
     end
 
     def propagate(propagation, overwritable_states)
@@ -129,10 +189,11 @@ module Namespaces
 
       overwrite_options = preservation_options(source_state, target_state)
       overwrite_options = overwrite_options.merge(
+        source_state: source_state.to_sym,
         # Only restore namespaces that are still in the source state. Ensures idempotency when a
         # propagation is re-run after it fails midway.
-        from: overwrite_options[:mode] == :restore ? [source_state.to_sym] : overwritable_states,
-        to: target_state
+        overwritable_states: overwrite_options[:mode] == :restore ? [source_state.to_sym] : overwritable_states,
+        target_state: target_state
       )
 
       batch_count = 0

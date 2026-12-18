@@ -25,7 +25,8 @@ module Ci
         pipeline_ref_creation_failure: 'Failed to create pipeline ref.',
         filtered_by_no_pipeline: 'The pipeline did not run. The commit was pushed with the `ci.no_pipeline` option.',
         gitaly_unavailable: 'The pipeline failed because Gitaly was temporarily unavailable. Please try again.',
-        seed_timeout: 'Pipeline creation timed out while evaluating rules.' }
+        seed_timeout: 'Pipeline creation timed out while evaluating rules.',
+        job_candidates_limit_exceeded: 'The limit on jobs defined in the configuration was exceeded.' }
     end
 
     presents ::Ci::Pipeline, as: :pipeline
@@ -48,9 +49,7 @@ module Ci
     end
 
     def status_title
-      if auto_canceled?
-        "Pipeline is redundant and is auto-canceled by Pipeline ##{auto_canceled_by_id}"
-      end
+      "Pipeline is redundant and is auto-canceled by Pipeline ##{auto_canceled_by_id}" if auto_canceled?
     end
 
     def localized_names
@@ -80,15 +79,10 @@ module Ci
       elsif pipeline.merged_result_pipeline?
         safe_format(_("Related merge request %{link_to_merge_request} to merge %{link_to_merge_request_source_branch} into %{link_to_merge_request_target_branch}"), link_to_merge_request: link_to_merge_request, link_to_merge_request_source_branch: link_to_merge_request_source_branch, link_to_merge_request_target_branch: link_to_merge_request_target_branch)
       elsif all_related_merge_requests.any?
-        (_("%{count} related %{pluralized_subject}: %{links}") % {
-          count: all_related_merge_requests.count,
-          pluralized_subject: n_('merge request', 'merge requests', all_related_merge_requests.count),
-          links: all_related_merge_request_links.join(', ')
-        }).html_safe
-      elsif pipeline.ref && pipeline.ref_exists?
-        safe_format(s_("Pipeline|In %{pipeline_ref}"), pipeline_ref: link_to_pipeline_ref)
+        safe_format(s_("Pipeline|In %{pipeline_ref} · %{related_merge_requests}"),
+          pipeline_ref: pipeline_ref_name, related_merge_requests: related_merge_requests_text)
       elsif pipeline.ref
-        safe_format(s_("Pipeline|In %{pipeline_ref}"), pipeline_ref: plain_ref_name)
+        safe_format(s_("Pipeline|In %{pipeline_ref}"), pipeline_ref: pipeline_ref_name)
       end
     end
 
@@ -135,11 +129,22 @@ module Ci
       ApplicationController.helpers.content_tag(:span, pipeline.ref, class: 'ref-name')
     end
 
+    def pipeline_ref_name
+      pipeline.ref_exists? ? link_to_pipeline_ref : plain_ref_name
+    end
+
+    def related_merge_requests_text
+      count = all_related_merge_requests.count
+
+      safe_format(_("%{count} related %{pluralized_subject}: %{links}"),
+        count: count,
+        pluralized_subject: n_('merge request', 'merge requests', count),
+        links: ApplicationController.helpers.safe_join(all_related_merge_request_links, ', '))
+    end
+
     def merge_request_presenter
       strong_memoize(:merge_request_presenter) do
-        if pipeline.merge_request?
-          pipeline.merge_request.present(current_user: current_user)
-        end
+        pipeline.merge_request.present(current_user: current_user) if pipeline.merge_request?
       end
     end
 

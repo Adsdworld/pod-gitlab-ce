@@ -34,7 +34,7 @@ RSpec.describe Review, feature_category: :code_review_workflow do
   describe '#participants' do
     it 'includes the review author' do
       project = create(:project, :public)
-      merge_request = create(:merge_request, source_project: project)
+      merge_request = create(:merge_request, :skip_diff_creation, source_project: project)
       review = create(:review, project: project, merge_request: merge_request)
       create(:note, review: review, noteable: merge_request, project: project, author: review.author)
 

@@ -44,6 +44,16 @@ namespace :gitlab do
           puts "pg_ash is not installed."
         end
       end
+
+      # Exits 1 on an invalid parameter, and after printing a report that has sections it could not read.
+      desc "GitLab | DB | Report active session history on the main database (FORMAT=json for a file to share)"
+      task report: :environment do
+        complete = Gitlab::Database::PgAsh::ReportTask.new(ENV, $stdout).run
+
+        abort('Some sections of the report could not be read. See the errors in the report.') unless complete
+      rescue Gitlab::Database::PgAsh::ReportTask::InvalidParameterError => e
+        abort(e.message)
+      end
     end
   end
 end

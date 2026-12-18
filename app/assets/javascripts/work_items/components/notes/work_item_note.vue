@@ -300,7 +300,7 @@ export default {
   mounted() {
     gfmEventHub.$on('edit-note', this.handleEditNote);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     gfmEventHub.$off('edit-note', this.handleEditNote);
   },
 
@@ -311,7 +311,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -504,7 +503,6 @@ export default {
                 assigneeIds: newAssignees.map(({ id }) => id),
               },
             },
-            useWorkItemFeatures: true,
           },
           optimisticResponse: {
             workItemUpdate: {
@@ -537,7 +535,7 @@ export default {
   <timeline-entry-item :id="noteAnchorId" :class="entryClass" :discussion-id="discussionId">
     <div :key="note.id" class="timeline-avatar gl-float-left">
       <gl-avatar-link
-        :href="author.webUrl"
+        :href="author.webPath"
         :data-user-id="authorId"
         :data-username="author.username"
         class="js-user-link"
@@ -687,10 +685,10 @@ export default {
         </div>
         <note-session-bar
           v-if="hasSession"
-          :agent-name="note.duoTriggeredSession.agentName"
+          :class="isFirstNote ? 'gl-mb-3 gl-ml-3 gl-mt-1' : 'gl-mb-1 gl-ml-8 gl-mr-3 gl-mt-2'"
           :session-id="note.duoTriggeredSession.id"
           :status="note.duoTriggeredSession.statusName"
-          :is-reply="!isFirstNote"
+          :failure-cause="note.duoTriggeredSession.failureCause"
         />
       </div>
     </div>

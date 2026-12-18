@@ -11,13 +11,13 @@
 
 -- <%# signature marker %>
 <%  if show_no_diff_preview_message -%>
-<%=   "This project does not include diff previews in email notifications.\n" -%>
+<%=   "#{_('This project does not include diff previews in email notifications.')}\n" -%>
 <%  end -%>
 <%  if @target_url -%>
 <%    if @reply_by_email -%>
-<%=     "Reply to this email directly or view it on GitLab: #{@target_url}" -%>
+<%=     format(s_('Notify|Reply to this email directly or view it on GitLab: %{url}'), url: @target_url) -%>
 <%    else -%>
-<%=     "View it on GitLab: #{@target_url}" -%>
+<%=     format(s_('Notify|View it on GitLab: %{url}'), url: @target_url) -%>
 <%    end -%>
 <%  end -%>
 

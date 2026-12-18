@@ -4,8 +4,13 @@ import {
   dateRangeFilterToQueryParams,
   dateRangeFilterToUtc,
   dateRangeGranularity,
+  getToggledValue,
+  hasSelectionChanged,
   resolveDateRangeFilter,
   scopePickerIndentClass,
+  searchFiltersFromQuery,
+  searchFiltersToQueryParams,
+  stripSelectedItemSuffix,
 } from '~/explore/analytics_dashboards/components/utils';
 
 // The jest environment freezes today at 2020-07-06.
@@ -253,6 +258,81 @@ describe('dateRangeFilterToQueryParams', () => {
   });
 });
 
+describe('searchFiltersToQueryParams', () => {
+  const cleared = {
+    milestone: [],
+    'not[milestone]': [],
+    label: [],
+    'not[label]': [],
+    author: [],
+    'not[author]': [],
+    assignee: [],
+    'not[assignee]': [],
+    'source-branch': [],
+    'not[source-branch]': [],
+    'target-branch': [],
+    'not[target-branch]': [],
+  };
+
+  it('clears every token param given nothing', () => {
+    expect(searchFiltersToQueryParams()).toEqual(cleared);
+  });
+
+  it('writes the selected tokens and clears the rest', () => {
+    expect(
+      searchFiltersToQueryParams({
+        label: [
+          { value: 'bug', operator: '=' },
+          { value: 'ux', operator: '!=' },
+        ],
+        'target-branch': [{ value: 'main', operator: '=' }],
+      }),
+    ).toEqual({
+      ...cleared,
+      label: ['bug'],
+      'not[label]': ['ux'],
+      'target-branch': ['main'],
+    });
+  });
+});
+
+describe('searchFiltersFromQuery', () => {
+  const targetBranchOnly = [{ token: 'target_branch' }];
+
+  it('reads a param written without brackets as a list', () => {
+    expect(searchFiltersFromQuery('?target-branch=main', targetBranchOnly)).toEqual({
+      'target-branch': [{ value: 'main', operator: '=' }],
+    });
+  });
+
+  it('reads only the tokens the options offer', () => {
+    expect(
+      searchFiltersFromQuery(
+        '?author[]=root&label[]=bug&target-branch[]=main&date_range=7d',
+        targetBranchOnly,
+      ),
+    ).toEqual({ 'target-branch': [{ value: 'main', operator: '=' }] });
+  });
+
+  it('drops an operator the token does not offer', () => {
+    expect(
+      searchFiltersFromQuery('?not[target-branch][]=main&not[label][]=bug', [
+        { token: 'target_branch' },
+        { token: 'label', operator: 'is' },
+      ]),
+    ).toEqual({});
+  });
+
+  it('reads every token but the branch ones, with `=` and `!=`, when no options are given', () => {
+    expect(searchFiltersFromQuery('?label[]=bug&not[label][]=ux&target-branch[]=main')).toEqual({
+      label: [
+        { value: 'bug', operator: '=' },
+        { value: 'ux', operator: '!=' },
+      ],
+    });
+  });
+});
+
 describe('dateRangeFilterToUtc', () => {
   it('takes the day a custom range names to UTC midnight', () => {
     expect(
@@ -297,5 +377,40 @@ describe('scopePickerIndentClass', () => {
 
   it('is empty given nothing', () => {
     expect(scopePickerIndentClass()).toBe('');
+  });
+});
+
+describe('stripSelectedItemSuffix', () => {
+  it('removes the suffix of a pinned row', () => {
+    expect(stripSelectedItemSuffix('gitlab-org::selected')).toBe('gitlab-org');
+  });
+
+  it('leaves any other value alone', () => {
+    expect(stripSelectedItemSuffix('gitlab-org')).toBe('gitlab-org');
+  });
+});
+
+describe('getToggledValue', () => {
+  it('returns the value that was added', () => {
+    expect(getToggledValue(['a', 'b'], ['a'])).toBe('b');
+  });
+
+  it('returns the value that was removed', () => {
+    expect(getToggledValue(['a'], ['a', 'b'])).toBe('b');
+  });
+
+  it('returns nothing when the selection is unchanged', () => {
+    expect(getToggledValue(['a', 'b'], ['b', 'a'])).toBeUndefined();
+  });
+});
+
+describe('hasSelectionChanged', () => {
+  it('is true when a value was added or removed', () => {
+    expect(hasSelectionChanged(['a', 'b'], ['a'])).toBe(true);
+    expect(hasSelectionChanged([], ['a'])).toBe(true);
+  });
+
+  it('ignores order', () => {
+    expect(hasSelectionChanged(['b', 'a'], ['a', 'b'])).toBe(false);
   });
 });

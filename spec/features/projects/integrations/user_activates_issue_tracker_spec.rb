@@ -44,25 +44,6 @@ RSpec.describe 'User activates issue tracker', :js, feature_category: :team_plan
           end
         end
       end
-
-      context 'when the connection test fails' do
-        it 'activates the integration',
-          quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/449030' do
-          stub_request(:head, url).to_raise(Gitlab::HTTP::Error)
-
-          visit_project_integration(tracker)
-          fill_form(skip_new_issue_url: skip_new_issue_url)
-
-          if skip_test
-            click_button('Save changes')
-          else
-            click_test_then_save_integration
-          end
-
-          expect(page).to have_content("#{tracker} settings saved and active.")
-          expect(page).to have_current_path(edit_project_settings_integration_path(project, tracker.parameterize(separator: '_')), ignore_query: true)
-        end
-      end
     end
 
     describe 'user disables the integration' do

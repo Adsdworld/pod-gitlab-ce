@@ -56,14 +56,7 @@ export default {
       :aria-describedby="statusDescriptionId"
     />
     <div class="gl-ml-1 gl-mt-2 gl-text-sm gl-text-subtle">
-      <div
-        v-if="duration"
-        v-gl-tooltip
-        :title="__('Total time to run')"
-        data-testid="job-duration"
-        data-placement="top"
-        data-container="body"
-      >
+      <div v-if="duration" v-gl-tooltip :title="__('Total time to run')" data-testid="job-duration">
         <gl-icon
           name="timer"
           :size="$options.iconSize"

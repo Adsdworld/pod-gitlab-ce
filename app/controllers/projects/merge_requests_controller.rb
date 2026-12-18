@@ -38,13 +38,13 @@ class Projects::MergeRequestsController < Projects::MergeRequests::ApplicationCo
   before_action :authenticate_user!, only: [:assign_related_issues]
   before_action :check_user_can_push_to_source_branch!, only: [:rebase]
   before_action :check_rebase_rate_limit!, only: [:rebase]
+  before_action :check_diff_download_rate_limit!, only: [:show, :diffs, :reports], if: :diff_download_format?
 
   before_action only: [:index, :show] do
     push_frontend_feature_flag(:show_merge_request_status_draft, current_user)
   end
 
   before_action only: [:show, :diffs, :reports] do
-    push_frontend_feature_flag(:mr_pipelines_graphql, project)
     push_frontend_feature_flag(:merge_button_shimmer, current_user, type: :beta)
     push_frontend_feature_flag(:merge_request_reports_widget_group, project)
     push_frontend_feature_flag(:todo_for_comment, current_user)
@@ -52,8 +52,6 @@ class Projects::MergeRequestsController < Projects::MergeRequests::ApplicationCo
 
   before_action do
     push_frontend_feature_flag(:merge_widget_stop_polling, current_user)
-    push_frontend_feature_flag(:improved_review_email, project)
-    push_frontend_feature_flag(:merge_request_widget_merge_source, project)
   end
 
   around_action :allow_gitaly_ref_name_caching, only: [:index, :show, :diffs, :reports, :discussions]
@@ -291,9 +289,13 @@ class Projects::MergeRequestsController < Projects::MergeRequests::ApplicationCo
   def cancel_auto_merge
     return access_denied! unless @merge_request.can_cancel_auto_merge?(current_user)
 
-    AutoMergeService.new(project, current_user).cancel(@merge_request)
+    result = AutoMergeService.new(project, current_user).cancel(@merge_request)
 
-    render json: serialize_widget(@merge_request)
+    if result[:http_status] == 429
+      render json: { message: result[:message] }, status: :too_many_requests
+    else
+      render json: serialize_widget(@merge_request)
+    end
   end
 
   def merge
@@ -510,7 +512,7 @@ class Projects::MergeRequestsController < Projects::MergeRequests::ApplicationCo
     @current_user_data = Gitlab::Json
       .dump(UserSerializer.new(project: @project)
       .represent(current_user, {}, MergeRequestCurrentUserEntity))
-    @endpoint_metadata_url = endpoint_metadata_url(@project, @merge_request)
+    @suggestion_commit_message_values = suggestion_commit_message_values
 
     set_pipeline_variables
 
@@ -679,14 +681,14 @@ class Projects::MergeRequestsController < Projects::MergeRequests::ApplicationCo
     render_404 unless can?(current_user, :read_build, merge_request.diff_head_pipeline)
   end
 
-  def show_whitespace
-    current_user&.show_whitespace_in_diffs ? '0' : '1'
-  end
-
-  def endpoint_metadata_url(project, merge_request)
-    params = request.query_parameters.merge(view: 'inline', diff_head: true, w: show_whitespace)
-
-    diffs_metadata_project_json_merge_request_path(project, merge_request, 'json', params)
+  def suggestion_commit_message_values
+    {
+      branch_name: @merge_request.source_branch,
+      project_path: @project.full_path,
+      project_name: @project.name,
+      username: current_user&.username,
+      user_full_name: current_user&.name
+    }
   end
 
   def append_info_to_payload(payload)
@@ -740,7 +742,7 @@ class Projects::MergeRequestsController < Projects::MergeRequests::ApplicationCo
   end
 
   def check_diffs_page_rate_limit!
-    check_rate_limit!(:merge_request_diffs_page, scope: current_user ? { user: current_user } : { ip: request.ip })
+    check_rate_limit_by_user_or_ip!(:merge_request_diffs_page)
   end
 
   def auto_merge_strategy

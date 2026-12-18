@@ -3,7 +3,7 @@
 FactoryBot.define do
   factory :ci_job_definition_instance, class: 'Ci::JobDefinitionInstance' do
     project factory: :project
-    job factory: :ci_build
-    job_definition factory: :ci_job_definition
+    job { association(:ci_build, project: project) }
+    job_definition { association(:ci_job_definition, project: project) }
   end
 end

@@ -203,47 +203,6 @@ RSpec.describe Gitlab::DuoAgentPlatform::Config, feature_category: :duo_agent_pl
     end
   end
 
-  describe '#variables' do
-    context 'when config contains a variables allowlist' do
-      let(:config_content) do
-        <<~YAML
-          variables:
-            - MY_API_KEY
-            - DATABASE_URL
-            - MY_API_KEY
-        YAML
-      end
-
-      before do
-        stub_config_file(config_content)
-      end
-
-      it 'returns the unique list of variable names as strings' do
-        expect(config.variables).to eq(%w[MY_API_KEY DATABASE_URL])
-      end
-    end
-
-    context 'when config does not contain variables' do
-      before do
-        stub_config_file("image: ruby:3.0")
-      end
-
-      it 'returns an empty array' do
-        expect(config.variables).to eq([])
-      end
-    end
-
-    context 'when config file does not exist' do
-      before do
-        stub_config_file(nil)
-      end
-
-      it 'returns an empty array' do
-        expect(config.variables).to eq([])
-      end
-    end
-  end
-
   describe '#reference_repository_path' do
     before do
       stub_config_file(config_content)

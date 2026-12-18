@@ -6,23 +6,15 @@
 module SentryFieldCallLimit # rubocop:disable Gitlab/BoundedContexts -- resolver concern, like the others in this directory
   extend ActiveSupport::Concern
 
-  ENABLED = ->(object) do
-    project = object.respond_to?(:gitlab_project) ? object.gitlab_project : object
-
-    Feature.enabled?(:error_tracking_graphql_field_call_limit, project)
-  end
-
-  # Field descriptions must name the flag and the behaviour while it is off, per the GraphQL styleguide.
   def self.description(limit)
     count = limit == 1 ? 'once' : "#{limit} times"
 
-    'When the `error_tracking_graphql_field_call_limit` feature flag is enabled for the project, ' \
-      "this field can only be resolved #{count} per operation."
+    "This field can only be resolved #{count} per operation."
   end
 
   class_methods do
     def limit_sentry_field_calls(limit)
-      extension(::Gitlab::Graphql::Limit::FieldCallCount, limit: limit, enabled: ENABLED)
+      extension(::Gitlab::Graphql::Limit::FieldCallCount, limit: limit)
     end
   end
 end

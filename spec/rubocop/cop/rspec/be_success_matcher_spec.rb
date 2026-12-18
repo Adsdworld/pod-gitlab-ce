@@ -3,7 +3,7 @@
 require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/rspec/be_success_matcher'
 
-RSpec.describe RuboCop::Cop::RSpec::BeSuccessMatcher, feature_category: :shared do
+RSpec.describe RuboCop::Cop::RSpec::BeSuccessMatcher, feature_category: :tooling do
   let(:source_file) { 'spec/foo_spec.rb' }
 
   shared_examples 'cop' do |good:, bad:|

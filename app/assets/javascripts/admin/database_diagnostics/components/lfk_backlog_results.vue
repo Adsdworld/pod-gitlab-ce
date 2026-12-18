@@ -2,6 +2,7 @@
 import { GlCard, GlIcon, GlTableLite } from '@gitlab/ui';
 import { s__ } from '~/locale';
 import { approximateDuration } from '~/lib/utils/datetime_utility';
+import { severityIcon } from '../utils';
 
 export default {
   name: 'LfkBacklogResults',
@@ -15,22 +16,21 @@ export default {
       type: Array,
       required: true,
     },
+    severity: {
+      type: String,
+      required: false,
+      default: null,
+    },
   },
   computed: {
     hasBacklog() {
       return Boolean(this.backlog.length);
     },
-    iconAttrs() {
-      return {
-        name: this.hasBacklog ? 'warning' : 'check-circle-filled',
-        variant: this.hasBacklog ? 'warning' : 'success',
-        'data-testid': 'lfk-backlog-icon',
-      };
-    },
   },
   methods: {
+    severityIcon,
     formattedAge(seconds) {
-      return approximateDuration(seconds);
+      return seconds === null ? s__('DatabaseDiagnostics|Unknown') : approximateDuration(seconds);
     },
   },
   fields: [
@@ -46,7 +46,7 @@ export default {
   <gl-card class="gl-mb-4" data-testid="lfk-backlog-connection-card">
     <template #header>
       <h3 class="gl-flex gl-items-center gl-gap-3">
-        <gl-icon v-bind="iconAttrs" />
+        <gl-icon v-bind="severityIcon(severity)" data-testid="lfk-backlog-icon" />
         {{ connectionName }}
       </h3>
     </template>
@@ -62,8 +62,8 @@ export default {
         {{ value }}<span v-if="item.capped" data-testid="pending-capped">+</span>
       </template>
 
-      <template #cell(oldest_pending_age_seconds)="{ value }">
-        {{ formattedAge(value) }}
+      <template #cell(oldest_pending_age_seconds)="{ item }">
+        {{ formattedAge(item.oldest_pending_age_seconds) }}
       </template>
 
       <template #cell(deferred_records)="{ item, value }">

@@ -4,14 +4,16 @@ module Mcp
   module Tools
     module WorkItems
       class GetWorkItemService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :work_items,
+          human_description: 'Get a work item from a GitLab group or project.',
           description:
             'Get a single work item (issue, epic, task, incident, objective, key result) with its ' \
             'type, dates, assignees, labels, milestone, and parent. Optionally include its notes, ' \
             'its discussions, or the merge requests related to it. Identify the work item by url, or by ' \
-            'work_item_iid plus group_id or project_id. Widgets the work item type does not ' \
-            'support are omitted.',
+            'work_item_iid plus group_id or project_id. Features the work item type does not ' \
+            'support are null. When the work item has an agent plan (Premium and Ultimate, with the workplan ' \
+            'feature flag enabled), the agent plan feature includes its Markdown content and readiness score.',
           input_schema: {
             type: 'object',
             properties: {
@@ -41,7 +43,7 @@ module Mcp
                 maxItems: 3,
                 description: 'Associated data to return with the work item. You can request several ' \
                   'facets in one call. notes and discussions return the same notes, as a list or as threads, ' \
-                  'so request one of them. ' \
+                  'and cannot be combined. ' \
                   'notes returns up to 100 notes per call and paginates with the notes_* ' \
                   'parameters; for the newest notes, use notes_last without notes_first or ' \
                   'notes_after. discussions returns threads with their resolvable and resolved ' \
@@ -74,17 +76,7 @@ module Mcp
                 items: 'related merge requests',
                 prefix: 'related_merge_requests_',
                 applies_to: 'related_merge_requests is in include'
-              ),
-              mr_page_size: {
-                type: 'integer',
-                minimum: Mcp::Tools::Concerns::CursorPagination::MIN_PAGE_SIZE,
-                maximum: Mcp::Tools::Concerns::CursorPagination::MAX_PAGE_SIZE,
-                description: 'DEPRECATED: use related_merge_requests_first instead.'
-              },
-              mr_pagination_cursor: {
-                type: 'string',
-                description: 'DEPRECATED: use related_merge_requests_after instead.'
-              }
+              )
             }
           },
           annotations: {
@@ -94,6 +86,11 @@ module Mcp
             openWorldHint: false
           }
         }
+
+        RENAMED_PARAMETERS = {
+          'mr_page_size' => 'related_merge_requests_first',
+          'mr_pagination_cursor' => 'related_merge_requests_after'
+        }.freeze
 
         protected
 
@@ -105,9 +102,9 @@ module Mcp
           execute_graphql_tool(arguments)
         end
 
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
+        override :renamed_parameters
+        def renamed_parameters
+          RENAMED_PARAMETERS
         end
       end
     end

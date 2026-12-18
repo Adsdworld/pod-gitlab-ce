@@ -306,11 +306,15 @@ RSpec.describe API::NugetProjectPackages, feature_category: :package_registry do
             .sub('<version>1.2.3</version>', "<version>#{pushed_version}</version>")
         end
 
-        # NuGet clients request the normalized version, 1.2.3.
+        # NuGet clients request the normalized version, 1.2.3 or 2.0.0-alpha. 1.0-rc.1 is another
+        # version, but the normalized version stored for 1.0-rc.1.0 is 1.0-rc.1, so its push finds it.
         where(:stored_version, :pushed_version, :package_version) do
-          '1.2.3'   | '1.2.3.0' | '1.2.3'
-          '1.2.3'   | '1.2.3.0' | '1.2.3.0'
-          '1.2.3.0' | '1.2.3'   | '1.2.3'
+          '1.2.3'         | '1.2.3.0'           | '1.2.3'
+          '1.2.3'         | '1.2.3.0'           | '1.2.3.0'
+          '1.2.3.0'       | '1.2.3'             | '1.2.3'
+          '2.0.0-alpha+b' | '2.0.0-alpha'       | '2.0.0-alpha'
+          '2.0.0-alpha'   | '2.0.0-alpha+build' | '2.0.0-alpha'
+          '1.0-rc.1.0'    | '1.0-rc.1'          | '1.0-rc.1'
         end
 
         with_them do
@@ -379,18 +383,37 @@ RSpec.describe API::NugetProjectPackages, feature_category: :package_registry do
         end
       end
 
-      context 'when the package has no normalized version' do
-        # Found only by LOWER(version): 1.0.0-rc is not its version, and it has no normalized version.
-        let_it_be(:no_metadatum) { create(:nuget_package, project: project, name: package_name, version: '1.0.0-RC') }
+      context 'when only a shorter prerelease version is stored' do
+        # 1.0-beta.0 is another NuGet version. The finder still finds 1.0-beta, whose normalized
+        # version is 1.0-beta.0, but that package holds no 1.0-beta.0 file.
+        let_it_be(:shorter) do
+          create(:nuget_package, :with_metadatum, project: project, name: package_name, version: '1.0-beta')
+        end
 
         let(:url) do
-          "/projects/#{project.id}/packages/nuget/download/#{package_name}/1.0.0-rc/#{package_name}.1.0.0-rc.nupkg"
+          "/projects/#{project.id}/packages/nuget/download/#{package_name}/1.0-beta.0/#{package_name}.1.0-beta.0.nupkg"
         end
 
         it 'returns not found' do
           get api(url), headers: headers
 
           expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
+
+      context 'when the package has no normalized version' do
+        # Found only by LOWER(version): NuGet versions are case-insensitive.
+        let_it_be(:no_metadatum) { create(:nuget_package, project: project, name: package_name, version: '1.0.0-RC') }
+
+        let(:url) do
+          "/projects/#{project.id}/packages/nuget/download/#{package_name}/1.0.0-rc/#{package_name}.1.0.0-rc.nupkg"
+        end
+
+        it 'returns its file', :aggregate_failures do
+          get api(url), headers: headers
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.headers['X-Sendfile']).to eq(no_metadatum.package_files.last.file.path)
         end
       end
     end
@@ -844,8 +867,8 @@ RSpec.describe API::NugetProjectPackages, feature_category: :package_registry do
     end
   end
 
-  # a `before_all` rollback leaves `project` holding the previous row's visibility,
-  # so `update!` would see no change and skip the write.
+  # @note A `before_all` rollback leaves `project` holding the previous row's
+  #   visibility, so `update!` would see no change and skip the write.
   def update_visibility_to(visibility)
     project.reload.update!(visibility_level: visibility)
   end

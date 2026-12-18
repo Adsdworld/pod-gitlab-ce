@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import OAuthSecret from './components/oauth_secret.vue';
 
 export const initOAuthApplicationSecret = () => {
@@ -10,12 +10,10 @@ export const initOAuthApplicationSecret = () => {
 
   const { initialSecret, renewPath } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'OAuthSecretRoot',
     provide: { initialSecret, renewPath },
-    render(h) {
-      return h(OAuthSecret);
-    },
+    component: OAuthSecret,
   });
 };

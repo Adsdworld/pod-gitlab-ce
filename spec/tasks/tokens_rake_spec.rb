@@ -20,6 +20,42 @@ RSpec.describe 'tokens rake tasks', :silence_stdout, feature_category: :tooling 
       expect { run_rake_task('tokens:reset_all_feed') }.to change { user.reload.feed_token }
     end
 
+    context 'when the routable_feed_token feature flag is enabled for the user' do
+      include ::TokenAuthenticatableMatchers
+      include_context 'with token authenticatable routable token context'
+
+      before do
+        stub_feature_flags(routable_feed_token: user)
+      end
+
+      it 'resets the feed token to a routable token' do
+        run_rake_task('tokens:reset_all_feed')
+
+        expect(user.reload.feed_token).to eq(
+          generate_routable_token(
+            "c:1\no:#{user.organization_id.to_s(36)}\nu:#{user.id.to_s(36)}",
+            random_bytes: random_bytes,
+            prefix: User.prefix_for_feed_token
+          )
+        )
+      end
+    end
+
+    context 'when the routable_feed_token feature flag is disabled' do
+      include ::TokenAuthenticatableMatchers
+
+      before do
+        stub_feature_flags(routable_feed_token: false)
+      end
+
+      it 'resets the feed token to a non-routable token' do
+        run_rake_task('tokens:reset_all_feed')
+
+        expect(user.reload.feed_token).to start_with(User.prefix_for_feed_token)
+        expect(user.feed_token).not_to be_a_routable_token
+      end
+    end
+
     context 'with configured instance prefix', :aggregate_failures do
       subject(:reset_all_feed_tokens) { run_rake_task('tokens:reset_all_feed') }
 

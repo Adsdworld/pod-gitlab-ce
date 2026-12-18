@@ -5,7 +5,7 @@ require "spec_helper"
 RSpec.describe ::Applications::CreateService, feature_category: :system_access do
   include TestRequestHelpers
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   subject(:service) { described_class.new(user, test_request, params) }
 
@@ -27,6 +27,83 @@ RSpec.describe ::Applications::CreateService, feature_category: :system_access d
     it 'creates the application inside an open transaction' do
       ApplicationRecord.transaction do
         expect { service.execute }.to change { Authn::OauthApplication.count }.by(1)
+      end
+    end
+  end
+
+  context 'when the uid claim fails', :aggregate_failures do
+    include_context 'with claiming tools'
+
+    let(:params) do
+      attributes_for(:application, scopes: ['read_user'], organization_id: user.organization.id).except(:uid)
+    end
+
+    let(:timeout) { ->(*, **) { raise GRPC::DeadlineExceeded } }
+    let(:success) { ->(*, **) { begin_update_response } }
+
+    before do
+      allow(claim_service).to receive(:commit_update)
+    end
+
+    def begin_update_response
+      Gitlab::Cells::TopologyService::Claims::V1::BeginUpdateResponse.new(
+        lease_uuid: Gitlab::Cells::TopologyService::Types::V1::UUID.new(value: lease_uuid))
+    end
+
+    it 'retries with a new uid' do
+      built = []
+      allow(Authn::OauthApplication).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |app| built << app }
+      end
+      allow(claim_service).to receive(:begin_update).and_invoke(timeout, success)
+
+      application = service.execute
+
+      expect(application).to be_persisted
+      expect(built.map(&:uid).uniq.size).to eq(2)
+    end
+
+    it 'returns the claim error when the retry also fails' do
+      allow(claim_service).to receive(:begin_update).and_invoke(timeout, timeout)
+      application = nil
+
+      expect { application = service.execute }.not_to change { Authn::OauthApplication.count }
+
+      expect(application).not_to be_persisted
+      expect(application.errors.full_messages).to include('Request timed out. Please try again.')
+    end
+
+    it 'raises errors that do not come from the Topology Service' do
+      allow_next_instance_of(Cells::TransactionRecord) do |record|
+        allow(record).to receive(:before_committed!).and_raise(Cells::TransactionRecord::Error, 'Already done')
+      end
+
+      expect { service.execute }.to raise_error(Cells::TransactionRecord::Error, 'Already done')
+    end
+
+    it 'tracks each failed claim' do
+      allow(claim_service).to receive(:begin_update).and_invoke(timeout, timeout)
+      allow(Gitlab::ErrorTracking).to receive(:track_exception)
+
+      service.execute
+
+      expect(Gitlab::ErrorTracking).to have_received(:track_exception)
+        .with(an_instance_of(Cells::TransactionRecord::Error), feature_category: :system_access).twice
+    end
+
+    context 'with granular scopes' do
+      let(:params) do
+        attributes_for(:application, scopes: ['read_user'], organization_id: user.organization.id)
+          .except(:uid)
+          .merge(owner: user, granular_scopes: [{ access: :user, permissions: %w[read_member_role] }])
+      end
+
+      it 'declares the granular scopes once' do
+        allow(claim_service).to receive(:begin_update).and_invoke(timeout, success)
+
+        application = service.execute
+
+        expect(application.reload.granular_scopes.map(&:access)).to eq(['user'])
       end
     end
   end
@@ -62,6 +139,11 @@ RSpec.describe ::Applications::CreateService, feature_category: :system_access d
       expect(service.declaration.payload[:warnings]).to contain_exactly(
         'Tokens cannot use the MCP server without a user-level scope granting execute_mcp_tool.'
       )
+    end
+
+    it 'schedules no revocation of consent grants, as a new application has none' do
+      expect { service.execute }
+        .not_to change { Authz::OauthConsentGrants::RevokeForApplicationWorker.jobs.size }
     end
 
     context 'without scopes' do

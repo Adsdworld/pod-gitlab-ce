@@ -61,32 +61,8 @@ export default {
     },
   },
   i18n: {
-    message: s__('BroadcastMessages|Message'),
     messagePlaceholder: s__('BroadcastMessages|Your message here'),
-    type: s__('BroadcastMessages|Type'),
-    theme: s__('BroadcastMessages|Theme'),
-    dismissable: s__('BroadcastMessages|Dismissable'),
-    dismissableDescription: s__('BroadcastMessages|Allow users to dismiss the broadcast message'),
-    target: s__('BroadcastMessages|Target broadcast message'),
-    targetRoles: s__('BroadcastMessages|Target roles'),
-    targetRolesRequired: s__('BroadcastMessages|Select at least one role.'),
-    targetRolesValidationMsg: s__('BroadcastMessages|One or more roles is required.'),
-    targetPath: s__('BroadcastMessages|Target Path'),
-    targetPathDescription: s__('BroadcastMessages|Paths can contain wildcards, like */welcome.'),
-    targetPathWithRolesReminder: s__(
-      'BroadcastMessages|Leave blank to target all group and project pages.',
-    ),
-    startsAt: s__('BroadcastMessages|Starts at'),
-    endsAt: s__('BroadcastMessages|Ends at'),
-    add: s__('BroadcastMessages|Add broadcast message'),
-    addError: s__('BroadcastMessages|There was an error adding broadcast message.'),
-    update: s__('BroadcastMessages|Update broadcast message'),
-    updateError: s__('BroadcastMessages|There was an error updating broadcast message.'),
     cancel: __('Cancel'),
-    showInCli: s__('BroadcastMessages|Git remote responses'),
-    showInCliDescription: s__(
-      'BroadcastMessages|Show the broadcast message in a command-line interface as a Git remote response',
-    ),
     confirm: {
       title: s__('BroadcastMessages|Security Notice'),
       text: s__(
@@ -152,10 +128,14 @@ export default {
       );
     },
     targetPathDescription() {
-      const defaultDescription = this.$options.i18n.targetPathDescription;
+      const defaultDescription = s__(
+        'BroadcastMessages|Paths can contain wildcards, like */welcome.',
+      );
 
       if (this.showTargetRoles) {
-        return `${defaultDescription} ${this.$options.i18n.targetPathWithRolesReminder}`;
+        return `${defaultDescription} ${s__(
+          'BroadcastMessages|Leave blank to target all group and project pages.',
+        )}`;
       }
 
       return defaultDescription;
@@ -223,19 +203,22 @@ export default {
         await axios[requestMethod](this.formPath, this.formPayload, FORM_HEADERS);
       } catch (e) {
         const message = this.isAddForm
-          ? this.$options.i18n.addError
-          : this.$options.i18n.updateError;
+          ? s__('BroadcastMessages|There was an error adding broadcast message.')
+          : s__('BroadcastMessages|There was an error updating broadcast message.');
         createAlert({ message, variant: VARIANT_DANGER });
         return false;
       }
       return true;
     },
     async renderPreview() {
-      try {
-        const res = await axios.post(this.previewPath, this.formPayload, FORM_HEADERS);
-        this.renderedMessage = res.data;
-      } catch (e) {
-        this.renderedMessage = '';
+      const { message } = this;
+      const renderedMessage = await axios
+        .post(this.previewPath, this.formPayload, FORM_HEADERS)
+        .then(({ data }) => data)
+        .catch(() => '');
+      // Responses can arrive out of order, so only the one for the current message counts.
+      if (message === this.message) {
+        this.renderedMessage = renderedMessage;
       }
     },
     initialTarget() {
@@ -282,7 +265,7 @@ export default {
       <div v-safe-html:[$options.safeHtmlConfig]="messagePreview"></div>
     </gl-broadcast-message>
 
-    <gl-form-group :label="$options.i18n.message" label-for="message-textarea">
+    <gl-form-group :label="s__('BroadcastMessages|Message')" label-for="message-textarea">
       <gl-form-textarea
         id="message-textarea"
         v-model="message"
@@ -295,12 +278,12 @@ export default {
       />
     </gl-form-group>
 
-    <gl-form-group :label="$options.i18n.type" label-for="type-select">
+    <gl-form-group :label="s__('BroadcastMessages|Type')" label-for="type-select">
       <gl-form-select id="type-select" v-model="type" :options="$options.messageTypes" />
     </gl-form-group>
 
     <template v-if="isBanner">
-      <gl-form-group :label="$options.i18n.theme" label-for="theme-select">
+      <gl-form-group :label="s__('BroadcastMessages|Theme')" label-for="theme-select">
         <gl-form-select
           id="theme-select"
           v-model="theme"
@@ -309,30 +292,40 @@ export default {
         />
       </gl-form-group>
 
-      <gl-form-group :label="$options.i18n.dismissable" label-for="dismissable-checkbox">
+      <gl-form-group :label="s__('BroadcastMessages|Dismissable')" label-for="dismissable-checkbox">
         <gl-form-checkbox
           id="dismissable-checkbox"
           v-model="dismissable"
           class="gl-mt-3"
           data-testid="dismissable-checkbox"
         >
-          <span>{{ $options.i18n.dismissableDescription }}</span>
+          <span>{{ s__('BroadcastMessages|Allow users to dismiss the broadcast message') }}</span>
         </gl-form-checkbox>
       </gl-form-group>
 
-      <gl-form-group :label="$options.i18n.showInCli" label-for="show-in-cli-checkbox">
+      <gl-form-group
+        :label="s__('BroadcastMessages|Git remote responses')"
+        label-for="show-in-cli-checkbox"
+      >
         <gl-form-checkbox
           id="show-in-cli-checkbox"
           v-model="showInCli"
           class="gl-mt-3"
           data-testid="show-in-cli-checkbox"
         >
-          <span>{{ $options.i18n.showInCliDescription }}</span>
+          <span>{{
+            s__(
+              'BroadcastMessages|Show the broadcast message in a command-line interface as a Git remote response',
+            )
+          }}</span>
         </gl-form-checkbox>
       </gl-form-group>
     </template>
 
-    <gl-form-group :label="$options.i18n.target" label-for="target-select">
+    <gl-form-group
+      :label="s__('BroadcastMessages|Target broadcast message')"
+      label-for="target-select"
+    >
       <gl-form-select
         id="target-select"
         v-model="targetSelected"
@@ -343,9 +336,9 @@ export default {
 
     <gl-form-group
       v-show="showTargetRoles"
-      :label="$options.i18n.targetRoles"
-      :label-description="$options.i18n.targetRolesRequired"
-      :invalid-feedback="$options.i18n.targetRolesValidationMsg"
+      :label="s__('BroadcastMessages|Target roles')"
+      :label-description="s__('BroadcastMessages|Select at least one role.')"
+      :invalid-feedback="s__('BroadcastMessages|One or more roles is required.')"
       :state="!isValidated || targetRolesValid"
       data-testid="target-roles-checkboxes"
     >
@@ -358,7 +351,7 @@ export default {
 
     <gl-form-group
       v-show="showTargetPath"
-      :label="$options.i18n.targetPath"
+      :label="s__('BroadcastMessages|Target Path')"
       :description="targetPathDescription"
       label-for="target-path-input"
       data-testid="target-path-input"
@@ -366,11 +359,11 @@ export default {
       <gl-form-input id="target-path-input" v-model="targetPath" />
     </gl-form-group>
 
-    <gl-form-group :label="$options.i18n.startsAt">
+    <gl-form-group :label="s__('BroadcastMessages|Starts at')">
       <datetime-picker v-model="startsAt" />
     </gl-form-group>
 
-    <gl-form-group :label="$options.i18n.endsAt">
+    <gl-form-group :label="s__('BroadcastMessages|Ends at')">
       <datetime-picker v-model="endsAt" />
     </gl-form-group>
 
@@ -383,7 +376,11 @@ export default {
         data-testid="submit-button"
         class="js-no-auto-disable gl-mr-2"
       >
-        {{ isAddForm ? $options.i18n.add : $options.i18n.update }}
+        {{
+          isAddForm
+            ? s__('BroadcastMessages|Add broadcast message')
+            : s__('BroadcastMessages|Update broadcast message')
+        }}
       </gl-button>
       <gl-button v-if="isAddForm" @click="closeForm">
         {{ $options.i18n.cancel }}

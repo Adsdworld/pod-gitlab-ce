@@ -261,11 +261,11 @@ If the configuration check runs without errors, it should be safe to restart the
 SSH daemon for the change to take effect.
 
 ```shell
-# Debian/Ubuntu
+# Debian or Ubuntu
 sudo systemctl restart ssh
 
-# CentOS/RHEL
-sudo service sshd restart
+# AlmaLinux, RHEL, Oracle Linux, Amazon Linux 2023, or SUSE
+sudo systemctl restart sshd
 ```
 
 ## Timeout during `git push` / `git pull`

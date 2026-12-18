@@ -94,52 +94,63 @@ RSpec.describe 'Project wiki > User views wiki sidebar', :js, feature_category: 
       (11..15).each { |i| create(:wiki_page, wiki: wiki, title: "grandparent/parent/my page #{i}") }
     end
 
-    it 'shows all pages in the sidebar' do
-      visit wiki_path(wiki)
-      open_wiki_sidebar
-
-      (1..15).each { |i| expect(page).to have_content("my page #{i}") }
-      expect(page).to have_link('View all pages')
-    end
-
-    it 'shows all collapse buttons in the sidebar' do
+    it 'shows the top-level pages with the folders collapsed in the sidebar' do
       visit wiki_path(wiki)
       open_wiki_sidebar
 
       within('.wiki-sidebar') do
-        expect(page).to have_css("[data-testid='wiki-sidebar-entry-collapser']", count: 3)
+        (1..5).each { |i| expect(page).to have_content("my page #{i}") }
+        (6..15).each { |i| expect(page).to have_no_content("my page #{i}") }
+        expect(page).to have_css("[data-testid='wiki-sidebar-entry-collapser']:not(.gl-rotate-90)", count: 2)
+        expect(page).to have_link('View all pages')
       end
     end
 
-    it 'collapses/expands children when click collapse/expand button in the sidebar' do
+    it 'expands the folders of the current page in the sidebar' do
+      visit wiki_page_path(wiki, 'grandparent/parent/my-page-11')
+      open_wiki_sidebar
+
+      within('.wiki-sidebar') do
+        (11..15).each { |i| expect(page).to have_content("my page #{i}") }
+        (6..10).each { |i| expect(page).to have_no_content("my page #{i}") }
+      end
+    end
+
+    it 'expands/collapses children when click expand/collapse button in the sidebar' do
       visit wiki_path(wiki)
       open_wiki_sidebar
 
       within('.wiki-sidebar') do
+        first("[data-testid='wiki-sidebar-entry-collapser']").click
+        expect(page).to have_css("[data-testid='wiki-sidebar-entry-collapser'].gl-rotate-90", count: 1)
+        (11..15).each { |i| expect(page).to have_no_content("my page #{i}") }
+
+        within_testid('wiki-directory-content', text: 'grandparent') do
+          within_testid('wiki-directory-content') { find_by_testid('wiki-sidebar-entry-collapser').click }
+        end
+        (11..15).each { |i| expect(page).to have_content("my page #{i}") }
+        expect(page).to have_css("[data-testid='wiki-sidebar-entry-collapser'].gl-rotate-90", count: 2)
+
         first("[data-testid='wiki-sidebar-entry-collapser']").click
         (11..15).each { |i| expect(page).to have_no_content("my page #{i}") }
-        expect(page).to have_css("[data-testid='wiki-sidebar-entry-collapser'].gl-rotate-90", count: 1)
-        expect(page).to have_css("[data-testid='wiki-sidebar-entry-collapser']:not(.gl-rotate-90)", count: 1)
-
-        first("[data-testid='wiki-sidebar-entry-collapser']").click
-        (11..15).each { |i| expect(page).to have_content("my page #{i}") }
-        expect(page).to have_css("[data-testid='wiki-sidebar-entry-collapser'].gl-rotate-90", count: 3)
-        expect(page).to have_no_css("[data-testid='wiki-sidebar-entry-collapser']:not(.gl-rotate-90)")
       end
     end
 
-    it 'shows create child page button when hover to the page title in the sidebar' do
+    it 'shows create child page button when hover to the page title in the sidebar', :aggregate_failures do
       visit wiki_path(wiki)
       open_wiki_sidebar
 
       within('.wiki-sidebar') do
-        first_wiki_list = first("[data-testid='wiki-list']")
-        wiki_link = first("[data-testid='wiki-list'] a:first-of-type")['href']
+        first_wiki_list = find_by_testid('wiki-list', text: 'Home')
+        wiki_link = find_by_testid('wiki-page-link', context: first_wiki_list)['href']
 
         first_wiki_list.hover
         wiki_new_page_link = first(".wiki-list-create-child-button")['href']
 
-        expect(wiki_new_page_link).to eq "#{wiki_link}/%7Bnew_page_title%7D?view=create"
+        back_url = Rack::Utils.parse_query(URI.parse(wiki_new_page_link).query)['back_url']
+
+        expect(wiki_new_page_link).to start_with "#{wiki_link}/%7Bnew_page_title%7D?view=create&"
+        expect(back_url).to eq(current_url)
       end
     end
   end

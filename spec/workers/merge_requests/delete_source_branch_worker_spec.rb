@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe MergeRequests::DeleteSourceBranchWorker, :clean_gitlab_redis_shared_state, feature_category: :source_code_management do
   let_it_be(:user) { create(:user) }
-  let_it_be(:merge_request) { create(:merge_request, author: user) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, author: user) }
 
   let(:sha) { merge_request.source_branch_sha }
   let(:worker) { described_class.new }
@@ -13,6 +13,12 @@ RSpec.describe MergeRequests::DeleteSourceBranchWorker, :clean_gitlab_redis_shar
   end
 
   let(:branch_deletion_lease) { Gitlab::ExclusiveLease.new(lease_key, timeout: described_class::LEASE_TIMEOUT) }
+
+  describe '#data_consistency' do
+    it 'has data_consistency sticky' do
+      expect(described_class.get_data_consistency_per_database.values).to be_present.and all(eq(:sticky))
+    end
+  end
 
   describe '#perform' do
     before do

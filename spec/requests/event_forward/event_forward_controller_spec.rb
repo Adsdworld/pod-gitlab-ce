@@ -362,6 +362,98 @@ RSpec.describe EventForward::EventForwardController, feature_category: :applicat
         end
       end
 
+      context 'when the client gitlab_standard context carries an install_id' do
+        # The Duo CLI sends its per-install UUID as a first-class field (gitlab_standard 1-1-10),
+        # never inside `extra`: the Snowplow pseudonymization Lambda transforms first-class
+        # attributes only, so an ID in `extra` would reach the warehouse raw.
+        let(:install_id) { '7f0a6b52-3c1d-4c4e-9a52-1f2b3c4d5e6f' }
+
+        let(:client_standard_context) do
+          {
+            'schema' => 'iglu:com.gitlab/gitlab_standard/jsonschema/1-1-10',
+            'data' => {
+              'source' => 'Duo CLI',
+              'install_id' => install_id,
+              'extra' => { 'install_created_at' => '2026-12-01T00:00:00.000Z' }
+            }
+          }
+        end
+
+        let(:client_cx) do
+          Base64.urlsafe_encode64(Gitlab::Json.dump(
+            'schema' => 'iglu:com.snowplowanalytics.snowplow/contexts/jsonschema/1-0-1',
+            'data' => [client_standard_context]
+          ), padding: false)
+        end
+
+        let(:event_1) { { 'se_ac' => 'event_1', 'aid' => 'app_id_1', 'cx' => client_cx } }
+
+        it 'carries the install_id into the enriched server context' do
+          payload['data'] = [event_1]
+
+          expect(tracker).to receive(:emit_event_payload).once do |event|
+            cx = Gitlab::Json.safe_parse(Base64.decode64(event['cx']))
+            standard_contexts = cx['data'].select { |c| c['schema'].include?('/gitlab_standard/') }
+
+            expect(standard_contexts).to contain_exactly(hash_including(
+              'schema' => Gitlab::Tracking::StandardContext::GITLAB_STANDARD_SCHEMA_URL,
+              'data' => hash_including(
+                'install_id' => install_id,
+                'source' => 'Duo CLI',
+                'user_id' => nil,
+                'extra' => { 'install_created_at' => '2026-12-01T00:00:00.000Z' }
+              )
+            ))
+          end
+
+          request
+        end
+
+        context 'when the install_id is not a UUID but fits the schema' do
+          let(:install_id) { 'a' * 64 }
+
+          it 'carries it through, the format is up to the client' do
+            payload['data'] = [event_1]
+
+            expect(tracker).to receive(:emit_event_payload).once do |event|
+              cx = Gitlab::Json.safe_parse(Base64.decode64(event['cx']))
+              standard = cx['data'].find { |c| c['schema'].include?('/gitlab_standard/') }
+
+              expect(standard['data']).to include('install_id' => install_id)
+            end
+
+            request
+          end
+        end
+
+        context 'when the install_id does not fit the schema' do
+          using RSpec::Parameterized::TableSyntax
+
+          where(:case_name, :invalid_install_id) do
+            'longer than 64 characters' | ('a' * 65)
+            'not a string'              | 12345
+          end
+
+          with_them do
+            let(:install_id) { invalid_install_id }
+
+            it 'drops the install_id and still forwards the event' do
+              payload['data'] = [event_1]
+
+              expect(tracker).to receive(:emit_event_payload).once do |event|
+                cx = Gitlab::Json.safe_parse(Base64.decode64(event['cx']))
+                standard = cx['data'].find { |c| c['schema'].include?('/gitlab_standard/') }
+
+                expect(standard['data']).not_to have_key('install_id')
+                expect(standard['data']).to include('source' => 'Duo CLI')
+              end
+
+              request
+            end
+          end
+        end
+      end
+
       context 'when event has existing cx without gitlab_standard' do
         let(:other_context) { { 'schema' => 'iglu:com.example/test/jsonschema/1-0-0', 'data' => { 'key' => 'value' } } }
         let(:existing_cx) do

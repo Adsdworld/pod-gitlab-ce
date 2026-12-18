@@ -79,6 +79,22 @@ RSpec.describe Gitlab::OrgMover::Manifest, feature_category: :organization do
         .to match_array(Gitlab.config.repositories.storages.keys.map(&:to_s))
     end
 
+    context 'when a storage has a gitway_address and the gitway flag is on' do
+      before do
+        stub_storage_settings(
+          'default' => { 'gitaly_address' => 'tcp://gitaly.example.com:8075',
+                         'gitway_address' => 'tcp://gitway.example.com:8075' }
+        )
+        stub_feature_flags(route_gitaly_through_gitway: true)
+      end
+
+      it 'still gives the gitaly_address' do
+        storages = described_class.new.generate[:gitaly][:storages]
+
+        expect(storages).to eq('default' => { address: 'tcp://gitaly.example.com:8075' })
+      end
+    end
+
     it 'carries every table the handler maps name', :aggregate_failures do
       expect(described_class::OBJECT_STORAGE.keys - table_names).to be_empty
       expect(described_class::GITALY.keys - table_names).to be_empty
@@ -91,6 +107,66 @@ RSpec.describe Gitlab::OrgMover::Manifest, feature_category: :organization do
       expect(manifest[:object_storage][:storages]).to include('uploads' => {})
     end
 
+    context 'when locations have object storage enabled' do
+      let(:uploads_settings) do
+        {
+          enabled: true,
+          remote_directory: 'uploads-bucket',
+          bucket_prefix: 'org',
+          connection: {
+            provider: 'AWS',
+            region: 'us-east-1',
+            endpoint: 'https://s3.example.com',
+            path_style: true,
+            aws_access_key_id: 'example-key-id',
+            aws_secret_access_key: '[REDACTED]',
+            unexpected_setting: 'ignored'
+          }
+        }
+      end
+
+      let(:external_diffs_settings) do
+        { enabled: true, remote_directory: 'diffs-bucket', connection: { provider: 'AWS', region: 'eu-west-1' } }
+      end
+
+      before do
+        # LOCATIONS keeps the settings objects from load time, which a settings reload in another spec replaces.
+        allow(::ObjectStorage::Config::LOCATIONS.fetch(:uploads))
+          .to receive(:object_store).and_return(uploads_settings)
+        allow(::ObjectStorage::Config::LOCATIONS.fetch(:external_diffs))
+          .to receive(:object_store).and_return(external_diffs_settings)
+      end
+
+      it 'gives each storage its bucket and connection settings', :aggregate_failures do
+        storages = described_class.new.generate[:object_storage][:storages]
+
+        expect(storages['uploads']).to eq({
+          provider: 'AWS',
+          bucket: 'uploads-bucket',
+          bucket_prefix: 'org',
+          region: 'us-east-1',
+          endpoint: 'https://s3.example.com',
+          path_style: true
+        })
+        expect(storages['external-diffs']).to eq({
+          provider: 'AWS',
+          bucket: 'diffs-bucket',
+          region: 'eu-west-1',
+          path_style: false
+        })
+      end
+
+      context 'when an enabled location has no bucket' do
+        let(:external_diffs_settings) { { enabled: true, connection: { provider: 'AWS', region: 'eu-west-1' } } }
+
+        it 'gives the storage no settings' do
+          storages = described_class.new.generate[:object_storage][:storages]
+
+          expect(storages['external-diffs']).to eq({})
+        end
+      end
+    end
+
     context 'when a migrated schema has no owning connection' do
       before do
         allow(Gitlab::Database).to receive(:all_database_connections).and_return({})
@@ -99,6 +175,23 @@ RSpec.describe Gitlab::OrgMover::Manifest, feature_category: :organization do
       it 'raises rather than guessing a database' do
         expect { described_class.new.generate }.to raise_error(described_class::Error, /no Rails connection owns/)
       end
+    end
+  end
+
+  describe 'SHARDING_KEYS' do
+    # Mirrors Org Mover's closed ShardingKey enum, so it cannot be derived from the schemas.
+    it 'covers every sharding root of the migrated schemas' do
+      roots = described_class::MIGRATED_SCHEMAS.flat_map do |schema|
+        Gitlab::Database::GitlabSchema.sharding_root_tables(schema)
+      end.uniq.sort
+      keys = described_class::SHARDING_KEYS.keys.sort
+
+      message = "Sharding roots #{roots} do not match SHARDING_KEYS #{keys}. " \
+        'Add every sharding root to SHARDING_KEYS, using the ShardingKey name Org Mover will add ' \
+        '(SHARDING_KEY_<TABLE>). No table may use the root as its sharding key until Org Mover ships ' \
+        'that value. See https://docs.gitlab.com/development/organization/sharding/#introduce-a-new-sharding-root'
+
+      expect(keys).to eq(roots), message
     end
   end
 
@@ -126,7 +219,8 @@ RSpec.describe Gitlab::OrgMover::Manifest, feature_category: :organization do
     end
 
     before do
-      allow(Gitlab::Database::Dictionary).to receive(:entries).and_return(entries)
+      allow(Gitlab::Database::Dictionary).to receive(:entries).and_call_original
+      allow(Gitlab::Database::Dictionary).to receive(:entries).with(no_args).and_return(entries)
     end
 
     it 'keeps only migrated, existing, non-excluded tables with a supported sharding key' do
@@ -138,6 +232,43 @@ RSpec.describe Gitlab::OrgMover::Manifest, feature_category: :organization do
         .to eq(['project_uploads'])
       expect(manifest[:gitaly][:sources].map { |source| source[:database][:table] })
         .to eq(['project_repositories'])
+    end
+
+    context 'with a Pages deployments table' do
+      let(:entries) do
+        [
+          entry('project_uploads', 'gitlab_main_org', { 'project_id' => 'projects' }),
+          entry('pages_deployments', 'gitlab_main_org', { 'project_id' => 'projects' })
+        ]
+      end
+
+      let(:object_storage) { manifest[:object_storage] }
+
+      context 'when Pages is enabled' do
+        before do
+          stub_pages_setting(enabled: true)
+        end
+
+        it 'names the pages source and storage', :aggregate_failures do
+          expect(object_storage[:sources]).to include(
+            a_hash_including(handler: 'OBJECT_STORAGE_HANDLER_PAGES', storage: 'pages',
+              database: a_hash_including(table: 'pages_deployments'))
+          )
+          expect(object_storage[:storages].keys).to contain_exactly('pages', 'uploads')
+        end
+      end
+
+      context 'when Pages is disabled' do
+        before do
+          stub_pages_setting(enabled: false)
+        end
+
+        it 'carries the table with no pages source or storage', :aggregate_failures do
+          expect(table_names).to include('pages_deployments')
+          expect(object_storage[:sources].map { |source| source[:database][:table] }).to eq(['project_uploads'])
+          expect(object_storage[:storages].keys).to eq(['uploads'])
+        end
+      end
     end
 
     context 'when no carried table has an object storage or Gitaly source' do

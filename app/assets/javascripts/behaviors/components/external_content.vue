@@ -112,7 +112,7 @@ export default {
           {{ s__('ExternalContent|Open in new tab') }}
         </gl-link>
       </gl-alert>
-      <slot :title="title"></slot>
+      <slot :title="title" />
     </template>
     <span
       v-else

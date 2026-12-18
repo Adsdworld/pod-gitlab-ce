@@ -23,11 +23,11 @@ RSpec.describe 'getting the packages cleanup policy linked to a project', featur
     )
   end
 
-  subject { post_graphql(query, current_user: current_user) }
+  subject(:post_query) { post_graphql(query, current_user: current_user) }
 
   it_behaves_like 'a working graphql query' do
     before do
-      subject
+      post_query
     end
   end
 
@@ -36,7 +36,7 @@ RSpec.describe 'getting the packages cleanup policy linked to a project', featur
 
     it_behaves_like 'a working graphql query' do
       before do
-        subject
+        post_query
       end
     end
   end
@@ -66,7 +66,7 @@ RSpec.describe 'getting the packages cleanup policy linked to a project', featur
       end
 
       it 'return the proper response' do
-        subject
+        post_query
 
         if policy_visible
           expect(packages_cleanup_policy_response).to eq(

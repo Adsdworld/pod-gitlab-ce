@@ -34,7 +34,7 @@ export default {
   <ref-selector
     :disabled="disabled"
     :value="persistedDefaultBranch"
-    class="gl-w-full"
+    wrapper-class="gl-w-full"
     :project-id="projectId"
     :enabled-ref-types="$options.refTypes"
     :translations="$options.i18n"

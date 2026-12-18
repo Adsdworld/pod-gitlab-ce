@@ -1,6 +1,6 @@
 ---
-source_checksum: 5db4d7ea8b888aa4
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: 3bcb56674f824ae5
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -82,11 +82,18 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 
 ### Handler Architecture
 
-- Register a single `graphql.operation` handler in `handlers.js` as a thin GraphQL router that delegates to feature-specific resolver functions in order; DO NOT split a single GraphQL endpoint across multiple MSW handlers.
-- Ensure every GraphQL operation that fires during a test has a corresponding handler; unhandled operations are recorded and answered with a 400 status — at the end of the suite a `console.warn` lists every missing operation; use that list to add the missing operation to the relevant feature handler file.
-- Have each feature resolver receive `{ operationName, variables }` and return an MSW response if it handles the operation, or `null` to pass to the next resolver.
+- Declare `featureHandlers` and `restEndpoints` in `handlers.js`. Pass them to `setupIntegrationTests` from `@gitlab/frontend-tests` in `server.js`. The package registers one `graphql.operation` handler and uses the first matching feature resolver for each operation, including operations in batch requests.
+- Ensure every GraphQL operation that fires during a test has a corresponding handler; unhandled operations are recorded and answered with a 400 status — after each test an error lists every operation the test requested that is missing a handler and fails that test; use that list to add the missing operation to the relevant feature handler file.
+- In a feature resolver, accept `{ operationName, variables, query }`. Return response data for a match or `null` to try the next resolver. DO NOT build an MSW response in the resolver.
 - Declare REST endpoints as plain descriptor objects (`{ method, path, response }`) and set `name` to control the key requests are captured under; a trailing `http.get('*')` handler catches any unmocked GET request and returns a 400.
-- Use the end-of-suite missing-operation list to find unmocked GET requests: the fallback handler records each one as `GET <path>` through `captureMissingOperation`, even when the application ignores its 400 response.
+- Use the missing-operation error after each test to find unmocked GET requests. The fallback records each as `GET <path>`, even if the application ignores the 400 response. Other unmatched HTTP methods fail through MSW `onUnhandledRequest`, which `setupIntegrationTests` sets to `error`.
+
+### Responses with an HTTP Status
+
+- Return plain data from a fixture, variant, or handler for a successful response (served as a 200); DO NOT wrap it in `respond()`. Use `respond({ status, body, headers })` from `ee_jest/integration/core/fixture_variant_schema` only to answer with another status or add headers to one response; `status` is required. It works in a REST variant, the endpoint's `response` or `resolve`, a GraphQL resolver, and a GraphQL variant.
+- DO NOT pass a feature resolver's handler result through `HttpResponse.json` from `msw`; return it as is. Otherwise a `respond({ status: 500 })` value (for example a `SERVER_ERROR` variant) is sent as a 200 with a `{ "status": 500 }` body. Check the resolver before adding such a variant.
+- Use `setFixtureErrors` when GraphQL ran the operation and rejected it (still a 200 with an `errors` array); use `respond()` when the request itself fails; combine them for a GraphQL error body with a failing status (`respond({ status: 500, body: setFixtureErrors(fixture, ['Boom']) })`).
+- DO NOT register a `server.use` handler only to change the status of a response.
 
 ### Adding a New Feature Domain
 
@@ -140,31 +147,51 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - DO NOT match two `snapshotRequests` calls without using `expectGraphQLCalls` — `expectGraphQLCalls` throws a Jest diff on unexpected calls, making debugging easier.
 - Use `lastRequestVariables(operationName)` to assert that the correct filter variables were sent; it throws if the operation was never called.
 - Reset `capturedRequests` manually in your own test suite if stray operations fire after the global `afterEach` reset has already been called.
+- DO NOT list a polled query in the `forbid` option of `expectGraphQLCalls` — a poll can fire inside the assertion window and make the test flaky; forbid only queries that do not poll.
+
+### Test GraphQL Subscriptions
+
+- Push subscription payloads yourself with `pushSubscriptionData(operationName, data)` from `test_helpers.js`; the harness mocks `~/actioncable_consumer`, records each subscription the app opens, and removes every recorded subscription in `afterEach`.
+- Call `waitForAppToSubscribe(operationName)` in `setupBeforeEach` after the mount (many apps subscribe only after their page query loads), call `pushSubscriptionData` in a nested `beforeEach`, and wait for the result in the DOM in the test.
+- Record the response to any data the app fetches after the payload like any other query fixture. DO NOT rely on the `onSubscriptionConfirmed` context option — the mock never calls the subscription's `connected` callback.
 
 ### Write a Test File
 
 - Create a router with `assignRouter` from `test_helpers.js` instead of calling the router factory directly, so `test_setup.js` can reset it between tests; DO NOT push routes manually.
 - Mount the root component with `fullMount` from `test_helpers.js` and the real `apolloProvider`; DO NOT use `shallowMountExtended` or `mountExtended` in frontend integration tests.
-- Use `waitFor` from `@testing-library/dom` after actions that trigger API calls; boot the app in `beforeEach` with `waitForSetup` (longer timeout than test bodies). Keep waits in test bodies under two seconds — a longer wait is logged as `[integration] slow wait` and is close to the three second ceiling.
-- Put operations (booting the app, opening a view that fetches its own data) in `beforeEach` or a nested `describe` with `waitForSetup`, and keep the UI change you assert on in the test body; mount outside the `waitForSetup` callback (it is polled, so a mount inside it re-mounts on every tick), and move the operation into `waitForSetup` when a test body wait is logged as slow. DO NOT wrap the test body in `waitForSetup` to silence the slow-wait log.
+- Mount the same root app the page entrypoint mounts (the component passed to `new Vue`, `initVueApp`, or `initSimpleApp`), with real child components; DO NOT mount a child or router page component — that skips the router, app shell, and root Apollo setup and makes it a component test. Check which component a new spec mounts, including mounts inside shared helpers such as `test_setup.js`.
+- Use `waitFor` from `@testing-library/dom` after actions that trigger API calls; boot the app in `setupBeforeEach` (every wait inside it, including waits inside helpers it calls, gets a longer setup timeout than test bodies). Keep waits in test bodies under two seconds — a longer wait is logged as `[integration] slow wait` and is close to the three second ceiling. Setup waits near their own limit log `[integration] slow setup wait`. A slow wait or slow setup wait in a spec your MR changes fails the `jest-integration` jobs unless the spec is listed in `ee/spec/frontend/integration/helpers/slow_wait_allowlist.txt`; remove a spec from that file when you fix it and DO NOT add specs to it.
+- Investigate `ProjectedSlowWaitError` before changing timeouts: a local wait outside `setupBeforeEach` fails above two projected CI seconds (nine times CPU time plus idle time), unless the spec is allowlisted. Diagnose with one spec file at a time; a full local run can fail more waits. Set `JEST_INTEGRATION_FAIL_ON_SLOW=0` for one run to log projected slow waits instead.
+- Use `setupBeforeEach` to boot the app and reach its initial ready state. Use a regular `beforeEach` for hooks that run after boot, such as opening a view the assertion depends on. Investigate slow waits before moving boot work into `setupBeforeEach`; DO NOT move the action under test into `setupBeforeEach` to escape the regular wait budget.
+- Use at most one `setupBeforeEach` per block and DO NOT nest one below another (ESLint flags both); use `beforeEach` for hooks below the boot — they get the regular budget like test bodies.
+- When a wait outside `setupBeforeEach` cannot be made faster, pass an explicit `timeout` and disable the ESLint rule on that line with the reason (the wait is still logged).
+- Prefer `findButtonByLabel` or `findButtonContainingText` from `test_helpers.js` over `findButtonByText`; `findButtonByText` computes styles for every candidate button and is slow. Both fast helpers require a `container` argument (unlike `findButtonByText`, which defaults to `document.body`).
 - Reset the Apollo cache in `beforeEach` with `apolloProvider.defaultClient.cache.reset()` to prevent state leaking between tests; `test_setup.js` calls `clearMountedApolloStores()` in `beforeEach` to cancel in-flight fetches before each test, so spec files do not need to do anything extra beyond the usual `cache.reset()`.
 - Set feature flags before mounting with `setFeatureFlags({ flagName: true })` imported from `ee_jest/integration/helpers/setup_utils`; DO NOT pass `glFeatures` through `provide` — nested components do not receive it. The harness resets `window.gon` before each test, so no cleanup is needed.
 - Set licensed features before mounting with `setLicensedFeatures({ featureName: true })` imported from `ee_jest/integration/helpers/setup_utils`; DO NOT pass `glLicensedFeatures` through `provide` and DO NOT assign `window.gon.licensed_features` directly. The harness resets `window.gon` before each test, so no cleanup is needed. This only controls what the frontend reads from `gon`; use a recorded fixture variant for responses that drop fields for an unlicensed namespace (see Test Unlicensed Feature States).
 - DO NOT add `afterEach` cleanup for wrapper destruction or Apollo client teardown — the global `test_setup.js` handles router resets, wrapper destroy, and metadata cleanup. Exception: add your own `afterEach` for state the harness cannot reach (e.g. websocket, workflow stream, and panel storage teardown, such as `teardownDuoChatTest` in the `ai_duo_panel` specs).
-- DO NOT add `server.listen`, `server.resetHandlers`, or `server.close` calls in individual test files — server lifecycle is handled globally by `test_setup.js`.
+- DO NOT add `server.listen`, `server.resetHandlers`, or `server.close` calls in individual test files — `setupIntegrationTests` in `server.js` manages the server lifecycle.
 - DO NOT mock child components in frontend integration tests; the goal is to test how components work together.
 - DO NOT let unexpected `console.error` or `console.warn` calls occur in integration specs — the console watcher records them and fails the test in `afterEach` even when application or Apollo code catches the error. To allow an expected message, add the spec file to a category in `ee/spec/frontend/integration/console_ignores.js`; if no category fits, add a new one with a pattern and a reason.
 
 ### Register Apps Booted by Their Page Bootstrap
 
-- Pass the app returned by a page bootstrap function to `registerBootstrappedApp` from `test_helpers.js`; the harness unmounts it and removes its root element in `afterEach`, and clears its Apollo cache in the next `beforeEach`. DO NOT remove the mount element manually in the spec.
+- Pass the app returned by a page bootstrap function to `registerBootstrappedApp` from `test_helpers.js`; the harness unmounts it and removes its root element in `afterEach`, and clears its Apollo cache in the next `beforeEach`. DO NOT remove the mount element manually in the spec. On the Vue 2 lane only the root element is removed, so content the app renders elsewhere (a modal appended to `body`, a nested app root) is not covered.
 - Ensure the bootstrap function returns an app with an exposed Apollo client — registration fails when no app is returned (usually a missing mount element) or when the app exposes no Apollo client (causes stale cache leaking into later tests).
+- Create the mount element with `createPaneledPage(testId, html)` from `test_helpers.js` when the app renders panel actions with `PanelActionsPortal`; it adds the `.js-paneled-view` wrapper and portal target and removes the previous page with the same test ID.
 
 ### DOM Assertions (Vue-Agnostic)
 
 - After mounting, interact with and assert on the DOM using native DOM APIs; DO NOT use Vue Test Utils wrapper methods (`wrapper.find()`, `wrapper.findComponent()`, `wrapper.trigger()`, `wrapper.text()`, `wrapper.exists()`) in frontend integration tests.
 - DO NOT access `vm.$emit()`, `vm.$data`, or any component instance property; DO NOT use `el.__vue__` or `createWrapper()` to obtain a VTU wrapper from a DOM element.
 - Use native DOM equivalents: `.querySelector(selector)` instead of `.find(selector)`, `.click()` instead of `.trigger('click')`, `getText(el)` from `test_helpers.js` instead of `.text()`, `.getAttribute('name')` instead of `.attributes('name')`, `!== null` instead of `.exists()`.
+
+### Polling
+
+- DO NOT test polling in a frontend integration test; test the poll interval and the logic that starts, pauses, and stops polling in a unit or component test with fake timers. Integration tests run on real timers, so each awaited poll costs the full interval.
+- DO NOT wait for a poll in an integration test (e.g. switching a fixture variant mid-test and waiting for the next poll); choose a fixture already in the state you assert on, and remember the fixture decides whether a conditionally polling page polls at all.
+- Assert a mutation's result right after the action, well inside one poll interval — each poll returns the recorded fixture again and overwrites what the mutation wrote to the Apollo cache.
+- Make the handler stateful when the new state must outlast one poll interval (the mutation handler sets a variable, the polled query returns a recorded "after" fixture while it is set, and the domain mount helper resets it); record the "after" state as a fixture and DO NOT edit a fixture by hand.
 
 ## Authoritative sources
 

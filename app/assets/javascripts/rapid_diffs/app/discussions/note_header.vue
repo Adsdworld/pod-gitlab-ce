@@ -159,7 +159,7 @@ export default {
       <imported-badge v-if="isImported" />
       <gl-badge
         v-if="isInternalNote"
-        v-gl-tooltip:tooltipcontainer.bottom
+        v-gl-tooltip.bottom
         data-testid="internal-note-indicator"
         variant="warning"
         class="gl-ml-2"

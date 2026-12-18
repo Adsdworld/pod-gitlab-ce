@@ -105,10 +105,14 @@ describe('RunnerDeleteAction', () => {
     expect(findModal().props('managersCount')).toBe(2);
   });
 
-  it('Displays a modal when action is triggered', async () => {
-    await findBtn().trigger('click');
+  describe('when action is triggered', () => {
+    beforeEach(async () => {
+      await findBtn().trigger('click');
+    });
 
-    expect(mockModalShow).toHaveBeenCalled();
+    it('Displays a modal', () => {
+      expect(mockModalShow).toHaveBeenCalled();
+    });
   });
 
   describe('Before the delete button is clicked', () => {
@@ -157,7 +161,7 @@ describe('RunnerDeleteAction', () => {
     });
   });
 
-  describe('When update fails', () => {
+  describe('On update failure', () => {
     describe('On a network error', () => {
       const mockErrorMsg = 'Update error!';
 

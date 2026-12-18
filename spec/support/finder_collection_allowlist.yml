@@ -23,6 +23,7 @@
 - Ai::ClickHouseUsageEventsFinder # Reason: The finder's data is coming from Clickhouse and not Postgres, no ActiveRelation involved
 - Ai::UsageEventsFinder # Reason: The finder's data is coming from Clickhouse and not Postgres, no ActiveRelation involved
 - Ai::DuoWorkflows::SessionArtifactsFinder # Reason: Dispatches between Postgres and ClickHouse, may return a ClickHouse query builder
+- Ai::DuoWorkflows::CommitSessionsFinder # Reason: Returns sessions grouped by commit SHA after a per-record policy check, so a Hash of arrays
 - Ai::DuoWorkflows::SessionArtifacts::ClickHouseFinder # Reason: The finder's data is coming from ClickHouse and not Postgres, no ActiveRelation involved
 - Ai::Governance::Sessions::ClickHouseFinder # Reason: The finder's data is coming from ClickHouse and not Postgres, no ActiveRelation involved
 - Ai::FoundationalChatAgentsFinder # Reason: Foundational chat agents are a fixed-items model held in memory, not a table
@@ -53,7 +54,6 @@
 - Clusters::Agents::Authorizations::CiAccess::Finder
 - Clusters::Agents::Authorizations::UserAccess::Finder
 - Clusters::KubernetesNamespaceFinder
-- ComplianceManagement::MergeRequests::ComplianceViolationsFinder
 - ContainerRepositoriesFinder
 - ContextCommitsFinder
 - Environments::EnvironmentNamesFinder

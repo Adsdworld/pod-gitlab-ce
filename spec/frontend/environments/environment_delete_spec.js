@@ -36,12 +36,17 @@ describe('External URL Component', () => {
     expect(findDropdownItem().props('item').variant).toBe('danger');
   });
 
-  it('emits requestDeleteEnvironment in the event hub when button is clicked', () => {
-    jest.spyOn(mockApollo.defaultClient, 'mutate');
-    findDropdownItem().vm.$emit('action');
-    expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
-      mutation: setEnvironmentToDelete,
-      variables: { environment: resolvedEnvironment },
+  describe('when button is clicked', () => {
+    beforeEach(() => {
+      jest.spyOn(mockApollo.defaultClient, 'mutate');
+      findDropdownItem().vm.$emit('action');
+    });
+
+    it('emits requestDeleteEnvironment in the event hub', () => {
+      expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
+        mutation: setEnvironmentToDelete,
+        variables: { environment: resolvedEnvironment },
+      });
     });
   });
 });

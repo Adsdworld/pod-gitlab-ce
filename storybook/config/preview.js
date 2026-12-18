@@ -8,6 +8,9 @@ import Vuex from 'vuex'; // eslint-disable-line no-restricted-imports
 import translateMixin from '~/vue_shared/translate';
 import logoWithBlackText from '../static/_logo_with_black_text.svg';
 import logoWithWhiteText from '../static/_logo_with_white_text.svg';
+// Storybook does not load _application_dark_overrides.scss; set color-scheme so
+// light-dark() matches the app when darkMode adds gl-dark to <html>.
+import './color_scheme.scss';
 
 // Filter out invalid language tags from navigator.languages to prevent Intl API errors
 // This is particularly important in CI environments where invalid tags like 'en-US@posix' may be present
@@ -124,3 +127,4 @@ export const parameters = {
     },
   },
 };
+export const tags = ['autodocs'];

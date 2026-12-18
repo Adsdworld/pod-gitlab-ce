@@ -98,7 +98,7 @@ export default {
     </gl-avatar-link>
 
     <div
-      class="contribution-event-title"
+      class="contribution-event-title gl-break-words"
       :class="{ 'gl-text-subtle': !isDefaultVariant }"
       data-testid="event-title"
     >

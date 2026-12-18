@@ -32,7 +32,6 @@ This window takes place on May 4 - 6, 2026 from 09:00 UTC to 22:00 UTC.
 | [Slack slash commands](deprecations.md#slack-slash-commands) | Low | Instance, group, project | <https://gitlab.com/gitlab-org/gitlab/-/work_items/569345#am-i-impacted> |
 | [Trending tab in Explore projects page is deprecated](deprecations.md#trending-tab-in-explore-projects-page-is-deprecated) | Low | Project |  |
 | [Using app passwords with Bitbucket Cloud import GitLab API](deprecations.md#using-app-passwords-with-bitbucket-cloud-import-gitlab-api) | Low | Project | <https://gitlab.com/gitlab-org/gitlab/-/work_items/588961#am-i-impacted> |
-| [Linux package support for SUSE distributions](deprecations.md#linux-package-support-for-suse-distributions) | Low | Instance |  |
 | [Enforce page limit for unauthenticated Projects API requests](deprecations.md#enforce-page-limit-for-unauthenticated-projects-api-requests) | Low | Project |  |
 | [Support for NGINX Ingress](deprecations.md#support-for-nginx-ingress) | Medium | Instance |  |
 | [Mattermost bundled with Linux package](deprecations.md#mattermost-bundled-with-linux-package) | Low | Instance |  |

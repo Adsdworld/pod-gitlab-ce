@@ -26,12 +26,12 @@ RSpec.describe Packages::TerraformModule::Metadata::ExtractFilesService, feature
             }
           ],
           readme: "# Gitlab Local File\n\nThis repository contains a [Terraform](https://www.terraform.io/) " \
-                  "module to create a local file.\n\n## How do you use this module?\n\nThis folder defines " \
-                  "a [Terraform module](https://www.terraform.io/docs/modules/usage.html), which you can use in " \
-                  "your\ncode by adding a `module` configuration and setting its `source` parameter to the URL of " \
-                  "this folder:\n\n```hcl\nmodule \"gitlab_local_file\" {\n  source = " \
-                  "\"gitlab.com/mattkasa/terraform-modules/gitlab-local-file?ref=master\"\n\n  " \
-                  "text = \"Hello World\"\n  filename = \"hello\"\n}\n```\n",
+            "module to create a local file.\n\n## How do you use this module?\n\nThis folder defines " \
+            "a [Terraform module](https://www.terraform.io/docs/modules/usage.html), which you can use in " \
+            "your\ncode by adding a `module` configuration and setting its `source` parameter to the URL of " \
+            "this folder:\n\n```hcl\nmodule \"gitlab_local_file\" {\n  source = " \
+            "\"gitlab.com/mattkasa/terraform-modules/gitlab-local-file?ref=master\"\n\n  " \
+            "text = \"Hello World\"\n  filename = \"hello\"\n}\n```\n",
           outputs: [{ 'name' => 'bytes' }],
           resources: ['local_file.file'],
           dependencies: { modules: [], providers: [] }
@@ -142,10 +142,8 @@ RSpec.describe Packages::TerraformModule::Metadata::ExtractFilesService, feature
     end
 
     context 'when processing a tar archive' do
-      # `freeze: false` is required in this spec: one or more `let_it_be` subjects
-      # cannot be frozen by default (deep_freeze traversal failure, a non-AR
-      # subject, or an in-memory mutation that survives reload/refind). Do not
-      # drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
+      # `freeze: false` is required: some `let_it_be` subjects can't be frozen by default.
+      # Don't drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
       # (see gitlab-org/gitlab#602925).
       let_it_be(:package_file, freeze: false) { build(:package_file, :terraform_module) }
       let(:archive_file) { Gem::Package::TarReader.new(Zlib::GzipReader.open(package_file.file.path)) }
@@ -209,10 +207,8 @@ RSpec.describe Packages::TerraformModule::Metadata::ExtractFilesService, feature
     context 'for getting module_type from path' do
       using RSpec::Parameterized::TableSyntax
 
-      # `freeze: false` is required in this spec: one or more `let_it_be` subjects
-      # cannot be frozen by default (deep_freeze traversal failure, a non-AR
-      # subject, or an in-memory mutation that survives reload/refind). Do not
-      # drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
+      # `freeze: false` is required: some `let_it_be` subjects can't be frozen by default.
+      # Don't drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
       # (see gitlab-org/gitlab#602925).
       let_it_be(:archive_file, freeze: false) { Zip::File.new('', create: true) }
 

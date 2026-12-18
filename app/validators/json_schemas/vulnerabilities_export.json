@@ -4,12 +4,26 @@
   "description": "Schema for providing additional report data for vulnerability report exports",
   "type": "object",
   "additionalProperties": false,
-  "properties": {
-    "project_vulnerabilities_history": {
+  "definitions": {
+    "svg_asset": {
       "type": [
         "object",
         "null"
       ],
+      "properties": {
+        "svg": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5242880
+        }
+      }
+    }
+  },
+  "properties": {
+    "project_vulnerabilities_history": {
+      "$ref": "#/definitions/svg_asset",
       "description": "This object should include an SVG asset to be rendered in PDF reports"
     },
     "group_vulnerabilities_over_time": {
@@ -17,7 +31,19 @@
         "object",
         "null"
       ],
-      "description": "This object should include an SVG asset to be rendered in PDF reports"
+      "description": "This object should include an SVG asset to be rendered in PDF reports",
+      "properties": {
+        "charts": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/definitions/svg_asset"
+          }
+        }
+      }
     },
     "project_security_status": {
       "type": [
@@ -27,24 +53,15 @@
       "description": "Data for rendering the project grades summary in PDF reports"
     },
     "total_risk_score": {
-      "type": [
-        "object",
-        "null"
-      ],
+      "$ref": "#/definitions/svg_asset",
       "description": "Data for rendering the total risk score in PDF reports"
     },
     "open_vulnerabilities_over_time": {
-      "type": [
-        "object",
-        "null"
-      ],
+      "$ref": "#/definitions/svg_asset",
       "description": "Data for rendering vulnerabilities over time in PDF reports"
     },
     "vulnerabilities_by_age": {
-      "type": [
-        "object",
-        "null"
-      ],
+      "$ref": "#/definitions/svg_asset",
       "description": "Data for rendering vulnerabilities by age in PDF reports"
     },
     "vulnerabilities_by_severity_count": {

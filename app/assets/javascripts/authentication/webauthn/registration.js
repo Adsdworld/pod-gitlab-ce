@@ -1,5 +1,5 @@
-import Vue from 'vue';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import WebAuthnRegistration from './components/registration.vue';
 import PasskeyRegistration from './components/passkey_registration.vue';
 
@@ -12,13 +12,11 @@ export const initWebAuthnRegistration = () => {
 
   const { initialError, passwordRequired, targetPath } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'WebAuthnRegistrationRoot',
     provide: { initialError, passwordRequired: parseBoolean(passwordRequired), targetPath },
-    render(h) {
-      return h(WebAuthnRegistration);
-    },
+    component: WebAuthnRegistration,
   });
 };
 
@@ -31,7 +29,7 @@ export const initPasskeyRegistration = () => {
 
   const { initialError, passwordRequired, targetPath, twoFactorAuthPath } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'PasskeyRegistrationRoot',
     provide: {
@@ -40,8 +38,6 @@ export const initPasskeyRegistration = () => {
       path: targetPath,
       twoFactorAuthPath,
     },
-    render(h) {
-      return h(PasskeyRegistration);
-    },
+    component: PasskeyRegistration,
   });
 };

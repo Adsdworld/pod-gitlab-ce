@@ -61,7 +61,7 @@ export default {
         <gl-sprintf :message="eventDetails.body">
           <template #userName>
             <span class="gl-font-bold gl-text-default">{{ eventDetails.user.name }}</span>
-            <gl-link :href="eventDetails.user.webUrl">@{{ eventDetails.user.username }}</gl-link>
+            <gl-link :href="eventDetails.user.webPath">@{{ eventDetails.user.username }}</gl-link>
           </template>
 
           <template #strong="{ content }">

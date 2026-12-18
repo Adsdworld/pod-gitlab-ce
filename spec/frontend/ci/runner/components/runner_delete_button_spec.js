@@ -60,18 +60,31 @@ describe('RunnerDeleteButton', () => {
     expect(getTooltip()).toBe('');
   });
 
-  it('Does not have tabindex when button is enabled', () => {
+  it('Does not have tabindex for an enabled button', () => {
     expect(wrapper.attributes('tabindex')).toBeUndefined();
   });
 
-  it('Triggers delete when clicked', () => {
+  it('Does not trigger delete before the button is clicked', () => {
     const mockOnClick = jest.fn();
 
     createComponent({ onClick: mockOnClick });
-    expect(mockOnClick).not.toHaveBeenCalled();
 
-    findBtn().vm.$emit('click');
-    expect(mockOnClick).toHaveBeenCalledTimes(1);
+    expect(mockOnClick).not.toHaveBeenCalled();
+  });
+
+  describe('when clicked', () => {
+    let mockOnClick;
+
+    beforeEach(() => {
+      mockOnClick = jest.fn();
+
+      createComponent({ onClick: mockOnClick });
+      findBtn().vm.$emit('click');
+    });
+
+    it('Triggers delete', () => {
+      expect(mockOnClick).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('Does not display redundant text for screen readers', () => {

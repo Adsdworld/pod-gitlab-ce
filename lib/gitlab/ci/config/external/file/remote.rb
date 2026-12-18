@@ -8,6 +8,8 @@ module Gitlab
           class Remote < Base
             include Gitlab::Utils::StrongMemoize
 
+            MAX_CACHE_TTL = 1.day
+
             def initialize(params, context)
               @location = params[:remote]
 
@@ -51,9 +53,9 @@ module Gitlab
             def validate_location!
               super
 
-              unless ::Gitlab::UrlSanitizer.valid?(location)
-                errors.push("Remote file `#{masked_location}` does not have a valid address!")
-              end
+              return if ::Gitlab::UrlSanitizer.valid?(location)
+
+              errors.push("Remote file `#{masked_location}` does not have a valid address!")
             end
 
             private
@@ -88,7 +90,7 @@ module Gitlab
             def cache_ttl
               return 1.hour unless params[:cache].is_a?(String)
 
-              ChronicDuration.parse(params[:cache]).seconds
+              [ChronicDuration.parse(params[:cache]).seconds, MAX_CACHE_TTL].min
             end
 
             def fetch_response_body
@@ -108,19 +110,14 @@ module Gitlab
             strong_memoize_attr :fetch_async_content
 
             def http_options
-              options = {
+              {
                 async: true,
                 open_timeout: Config::HTTP_OPEN_TIMEOUT_SECONDS,
                 read_timeout: Config::HTTP_READ_TIMEOUT_SECONDS,
                 write_timeout: 30,
-                timeout: Config::HTTP_READ_TIMEOUT_SECONDS
+                timeout: Config::HTTP_READ_TIMEOUT_SECONDS,
+                max_bytes: Gitlab::CurrentSettings.max_yaml_size_bytes
               }
-
-              if Feature.enabled?(:ci_remote_include_max_response_size, flag_actor)
-                options[:max_bytes] = Gitlab::CurrentSettings.max_yaml_size_bytes
-              end
-
-              options
             end
 
             def fetch_with_error_handling
@@ -243,9 +240,9 @@ module Gitlab
                 Digest::SHA256.digest(content)
               )
 
-              unless Rack::Utils.secure_compare(actual_hash, expected_hash)
-                errors.push("Remote file `#{masked_location}` failed integrity check!")
-              end
+              return if Rack::Utils.secure_compare(actual_hash, expected_hash)
+
+              errors.push("Remote file `#{masked_location}` failed integrity check!")
             end
           end
         end

@@ -10,6 +10,15 @@ module API
       def authorize_organization_creation!
         authorize! :create_organization
       end
+
+      def find_organization_user!(organization, user, organization_users = find_organization_users(organization))
+        organization_user = user && organization_users.find_by_user_id(user.id)
+        organization_user || not_found!('Organization user')
+      end
+
+      def find_organization_users(organization)
+        ::Organizations::OrganizationUsersFinder.new(organization: organization, current_user: current_user).execute
+      end
     end
 
     resource :organizations do
@@ -19,6 +28,12 @@ module API
           'In GitLab 18.3, the feature flag changed to `organization_switching`. ' \
           'In GitLab 19.4, the feature flag changed to `org_stage_experimental`.'
         success Entities::Organizations::Organization
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 429, message: 'Too many requests' }
+        ]
         tags %w[organizations]
       end
       params do
@@ -57,7 +72,8 @@ module API
           { code: 400, message: 'Bad request' },
           { code: 401, message: 'Unauthorized' },
           { code: 403, message: 'Forbidden' },
-          { code: 404, message: 'Not found' }
+          { code: 404, message: 'Not found' },
+          { code: 429, message: 'Too many requests' }
         ]
         tags %w[organizations]
       end
@@ -68,6 +84,10 @@ module API
       route_setting :authorization, permissions: :delete_organization, boundary_type: :instance
       delete ':id' do
         organization = find_organization!(params[:id])
+        # Before the limit, so a user who can't delete it doesn't spend it. Same message as the service.
+        render_api_error!('Insufficient permissions', 403) unless can?(current_user, :delete_organization, organization)
+
+        check_rate_limit!(:organization_delete, scope: { user: current_user })
 
         response = ::Organizations::SoftDeleteService
           .new(organization, current_user: current_user)
@@ -87,7 +107,8 @@ module API
           { code: 400, message: 'Bad request' },
           { code: 401, message: 'Unauthorized' },
           { code: 403, message: 'Forbidden' },
-          { code: 404, message: 'Not found' }
+          { code: 404, message: 'Not found' },
+          { code: 429, message: 'Too many requests' }
         ]
         tags %w[organizations]
       end
@@ -100,6 +121,8 @@ module API
       post ':id/restore' do
         organization = find_organization!(params[:id])
         authorize! :restore_organization, organization
+
+        check_rate_limit!(:organization_restore, scope: { user: current_user })
 
         response = ::Organizations::RestoreService
           .new(organization, current_user: current_user)
@@ -163,7 +186,9 @@ module API
         resource :users do
           desc 'List organization users' do
             detail 'Lists the users of an organization. Uses keyset pagination. ' \
-              'This feature was introduced in GitLab 19.6.'
+              'You must be an instance or organization administrator. When the ' \
+              '`organization_members_read_users` feature flag is enabled, any member of the organization can also ' \
+              'use this endpoint. The flag is disabled by default. This feature was introduced in GitLab 19.6.'
             is_array true
             success Entities::Organizations::OrganizationUser
             failure [
@@ -179,7 +204,7 @@ module API
             optional :pagination, type: String, values: %w[keyset], default: 'keyset',
               desc: 'Pagination method. Only `keyset` is supported.'
             optional :cursor, type: String, desc: 'Cursor for obtaining the next set of records.'
-            optional :order_by, type: String, values: %w[id], default: 'id',
+            optional :order_by, type: String, values: %w[user_id], default: 'user_id',
               desc: 'Sort results by the specified field.'
             optional :sort, type: String, values: %w[asc desc], default: 'asc',
               desc: 'Sort results in ascending or descending order.'
@@ -194,17 +219,19 @@ module API
             organization = find_organization!(params[:id])
             authorize! :read_organization_user, organization
 
-            # rubocop:disable CodeReuse/ActiveRecord -- preload and ordering are specific to this endpoint
-            organization_users = organization.organization_users
+            # rubocop:disable CodeReuse/ActiveRecord -- preload is specific to this endpoint
+            organization_users = find_organization_users(organization)
+              .keyset_order_by_user_id(organization, params[:sort])
               .preload(:user)
-              .reorder(params[:order_by] => params[:sort])
             # rubocop:enable CodeReuse/ActiveRecord
 
-            present paginate_with_strategies(organization_users), with: Entities::Organizations::OrganizationUser
+            present paginate_with_strategies(organization_users),
+              with: Entities::Organizations::OrganizationUser, current_user: current_user, organization: organization
           end
 
           desc 'Add a user to an organization' do
             detail 'Adds a user to an organization, optionally as an owner. ' \
+              'You must be an instance or organization administrator. ' \
               'This feature was introduced in GitLab 19.6.'
             success Entities::Organizations::OrganizationUser
             failure [
@@ -217,9 +244,13 @@ module API
             tags %w[organizations]
           end
           params do
-            requires :username, type: String, desc: 'The username of the user to add.'
+            optional :user_id, type: Integer, desc: 'The ID of the user to add.'
+            optional :username, type: String, desc: 'The username of the user to add.'
             optional :access_level, type: String, values: %w[default owner], default: 'default',
-              desc: 'The access level of the user in the organization.'
+              desc: 'The access level of the user in the organization, either `default` or `owner`. Users with the ' \
+                '`owner` access level are organization administrators. Default is `default`.'
+            mutually_exclusive :user_id, :username
+            at_least_one_of :user_id, :username
           end
           route_setting :lifecycle, :experiment
           route_setting :authorization, permissions: :create_organization_user, boundary_type: :instance
@@ -232,18 +263,48 @@ module API
             response = ::Organizations::OrganizationUsers::CreateService.new(
               organization,
               current_user: current_user,
-              params: { username: params[:username], user_type: params[:access_level] }
+              params: { user_id: params[:user_id], username: params[:username], user_type: params[:access_level] }
             ).execute
 
             if response.success?
-              present response[:organization_user], with: Entities::Organizations::OrganizationUser
+              present response[:organization_user],
+                with: Entities::Organizations::OrganizationUser, current_user: current_user, organization: organization
             else
               render_api_error!(response.message.to_sentence, :bad_request)
             end
           end
 
+          desc 'Get an organization user' do
+            detail 'Gets a single user of an organization. You must be an instance or organization administrator. ' \
+              'When the `organization_members_read_users` feature flag is enabled, any member of the organization ' \
+              'can also use this endpoint. The flag is disabled by default. This feature was introduced in GitLab 19.7.'
+            success Entities::Organizations::OrganizationUser
+            failure [
+              { code: 401, message: 'Unauthorized' },
+              { code: 403, message: 'Forbidden' },
+              { code: 404, message: 'Not found' },
+              { code: 429, message: 'Too many requests' }
+            ]
+            tags %w[organizations]
+          end
+          params do
+            requires :user_id, type: String, desc: 'ID or username of the user.'
+          end
+          route_setting :lifecycle, :experiment
+          route_setting :authorization, permissions: :read_organization_user, boundary_type: :instance
+          get ':user_id', requirements: ::API::USER_REQUIREMENTS do
+            check_rate_limit!(:organization_user_list, scope: { user: current_user })
+
+            organization = find_organization!(params[:id])
+            authorize! :read_organization_user, organization
+
+            present find_organization_user!(organization, find_user(params[:user_id])),
+              with: Entities::Organizations::OrganizationUser, current_user: current_user, organization: organization
+          end
+
           desc 'Update an organization user' do
             detail 'Changes the access level of a user in an organization, for example to promote them to owner. ' \
+              'You must be an instance or organization administrator. ' \
               'This feature was introduced in GitLab 19.6.'
             success Entities::Organizations::OrganizationUser
             failure [
@@ -256,13 +317,14 @@ module API
             tags %w[organizations]
           end
           params do
-            requires :user_id, type: Integer, desc: 'The ID of the user to update.'
+            requires :user_id, type: String, desc: 'ID or username of the user.'
             requires :access_level, type: String, values: %w[default owner],
-              desc: 'The access level of the user in the organization.'
+              desc: 'The access level of the user in the organization, either `default` or `owner`. Users with the ' \
+                '`owner` access level are organization administrators.'
           end
           route_setting :lifecycle, :experiment
           route_setting :authorization, permissions: :update_organization_user, boundary_type: :instance
-          put ':user_id' do
+          put ':user_id', requirements: ::API::USER_REQUIREMENTS do
             check_rate_limit!(:organization_user_update, scope: { user: current_user })
 
             organization = find_organization!(params[:id])
@@ -271,8 +333,7 @@ module API
             # UpdateService and the GraphQL mutation, and the model blocks demoting the last owner.
             authorize! :update_organization, organization
 
-            organization_user = organization.organization_users.find_by_user_id(params[:user_id])
-            not_found!('Organization user') unless organization_user
+            organization_user = find_organization_user!(organization, find_user(params[:user_id]))
 
             response = ::Organizations::OrganizationUsers::UpdateService.new(
               organization_user,
@@ -281,7 +342,8 @@ module API
             ).execute
 
             if response.success?
-              present response[:organization_user], with: Entities::Organizations::OrganizationUser
+              present response[:organization_user],
+                with: Entities::Organizations::OrganizationUser, current_user: current_user, organization: organization
             else
               render_api_error!(response.message.to_sentence, :bad_request)
             end
@@ -289,7 +351,9 @@ module API
 
           desc 'Remove a user from an organization' do
             detail 'Removes a user from an organization, including their group and project memberships in it. ' \
-              'The last owner of an organization cannot be removed. ' \
+              'The last owner of an organization cannot be removed. A user cannot be removed from their home ' \
+              'organization, which is the organization they belong to by default, or from their only organization. ' \
+              'You must be an instance or organization administrator, unless you are removing yourself. ' \
               'This feature was introduced in GitLab 19.6.'
             success code: 204
             failure [
@@ -302,23 +366,21 @@ module API
             tags %w[organizations]
           end
           params do
-            requires :user_id, type: Integer, desc: 'The ID of the user to remove.'
+            requires :user_id, type: String, desc: 'ID or username of the user.'
           end
           route_setting :lifecycle, :experiment
           route_setting :authorization, permissions: :delete_organization_user, boundary_type: :instance
-          delete ':user_id' do
+          delete ':user_id', requirements: ::API::USER_REQUIREMENTS do
             check_rate_limit!(:organization_user_delete, scope: { user: current_user })
 
             organization = find_organization!(params[:id])
+            user = find_user(params[:user_id])
 
-            # Authorize before looking up the target so a 404 can't reveal who is a member. Members can
+            # Authorize before looking up the membership so a 404 can't reveal who is a member. Members can
             # still remove themselves, which DestroyService allows without organization-level permission.
-            unless params[:user_id] == current_user.id
-              authorize! :delete_organization_user, organization.organization_users.new
-            end
+            authorize! :delete_organization_user, organization.organization_users.new unless user == current_user
 
-            organization_user = organization.organization_users.find_by_user_id(params[:user_id])
-            not_found!('Organization user') unless organization_user
+            organization_user = find_organization_user!(organization, user, organization.organization_users)
 
             response = ::Organizations::OrganizationUsers::DestroyService
               .new(organization_user, current_user: current_user)

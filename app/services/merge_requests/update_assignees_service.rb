@@ -2,6 +2,11 @@
 
 module MergeRequests
   class UpdateAssigneesService < UpdateService
+    # Overrides #execute without calling super, so it needs its own prepend to be rate limited.
+    prepend RateLimitedService
+
+    rate_limit key: :merge_requests_update, opts: { scope: { user: :current_user } }
+
     # a stripped down service that only does what it must to update the
     # assignees, and knows that it does not have to check for other updates.
     # This saves a lot of queries for irrelevant things that cannot possibly
@@ -19,9 +24,7 @@ module MergeRequests
 
       attrs = update_attrs.merge(assignee_ids: new_ids)
 
-      merge_request.update(**attrs)
-
-      return merge_request unless merge_request.valid?
+      return merge_request unless merge_request.update(**attrs)
 
       # Defer the more expensive operations (handle_assignee_changes) to the background
       MergeRequests::HandleAssigneesChangeService

@@ -26,11 +26,20 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
 
   let_it_be(:project_work_item2, freeze: false) { create(:work_item, project: project) }
 
+  let_it_be_with_reload(:project_outside_path) { create(:project, :private, reporters: user) }
+  let_it_be_with_reload(:group_outside_path) { create(:group, :private, reporters: user) }
+  let_it_be_with_reload(:public_project) { create(:project, :public) }
+
   before do
     stub_feature_flags(work_item_rest_api: user)
   end
 
   include_context 'with API work items shared helpers'
+
+  def enforce_fine_grained_tokens(group)
+    ::NamespaceSetting.find_by!(namespace_id: group.id)
+      .update!(enforce_granular_tokens: true, granular_tokens_enforced_after: Date.current)
+  end
 
   describe API::WorkItems::List do
     it_behaves_like 'work item list routes declaring cursor pagination', 'work_items'
@@ -75,6 +84,33 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
         expect(response).to have_gitlab_http_status(:ok)
       end
 
+      context 'with a timeframe filter' do
+        let(:limit_years) { ::API::Helpers::WorkItems::ListParams::TIMEFRAME_LIMIT_YEARS }
+        let(:start_date) { Date.new(2020, 1, 1) }
+
+        it 'returns a bad request error when the timeframe is longer than the limit', :aggregate_failures do
+          get api("/namespaces/#{CGI.escape(group.full_path)}/-/work_items", user),
+            params: { timeframe: { start: start_date.iso8601, end: (start_date + 4.years).iso8601 } }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']).to include("Timeframe cannot exceed #{limit_years} years")
+        end
+
+        it 'accepts a timeframe at the limit' do
+          get api("/namespaces/#{CGI.escape(group.full_path)}/-/work_items", user),
+            params: { timeframe: { start: start_date.iso8601, end: (start_date + 42.months).iso8601 } }
+
+          expect(response).to have_gitlab_http_status(:ok)
+        end
+
+        it 'accepts an open-ended timeframe' do
+          get api("/namespaces/#{CGI.escape(group.full_path)}/-/work_items", user),
+            params: { timeframe: { start: start_date.iso8601 } }
+
+          expect(response).to have_gitlab_http_status(:ok)
+        end
+      end
+
       context 'when the user is not a member of the group' do
         let_it_be(:non_member, freeze: false) { create(:user) }
         let_it_be(:public_group, freeze: false) { create(:group, :public) }
@@ -110,6 +146,36 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
           expect(response).to have_gitlab_http_status(:not_found)
           expect(json_response['message']).to eq('404 Namespace Not Found')
         end
+
+        it 'returns not found for a private group to a legacy token when the group enforces fine-grained tokens',
+          :aggregate_failures do
+          enforce_fine_grained_tokens(group)
+          pat = create(:personal_access_token, user: non_member)
+
+          get api("/namespaces/#{CGI.escape(group.full_path)}/-/work_items", personal_access_token: pat)
+
+          expect(response).to have_gitlab_http_status(:not_found)
+          expect(json_response['message']).to eq('404 Namespace Not Found')
+        end
+      end
+
+      context 'when a subgroup member uses a legacy token under a root group that enforces fine-grained tokens' do
+        let_it_be(:subgroup) { create(:group, :private, parent: group) }
+        let_it_be(:subgroup_member) { create(:user, reporter_of: subgroup) }
+        let_it_be(:pat) { create(:personal_access_token, user: subgroup_member) }
+
+        before do
+          stub_feature_flags(work_item_rest_api: subgroup_member)
+          enforce_fine_grained_tokens(group)
+        end
+
+        it 'keeps enforcing through the root boundary with include_ancestors', :aggregate_failures do
+          get api("/namespaces/#{CGI.escape(subgroup.full_path)}/-/work_items", personal_access_token: pat),
+            params: { include_ancestors: true }
+
+          expect(response).to have_gitlab_http_status(:not_found)
+          expect(json_response['message']).to eq('404 Not Found')
+        end
       end
     end
 
@@ -133,11 +199,72 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
         expect(json_response.pluck('id')).to match_array(expected_work_item_ids)
       end
 
+      it 'does not limit the timeframe span for a project' do
+        get api("/namespaces/#{CGI.escape(namespace_record.full_path)}/-/work_items", user),
+          params: { timeframe: { start: '2010-01-01', end: '2030-01-01' } }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
       it_behaves_like 'authorizing granular token permissions', :read_work_item do
         let(:boundary_object) { project }
         let(:request) do
           get api("/namespaces/#{CGI.escape(namespace_record.full_path)}/-/work_items",
             personal_access_token: pat)
+        end
+      end
+
+      context 'when the caller cannot read the project' do
+        let_it_be(:non_member, freeze: false) { create(:user) }
+
+        shared_examples 'the response for a path that does not exist' do |message|
+          it 'returns the same response as for a path that does not exist', :aggregate_failures do
+            request_work_items(namespace_record.full_path)
+
+            private_project_response = [response.status, json_response]
+
+            request_work_items("#{group.full_path}/missing-project")
+
+            expect(response).to have_gitlab_http_status(:not_found)
+            expect(json_response['message']).to eq(message)
+            expect([response.status, json_response]).to eq(private_project_response)
+          end
+        end
+
+        def request_work_items(path)
+          get api("/namespaces/#{CGI.escape(path)}/-/work_items", personal_access_token: pat)
+        end
+
+        context 'with a session or no authentication' do
+          where(:requester) { [ref(:non_member), nil] }
+
+          with_them do
+            def request_work_items(path)
+              get api("/namespaces/#{CGI.escape(path)}/-/work_items", requester)
+            end
+
+            it_behaves_like 'the response for a path that does not exist', '404 Namespace Not Found'
+          end
+        end
+
+        context 'with a fine-grained token bound to another project' do
+          let_it_be(:readable_project) { create(:project, :private, reporters: non_member) }
+          let(:pat) do
+            create(:granular_pat, user: non_member, boundary: ::Authz::Boundary.for(readable_project),
+              permissions: read_work_item_permission_names)
+          end
+
+          it_behaves_like 'the response for a path that does not exist', '404 Not Found'
+        end
+
+        context 'with a legacy token when the root group enforces fine-grained tokens' do
+          let_it_be(:pat) { create(:personal_access_token, user: non_member) }
+
+          before do
+            enforce_fine_grained_tokens(group)
+          end
+
+          it_behaves_like 'the response for a path that does not exist', '404 Namespace Not Found'
         end
       end
 
@@ -186,7 +313,11 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
       end
 
       describe 'hierarchy feature N+1 prevention' do
-        let_it_be(:hierarchy_parent, freeze: false) { create(:work_item, project: project) }
+        # Each parent is in its own project, so if the read checks on parents aren't batched, every extra
+        # parent adds queries. The baseline parent is outside the children's project too, because the first
+        # such parent adds fixed access queries.
+        let_it_be_with_reload(:hierarchy_parent) { create(:work_item, project: project_outside_path) }
+
         let_it_be(:child_task, freeze: false) { create(:work_item, :task, project: project) }
 
         # Pair hierarchy with web_url so the project / namespace preloads are also active,
@@ -207,13 +338,16 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
             get api(api_path, user), params: request_params
           end
 
-          extra_parent = create(:work_item, project: project)
-          extra_child = create(:work_item, :task, project: project)
-          create(:parent_link, work_item: extra_child, work_item_parent: extra_parent)
+          # Two parents, because a preload missing on the parent adds one query per parent and the
+          # threshold allows one.
+          2.times do
+            extra_parent = create(:work_item, project: create(:project, :private, reporters: user))
+            extra_child = create(:work_item, :task, project: project)
+            create(:parent_link, work_item: extra_child, work_item_parent: extra_parent)
+          end
 
           # Threshold absorbs once-per-process schema-memoization queries (e.g. postgres_constraints)
-          # that can land on the baseline in isolated runs; a real per-item N+1 adds one query per
-          # added work item, well above the threshold.
+          # that can land on the baseline in isolated runs.
           expect { get api(api_path, user), params: request_params }
             .to issue_same_number_of_queries_as(baseline).with_threshold(1)
 
@@ -222,14 +356,14 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
             'hierarchy' => a_hash_including(
               'parent' => a_hash_including(
                 'id' => hierarchy_parent.id,
-                'namespace' => a_hash_including('full_path' => project.full_path)
+                'namespace' => a_hash_including('full_path' => hierarchy_parent.project.full_path)
               )
             )
           )
         end
       end
 
-      describe 'development feature N+1 prevention' do
+      describe 'development feature' do
         let_it_be(:closing_work_item, freeze: false) { create(:work_item, project: project) }
         let_it_be(:merge_request, freeze: false) { create(:merge_request, source_project: project) }
         let_it_be(:other_closing_work_item, freeze: false) { create(:work_item, project: project) }
@@ -238,35 +372,75 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
         end
 
         let(:request_params) { { features: 'development' } }
+        let(:api_path) { "/namespaces/#{CGI.escape(namespace_record.full_path)}/-/work_items" }
 
-        before do
+        before_all do
           create(:merge_request_issue, issue: closing_work_item, merge_request: merge_request)
           create(:merge_request_issue, issue: other_closing_work_item, merge_request: other_merge_request)
         end
 
-        it 'loads the development feature data for the whole page without N+1 queries', :aggregate_failures do
-          api_path = "/namespaces/#{CGI.escape(namespace_record.full_path)}/-/work_items"
-
-          # Warm-up request: primes once-per-process memoized queries (schema/postgres_constraints
-          # caches) so the control below records steady-state query counts, not first-hit noise.
-          get api(api_path, user), params: request_params
-
-          control = ActiveRecord::QueryRecorder.new do
+        describe 'N+1 prevention' do
+          it 'loads the development feature data for the whole page without N+1 queries', :aggregate_failures do
+            # Warm-up request: primes once-per-process memoized queries (schema/postgres_constraints
+            # caches) so the control below records steady-state query counts, not first-hit noise.
             get api(api_path, user), params: request_params
+
+            control = ActiveRecord::QueryRecorder.new do
+              get api(api_path, user), params: request_params
+            end
+
+            extra_work_item = create(:work_item, project: project)
+            extra_merge_request = create(:merge_request, source_project: project, source_branch: 'extra')
+            create(:merge_request_issue, issue: extra_work_item, merge_request: extra_merge_request)
+
+            expect { get api(api_path, user), params: request_params }.not_to exceed_query_limit(control)
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(features_json_for(closing_work_item)).to eq(
+              'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => true }
+            )
+            expect(features_json_for(extra_work_item)).to eq(
+              'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => true }
+            )
           end
+        end
 
-          extra_work_item = create(:work_item, project: project)
-          extra_merge_request = create(:merge_request, source_project: project, source_branch: 'extra')
-          create(:merge_request_issue, issue: extra_work_item, merge_request: extra_merge_request)
-
-          expect { get api(api_path, user), params: request_params }.not_to exceed_query_limit(control)
+        it 'exposes the visibility-aware closing merge requests count and auto-close flag', :aggregate_failures do
+          get api(api_path, user), params: request_params
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(features_json_for(closing_work_item)).to eq(
             'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => true }
           )
-          expect(features_json_for(extra_work_item)).to eq(
+          expect(features_json_for(project_work_item)).to eq(
+            'development' => { 'closing_merge_requests_count' => 0, 'will_auto_close_by_merge_request' => false }
+          )
+        end
+
+        it 'excludes closing merge requests the user cannot read', :aggregate_failures do
+          inaccessible_project = create(:project, :private)
+          inaccessible_project.project_feature.update!(merge_requests_access_level: ProjectFeature::PRIVATE)
+          inaccessible_mr = create(:merge_request, source_project: inaccessible_project)
+          create(:merge_request_issue, issue: closing_work_item, merge_request: inaccessible_mr)
+
+          get api(api_path, user), params: request_params
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(features_json_for(closing_work_item)).to eq(
             'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => true }
+          )
+        end
+
+        it 'returns will_auto_close_by_merge_request false for a closed work item', :aggregate_failures do
+          closed_work_item = create(:work_item, :closed, project: project)
+          closed_work_item_mr = create(:merge_request, source_project: project, source_branch: 'closed-guard')
+          create(:merge_request_issue, issue: closed_work_item, merge_request: closed_work_item_mr)
+
+          get api(api_path, user), params: request_params
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(features_json_for(closed_work_item)).to eq(
+            'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => false }
           )
         end
       end
@@ -400,54 +574,124 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
         end
       end
 
-      describe 'development feature' do
-        let_it_be(:closing_work_item, freeze: false) { create(:work_item, project: project) }
-        let_it_be(:merge_request, freeze: false) { create(:merge_request, source_project: project) }
-
-        let(:request_params) { { features: 'development' } }
+      describe 'description feature' do
+        let(:request_params) { { features: 'description' } }
         let(:api_path) { "/namespaces/#{CGI.escape(namespace_record.full_path)}/-/work_items" }
+        # The referenced groups share this root. To check a referenced issue's work item type, Banzai loads the issue's
+        # top-level group once per request, and notes pay the same cost. Batching doesn't change that, so a new root for
+        # each added item would fail the N+1 specs on a cost this endpoint doesn't add.
+        let_it_be(:referenced_root_group, freeze: false) { create(:group, :private) }
 
-        before do
-          create(:merge_request_issue, issue: closing_work_item, merge_request: merge_request)
+        def create_work_item_referencing_another_project
+          referenced_group = create(:group, :private, parent: referenced_root_group)
+          referenced_project = create(:project, :private, group: referenced_group, reporters: user)
+          referenced_issue = create(:issue, project: referenced_project)
+          referenced_merge_request = create(:merge_request, source_project: referenced_project)
+
+          create(:work_item, project: project, description: <<~MARKDOWN)
+            Blocked by #{referenced_issue.to_reference(full: true)}, fixed in #{referenced_merge_request.to_reference(full: true)}.
+            cc #{create(:user).to_reference}
+          MARKDOWN
         end
 
-        it 'exposes the visibility-aware closing merge requests count and auto-close flag', :aggregate_failures do
-          get api(api_path, user), params: request_params
+        # Rendering every description costs reference queries even when the response leaves descriptions out, and
+        # the response looks the same either way, so the spec watches the renderer instead of the output.
+        it 'renders no descriptions when the description feature is not requested' do
+          expect(Banzai::ObjectRenderer).not_to receive(:new)
+
+          get api(api_path, user)
 
           expect(response).to have_gitlab_http_status(:ok)
-          expect(features_json_for(closing_work_item)).to eq(
-            'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => true }
-          )
-          expect(features_json_for(project_work_item)).to eq(
-            'development' => { 'closing_merge_requests_count' => 0, 'will_auto_close_by_merge_request' => false }
-          )
         end
 
-        it 'excludes closing merge requests the user cannot read', :aggregate_failures do
-          inaccessible_project = create(:project, :private)
-          inaccessible_project.project_feature.update!(merge_requests_access_level: ProjectFeature::PRIVATE)
-          inaccessible_mr = create(:merge_request, source_project: inaccessible_project)
-          create(:merge_request_issue, issue: closing_work_item, merge_request: inaccessible_mr)
+        context 'when descriptions reference records the user can and cannot read' do
+          let_it_be(:hidden_work_item, freeze: false) do
+            create(:work_item, project: create(:project, :private), title: 'Hidden work item title')
+          end
 
-          get api(api_path, user), params: request_params
+          let_it_be(:readable_work_item, freeze: false) do
+            create(:work_item, project: create(:project, :private, reporters: user), title: 'Readable work item title')
+          end
 
-          expect(response).to have_gitlab_http_status(:ok)
-          expect(features_json_for(closing_work_item)).to eq(
-            'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => true }
-          )
+          # The code block puts newlines in the HTML, which the per-item path encodes as &#x000A;. The per-item path
+          # also turns upload links into paths without the host, so the image shows whether the list endpoint
+          # does the same. It has to be an upload: reference links are built when the description is saved and
+          # stored in description_html, while UploadLinkFilter rewrites upload links each time the API renders it.
+          let_it_be(:referencing_work_item, freeze: false) do
+            create(:work_item, project: project, description: <<~MARKDOWN)
+              Related to #{hidden_work_item.to_reference(full: true)} and #{readable_work_item.to_reference(full: true)}.
+
+              ![screenshot](/uploads/0123456789abcdef0123456789abcdef/screenshot.png)
+
+              ```ruby
+              first_line
+              second_line
+              ```
+            MARKDOWN
+          end
+
+          it 'renders each description as it would on its own, redacting references the user cannot read',
+            :aggregate_failures do
+            # Banzai renders references at write time without a user, so the cached HTML holds both titles.
+            expect(referencing_work_item.description_html).to include(hidden_work_item.title, readable_work_item.title)
+
+            get api(api_path, user), params: request_params
+
+            expect(response).to have_gitlab_http_status(:ok)
+
+            description_html = features_json_for(referencing_work_item).dig('description', 'description_html')
+            expect(description_html).to include(readable_work_item.title)
+            expect(description_html).not_to include(hidden_work_item.title)
+            expect(description_html).to eq(
+              MarkupHelper.markdown_field(referencing_work_item.reload, :description, current_user: user)
+            )
+          end
+
+          it 'renders an empty description as it would on its own' do
+            work_item_without_description = create(:work_item, project: project, description: nil)
+
+            get api(api_path, user), params: request_params
+
+            expect(features_json_for(work_item_without_description).dig('description', 'description_html')).to eq(
+              MarkupHelper.markdown_field(work_item_without_description, :description, current_user: user)
+            )
+          end
         end
 
-        it 'returns will_auto_close_by_merge_request false for a closed work item', :aggregate_failures do
-          closed_work_item = create(:work_item, :closed, project: project)
-          closed_work_item_mr = create(:merge_request, source_project: project, source_branch: 'closed-guard')
-          create(:merge_request_issue, issue: closed_work_item, merge_request: closed_work_item_mr)
+        # Each added description references records in a new project and group and mentions a new user. The control has
+        # two, because one referenced project is queried differently from several.
+        it 'avoids N+1 queries when descriptions reference records in other projects' do
+          2.times { create_work_item_referencing_another_project }
+          settle_user_lazy_writes(user)
 
+          # Warm-up request: primes once-per-process memoized queries so the control below
+          # records steady-state query counts, not first-hit noise.
           get api(api_path, user), params: request_params
 
+          control = ActiveRecord::QueryRecorder.new do
+            get api(api_path, user), params: request_params
+          end
+          control_with_cached = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+            get api(api_path, user), params: request_params
+          end
+
+          3.times { create_work_item_referencing_another_project }
+
+          # A batched preload (IN list or unnest array) is a query cache hit only when its IDs come back in the
+          # same order, so count those with cached queries included: that count does not depend on the order.
+          preloads = /IN \(|unnest\(/
+
+          expect { get api(api_path, user), params: request_params }
+            .not_to exceed_query_limit(control).ignoring(preloads)
+          expect { get api(api_path, user), params: request_params }
+            .not_to exceed_all_query_limit(control_with_cached).for_query(preloads)
+
           expect(response).to have_gitlab_http_status(:ok)
-          expect(features_json_for(closed_work_item)).to eq(
-            'development' => { 'closing_merge_requests_count' => 1, 'will_auto_close_by_merge_request' => false }
-          )
+          descriptions_linking_a_merge_request = json_response.count do |work_item|
+            work_item.dig('features', 'description', 'description_html')&.include?('gfm-merge_request')
+          end
+          # The two control work items and the three added ones, each linking its referenced merge request.
+          expect(descriptions_linking_a_merge_request).to eq(5)
         end
       end
     end
@@ -480,9 +724,7 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
 
     context 'when a granular token sends a project_id for a project outside its boundary' do
       # The token's owner can read this project, so only the token boundary should keep it out.
-      let_it_be(:readable_project_outside_token_boundary, freeze: false) do
-        create(:project, :private, reporters: user)
-      end
+      let_it_be_with_reload(:readable_project_outside_token_boundary) { project_outside_path }
 
       let_it_be(:work_item_outside_token_boundary, freeze: false) do
         create(:work_item, project: readable_project_outside_token_boundary)
@@ -508,6 +750,40 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
         get api("/namespaces/#{CGI.escape(user_namespace.full_path)}/-/work_items", user)
 
         expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
+
+    context 'when the project is being deleted' do
+      let_it_be(:project_pending_delete, freeze: false) do
+        create(:project, :private, group: group, reporters: user, pending_delete: true)
+      end
+
+      it 'returns not found, like the projects prefix', :aggregate_failures do
+        get api("/projects/#{project_pending_delete.id}/-/work_items", user)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+
+        get api("/namespaces/#{CGI.escape(project_pending_delete.full_path)}/-/work_items", user)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['message']).to eq('404 Namespace Not Found')
+      end
+
+      # The token boundary is resolved from the path before the route runs. If it still found the project,
+      # a token for another project would get 403 here but 404 on the projects prefix.
+      it 'returns not found to a granular token scoped to another project, like the projects prefix',
+        :aggregate_failures do
+        pat = create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+          permissions: read_work_item_permission_names)
+
+        get api("/projects/#{project_pending_delete.id}/-/work_items", personal_access_token: pat)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+
+        get api("/namespaces/#{CGI.escape(project_pending_delete.full_path)}/-/work_items", personal_access_token: pat)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['message']).to eq('404 Not Found')
       end
     end
   end
@@ -570,6 +846,29 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
       expect(response).to have_gitlab_http_status(:ok)
     end
 
+    context 'with a legacy token when the root group enforces fine-grained tokens' do
+      let_it_be(:non_member) { create(:user) }
+      let_it_be(:pat) { create(:personal_access_token, user: non_member) }
+
+      before do
+        enforce_fine_grained_tokens(group)
+      end
+
+      it 'returns the same response for a private project path as for a path that does not exist',
+        :aggregate_failures do
+        get api("/projects/#{CGI.escape(project.full_path)}/-/work_items", personal_access_token: pat)
+
+        private_project_response = [response.status, json_response]
+
+        get api("/projects/#{CGI.escape("#{group.full_path}/missing-project")}/-/work_items",
+          personal_access_token: pat)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['message']).to eq('404 Project Not Found')
+        expect([response.status, json_response]).to eq(private_project_response)
+      end
+    end
+
     it 'does not log a project the user cannot read' do
       expect(::API::API::LOG_FORMATTER).to receive(:call) do |_severity, _datetime, _, data|
         expect(data.stringify_keys).not_to include('meta.project', 'meta.root_namespace')
@@ -580,7 +879,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
       expect(response).to have_gitlab_http_status(:not_found)
     end
 
-    it_behaves_like 'work item listing endpoint'
     it_behaves_like 'work item listing filters'
     it_behaves_like 'work item listing sorting'
 
@@ -651,8 +949,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
     end
 
     context 'when a granular token sends a project_id for the project in its boundary' do
-      let_it_be(:project_outside_path, freeze: false) { create(:project, :private, reporters: user) }
-
       it_behaves_like 'work item route checking the token boundary against the path', :read_work_item do
         let(:token_owner) { user }
         let(:container_outside_path) { project_outside_path }
@@ -672,7 +968,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
     end
 
     context 'when unauthenticated' do
-      let_it_be(:public_project, freeze: false) { create(:project, :public) }
       let_it_be(:public_work_item, freeze: false) { create(:work_item, project: public_project) }
 
       it 'lists work items in a public project', :aggregate_failures do
@@ -715,36 +1010,30 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
   end
 
   describe 'GET /projects/:id/-/work_items/:work_item_iid' do
+    let_it_be_with_reload(:other_project) { create(:project, :private) }
+
     let(:api_request_path) { "/projects/#{project.id}/-/work_items" }
     let(:primary_work_item) { project_work_item }
     let(:label) { project_label }
 
     it_behaves_like 'work item show endpoint'
 
-    unless Gitlab.ee?
-      it 'omits a feature that only exists on EE', :aggregate_failures do
-        get api("#{api_request_path}/#{primary_work_item.iid}", user), params: { features: 'weight' }
+    it 'omits a feature that only exists on EE', :aggregate_failures, unless: Gitlab.ee? do
+      get api("#{api_request_path}/#{primary_work_item.iid}", user), params: { features: 'weight' }
 
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response['features']).to eq({})
-      end
-
-      it 'renders the CE features and omits the EE-only ones', :aggregate_failures do
-        get api("#{api_request_path}/#{primary_work_item.iid}", user), params: { features: 'labels,weight' }
-
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response['features'].keys).to contain_exactly('labels')
-      end
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['features']).to eq({})
     end
 
-    context 'when authenticated with a token that has the ai_workflows scope' do
-      let_it_be(:oauth_token, freeze: false) { create(:oauth_access_token, user: user, scopes: [:ai_workflows]) }
+    it 'renders the CE features and omits the EE-only ones', :aggregate_failures, unless: Gitlab.ee? do
+      get api("#{api_request_path}/#{primary_work_item.iid}", user), params: { features: 'labels,weight' }
 
-      it 'returns the work item successfully' do
-        get api("#{api_request_path}/#{primary_work_item.iid}", oauth_access_token: oauth_token)
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['features'].keys).to contain_exactly('labels')
+    end
 
-        expect(response).to have_gitlab_http_status(:ok)
-      end
+    it_behaves_like 'allows access with the ai_workflows scope' do
+      let(:api_request) { get api("#{api_request_path}/#{primary_work_item.iid}", oauth_access_token: oauth_token) }
     end
 
     it_behaves_like 'authorizing granular token permissions', :read_work_item do
@@ -755,8 +1044,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
     end
 
     context 'when a granular token sends a project_id for the project in its boundary' do
-      let_it_be(:project_outside_path, freeze: false) { create(:project, :private, reporters: user) }
-
       it_behaves_like 'work item route checking the token boundary against the path', :read_work_item do
         let(:token_owner) { user }
         let(:container_outside_path) { project_outside_path }
@@ -771,7 +1058,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
     end
 
     context 'when accessing a confidential work item' do
-      let_it_be(:public_project, freeze: false) { create(:project, :public) }
       let_it_be(:confidential_work_item, freeze: false) { create(:work_item, :confidential, project: public_project) }
       let_it_be(:non_member_user, freeze: false) { create(:user) }
 
@@ -849,7 +1135,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
     end
 
     context 'when the has_children field is requested' do
-      let_it_be(:other_project, freeze: false) { create(:project, :private) }
       let_it_be(:parent_work_item, freeze: false) { create(:work_item, project: project) }
       let_it_be(:hidden_child, freeze: false) { create(:work_item, :task, project: other_project) }
 
@@ -884,8 +1169,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
     end
 
     context 'when the hierarchy feature is requested' do
-      let_it_be(:other_project, freeze: false) { create(:project, :private) }
-
       context 'with a parent the user cannot read' do
         let_it_be(:hidden_parent, freeze: false) { create(:work_item, project: other_project) }
         let_it_be(:visible_task, freeze: false) { create(:work_item, :task, project: project) }
@@ -941,6 +1224,14 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
   end
 
   describe 'GET /groups/:id/-/work_items' do
+    it 'returns a bad request error for a timeframe longer than the limit', :aggregate_failures do
+      get api("/groups/#{group.id}/-/work_items", user),
+        params: { timeframe: { start: '2020-01-01', end: '2024-01-01' } }
+
+      expect(response).to have_gitlab_http_status(:bad_request)
+      expect(json_response['message']).to include('Timeframe cannot exceed')
+    end
+
     it 'returns an empty array for groups without epics license' do
       get api("/groups/#{group.id}/-/work_items", user)
 
@@ -948,8 +1239,48 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
       expect(json_response).to eq([])
     end
 
+    context 'with a legacy token when the group enforces fine-grained tokens' do
+      let_it_be(:non_member) { create(:user) }
+      let_it_be(:pat) { create(:personal_access_token, user: non_member) }
+
+      before do
+        enforce_fine_grained_tokens(group)
+      end
+
+      it 'returns the same response for a private group path as for a path that does not exist',
+        :aggregate_failures do
+        get api("/groups/#{CGI.escape(group.full_path)}/-/work_items", personal_access_token: pat)
+
+        private_group_response = [response.status, json_response]
+
+        get api("/groups/#{CGI.escape("#{group.full_path}/missing-group")}/-/work_items",
+          personal_access_token: pat)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['message']).to eq('404 Group Not Found')
+        expect([response.status, json_response]).to eq(private_group_response)
+      end
+
+      context 'when a subgroup member lists with include_ancestors' do
+        let_it_be(:subgroup) { create(:group, :private, parent: group) }
+        let_it_be(:subgroup_member) { create(:user, reporter_of: subgroup) }
+        let_it_be(:subgroup_pat) { create(:personal_access_token, user: subgroup_member) }
+
+        before do
+          stub_feature_flags(work_item_rest_api: subgroup_member)
+        end
+
+        it 'keeps enforcing through the root boundary', :aggregate_failures do
+          get api("/groups/#{subgroup.id}/-/work_items", personal_access_token: subgroup_pat),
+            params: { include_ancestors: true }
+
+          expect(response).to have_gitlab_http_status(:not_found)
+          expect(json_response['message']).to eq('404 Not Found')
+        end
+      end
+    end
+
     context 'when a granular token sends a group_id for the group in its boundary' do
-      let_it_be(:group_outside_path, freeze: false) { create(:group, :private, reporters: user) }
       let_it_be(:group_work_item_in_path, freeze: false) { create(:work_item, :group_level, namespace: group) }
 
       it_behaves_like 'work item route checking the token boundary against the path', :read_work_item do
@@ -974,7 +1305,6 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
     end
 
     context 'when a granular token sends a group_id for the group in its boundary' do
-      let_it_be(:group_outside_path, freeze: false) { create(:group, :private, reporters: user) }
       let_it_be(:group_work_item_in_path, freeze: false) { create(:work_item, :group_level, namespace: group) }
 
       it_behaves_like 'work item route checking the token boundary against the path', :read_work_item do

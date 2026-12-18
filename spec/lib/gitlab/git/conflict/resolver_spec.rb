@@ -69,4 +69,31 @@ RSpec.describe Gitlab::Git::Conflict::Resolver, feature_category: :source_code_m
       end
     end
   end
+
+  describe '#resolve_conflicts' do
+    let(:source_repository) { instance_double(Gitlab::Git::Repository) }
+    let(:resolution) { instance_double(Gitlab::Git::Conflict::Resolution) }
+
+    before do
+      allow(source_repository).to receive(:gitaly_conflicts_client).and_return(gitaly_conflicts_client)
+    end
+
+    it 'requests a signed commit by default' do
+      expect(gitaly_conflicts_client)
+        .to receive(:resolve_conflicts)
+        .with(repository, resolution, 'source', 'target', sign: true)
+
+      resolver.resolve_conflicts(source_repository, resolution, source_branch: 'source', target_branch: 'target')
+    end
+
+    it 'passes sign through to the Gitaly client' do
+      expect(gitaly_conflicts_client)
+        .to receive(:resolve_conflicts)
+        .with(repository, resolution, 'source', 'target', sign: false)
+
+      resolver.resolve_conflicts(
+        source_repository, resolution, source_branch: 'source', target_branch: 'target', sign: false
+      )
+    end
+  end
 end

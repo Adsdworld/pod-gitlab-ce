@@ -57,11 +57,9 @@ module Gitlab
         each_load_balancer(&:release_all_connections)
       end
 
-      DB_ROLES = [
-        ROLE_PRIMARY = :primary,
-        ROLE_REPLICA = :replica,
-        ROLE_UNKNOWN = :unknown
-      ].freeze
+      ROLE_PRIMARY = :primary
+      ROLE_REPLICA = :replica
+      ROLE_UNKNOWN = :unknown
 
       # Returns the role (primary/replica) of the database the connection is
       # connecting to.

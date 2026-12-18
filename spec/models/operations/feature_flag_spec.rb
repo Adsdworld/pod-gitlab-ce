@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Operations::FeatureFlag do
+RSpec.describe Operations::FeatureFlag, feature_category: :feature_flags do
   include FeatureFlagHelpers
 
   subject { create(:operations_feature_flag) }
@@ -58,7 +58,7 @@ RSpec.describe Operations::FeatureFlag do
     it { is_expected.to validate_presence_of(:project) }
     it { is_expected.to validate_presence_of(:name) }
     it { is_expected.to validate_uniqueness_of(:name).scoped_to(:project_id) }
-    it { is_expected.to define_enum_for(:version).with_values(new_version_flag: 2) }
+    it { expect(build_stubbed(:operations_feature_flag)).to define_enum_for(:version).with_values(new_version_flag: 2) }
 
     context 'a version 2 feature flag' do
       it 'is valid if associated with Operations::FeatureFlags::Strategy models' do

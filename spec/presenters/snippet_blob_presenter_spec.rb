@@ -423,11 +423,9 @@ RSpec.describe SnippetBlobPresenter do
     it 'scopes the cache key to the snippet' do
       presenter = described_class.new(blob, current_user: nil)
 
-      expect(presenter.send(:plain_data_cache_key, [])).to include(snippet.id.to_s)
+      expect(presenter.send(:plain_data_cache_key, [])).to eq("SnippetBlobPresenter:plain_data:#{snippet.id}:#{blob.id}:#{blob.path}")
     end
 
-    # GraphQL builds a new presenter per field resolution, so aliasing the same
-    # field repeatedly must not re-render it once per alias.
     def present_repeatedly(field, count: 3, blob: self.blob)
       Array.new(count) { described_class.new(blob, current_user: nil).public_send(field) }
     end

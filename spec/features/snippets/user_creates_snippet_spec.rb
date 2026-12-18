@@ -33,12 +33,12 @@ RSpec.describe 'User creates snippet', :with_current_organization, :js, feature_
     click_button('Create snippet')
     wait_for_requests
 
-    expect(page).to have_content(title)
+    expect(page).to have_text(title)
     page.within(snippet_description_view_selector) do
-      expect(page).to have_content(description)
-      expect(page).to have_selector('strong')
+      expect(page).to have_text(description)
+      expect(page).to have_css('strong')
     end
-    expect(page).to have_content(file_content)
+    expect(page).to have_text(file_content)
   end
 
   it 'uploads a file when dragging into textarea' do
@@ -47,7 +47,7 @@ RSpec.describe 'User creates snippet', :with_current_organization, :js, feature_
     fill_form
     dropzone_file Rails.root.join('spec', 'fixtures', 'banana_sample.gif')
 
-    expect(snippet_description_value).to have_content('banana_sample')
+    expect(snippet_description_value).to have_text('banana_sample')
 
     click_button('Create snippet')
     wait_for_requests
@@ -75,8 +75,8 @@ RSpec.describe 'User creates snippet', :with_current_organization, :js, feature_
     end
 
     it 'renders the new page and displays the error' do
-      expect(page).to have_content(error)
-      expect(page).to have_content('New snippet')
+      expect(page).to have_text(error)
+      expect(page).to have_text('New snippet')
 
       action = find('form.snippet-form')['action']
       expect(action).to include("/snippets")
@@ -99,7 +99,7 @@ RSpec.describe 'User creates snippet', :with_current_organization, :js, feature_
       click_button('Create snippet')
       wait_for_requests
 
-      expect(find('.blob-content')).to have_content(file_content)
+      expect(find('.blob-content')).to have_text(file_content)
       expect(Snippet.last.visibility_level).to eq(Gitlab::VisibilityLevel::INTERNAL)
     end
   end
@@ -125,16 +125,16 @@ RSpec.describe 'User creates snippet', :with_current_organization, :js, feature_
 
     click_button('Create snippet')
 
-    expect(page).to have_content(title_validation_message)
-    expect(page).to have_content(files_validation_message)
+    expect(page).to have_text(title_validation_message)
+    expect(page).to have_text(files_validation_message)
 
     snippet_fill_in_title(title)
 
-    expect(page).not_to have_content(title_validation_message)
+    expect(page).to have_no_text(title_validation_message)
 
     snippet_fill_in_form(title: title, content: file_content)
 
-    expect(page).not_to have_content(files_validation_message)
+    expect(page).to have_no_text(files_validation_message)
   end
 
   it 'previews a snippet with file' do
@@ -146,7 +146,7 @@ RSpec.describe 'User creates snippet', :with_current_organization, :js, feature_
     find('.js-md-preview-button').click
 
     page.within('.md-preview-holder') do
-      expect(page).to have_content('My Snippet')
+      expect(page).to have_text('My Snippet')
 
       link = find('a.no-attachment-icon img.js-lazy-loaded[alt="banana_sample"]')['src']
       expect(link).to match(%r{/uploads/-/system/user/#{user.id}/\h{32}/banana_sample\.gif\z})

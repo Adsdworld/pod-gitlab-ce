@@ -14,7 +14,7 @@ module Projects
         project = Project.find_by_id(project_id)
         return unless project
 
-        project.merge_requests.set_latest_merge_request_diff_ids!
+        project.merge_requests.set_latest_merge_request_diff_ids!(project: project)
       end
     end
   end

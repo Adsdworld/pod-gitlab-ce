@@ -39,7 +39,7 @@ RSpec.describe Observability::AccessRequestService, feature_category: :observabi
       end
 
       context 'with valid parameters' do
-        it 'creates a confidential issue with correct content and author' do
+        it 'creates a confidential issue with correct content and author', :freeze_time do
           result = service.execute
 
           expect(result).to be_success
@@ -57,6 +57,7 @@ RSpec.describe Observability::AccessRequestService, feature_category: :observabi
           expect(description).to include(group.name)
           expect(description).to include("Namespace ID:** #{group.id}")
           expect(description).to include("Member Count:** #{group.members.count}")
+          expect(description).to include("Request Date:** #{Time.current.strftime('%Y-%m-%d %H:%M:%S UTC')}")
         end
 
         it 'returns existing issue when one already exists and does not create a new one' do
@@ -75,27 +76,6 @@ RSpec.describe Observability::AccessRequestService, feature_category: :observabi
           expect(result).to be_success
           expect(result[:issue]).to eq(existing_issue)
           expect(Issue.count).to eq(1)
-        end
-
-        it 'uses automation bot to create the issue' do
-          expect(Issues::CreateService).to receive(:new).with(
-            container: instance_of(Project),
-            current_user: Users::Internal.admin_bot,
-            params: hash_including(
-              title: "Request Observability Access for #{group.name}",
-              confidential: true
-            )
-          ).and_call_original
-
-          service.execute
-        end
-
-        it 'passes authorization when user has developer access and feature flag is enabled' do
-          expect(Ability.allowed?(user, :create_observability_access_request, group)).to be true
-          expect(::Feature.enabled?(:observability_sass_features, group)).to be true
-
-          result = service.execute
-          expect(result).to be_success
         end
 
         it 'enqueues CreateGroupO11ySettingWorker job when issue creation succeeds' do
@@ -127,6 +107,28 @@ RSpec.describe Observability::AccessRequestService, feature_category: :observabi
           expect { service.execute }.not_to change { ::Observability::GroupO11ySetting.count }
           expect(group.reload.observability_group_o11y_setting).to eq(existing_setting)
         end
+
+        context 'when the temporary observability setting cannot be saved' do
+          before do
+            group.reload # drops a setting cached on the shared group by an earlier example
+
+            allow_next_instance_of(::Observability::GroupO11ySettingsUpdateService) do |instance|
+              allow(instance).to receive(:execute).and_return(ServiceResponse.error(message: 'Database error'))
+            end
+          end
+
+          it 'reports the failure and still enqueues the worker' do
+            expect(Gitlab::ErrorTracking).to receive(:track_exception).with(
+              an_instance_of(described_class::TemporarySettingError).and(having_attributes(message: 'Database error')),
+              namespace_id: group.id,
+              user_id: user.id
+            )
+            expect(Observability::CreateGroupO11ySettingWorker).to receive(:perform_async)
+              .with(user.id, group.id, nil)
+
+            expect(service.execute).to be_success
+          end
+        end
       end
 
       context 'with system dependencies unavailable' do
@@ -138,56 +140,98 @@ RSpec.describe Observability::AccessRequestService, feature_category: :observabi
         end
       end
 
-      context 'with issue creation failures' do
-        it_behaves_like 'returns error with status', 'Issue creation failed', :unprocessable_entity do
+      context 'when issue creation fails' do
+        where(:errors, :message) do
+          'Issue creation failed'                    | 'Issue creation failed'
+          ['Title required', 'Description too long'] | 'Title required, Description too long'
+        end
+
+        with_them do
           before do
             allow_next_instance_of(Issues::CreateService) do |instance|
-              allow(instance).to receive(:execute).and_return(ServiceResponse.error(message: 'Issue creation failed'))
+              allow(instance).to receive(:execute).and_return(ServiceResponse.error(message: errors))
             end
           end
 
-          it 'does not enqueue CreateGroupO11ySettingWorker when issue creation fails' do
+          it 'returns the errors without enqueueing the worker' do
             expect(Observability::CreateGroupO11ySettingWorker).not_to receive(:perform_async)
-            service.execute
-          end
-        end
 
-        it 'handles multiple validation errors' do
-          allow_next_instance_of(Issues::CreateService) do |instance|
-            allow(instance).to receive(:execute)
-              .and_return(ServiceResponse.error(message: ['Title required', 'Description too long']))
-          end
+            result = service.execute
 
-          expect(Observability::CreateGroupO11ySettingWorker).not_to receive(:perform_async)
-          result = service.execute
-          expect(result).to be_error
-          expect(result.message).to eq('Title required, Description too long')
+            expect(result).to be_error
+            expect(result.message).to eq(message)
+            expect(result.http_status).to eq(:unprocessable_entity)
+          end
         end
       end
     end
 
-    context 'when user lacks developer access' do
-      context 'when feature flag is disabled' do
-        it_behaves_like 'returns error with status', 'You are not authorized to request observability access',
-          :forbidden do
-          before do
-            allow(::Feature).to receive(:enabled?).with(:observability_sass_features, group).and_return(false)
-          end
-        end
+    context 'when an ancestor group already has an observability setting' do
+      let_it_be(:parent_group) { create(:group, name: 'Covering Parent') }
+      let_it_be(:subgroup) { create(:group, parent: parent_group) }
+      let_it_be(:subgroup_project) { create(:project, group: subgroup) }
+      let_it_be(:parent_setting) { create(:observability_group_o11y_setting, group: parent_group) }
+
+      let(:message) do
+        format(s_('Observability|Observability is already enabled through the %{group_name} group.'),
+          group_name: parent_group.full_name)
       end
 
-      context 'when user lacks required ability' do
+      subject(:service) { described_class.new(subgroup, user) }
+
+      before_all do
+        parent_group.add_developer(user)
+      end
+
+      it 'refuses the request without creating an issue, setting or worker job', :aggregate_failures do
+        expect(Observability::CreateGroupO11ySettingWorker).not_to receive(:perform_async)
+
+        result = nil
+        expect { result = service.execute }
+          .to not_change { Issue.count }
+          .and not_change { ::Observability::GroupO11ySetting.count }
+
+        expect(result).to be_error
+        expect(result.message).to eq(message)
+        expect(result.http_status).to eq(:conflict)
+      end
+
+      it 'refuses the request even when an open access request issue already exists', :aggregate_failures do
+        create(:issue,
+          project: subgroup_project,
+          title: "Request Observability Access for #{subgroup.name}",
+          author: Users::Internal.admin_bot,
+          confidential: true,
+          state: 'opened'
+        )
+
+        result = service.execute
+
+        expect(result).to be_error
+        expect(result.message).to eq(message)
+        expect(result.http_status).to eq(:conflict)
+      end
+    end
+
+    context 'when the user is not authorized' do
+      let_it_be(:guest) { create(:user, guest_of: group) }
+      let_it_be(:developer) { create(:user, developer_of: group) }
+
+      where(:case_name, :requester, :flag_enabled) do
+        'feature flag is disabled' | ref(:developer) | false
+        'user is not a member'     | ref(:user)      | true
+        'user is a guest'          | ref(:guest)     | true
+      end
+
+      with_them do
+        subject(:service) { described_class.new(group, requester) }
+
+        before do
+          stub_feature_flags(observability_sass_features: flag_enabled)
+        end
+
         it_behaves_like 'returns error with status', 'You are not authorized to request observability access',
           :forbidden
-      end
-
-      context 'when user has insufficient access level' do
-        it_behaves_like 'returns error with status', 'You are not authorized to request observability access',
-          :forbidden do
-          before_all do
-            group.add_guest(user)
-          end
-        end
       end
     end
 
@@ -225,65 +269,40 @@ RSpec.describe Observability::AccessRequestService, feature_category: :observabi
         end
       end
 
-      context 'when the feature flag is disabled' do
-        before do
-          stub_feature_flags(observability_saas_features_user_namespace: false)
-        end
-
-        it 'returns forbidden error' do
-          result = service.execute
-
-          expect(result).to be_error
-          expect(result.http_status).to eq(:forbidden)
-        end
-      end
-
       context 'when access is forbidden' do
-        where(:scenario, :service_user, :service_project) do
-          'user is not the namespace owner'   | ref(:other_user) | ref(:personal_project)
-          'project is nil'                    | ref(:owner)      | nil
-          'project does not belong to namespace' | ref(:owner)   | ref(:other_project)
+        where(:scenario, :service_user, :service_project, :flag_enabled) do
+          'feature flag is disabled'             | ref(:owner)      | ref(:personal_project) | false
+          'user is not the namespace owner'      | ref(:other_user) | ref(:personal_project) | true
+          'project is nil'                       | ref(:owner)      | nil                    | true
+          'project does not belong to namespace' | ref(:owner)      | ref(:other_project)    | true
         end
 
         with_them do
           subject(:service) { described_class.new(user_namespace, service_user, project: service_project) }
 
-          it 'returns forbidden error' do
-            result = service.execute
-            expect(result).to be_error
-            expect(result.http_status).to eq(:forbidden)
+          before do
+            stub_feature_flags(observability_saas_features_user_namespace: flag_enabled)
           end
+
+          it_behaves_like 'returns error with status', 'You are not authorized to request observability access',
+            :forbidden
         end
       end
     end
   end
 
-  describe 'issue content edge cases' do
-    before_all do
-      group.add_developer(user)
+  describe 'issue content' do
+    let_it_be(:special_user) do
+      create(:user, name: 'Test "User" & Co.', username: 'test_user_123', developer_of: group)
     end
 
-    context 'with special characters and edge data' do
-      let(:special_user) { create(:user, name: 'Test "User" & Co.', username: 'test_user_123') }
+    subject(:service) { described_class.new(group, special_user) }
 
-      subject(:service) { described_class.new(group, special_user) }
+    it 'keeps special characters in the description' do
+      description = service.execute[:issue].description
 
-      it 'handles special characters and zero counts correctly' do
-        group.add_developer(special_user)
-        result = service.execute
-        description = result[:issue].description
-
-        expect(description).to include('Test "User" & Co.')
-        expect(description).to include('@test_user_123')
-      end
-    end
-
-    it 'includes properly formatted timestamp' do
-      freeze_time do
-        result = service.execute
-        expected_time = Time.current.strftime('%Y-%m-%d %H:%M:%S UTC')
-        expect(result[:issue].description).to include("Request Date:** #{expected_time}")
-      end
+      expect(description).to include('Test "User" & Co.')
+      expect(description).to include('@test_user_123')
     end
   end
 
@@ -292,39 +311,25 @@ RSpec.describe Observability::AccessRequestService, feature_category: :observabi
       group.add_developer(user)
     end
 
-    shared_examples 'uses correct project container' do
-      it 'passes the correct container to Issues::CreateService' do
-        expected_container = expected_container_proc.call
+    where(:production, :expected_project) do
+      false | ref(:project)
+      true  | ref(:deployer_project)
+    end
+
+    with_them do
+      before do
+        allow(Rails.env).to receive(:production?).and_return(production)
+        allow(Project).to receive(:find_by_id).with(described_class::DEPLOYER_PROJECT_ID).and_return(deployer_project)
+      end
+
+      it 'creates the issue in the expected project as the admin bot' do
         expect(Issues::CreateService).to receive(:new).with(
-          container: expected_container,
+          container: expected_project,
           current_user: Users::Internal.admin_bot,
-          params: anything
+          params: hash_including(title: "Request Observability Access for #{group.name}", confidential: true)
         ).and_call_original
 
         service.execute
-      end
-    end
-
-    context 'in non-production environment' do
-      before do
-        allow(Rails.env).to receive(:production?).and_return(false)
-      end
-
-      it_behaves_like 'uses correct project container' do
-        let(:expected_container_proc) { -> { group.projects.first } }
-      end
-    end
-
-    context 'in production environment' do
-      before do
-        allow(Rails.env).to receive(:production?).and_return(true)
-        allow(Project).to receive(:find_by_id)
-          .with(described_class::DEPLOYER_PROJECT_ID)
-          .and_return(deployer_project)
-      end
-
-      it_behaves_like 'uses correct project container' do
-        let(:expected_container_proc) { -> { deployer_project } }
       end
     end
   end

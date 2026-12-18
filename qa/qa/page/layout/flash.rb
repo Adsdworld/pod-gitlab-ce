@@ -14,10 +14,8 @@ module QA
           end
         end
 
-        def has_notice?(message)
-          within_element('flash-container') do
-            has_text?(message)
-          end
+        def has_notice?(message, wait: Capybara.default_max_wait_time)
+          within(page.document) { has_element?('flash-container', text: message, wait: wait) }
         end
       end
     end

@@ -18,6 +18,18 @@ RSpec.describe Projects::RepositoriesController, feature_category: :source_code_
     context 'when repository does not exist' do
       let!(:project) { create(:project) }
 
+      context 'when the user cannot create a repository' do
+        before do
+          stub_ability(user, project, create_repository: false)
+        end
+
+        it 'responds with 404 and does not create the repository', :aggregate_failures do
+          expect { request }.not_to change { project.repository.raw_repository.exists? }.from(false)
+
+          expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
+
       it 'creates the repository' do
         expect { request }.to change { project.repository.raw_repository.exists? }.from(false).to(true)
 

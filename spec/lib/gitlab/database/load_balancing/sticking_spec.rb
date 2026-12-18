@@ -188,6 +188,7 @@ RSpec.describe Gitlab::Database::LoadBalancing::Sticking, :redis, :clean_gitlab_
   describe '#stick' do
     it_behaves_like 'sticking' do
       let(:ids) { [42] }
+
       subject { sticking.stick(:user, ids.first, hash_id: hash_id) }
     end
   end
@@ -195,6 +196,7 @@ RSpec.describe Gitlab::Database::LoadBalancing::Sticking, :redis, :clean_gitlab_
   describe '#bulk_stick' do
     it_behaves_like 'sticking' do
       let(:ids) { [42, 43] }
+
       subject { sticking.bulk_stick(:user, ids, hash_id: hash_id) }
     end
   end

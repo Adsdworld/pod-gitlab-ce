@@ -183,7 +183,7 @@ export default {
       </div>
       <apply-suggestion
         v-if="showApplySuggestion"
-        v-gl-tooltip.viewport="tooltipMessage"
+        v-gl-tooltip="tooltipMessage"
         :disabled="isDisableButton"
         :default-commit-message="defaultCommitMessage"
         :batch-suggestions-count="batchSuggestionsCount"

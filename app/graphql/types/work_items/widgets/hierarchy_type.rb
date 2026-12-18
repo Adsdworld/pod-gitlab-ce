@@ -10,7 +10,7 @@ module Types
         graphql_name 'WorkItemWidgetHierarchy'
         description 'Represents a hierarchy widget'
 
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_work_item
 
         implements ::Types::WorkItems::WidgetInterface
 
@@ -60,8 +60,6 @@ module Types
         alias_method :has_children, :has_children?
 
         def rolled_up_counts_by_type
-          return object.rolled_up_counts_by_type unless object.batch_rolled_up_counts?
-
           lazy_counts = BatchLoader::GraphQL.for(object.work_item.id).batch(default_value: {}) do |ids, loader|
             ::WorkItems::ParentLink.descendant_counts_by_type_and_state(ids).each do |id, counts|
               loader.call(id, counts)

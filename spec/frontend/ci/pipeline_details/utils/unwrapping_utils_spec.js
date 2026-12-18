@@ -166,63 +166,81 @@ describe('Shared pipeline unwrapping utils', () => {
         ]);
       });
 
-      it('uses previous stage jobs when job has no explicit needs', () => {
-        const previousStageJobs = ['prev_job_1', 'prev_job_2'];
-        const jobArray = [
-          {
-            name: 'job_b',
-            [NEEDS_PROPERTY]: { nodes: [] },
-          },
-        ];
+      describe('when job has no explicit needs', () => {
+        let result;
 
-        const result = unwrapJobWithNeeds(jobArray, previousStageJobs);
+        beforeEach(() => {
+          const previousStageJobs = ['prev_job_1', 'prev_job_2'];
+          const jobArray = [
+            {
+              name: 'job_b',
+              [NEEDS_PROPERTY]: { nodes: [] },
+            },
+          ];
 
-        expect(result).toEqual([
-          {
-            name: 'job_b',
-            [NEEDS_PROPERTY]: [],
-            [ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY]: ['prev_job_1', 'prev_job_2'],
-          },
-        ]);
+          result = unwrapJobWithNeeds(jobArray, previousStageJobs);
+        });
+
+        it('uses previous stage jobs', () => {
+          expect(result).toEqual([
+            {
+              name: 'job_b',
+              [NEEDS_PROPERTY]: [],
+              [ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY]: ['prev_job_1', 'prev_job_2'],
+            },
+          ]);
+        });
       });
 
-      it('uses empty array when no previous stage jobs and no explicit needs', () => {
-        const jobArray = [
-          {
-            name: 'job_c',
-            [NEEDS_PROPERTY]: { nodes: [] },
-          },
-        ];
+      describe('when no previous stage jobs and no explicit needs', () => {
+        let result;
 
-        const result = unwrapJobWithNeeds(jobArray);
+        beforeEach(() => {
+          const jobArray = [
+            {
+              name: 'job_c',
+              [NEEDS_PROPERTY]: { nodes: [] },
+            },
+          ];
 
-        expect(result).toEqual([
-          {
-            name: 'job_c',
-            [NEEDS_PROPERTY]: [],
-            [ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY]: [],
-          },
-        ]);
+          result = unwrapJobWithNeeds(jobArray);
+        });
+
+        it('uses empty array', () => {
+          expect(result).toEqual([
+            {
+              name: 'job_c',
+              [NEEDS_PROPERTY]: [],
+              [ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY]: [],
+            },
+          ]);
+        });
       });
 
-      it('deduplicates union when explicit needs overlap with previous stage jobs', () => {
-        const previousStageJobs = ['build_a', 'build_b'];
-        const jobArray = [
-          {
-            name: 'test_job',
-            [NEEDS_PROPERTY]: { nodes: [{ name: 'build_a' }, { name: 'build_c' }] },
-          },
-        ];
+      describe('when explicit needs overlap with previous stage jobs', () => {
+        let result;
 
-        const result = unwrapJobWithNeeds(jobArray, previousStageJobs);
+        beforeEach(() => {
+          const previousStageJobs = ['build_a', 'build_b'];
+          const jobArray = [
+            {
+              name: 'test_job',
+              [NEEDS_PROPERTY]: { nodes: [{ name: 'build_a' }, { name: 'build_c' }] },
+            },
+          ];
 
-        expect(result).toEqual([
-          {
-            name: 'test_job',
-            [NEEDS_PROPERTY]: ['build_a', 'build_c'],
-            [ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY]: ['build_a', 'build_b', 'build_c'],
-          },
-        ]);
+          result = unwrapJobWithNeeds(jobArray, previousStageJobs);
+        });
+
+        it('deduplicates union', () => {
+          expect(result).toEqual([
+            {
+              name: 'test_job',
+              [NEEDS_PROPERTY]: ['build_a', 'build_c'],
+              [ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY]: ['build_a', 'build_b', 'build_c'],
+            },
+          ]);
+        });
       });
     });
 

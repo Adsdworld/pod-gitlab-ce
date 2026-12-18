@@ -1,5 +1,5 @@
 <script>
-import { GlButton, GlEmptyState, GlIcon, GlLoadingIcon, GlSprintf, GlToastMixin } from '@gitlab/ui';
+import { GlButton, GlEmptyState, GlIcon, GlSprintf, GlToastMixin } from '@gitlab/ui';
 import { omit } from 'lodash-es';
 import { __, s__, sprintf } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
@@ -23,11 +23,13 @@ import { RELATIVE_POSITION_ASC } from '~/work_items/list/constants';
 import CreateWorkItemModal from '~/work_items/components/create_work_item_modal.vue';
 
 import getWorkItemsCountOnlyQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_count_only.query.graphql';
+import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
+import boardColumnTotalsQuery from 'ee_else_ce/work_items/board/graphql/board_column_totals_query';
 import {
   findDetailPanelWorkItem,
+  findWeightWidget,
   getDisplayReference,
   getNewWorkItemWidgetsAutoSaveKey,
-  getWorkItemsConnection,
 } from '../utils';
 import updateBoardWorkItemMutation from './graphql/update_board_work_item.mutation.graphql';
 import { DEFAULT_GROUP_BY, groupingStrategyFor, getGroupId } from './grouping';
@@ -40,12 +42,7 @@ import {
   toggleGroupVisibility,
 } from './grouping/visibility';
 import { applyGroupSort, reorderGroupIds } from './grouping/ordering';
-import {
-  boardColumnQuery,
-  boardColumnQueryVariables,
-  boardColumnCountVariables,
-  getMovePositionIds,
-} from './utils';
+import { boardColumnQueryVariables, boardColumnCountVariables, getMovePositionIds } from './utils';
 import {
   addWorkItemToColumn,
   adjustWorkItemCountInColumn,
@@ -68,11 +65,13 @@ import {
   BOARD_COLUMN_CLASS,
   BOARD_COLUMN_DRAG_HANDLE_CLASS,
   BOARD_COLUMN_NO_DRAG_CLASS,
+  CARD_METADATA_KEY_BY_GROUP_PROPERTY,
   i18nItemsLoaded,
 } from './constants';
 import { INHERITED_WIDGET_TYPES, resolveInheritedWidgetsDraft } from './filter_inheritance';
 import BoardColumn from './components/board_column.vue';
 import BoardColumnCount from './components/board_column_count.vue';
+import BoardSkeleton from './components/board_skeleton.vue';
 
 export default {
   name: 'BoardView',
@@ -82,10 +81,10 @@ export default {
     GlButton,
     GlEmptyState,
     GlIcon,
-    GlLoadingIcon,
     GlSprintf,
     BoardColumn,
     BoardColumnCount,
+    BoardSkeleton,
     DraggableCompat,
     CreateWorkItemModal,
   },
@@ -103,12 +102,6 @@ export default {
   mixins: [glFeatureFlagMixin(), InternalEvents.mixin(), GlToastMixin],
   inject: {
     duoRemoteFlowsAvailability: { default: false },
-  },
-  i18n: {
-    allGroupsHiddenTitle: s__('WorkItemBoard|All groups are hidden'),
-    allGroupsHiddenDescription: s__(
-      'WorkItemBoard|Show groups using the %{boldStart}Display%{boldEnd} options.',
-    ),
   },
   props: {
     rootPageFullPath: {
@@ -217,6 +210,8 @@ export default {
       // Keyed by group value id. A missing entry means the count hasn't loaded
       // yet; `null` means the count query failed (see BoardColumnCount).
       groupCounts: {},
+      // Keyed like groupCounts; `null` when the weight is unavailable (see BoardColumnCount).
+      groupWeights: {},
       renderedColumns: [],
       // The column value a new item targets; also gates the create modal's
       // mount so it re-reads the freshly-seeded draft each time it opens.
@@ -245,6 +240,13 @@ export default {
     strategy() {
       return groupingStrategyFor(this.groupBy.property);
     },
+    cardHiddenMetadataKeys() {
+      const key = CARD_METADATA_KEY_BY_GROUP_PROPERTY[this.strategy?.property];
+      if (!key || this.hiddenMetadataKeys.includes(key)) {
+        return this.hiddenMetadataKeys;
+      }
+      return [...this.hiddenMetadataKeys, key];
+    },
     isLoading() {
       return this.$apollo.queries.allGroupValues.loading;
     },
@@ -261,11 +263,12 @@ export default {
         ? this.groupValues.length
         : 0;
     },
-    columnQuery() {
-      return boardColumnQuery(this.glFeatures);
+    withTotals() {
+      return Boolean(this.glFeatures.workItemBoardTotalWeight);
     },
-    useRestApi() {
-      return this.glFeatures.workItemRestApiFrontendUsers;
+    // The query each column count ran, so cache updates write to the same entry.
+    countQuery() {
+      return this.withTotals ? boardColumnTotalsQuery : getWorkItemsCountOnlyQuery;
     },
     includeAiSessions() {
       return (
@@ -354,8 +357,8 @@ export default {
     },
   },
   watch: {
-    updatedWorkItem(workItem) {
-      this.syncCardWithBoard(workItem);
+    updatedWorkItem(workItem, previousWorkItem) {
+      this.syncCardWithBoard(workItem, previousWorkItem);
     },
     overLimitGroupCount: {
       immediate: true,
@@ -449,8 +452,9 @@ export default {
     groupId(value) {
       return getGroupId({ groupBy: this.groupBy, value });
     },
-    onGroupCount({ valueId, count }) {
+    onGroupCount({ valueId, count, weight = null }) {
       this.groupCounts = { ...this.groupCounts, [valueId]: count };
+      this.groupWeights = { ...this.groupWeights, [valueId]: weight };
     },
     // Fills in the new item's draft with the column's grouped attribute (e.g.
     // status) and the board's active filters (e.g. labels), then opens the
@@ -509,7 +513,7 @@ export default {
       }
 
       const client = this.$apollo.getClient();
-      const query = this.columnQuery;
+      const query = getWorkItemsRestQuery;
       const variables = this.columnVariables(column);
 
       // The modal has already closed by now, but the card can't appear until this refetch
@@ -523,14 +527,14 @@ export default {
           variables: { ...variables, iid: workItem.iid, firstPageSize: 1 },
           fetchPolicy: 'no-cache',
         });
-        const node = getWorkItemsConnection(data, this.useRestApi)?.nodes?.[0];
+        const node = data?.restWorkItems?.nodes?.[0];
         if (!node) {
           return false;
         }
 
         const { cache } = client;
         const columnNodesBeforeInsert = this.isManualSort
-          ? readWorkItemsFromColumn({ cache, query, variables, useRestApi: this.useRestApi })
+          ? readWorkItemsFromColumn({ cache, query, variables })
           : [];
 
         addWorkItemToColumn({
@@ -539,13 +543,13 @@ export default {
           variables,
           workItem: node,
           index: 0,
-          useRestApi: this.useRestApi,
         });
         adjustWorkItemCountInColumn({
           cache,
-          query: getWorkItemsCountOnlyQuery,
+          query: this.countQuery,
           variables: this.columnCountVariables(column),
           delta: 1,
+          weightDelta: this.cardWeight(node),
         });
 
         if (columnNodesBeforeInsert?.length) {
@@ -654,6 +658,10 @@ export default {
         groupFilter: this.strategy.groupFilter(value),
       });
     },
+    // The item's own assigned weight, the same value the server sums for a column's total.
+    cardWeight(workItem) {
+      return findWeightWidget(workItem)?.weight ?? 0;
+    },
     moveWorkItemBetweenColumns({
       cache,
       workItemId,
@@ -663,14 +671,12 @@ export default {
       index,
       patchCard = null,
     }) {
-      const query = this.columnQuery;
-
+      const query = getWorkItemsRestQuery;
       removeWorkItemFromColumn({
         cache,
         query,
         variables: this.columnVariables(fromColumn),
         workItemId,
-        useRestApi: this.useRestApi,
       });
       addWorkItemToColumn({
         cache,
@@ -679,19 +685,23 @@ export default {
         workItem: node,
         index,
         patchCard,
-        useRestApi: this.useRestApi,
       });
+      // The cache holds one record per work item, so the weight the source total last counted is
+      // gone once an update changes it. Such a move leaves the source total off until the
+      // realtime count refetch.
       adjustWorkItemCountInColumn({
         cache,
-        query: getWorkItemsCountOnlyQuery,
+        query: this.countQuery,
         variables: this.columnCountVariables(fromColumn),
         delta: -1,
+        weightDelta: -this.cardWeight(node),
       });
       adjustWorkItemCountInColumn({
         cache,
-        query: getWorkItemsCountOnlyQuery,
+        query: this.countQuery,
         variables: this.columnCountVariables(toColumn),
         delta: 1,
+        weightDelta: this.cardWeight(node),
       });
     },
     moveCardToMatchingColumn(workItem) {
@@ -706,7 +716,7 @@ export default {
       }
 
       const { cache } = this.$apollo.getClient();
-      const query = this.columnQuery;
+      const query = getWorkItemsRestQuery;
 
       const currentColumn = this.groupValues.find((value) =>
         readWorkItemFromColumn({
@@ -714,7 +724,6 @@ export default {
           query,
           variables: this.columnVariables(value),
           workItemId,
-          useRestApi: this.useRestApi,
         }),
       );
 
@@ -727,7 +736,6 @@ export default {
         query,
         variables: this.columnVariables(currentColumn),
         workItemId,
-        useRestApi: this.useRestApi,
       });
 
       this.moveWorkItemBetweenColumns({
@@ -740,12 +748,14 @@ export default {
         patchCard: (draftNode) => this.strategy.patchCard(draftNode, matchingColumn),
       });
     },
-    syncCardWithBoard(workItem) {
+    syncCardWithBoard(workItem, previousWorkItem) {
       if (!workItem?.id || !this.strategy?.itemValueId) {
         return;
       }
 
-      if (this.hasActiveFilters) {
+      // The panel also reports a work item when it loads one. Apollo returns a new object for
+      // the same id only when the work item changed, and only a change can unmatch the filters.
+      if (this.hasActiveFilters && workItem.id === previousWorkItem?.id) {
         this.reconcileFilteredCard(workItem);
         return;
       }
@@ -759,11 +769,11 @@ export default {
     async fetchColumnItem(workItem, column) {
       try {
         const { data } = await this.$apollo.getClient().query({
-          query: this.columnQuery,
+          query: getWorkItemsRestQuery,
           variables: { ...this.columnVariables(column), iid: workItem.iid, firstPageSize: 1 },
           fetchPolicy: 'no-cache',
         });
-        return data?.namespace?.workItems?.nodes?.[0] ?? null;
+        return data?.restWorkItems?.nodes?.[0] ?? null;
       } catch (error) {
         Sentry.captureException(error);
         return undefined;
@@ -772,7 +782,7 @@ export default {
     async reconcileFilteredCard(workItem) {
       const workItemId = workItem.id;
       const { cache } = this.$apollo.getClient();
-      const query = this.columnQuery;
+      const query = getWorkItemsRestQuery;
 
       const currentColumn = this.groupValues.find((column) =>
         readWorkItemFromColumn({
@@ -794,9 +804,9 @@ export default {
         return;
       }
 
-      // A newer update arrived while we were fetching (the watcher only fires on a new
-      // prop reference); let its reconcile win rather than applying this stale result.
-      if (this.updatedWorkItem !== workItem) {
+      // A newer change of this work item arrived while we were fetching; let its reconcile
+      // win. Loading another work item starts no reconcile, so this result still applies.
+      if (this.updatedWorkItem?.id === workItemId && this.updatedWorkItem !== workItem) {
         return;
       }
 
@@ -828,33 +838,33 @@ export default {
     },
     removeCardFromColumn(workItemId, column) {
       const { cache } = this.$apollo.getClient();
-      removeWorkItemFromColumn({
-        cache,
-        query: this.columnQuery,
-        variables: this.columnVariables(column),
-        workItemId,
-      });
+      const query = getWorkItemsRestQuery;
+      const variables = this.columnVariables(column);
+      const node = readWorkItemFromColumn({ cache, query, variables, workItemId });
+      removeWorkItemFromColumn({ cache, query, variables, workItemId });
       adjustWorkItemCountInColumn({
         cache,
-        query: getWorkItemsCountOnlyQuery,
+        query: this.countQuery,
         variables: this.columnCountVariables(column),
         delta: -1,
+        weightDelta: -this.cardWeight(node),
       });
     },
     addCardToColumn(node, column) {
       const { cache } = this.$apollo.getClient();
       addWorkItemToColumn({
         cache,
-        query: this.columnQuery,
+        query: getWorkItemsRestQuery,
         variables: this.columnVariables(column),
         workItem: node,
         index: 0,
       });
       adjustWorkItemCountInColumn({
         cache,
-        query: getWorkItemsCountOnlyQuery,
+        query: this.countQuery,
         variables: this.columnCountVariables(column),
         delta: 1,
+        weightDelta: this.cardWeight(node),
       });
     },
     // Realtime events for items already shown elsewhere on the board (list, drawer) still need
@@ -872,14 +882,13 @@ export default {
       }
 
       const { cache } = this.$apollo.getClient();
-      const query = this.columnQuery;
+      const query = getWorkItemsRestQuery;
       const variables = this.columnVariables(column);
 
       const connection = readWorkItemConnectionFromColumn({
         cache,
         query,
         variables,
-        useRestApi: this.useRestApi,
       });
       const nodes = connection?.nodes ?? [];
 
@@ -902,7 +911,6 @@ export default {
           variables,
           workItem,
           index,
-          useRestApi: this.useRestApi,
         });
       }
 
@@ -910,9 +918,10 @@ export default {
       // count query refetches after every realtime batch, so this just stops the header lagging.
       adjustWorkItemCountInColumn({
         cache,
-        query: getWorkItemsCountOnlyQuery,
+        query: this.countQuery,
         variables: this.columnCountVariables(column),
         delta: 1,
+        weightDelta: this.cardWeight(workItem),
       });
     },
     onDragStart(workItem) {
@@ -1071,7 +1080,7 @@ export default {
       const valueChanged = fromValue.id !== toValue.id;
 
       const { cache } = this.$apollo.getClient();
-      const query = this.columnQuery;
+      const query = getWorkItemsRestQuery;
       const fromVariables = this.columnVariables(fromValue);
       const toVariables = this.columnVariables(toValue);
 
@@ -1084,7 +1093,6 @@ export default {
               cache,
               query,
               variables: toVariables,
-              useRestApi: this.useRestApi,
             }),
             sameColumn: !valueChanged,
             oldIndex,
@@ -1103,7 +1111,6 @@ export default {
         query,
         variables: fromVariables,
         workItemId,
-        useRestApi: this.useRestApi,
       });
       if (!node) {
         return;
@@ -1212,8 +1219,7 @@ export default {
 
 <template>
   <div
-    class="-gl-mx-2 gl-flex gl-scroll-px-2 gl-overflow-x-auto gl-px-2 gl-py-5"
-    style="height: calc(100dvh - 220px - 2rem)"
+    class="-gl-mx-2 -gl-mt-2 gl-flex gl-min-h-37 gl-flex-1 gl-scroll-px-2 gl-overflow-x-auto gl-px-2 gl-pt-2"
   >
     <template v-if="!noGroupsSelected">
       <board-column-count
@@ -1223,17 +1229,17 @@ export default {
         :strategy="strategy"
         :root-page-full-path="rootPageFullPath"
         :base-query-variables="queryVariables"
+        :with-totals="withTotals"
         @change="onGroupCount"
       />
     </template>
-    <gl-loading-icon
+    <board-skeleton
       v-if="
         (isLoading && groupValues.length === 0) ||
         (hasWorkItemsLoading && !hasWorkItems) ||
         (hasWorkItems && countsPending)
       "
-      size="lg"
-      class="gl-m-auto"
+      :column-count="renderedColumns.length || undefined"
     />
     <div v-else-if="!hasWorkItems || hasNoResults" class="gl-w-full gl-self-start">
       <slot name="empty-state"></slot>
@@ -1250,11 +1256,15 @@ export default {
           <gl-icon name="eye-slash" :size="24" />
         </div>
         <h2 class="h4 gl-my-0 gl-text-size-h-display gl-leading-36">
-          {{ $options.i18n.allGroupsHiddenTitle }}
+          {{ s__('WorkItemBoard|All groups are hidden') }}
         </h2>
       </template>
       <template #description>
-        <gl-sprintf :message="$options.i18n.allGroupsHiddenDescription">
+        <gl-sprintf
+          :message="
+            s__('WorkItemBoard|Show groups using the %{boldStart}Display%{boldEnd} options.')
+          "
+        >
           <template #bold="{ content }">
             <strong>{{ content }}</strong>
           </template>
@@ -1285,7 +1295,8 @@ export default {
         :strategy="strategy"
         :root-page-full-path="rootPageFullPath"
         :base-query-variables="queryVariables"
-        :count="groupCounts[value.id] ?? 0"
+        :count="groupCounts[value.id]"
+        :weight="groupWeights[value.id]"
         :include-ai-sessions="includeAiSessions"
         :drag-disabled="moveInProgress"
         :show-busy-indicator="showMoveInProgressIndicator"
@@ -1298,7 +1309,7 @@ export default {
         :can-create-work-item="canCreateWorkItemInColumn"
         :focus-create-button="focusCreateButtonColumnId === value.id"
         :inserting-card="insertingInColumnId === value.id"
-        :hidden-metadata-keys="hiddenMetadataKeys"
+        :hidden-metadata-keys="cardHiddenMetadataKeys"
         :active-item="activeItem"
         :detail-panel-enabled="detailPanelEnabled"
         :can-reorder-cards="isManualSort && !moveInProgress"

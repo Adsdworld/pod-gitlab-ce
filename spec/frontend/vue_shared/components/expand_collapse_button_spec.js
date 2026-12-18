@@ -26,17 +26,31 @@ describe('ExpandCollapseButton', () => {
   const findButton = () => wrapper.findComponent(GlButton);
   const findChevron = () => wrapper.findComponent(GlAnimatedChevronLgDownUpIcon);
 
+  it('does not HTML-escape the accessible label', () => {
+    createComponent({ accessibleLabel: "Merge branch 'feat-python-server'" });
+    expect(findExpandCollapseButton().attributes('aria-label')).toBe(
+      "Merge branch 'feat-python-server'",
+    );
+  });
+
   describe('when isCollapsed is true', () => {
-    it('shows expand button', () => {
-      expect(findExpandCollapseButton().attributes('aria-label')).toBe(
-        'Expand Address review comments',
-      );
+    beforeEach(() => {
+      createComponent({ isCollapsed: true });
+    });
+
+    it('labels the button with the accessible label only and sets aria-expanded to false', () => {
+      expect(findExpandCollapseButton().attributes('aria-label')).toBe('Address review comments');
       expect(findExpandCollapseButton().attributes('aria-expanded')).toBe('false');
     });
 
-    it('emits click event when expand button is clicked', async () => {
-      await findExpandCollapseButton().vm.$emit('click');
-      expect(wrapper.emitted()).toEqual({ click: [[]] });
+    describe('when expand button is clicked', () => {
+      beforeEach(async () => {
+        await findExpandCollapseButton().vm.$emit('click');
+      });
+
+      it('emits click event', () => {
+        expect(wrapper.emitted()).toEqual({ click: [[]] });
+      });
     });
   });
 
@@ -45,16 +59,19 @@ describe('ExpandCollapseButton', () => {
       createComponent({ isCollapsed: false });
     });
 
-    it('shows collapse button', () => {
-      expect(findExpandCollapseButton().attributes('aria-label')).toBe(
-        'Collapse Address review comments',
-      );
+    it('keeps the same label and sets aria-expanded to true', () => {
+      expect(findExpandCollapseButton().attributes('aria-label')).toBe('Address review comments');
       expect(findExpandCollapseButton().attributes('aria-expanded')).toBe('true');
     });
 
-    it('emits click event when collapse button is clicked', async () => {
-      await findExpandCollapseButton().vm.$emit('click');
-      expect(wrapper.emitted()).toEqual({ click: [[]] });
+    describe('when collapse button is clicked', () => {
+      beforeEach(async () => {
+        await findExpandCollapseButton().vm.$emit('click');
+      });
+
+      it('emits click event', () => {
+        expect(wrapper.emitted()).toEqual({ click: [[]] });
+      });
     });
   });
 
@@ -64,11 +81,15 @@ describe('ExpandCollapseButton', () => {
       expect(findChevron().exists()).toBe(true);
     });
 
-    it('shows a loading spinner instead of the chevron when loading', () => {
-      createComponent({ loading: true });
+    describe('when loading', () => {
+      beforeEach(() => {
+        createComponent({ loading: true });
+      });
 
-      expect(findButton().props('loading')).toBe(true);
-      expect(findChevron().exists()).toBe(false);
+      it('shows a loading spinner instead of the chevron', () => {
+        expect(findButton().props('loading')).toBe(true);
+        expect(findChevron().exists()).toBe(false);
+      });
     });
   });
 });

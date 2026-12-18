@@ -62,19 +62,6 @@ RSpec.describe 'User edit preferences profile', :js, feature_category: :user_pro
     end
   end
 
-  context 'when the emoji_skin_tone_preference feature flag is disabled' do
-    before do
-      stub_feature_flags(emoji_skin_tone_preference: false)
-      visit(profile_preferences_path)
-      click_link 'Editing'
-    end
-
-    it 'does not show the default emoji skin tone setting' do
-      expect(page).to have_field('user[emoji_autocomplete_enabled]')
-      expect(page).not_to have_css('legend', text: 'Default emoji skin tone')
-    end
-  end
-
   describe 'User changes tab width to acceptable value' do
     before do
       click_link 'Editing'
@@ -181,25 +168,6 @@ RSpec.describe 'User edit preferences profile', :js, feature_category: :user_pro
 
       expect(page).to have_css('a[role="tab"].active', text: 'Editing')
       expect(page).to have_field('Tab width')
-    end
-
-    context 'when the preferences_tabs feature flag is disabled' do
-      before do
-        stub_feature_flags(preferences_tabs: false)
-        visit(profile_preferences_path)
-      end
-
-      it 'shows every section on one page and still saves' do
-        expect(page).not_to have_css('a[role="tab"]')
-        expect(page).to have_content('Syntax highlighting')
-        expect(page).to have_content('Time preferences')
-
-        fill_in 'Tab width', with: 9
-        click_button 'Save changes'
-
-        expect(page).to have_content('Preferences saved.')
-        expect(user.reload.tab_width).to eq(9)
-      end
     end
   end
 

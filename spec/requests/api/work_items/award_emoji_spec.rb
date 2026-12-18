@@ -26,7 +26,7 @@ RSpec.describe API::WorkItems::AwardEmoji, feature_category: :team_planning do
     end
 
     it 'returns 404 when the work item does not exist' do
-      get api(api_request_path.sub("/#{work_item.iid}/", "/#{non_existing_record_iid}/"), user)
+      get api(work_item_path_with_iid(api_request_path, from: work_item.iid), user)
 
       expect(response).to have_gitlab_http_status(:not_found)
     end

@@ -20,6 +20,8 @@ module Organizations
     def execute
       return error(_('Organization not found')) unless organization
       return error(_('Insufficient permissions')) unless allowed?
+      # Checked before the transfer: it commits on its own, so a failed confirm would leave the groups moved.
+      return error(_('Organization must be unconfirmed')) unless organization.unconfirmed?
 
       group_ids = Array(params[:group_ids])
 

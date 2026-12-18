@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['QueryComplexity'] do
+RSpec.describe GitlabSchema.types['QueryComplexity'], feature_category: :api do
   include GraphqlHelpers
 
   specify do

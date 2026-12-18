@@ -46,14 +46,15 @@ class MergeRequestPollWidgetEntity < Grape::Entity
     presenter(merge_request).ci_status
   end
 
+  expose :pipeline_unavailable_reason,
+    if: ->(mr, _) { Feature.enabled?(:show_missing_mr_pipeline_state, mr.project) } do |merge_request|
+    presenter(merge_request).pipeline_unavailable_reason
+  end
+
   expose :head_pipeline_builds_with_coverage, as: :builds_with_coverage, using: BuildCoverageEntity
 
   expose :cancel_auto_merge_path do |merge_request|
     presenter(merge_request).cancel_auto_merge_path
-  end
-
-  expose :create_issue_to_resolve_discussions_path do |merge_request|
-    presenter(merge_request).create_issue_to_resolve_discussions_path
   end
 
   expose :current_user do
@@ -116,10 +117,6 @@ class MergeRequestPollWidgetEntity < Grape::Entity
 
   expose :approvals_widget_type do |merge_request|
     presenter(merge_request).approvals_widget_type
-  end
-
-  expose :jenkins_integration_active do |merge_request|
-    presenter(merge_request).jenkins_integration_active
   end
 
   expose :retargeted

@@ -15,10 +15,9 @@ module Gitlab
       end
 
       def branch_name
-        strong_memoize(:branch_name) do
-          Gitlab::Git.branch_name(@ref)
-        end
+        Gitlab::Git.branch_name(@ref)
       end
+      strong_memoize_attr :branch_name
 
       def branch_added?
         Gitlab::Git.blank_ref?(@oldrev)
@@ -33,37 +32,29 @@ module Gitlab
       end
 
       def force_push?
-        strong_memoize(:force_push) do
-          Gitlab::Checks::ForcePush.force_push?(@project, @oldrev, @newrev)
-        end
+        Gitlab::Checks::ForcePush.force_push?(@project, @oldrev, @newrev)
       end
+      strong_memoize_attr :force_push?
 
       def branch_push?
-        strong_memoize(:branch_push) do
-          Gitlab::Git.branch_ref?(@ref)
-        end
+        Gitlab::Git.branch_ref?(@ref)
       end
+      strong_memoize_attr :branch_push?
 
       def modified_paths
-        unless branch_updated?
-          raise ArgumentError, 'Unable to calculate modified paths!'
-        end
+        raise ArgumentError, 'Unable to calculate modified paths!' unless branch_updated?
 
-        strong_memoize(:modified_paths) do
-          @project.repository.diff_stats(@oldrev, @newrev).paths
-        end
+        @project.repository.diff_stats(@oldrev, @newrev).paths
       end
+      strong_memoize_attr :modified_paths
 
       def changed_paths
-        unless branch_updated?
-          raise ArgumentError, 'No path changes to compute'
-        end
+        raise ArgumentError, 'No path changes to compute' unless branch_updated?
 
-        strong_memoize(:changed_paths) do
-          commits = [Gitlab::Git::DiffTree.new(@oldrev, @newrev)]
-          @project.repository.find_changed_paths(commits, merge_commit_diff_mode: :all_parents)
-        end
+        commits = [Gitlab::Git::DiffTree.new(@oldrev, @newrev)]
+        @project.repository.find_changed_paths(commits, merge_commit_diff_mode: :all_parents)
       end
+      strong_memoize_attr :changed_paths
     end
   end
 end

@@ -187,6 +187,9 @@ Supported attributes:
 | `auditors`         | boolean | no       | Return only auditor users. Default is `false`. If not included, it returns all users. Premium and Ultimate only. |
 | `skip_ldap`        | boolean | no       | Skip LDAP users. Premium and Ultimate only. |
 
+The response does not include the `current_sign_in_ip` and `last_sign_in_ip` fields.
+To get them, use [`GET /users/:id`](#retrieve-a-single-user).
+
 Example response:
 
 ```json
@@ -229,8 +232,6 @@ Example response:
     "two_factor_enabled": true,
     "external": false,
     "private_profile": false,
-    "current_sign_in_ip": "196.165.1.102",
-    "last_sign_in_ip": "172.127.2.22",
     "namespace_id": 1,
     "provisioned_by_project_id": null,
     "created_by": null
@@ -268,8 +269,6 @@ Example response:
     "two_factor_enabled": true,
     "external": false,
     "private_profile": false,
-    "current_sign_in_ip": "10.165.1.102",
-    "last_sign_in_ip": "172.127.2.22",
     "namespace_id": 2,
     "provisioned_by_project_id": null,
     "created_by": null
@@ -703,8 +702,6 @@ Supported attributes:
   "external": false,
   "private_profile": false,
   "commit_email": "john-codes@example.com",
-  "current_sign_in_ip": "196.165.1.102",
-  "last_sign_in_ip": "172.127.2.22",
   "namespace_id": 1,
   "provisioned_by_project_id": null,
   "created_by": null,
@@ -1099,8 +1096,9 @@ Uploads an avatar for yourself.
 Prerequisites:
 
 - You must be authenticated.
-- Your file must be 200 KB or smaller. The ideal image size is 192 x 192 pixels.
+- Your file must be 200 KiB or smaller. The ideal image size is 192 x 192 pixels.
 - The image must be one of the following file types:
+  - `.avif`
   - `.bmp`
   - `.gif`
   - `.ico`
@@ -1439,11 +1437,11 @@ Supported attributes:
 | `group_id`         | integer      | no       | The ID of the group that the runner is created in. Required if `runner_type` is `group_type`. |
 | `project_id`       | integer      | no       | The ID of the project that the runner is created in. Required if `runner_type` is `project_type`. |
 | `description`      | string       | no       | Description of the runner. |
-| `paused`           | boolean      | no       | Specifies if the runner should ignore new jobs. |
-| `locked`           | boolean      | no       | Specifies if the runner should be locked for the current project. |
-| `run_untagged`     | boolean      | no       | Specifies if the runner should handle untagged jobs. |
+| `paused`           | boolean      | no       | Specifies if the runner should ignore new jobs. Default is `false`. |
+| `locked`           | boolean      | no       | Specifies if the runner should be locked for the current project. Default is `false`. |
+| `run_untagged`     | boolean      | no       | Specifies if the runner should handle untagged jobs. Default is `true`, even when you set `tag_list`. To run only tagged jobs, set to `false`. |
 | `tag_list`         | string | no       | A comma-separated list of runner tags. |
-| `access_level`     | string       | no       | The access level of the runner; `not_protected` or `ref_protected`. |
+| `access_level`     | string       | no       | The access level of the runner. Possible values: `not_protected` or `ref_protected`. Default is `not_protected`. |
 | `maximum_timeout`  | integer      | no       | Maximum timeout that limits the amount of time (in seconds) that runners can run jobs. |
 | `maintenance_note` | string       | no       | Free-form maintenance notes for the runner (1024 characters). |
 | `token_expires_at` | datetime     | no       | The expiration time for the runner authentication token in ISO 8601 format. Must be between 5 minutes and 21 days in the future. Cannot exceed instance, group, or project-level limits if configured. Only applies to the initial token. Rotated tokens use the computed expiry from settings. **(PREMIUM ALL)** |
@@ -1493,6 +1491,50 @@ Supported attributes:
 |:-----------|:--------|:---------|:------------|
 | `id`       | integer | yes      | ID of a user |
 | `provider` | string  | yes      | External provider name |
+
+## Delete the phone number of a user
+
+{{< details >}}
+
+- Tier: Free, Premium, Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273147) in GitLab 19.7.
+
+{{< /history >}}
+
+Deletes the phone number a user provided for identity verification.
+If phone number verification is required, the user must verify a phone number again.
+This action creates a `phone_number_validation_deleted` [audit event](../user/compliance/audit_event_types.md).
+
+Prerequisites:
+
+- You must be an administrator.
+
+```plaintext
+DELETE /users/:id/phone_number
+```
+
+Supported attributes:
+
+| Attribute | Type    | Required | Description |
+|:----------|:--------|:---------|:------------|
+| `id`      | integer | yes      | ID of a user. |
+
+If successful, returns `204 No Content`.
+Returns `404 Not Found` if the user does not exist or has no phone number.
+
+Example request:
+
+```shell
+curl --request DELETE \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
+  --url "https://gitlab.example.com/api/v4/users/42/phone_number"
+```
 
 ## Create a Support PIN
 

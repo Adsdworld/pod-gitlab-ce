@@ -2002,6 +2002,22 @@ RSpec.describe 'gitlab:db namespace rake task', :silence_stdout, feature_categor
         end
       end
     end
+
+    context 'when the pm database is not configured' do
+      before do
+        skip_if_database_exists(:pm)
+      end
+
+      it 'defines the pm tasks and skips them', :aggregate_failures do
+        expect(::Gitlab::Database::Migrations::Runner).not_to receive(:up)
+        expect(::Gitlab::Database::Migrations::Runner).not_to receive(:down)
+        expect(::Gitlab::Database::Migrations::Runner).not_to receive(:batched_background_migrations)
+
+        run_rake_task('gitlab:db:migration_testing:up:pm')
+        run_rake_task('gitlab:db:migration_testing:down:pm')
+        run_rake_task('gitlab:db:migration_testing:sample_batched_background_migrations:pm')
+      end
+    end
   end
 
   describe '#execute_batched_migrations' do

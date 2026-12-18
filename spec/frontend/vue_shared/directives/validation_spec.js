@@ -158,9 +158,14 @@ describe('validation directive', () => {
           expect(getFormData().state).toBe(false);
         });
 
-        it('sets focus on the first invalid input when the form is submitted', () => {
-          findForm().trigger('submit');
-          expect(findInput().element).toBe(document.activeElement);
+        describe('when the form is submitted', () => {
+          beforeEach(() => {
+            findForm().trigger('submit');
+          });
+
+          it('sets focus on the first invalid input', () => {
+            expect(findInput().element).toBe(document.activeElement);
+          });
         });
       });
     },

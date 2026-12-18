@@ -1,6 +1,5 @@
 <script>
 import { GlLink, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import {
   TRACKING_ACTION_COPY_NUGET_INSTALL_COMMAND,
   TRACKING_ACTION_COPY_NUGET_SETUP_COMMAND,
@@ -35,11 +34,6 @@ export default {
     TRACKING_ACTION_COPY_NUGET_SETUP_COMMAND,
     TRACKING_LABEL_CODE_INSTRUCTION,
   },
-  i18n: {
-    helpText: s__(
-      'PackageRegistry|For more information on the NuGet registry, %{linkStart}see the documentation%{linkEnd}.',
-    ),
-  },
   links: { NUGET_HELP_PATH },
 };
 </script>
@@ -62,7 +56,13 @@ export default {
       :tracking-action="$options.tracking.TRACKING_ACTION_COPY_NUGET_SETUP_COMMAND"
       :tracking-label="$options.tracking.TRACKING_LABEL_CODE_INSTRUCTION"
     />
-    <gl-sprintf :message="$options.i18n.helpText">
+    <gl-sprintf
+      :message="
+        s__(
+          'PackageRegistry|For more information on the NuGet registry, %{linkStart}see the documentation%{linkEnd}.',
+        )
+      "
+    >
       <template #link="{ content }">
         <gl-link :href="$options.links.NUGET_HELP_PATH" target="_blank">{{ content }}</gl-link>
       </template>

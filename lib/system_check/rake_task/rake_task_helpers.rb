@@ -9,7 +9,7 @@ module SystemCheck
       def run!
         warn_user_is_not_gitlab
 
-        if self.respond_to?(:manual_run_checks!)
+        if respond_to?(:manual_run_checks!)
           manual_run_checks!
         else
           run_checks!

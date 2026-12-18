@@ -41,11 +41,11 @@ RSpec.describe Gitlab::ApplicationContext, feature_category: :shared do
       described_class.with_context(
         user: user,
         project: project,
-        namespace: build(:namespace)) {}
+        namespace: build(:namespace)) { nil }
     end
 
     it 'raises an error when passing invalid options' do
-      expect { described_class.with_context(no: 'option') {} }.to raise_error(ArgumentError)
+      expect { described_class.with_context(no: 'option') { nil } }.to raise_error(ArgumentError)
     end
   end
 
@@ -59,7 +59,7 @@ RSpec.describe Gitlab::ApplicationContext, feature_category: :shared do
 
       expect(Labkit::Context).to receive(:with_context).with(attrs)
 
-      described_class.with_raw_context(attrs) {}
+      described_class.with_raw_context(attrs) { nil }
     end
   end
 
@@ -460,7 +460,7 @@ RSpec.describe Gitlab::ApplicationContext, feature_category: :shared do
     it 'passes the expected context on to labkit' do
       expect(Labkit::Context).to receive(:with_context).with(a_hash_including(user: duck_type(:call)))
 
-      context.use {}
+      context.use { nil }
     end
 
     it 'does not cause queries' do

@@ -64,20 +64,47 @@ describe('buildGitLabContext', () => {
     expect(context).toValidateJsonSchema(validate);
   });
 
-  it('satisfies GitLabContextSchema when gon, the CSRF token and <html lang> are missing', () => {
-    window.gon = undefined;
-    document.head.querySelector('meta[name="csrf-token"]').remove();
-    document.documentElement.removeAttribute('lang');
+  describe('when gon, the CSRF token and <html lang> are missing', () => {
+    let context;
 
-    expect(buildGitLabContext(makeMountElement())).toValidateJsonSchema(validate);
+    beforeEach(() => {
+      window.gon = undefined;
+      document.head.querySelector('meta[name="csrf-token"]').remove();
+      document.documentElement.removeAttribute('lang');
+
+      context = buildGitLabContext(makeMountElement());
+    });
+
+    it('falls back to defaults', () => {
+      expect(context).toEqual({
+        currentUser: null,
+        features: {},
+        licensedFeatures: {},
+        locale: 'en',
+        csrfToken: '',
+        apiVersion: 'v4',
+        relativeUrlRoot: '',
+        gitlabUrl: window.location.origin,
+        sentryDsn: null,
+        sentryEnvironment: null,
+        pageData: {},
+      });
+      expect(context).toValidateJsonSchema(validate);
+    });
   });
 
-  it('sets currentUser to null when gon has no current_user_id', () => {
-    mockGon({ current_user_id: undefined });
-    const context = buildGitLabContext(makeMountElement());
+  describe('when gon has no current_user_id', () => {
+    let context;
 
-    expect(context.currentUser).toBeNull();
-    expect(context).toValidateJsonSchema(validate);
+    beforeEach(() => {
+      mockGon({ current_user_id: undefined });
+      context = buildGitLabContext(makeMountElement());
+    });
+
+    it('sets currentUser to null', () => {
+      expect(context.currentUser).toBeNull();
+      expect(context).toValidateJsonSchema(validate);
+    });
   });
 
   it('reads locale from <html lang>', () => {

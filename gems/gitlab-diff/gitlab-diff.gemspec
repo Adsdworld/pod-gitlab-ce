@@ -24,7 +24,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "diff_match_patch", "~> 0.1.0"
   spec.add_dependency "gitlab-utils", "~> 0.1"
 
-  spec.add_development_dependency "gitlab-styles", "~> 14.1"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "rspec", "~> 3.13"
   spec.add_development_dependency "rspec-parameterized", "~> 1.0"
 end

@@ -174,10 +174,7 @@ the actions used in configuration still exist as routes.
 
 ## API endpoints
 
-The [GraphQL API](../../api/graphql/_index.md) is currently categorized
-as `not_owned`. For now, no extra specification is needed. For more
-information, see
-[`gitlab-com/gl-infra/scalability#583`](https://gitlab.com/gitlab-com/gl-infra/scalability/-/issues/583/).
+For the [GraphQL API](../../api/graphql/_index.md), see [GraphQL types and fields](#graphql-types-and-fields).
 
 Grape API endpoints can use the `feature_category` class method, like
 [Rails controllers](#rails-controllers) do:
@@ -215,6 +212,117 @@ end
 As with Rails controllers, an API class must specify the category for
 every single action unless the same category is used for every action
 within that class.
+
+## GraphQL types and fields
+
+GraphQL requests are categorized as `not_owned`, unless the GitLab frontend sends a feature category with the request.
+Feature categories declared on root fields are logged in `graphql_root_field_feature_categories`,
+but they don't change how the request is categorized in metrics.
+
+To record which feature category owns part of the GraphQL schema, use the `feature_category` class method
+on a type, interface, resolver, or mutation:
+
+```ruby
+module Types
+  class IssueType < BaseObject
+    graphql_name 'Issue'
+    feature_category :team_planning
+  end
+end
+```
+
+Subclasses inherit the feature category of their parent class and can declare their own.
+
+To set the feature category of a single field, pass `feature_category:` to `field`:
+
+```ruby
+field :pipelines, Types::Ci::PipelineType.connection_type,
+  null: true,
+  description: 'Pipelines of the project.',
+  feature_category: :continuous_integration
+```
+
+### Which feature category a field uses
+
+A field uses the first feature category declared in this order:
+
+1. The `feature_category:` argument of the field.
+1. The resolver or mutation of the field, including a category inherited from a parent class.
+1. The type that defines the field, including a category inherited from a parent class,
+   or the interface that defines the field.
+
+If none of these declare a feature category, the field has no feature category.
+
+### Feature category checks
+
+`spec/graphql/every_graphql_field_spec.rb` checks every field in the GraphQL schema:
+
+- Every field must have a feature category, unless the field is in
+  `spec/support/graphql_fields_without_feature_category_todo.yml`.
+  This to-do list contains the fields that had no feature category when the check was introduced.
+  Entries are only removed from the list, never added.
+- Every feature category declared on a field, its resolver or mutation, or the type or interface
+  that defines it must be in `config/feature_categories.yml`.
+
+The to-do list check does not include:
+
+- Fields of connection and edge types, including GitLab subclasses such as `Types::CountableConnectionType`.
+  Most of these fields, such as `nodes`, `edges`, and `count`, cannot declare a feature category.
+- Fields of types that the `graphql-ruby` gem defines, such as `PageInfo`.
+
+The to-do list identifies each field as `OwnerClass.fieldName`, where `OwnerClass` is the Ruby class
+that defines the field. If you rename or move a class, its fields are reported as new.
+
+The to-do list check also runs in the `graphql_feature_categories` Lefthook pre-push hook
+when your branch changes files in `app/graphql` or the to-do list.
+To run the check yourself:
+
+```shell
+bundle exec rake gitlab:graphql:fields_without_feature_category:check
+```
+
+#### Fix a field without a feature category
+
+When you add a field without a feature category, the check fails and lists the field:
+
+```plaintext
+These GraphQL fields have no feature category:
+
+- Types::IssueType.exampleField
+```
+
+To fix the failure, declare a feature category on the field, its resolver or mutation,
+or the type that defines it.
+On a type shared by many groups, such as `Types::ProjectType` or `Types::QueryType`,
+declare it on your field unless your group owns the whole type.
+A feature category declared on a type applies to every field that doesn't declare its own.
+Use a category from `config/feature_categories.yml`.
+For the order in which these declarations apply, see [which feature category a field uses](#which-feature-category-a-field-uses).
+
+Do not add the field to the to-do list.
+
+#### Remove fields from the to-do list
+
+When a field in the to-do list gets a feature category or is removed, the check fails and lists the entries to remove:
+
+```plaintext
+These entries in spec/support/graphql_fields_without_feature_category_todo.yml now have a feature category or no longer exist:
+
+- Types::IssueType.title
+```
+
+A feature category declared on a type also applies to the types that inherit from it,
+so one declaration can remove many entries.
+
+To remove the entries, run the following command and commit the updated to-do list:
+
+```shell
+bundle exec rake gitlab:graphql:fields_without_feature_category:update
+```
+
+This command only removes entries. It never adds a field to the to-do list.
+The to-do list includes fields that exist only in GitLab Enterprise Edition (EE).
+In FOSS, the check does not report entries to remove, and the command does not change the list.
 
 ## RSpec Examples
 

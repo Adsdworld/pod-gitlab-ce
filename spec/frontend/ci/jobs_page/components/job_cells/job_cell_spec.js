@@ -84,18 +84,26 @@ describe('Job Cell', () => {
       });
     });
 
-    it('displays fork icon when job is not created by tag', () => {
-      createComponent();
+    describe('when job is not created by tag', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findForkIcon().exists()).toBe(true);
-      expect(findLabelIcon().exists()).toBe(false);
+      it('displays fork icon', () => {
+        expect(findForkIcon().exists()).toBe(true);
+        expect(findLabelIcon().exists()).toBe(false);
+      });
     });
 
-    it('displays label icon when job is created by a tag', () => {
-      createComponent(jobCreatedByTag);
+    describe('when job is created by a tag', () => {
+      beforeEach(() => {
+        createComponent(jobCreatedByTag);
+      });
 
-      expect(findLabelIcon().exists()).toBe(true);
-      expect(findForkIcon().exists()).toBe(false);
+      it('displays label icon', () => {
+        expect(findLabelIcon().exists()).toBe(true);
+        expect(findForkIcon().exists()).toBe(false);
+      });
     });
   });
 
@@ -125,7 +133,7 @@ describe('Job Cell', () => {
         createComponent();
       });
 
-      it('renders CommitPopover when pipeline commit exists', () => {
+      it('renders CommitPopover for a job with a pipeline commit', () => {
         expect(findCommitPopover().exists()).toBe(true);
       });
 

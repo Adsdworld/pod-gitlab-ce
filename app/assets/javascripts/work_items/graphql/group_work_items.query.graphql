@@ -47,6 +47,13 @@ query groupWorkItems(
               webPath
             }
           }
+          hierarchy {
+            parent {
+              id
+              title
+              titleHtml
+            }
+          }
         }
       }
     }

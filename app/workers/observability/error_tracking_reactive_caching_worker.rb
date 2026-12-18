@@ -7,7 +7,7 @@ module Observability
   class ErrorTrackingReactiveCachingWorker < ExternalServiceReactiveCachingWorker # rubocop:disable Scalability/IdempotentWorker -- Also disabled for parent worker
     CONCURRENCY_LIMIT = 20
 
-    feature_category :observability
+    feature_category :incident_management
 
     concurrency_limit -> { CONCURRENCY_LIMIT }
   end

@@ -6,7 +6,7 @@ title: Writing Ruby consumer contract tests
 ---
 
 Ruby-native Pact consumer tests cover Rails to external service boundaries (for
-example, the Rails monolith calling the Artifact Registry management API). These
+example, the Rails monolith calling the Artifact Central management API). These
 tests use the [`pact` gem](https://github.com/pact-foundation/pact-ruby) and are
 distinct from the [JavaScript consumer tests](consumer_tests.md) used for frontend
 to Rails API boundaries.

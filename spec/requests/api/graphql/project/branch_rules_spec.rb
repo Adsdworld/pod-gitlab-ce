@@ -208,6 +208,49 @@ RSpec.describe 'getting list of branch rules for a project', feature_category: :
     end
   end
 
+  describe 'granular PAT authorization' do
+    let_it_be(:user) { create(:user, maintainer_of: project) }
+    let_it_be(:protected_branch) { create(:protected_branch, project: project) }
+
+    let(:boundary_object) { project }
+    let(:query) { graphql_query_for(:project, { full_path: project.full_path }, 'branchRules { nodes { id } }') }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_branch_rule]
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+      let(:parent_data_path) { %i[project] }
+      let(:field_data_path) { %i[project branch_rules] }
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_project, :read_branch_rule] do
+      let(:query) do
+        graphql_query_for(:project, { full_path: project.full_path },
+          'branchRules { nodes { squashOption { option } } }')
+      end
+
+      let(:skipped_data_path) { [:project, :branch_rules, :nodes, 0, :squash_option, :option] }
+    end
+
+    context 'when a granular token reads the project and its branch rules' do
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+          permissions: %w[read_project read_branch_rule])
+      end
+
+      it 'returns the branch rules', :aggregate_failures do
+        request
+
+        expect(graphql_errors).to be_nil
+        expect(graphql_data_at(:project, :branch_rules, :nodes).pluck('id')).to contain_exactly(
+          Projects::AllBranchesRule.new(project).to_global_id.to_s,
+          Projects::BranchRule.new(project, protected_branch).to_global_id.to_s
+        )
+      end
+    end
+  end
+
   def branch_rules_data
     graphql_data_at('project', 'branchRules', 'edges')
   end

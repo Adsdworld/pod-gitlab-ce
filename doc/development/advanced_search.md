@@ -399,11 +399,11 @@ All new indexes must have:
    has been created with the correct mappings and settings:
 
    ```shell
-   curl "http://localhost:9200/gitlab-development-<type>/_mappings" | jq .`
+   curl "http://localhost:9200/gitlab-development-<type>/_mappings" | jq .
    ```
 
    ```shell
-   curl "http://localhost:9200/gitlab-development-<type>/_settings" | jq .`
+   curl "http://localhost:9200/gitlab-development-<type>/_settings" | jq .
    ```
 
 ##### PostgreSQL to Elasticsearch mappings
@@ -595,7 +595,7 @@ New scopes must be added to the following constants:
 
 1. Add an application setting named `global_search_SCOPE_enabled` that defaults to `true` under the `search` jsonb accessor in [`app/models/application_setting.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/d52af9fafd5016ea25a665a9d5cb797b37a39b10/app/models/application_setting.rb#L738).
 1. Add an entry in JSON schema validator file [`application_setting_search.json`](https://gitlab.com/gitlab-org/gitlab/-/blob/d52af9fafd5016ea25a665a9d5cb797b37a39b10/app/validators/json_schemas/application_setting_search.json)
-1. Add the setting checkbox in the Admin UI by creating an entry in `global_search_settings_checkboxes` method in [`ApplicationSettingsHelper`](https://gitlab.com/gitlab-org/gitlab/-/blob/0105b56d6ad86e04ef46492dcf5537553505b678/app/helpers/application_settings_helper.rb#L75`).
+1. Add the setting checkbox in the Admin UI by creating an entry in `global_search_settings_checkboxes` method in [`ApplicationSettingsHelper`](https://gitlab.com/gitlab-org/gitlab/-/blob/0105b56d6ad86e04ef46492dcf5537553505b678/app/helpers/application_settings_helper.rb#L75).
 1. Add it to the `global_search_enabled_for_scope?` method in [`SearchService`](https://gitlab.com/gitlab-org/gitlab/-/blob/0105b56d6ad86e04ef46492dcf5537553505b678/app/services/search_service.rb#L106).
 1. Remember that EE-only settings should be added in the EE versions of the files
 

@@ -54,4 +54,49 @@ RSpec.describe DesignManagement::GitRepository, feature_category: :design_manage
       end
     end
   end
+
+  describe '#create_if_not_exists' do
+    let(:container_repo) { create(:design_management_repository, project: project) }
+
+    context 'when the project repository is SHA256' do
+      let(:project) { create(:project, :empty_repo, object_format: Repository::FORMAT_SHA256) }
+
+      it 'creates a SHA256 design repository' do
+        expect(git_repository.create_if_not_exists).to be(true)
+        expect(git_repository.object_format).to eq(Repository::FORMAT_SHA256)
+      end
+    end
+
+    context 'when the project repository is SHA1' do
+      let(:project) { create(:project, :empty_repo) }
+
+      it 'creates a SHA1 design repository' do
+        expect(git_repository.create_if_not_exists).to be(true)
+        expect(git_repository.object_format).to eq(Repository::FORMAT_SHA1)
+      end
+    end
+
+    context 'when the project has no repository' do
+      let(:project) { create(:project) }
+
+      it 'creates a design repository with the default object format' do
+        expect(git_repository.create_if_not_exists).to be(true)
+        expect(git_repository.object_format).to eq(Repository::FORMAT_SHA1)
+      end
+    end
+
+    context 'when the design repository already exists' do
+      let(:project) { create(:project, :empty_repo) }
+
+      before do
+        git_repository.create_if_not_exists
+      end
+
+      it 'does not look up the project object format' do
+        expect(project.repository).not_to receive(:object_format)
+
+        expect(git_repository.create_if_not_exists).to be_nil
+      end
+    end
+  end
 end

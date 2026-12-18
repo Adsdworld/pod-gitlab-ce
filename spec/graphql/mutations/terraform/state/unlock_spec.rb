@@ -17,7 +17,7 @@ RSpec.describe Mutations::Terraform::State::Unlock do
   end
 
   it { expect(described_class.graphql_name).to eq('TerraformStateUnlock') }
-  it { expect(described_class).to require_graphql_authorizations(:admin_terraform_state) }
+  it { expect(described_class).to require_graphql_authorizations(:unlock_terraform_state) }
 
   describe '#resolve' do
     let(:global_id) { state.to_global_id }

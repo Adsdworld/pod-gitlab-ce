@@ -15,12 +15,12 @@ module FilteredSearchHelpers
 
     filtered_search.set(search, rapid: false)
 
-    if submit
-      # Wait for the lazy author/assignee tokens that
-      # swap out the username with an avatar and name
-      wait_for_requests
-      filtered_search.send_keys(:enter)
-    end
+    return unless submit
+
+    # Wait for the lazy author/assignee tokens that
+    # swap out the username with an avatar and name
+    wait_for_requests
+    filtered_search.send_keys(:enter)
   end
 
   # Select a label clicking in the search dropdown instead
@@ -104,7 +104,11 @@ module FilteredSearchHelpers
         el = token_elements[index]
 
         expect(el.find('.gl-filtered-search-token-type')).to have_content(token[:name])
-        expect(el.find('.gl-filtered-search-token-operator')).to have_content(token[:operator]) if token[:operator].present?
+
+        if token[:operator].present?
+          expect(el.find('.gl-filtered-search-token-operator')).to have_content(token[:operator])
+        end
+
         expect(el.find('.gl-filtered-search-token-data')).to have_content(token[:value]) if token[:value].present?
 
         # gl-emoji content is blank when the emoji unicode is not supported
@@ -192,17 +196,13 @@ module FilteredSearchHelpers
         # Move mouse away to prevent invoking tooltips on usernames, which blocks the search input
         find_button('Search').hover
 
-        if search_token
-          find_by_testid('filtered-search-token-segment-input').send_keys token.to_s
-        end
+        find_by_testid('filtered-search-token-segment-input').send_keys token.to_s if search_token
 
         click_on token.to_s, match: :first
       end
     end
 
-    if submit
-      send_keys :enter
-    end
+    send_keys :enter if submit
   end
 
   def get_suggestion_count
@@ -273,16 +273,8 @@ module FilteredSearchHelpers
     expect(page).to have_css '.gl-filtered-search-token', text: /Label (=|is) #{Regexp.escape(value)}/
   end
 
-  def expect_negated_label_token(value)
-    expect(page).to have_css '.gl-filtered-search-token', text: /Label (!=|is not one of) #{Regexp.escape(value)}/
-  end
-
   def expect_milestone_token(value)
     expect(page).to have_css '.gl-filtered-search-token', text: /Milestone (=|is) %#{Regexp.escape(value)}/
-  end
-
-  def expect_negated_milestone_token(value)
-    expect(page).to have_css '.gl-filtered-search-token', text: /Milestone (!=|is not) %#{Regexp.escape(value)}/
   end
 
   def expect_type_token(value)

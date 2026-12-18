@@ -13,7 +13,7 @@ RSpec.describe Packages::Npm::CleanupStaleMetadataCacheWorker, feature_category:
   end
 
   describe '#perform_work' do
-    subject { worker.perform_work }
+    subject(:perform_work) { worker.perform_work }
 
     context 'with no work to do' do
       it { is_expected.to be_nil }
@@ -30,7 +30,7 @@ RSpec.describe Packages::Npm::CleanupStaleMetadataCacheWorker, feature_category:
       it 'deletes the oldest pending destruction metadata cache based on updated_at', :aggregate_failures do
         expect(worker).to receive(:log_extra_metadata_on_done).with(:npm_metadata_cache_id, npm_metadata_cache3.id)
 
-        expect { subject }.to change { Packages::Npm::MetadataCache.count }.by(-1)
+        expect { perform_work }.to change { Packages::Npm::MetadataCache.count }.by(-1)
         expect { npm_metadata_cache3.reload }.to raise_error(ActiveRecord::RecordNotFound)
       end
     end
@@ -48,7 +48,7 @@ RSpec.describe Packages::Npm::CleanupStaleMetadataCacheWorker, feature_category:
         it 'handles the error' do
           expect(Gitlab::ErrorTracking).to receive(:log_exception)
             .with(instance_of(RuntimeError), class: described_class.name)
-          expect { subject }.to change { Packages::Npm::MetadataCache.error.count }.from(0).to(1)
+          expect { perform_work }.to change { Packages::Npm::MetadataCache.error.count }.from(0).to(1)
           expect(npm_metadata_cache.reload).to be_error
         end
       end
@@ -69,7 +69,7 @@ RSpec.describe Packages::Npm::CleanupStaleMetadataCacheWorker, feature_category:
         it 'handles the error' do
           expect(Gitlab::ErrorTracking).to receive(:log_exception)
             .with(instance_of(RuntimeError), class: described_class.name)
-          expect { subject }.not_to change { Packages::Npm::MetadataCache.count }
+          expect { perform_work }.not_to change { Packages::Npm::MetadataCache.count }
           expect(npm_metadata_cache.reload).to be_error
         end
       end

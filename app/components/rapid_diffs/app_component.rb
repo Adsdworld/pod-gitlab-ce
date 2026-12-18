@@ -9,7 +9,7 @@ module RapidDiffs
 
     attr_reader :presenter
 
-    delegate :diffs_stream_url, :reload_stream_url, :diffs_stats_endpoint, :diff_files_endpoint, :diff_file_endpoint,
+    delegate :diffs_stream_url, :reload_stream_url, :diff_files_endpoint, :diff_file_endpoint,
       :sorted?, :diffs_slice, :lazy?, :environment, :linked_file, :diff_collection, :empty_state_type,
       :initial_file, to: :presenter
 
@@ -31,7 +31,6 @@ module RapidDiffs
       {
         diffs_stream_url: diffs_stream_url,
         reload_stream_url: reload_stream_url,
-        diffs_stats_endpoint: diffs_stats_endpoint,
         diff_files_endpoint: diff_files_endpoint,
         should_sort_metadata_files: sorted?,
         show_whitespace: show_whitespace?,
@@ -55,7 +54,7 @@ module RapidDiffs
     end
 
     def prefetch_endpoints
-      [diffs_stats_endpoint, diff_files_endpoint, *@extra_prefetch_endpoints]
+      [diff_files_endpoint, *@extra_prefetch_endpoints]
     end
 
     def update_user_endpoint

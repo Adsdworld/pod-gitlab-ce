@@ -184,24 +184,26 @@ describe('Job Log Line', () => {
       expect(links.at(2).attributes('href')).toBe(httpsUrl);
     });
 
-    it('renders a link when URL is wrapped with single or double quotes', () => {
+    describe('when URL is wrapped with single or double quotes', () => {
       const mockUrlOne = 'https://gitlab.com/gitlab-org/gitlab';
       const mockUrlTwo = 'https://gitlab.example.com';
 
-      createComponent(mockProps({ text: `'${mockUrlOne}' "${mockUrlTwo}"` }));
+      beforeEach(() => {
+        createComponent(mockProps({ text: `'${mockUrlOne}' "${mockUrlTwo}"` }));
+      });
 
-      const links = findLinks();
+      it('renders a link', () => {
+        const links = findLinks();
 
-      expect(links).toHaveLength(2);
-      expect(findLine().text()).toBe(`'${mockUrlOne}' "${mockUrlTwo}"`);
+        expect(links).toHaveLength(2);
+        expect(findLine().text()).toBe(`'${mockUrlOne}' "${mockUrlTwo}"`);
 
-      // First link - single quoted
-      expect(links.at(0).text()).toBe(mockUrlOne);
-      expect(links.at(0).attributes('href')).toBe(mockUrlOne);
+        expect(links.at(0).text()).toBe(mockUrlOne);
+        expect(links.at(0).attributes('href')).toBe(mockUrlOne);
 
-      // Second link - double quoted
-      expect(links.at(1).text()).toBe(mockUrlTwo);
-      expect(links.at(1).attributes('href')).toBe(mockUrlTwo);
+        expect(links.at(1).text()).toBe(mockUrlTwo);
+        expect(links.at(1).attributes('href')).toBe(mockUrlTwo);
+      });
     });
 
     it('renders text with symbols in it', () => {
@@ -226,6 +228,48 @@ describe('Job Log Line', () => {
     `('does not render a $type link', ({ text }) => {
       createComponent(mockProps({ text }));
       expect(findLink().exists()).toBe(false);
+    });
+  });
+
+  describe('job urls from OSC 8 hyperlinks', () => {
+    const url = 'https://ansible.readthedocs.io/projects/lint/rules/yaml/';
+
+    const mockUrlProps = ({ text = 'yaml[line-length]' } = {}) => ({
+      line: {
+        content: [
+          {
+            text,
+            url,
+            style: 'term-fg-l-green',
+          },
+        ],
+        lineNumber: 0,
+      },
+    });
+
+    it('renders a link with the url from the segment', () => {
+      createComponent(mockUrlProps());
+
+      expect(findLink().attributes().href).toBe(url);
+      expect(findLink().text()).toBe('yaml[line-length]');
+    });
+
+    it('renders a link with rel nofollow and noopener', () => {
+      createComponent(mockUrlProps());
+
+      expect(findLink().attributes().rel).toBe('nofollow noopener noreferrer');
+    });
+
+    it('renders a link with corresponding styles', () => {
+      createComponent(mockUrlProps());
+
+      expect(findLink().classes()).toEqual(['!gl-text-inherit', 'gl-underline']);
+    });
+
+    it('does not split the text of a url segment', () => {
+      createComponent(mockUrlProps({ text: `${httpsUrl} [bracketed]` }));
+
+      expect(findLink().text()).toBe(`${httpsUrl} [bracketed]`);
     });
   });
 

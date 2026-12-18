@@ -1,4 +1,4 @@
-import { GlCard, GlToggle, GlLink, GlIcon, GlPopover, GlButton } from '@gitlab/ui';
+import { GlAlert, GlCard, GlToggle, GlLink, GlIcon, GlPopover, GlButton } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import VueApollo from 'vue-apollo';
 import Vue from 'vue';
@@ -6,8 +6,11 @@ import { extendedWrapper } from 'helpers/vue_test_utils_helper';
 import SecretPushProtectionFeatureCard from '~/security_configuration/components/secret_push_protection_feature_card.vue';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import ProjectSetSecretPushProtection from '~/security_configuration/graphql/set_secret_push_protection.graphql';
+import { captureException } from '~/sentry/sentry_browser_wrapper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { secretPushProtectionMock } from '../mock_data';
+
+jest.mock('~/sentry/sentry_browser_wrapper');
 
 Vue.use(VueApollo);
 
@@ -15,6 +18,7 @@ const setMockResponse = {
   data: {
     setSecretPushProtection: {
       secretPushProtectionEnabled: true,
+      warnings: [],
       errors: [],
     },
   },
@@ -35,15 +39,15 @@ describe('SecretPushProtectionFeatureCard component', () => {
   let apolloProvider;
   let requestHandlers;
 
-  const createMockApolloProvider = () => {
+  const createMockApolloProvider = (mockResponse = setMockResponse) => {
     requestHandlers = {
-      setMutationHandler: jest.fn().mockResolvedValue(setMockResponse),
+      setMutationHandler: jest.fn().mockResolvedValue(mockResponse),
     };
     return createMockApollo([[ProjectSetSecretPushProtection, requestHandlers.setMutationHandler]]);
   };
 
-  const createComponent = ({ props = {}, provide = {} } = {}) => {
-    apolloProvider = createMockApolloProvider();
+  const createComponent = ({ props = {}, provide = {}, mockResponse } = {}) => {
+    apolloProvider = createMockApolloProvider(mockResponse);
 
     wrapper = extendedWrapper(
       shallowMount(SecretPushProtectionFeatureCard, {
@@ -76,6 +80,7 @@ describe('SecretPushProtectionFeatureCard component', () => {
   const findLockIcon = () => wrapper.findComponent(GlIcon);
   const findPopover = () => wrapper.findComponent(GlPopover);
   const findSettingsButton = () => wrapper.findComponent(GlButton);
+  const findAlert = () => wrapper.findComponent(GlAlert);
 
   it('renders correct name and description', () => {
     expect(wrapper.text()).toContain(feature.name);
@@ -128,6 +133,123 @@ describe('SecretPushProtectionFeatureCard component', () => {
 
       expect(findToggle().props('value')).toBe(true);
       expect(wrapper.text()).toContain('Enabled');
+    });
+
+    describe('when the mutation request fails', () => {
+      it('shows a translated message instead of the raw error', async () => {
+        const error = new Error('Network error');
+        requestHandlers.setMutationHandler.mockRejectedValue(error);
+
+        findToggle().vm.$emit('change', true);
+        await waitForPromises();
+
+        expect(findAlert().text()).toBe(
+          'An error occurred while updating secret push protection. Try again.',
+        );
+        expect(findToggle().props('value')).toBe(false);
+        expect(captureException).toHaveBeenCalledWith(error);
+      });
+    });
+
+    describe('when the mutation returns an error', () => {
+      const errorMessage = 'Setting is locked by a policy';
+
+      beforeEach(async () => {
+        createComponent({
+          mockResponse: {
+            data: {
+              setSecretPushProtection: {
+                secretPushProtectionEnabled: null,
+                warnings: [],
+                errors: [errorMessage],
+              },
+            },
+          },
+        });
+
+        findToggle().vm.$emit('change', true);
+        await waitForPromises();
+      });
+
+      it('shows the error message in a danger alert', () => {
+        expect(findAlert().text()).toBe(errorMessage);
+        expect(findAlert().props('variant')).toBe('danger');
+      });
+
+      it('leaves the toggle off', () => {
+        expect(findToggle().props('value')).toBe(false);
+      });
+
+      it('clears the alert when a later toggle succeeds', async () => {
+        requestHandlers.setMutationHandler.mockResolvedValue(setMockResponse);
+
+        findToggle().vm.$emit('change', true);
+        await waitForPromises();
+
+        expect(findAlert().exists()).toBe(false);
+        expect(findToggle().props('value')).toBe(true);
+      });
+    });
+
+    describe('when the mutation returns warnings', () => {
+      const warningMessage =
+        "The change to the setting secret_push_protection_enabled would be blocked by the policy 'SPP baseline' if the policy were in enforce mode.";
+
+      const warnedResponse = (warnings) => ({
+        data: {
+          setSecretPushProtection: {
+            secretPushProtectionEnabled: true,
+            warnings,
+            errors: [],
+          },
+        },
+      });
+
+      beforeEach(async () => {
+        createComponent({ mockResponse: warnedResponse([warningMessage]) });
+
+        findToggle().vm.$emit('change', true);
+        await waitForPromises();
+      });
+
+      it('shows the warning in a warning alert', () => {
+        expect(findAlert().text()).toBe(warningMessage);
+        expect(findAlert().props('variant')).toBe('warning');
+      });
+
+      it('keeps the new toggle value', () => {
+        expect(findToggle().props('value')).toBe(true);
+      });
+
+      it('joins several warnings with a space', async () => {
+        createComponent({
+          mockResponse: warnedResponse([warningMessage, 'Another policy also objects.']),
+        });
+
+        findToggle().vm.$emit('change', true);
+        await waitForPromises();
+
+        expect(findAlert().text()).toBe(`${warningMessage} Another policy also objects.`);
+      });
+
+      it('shows no alert when the backend returns no warnings field', async () => {
+        createComponent({ mockResponse: warnedResponse(null) });
+
+        findToggle().vm.$emit('change', true);
+        await waitForPromises();
+
+        expect(findAlert().exists()).toBe(false);
+        expect(findToggle().props('value')).toBe(true);
+      });
+
+      it('clears the warning when a later toggle passes cleanly', async () => {
+        requestHandlers.setMutationHandler.mockResolvedValue(setMockResponse);
+
+        findToggle().vm.$emit('change', false);
+        await waitForPromises();
+
+        expect(findAlert().exists()).toBe(false);
+      });
     });
   });
 

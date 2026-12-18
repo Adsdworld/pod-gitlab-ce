@@ -54,6 +54,8 @@ RSpec.describe NotificationRecipient, feature_category: :team_planning do
 
     context 'when recipient email is blocked', :freeze_time, :clean_gitlab_redis_rate_limiting do
       before do
+        stub_application_setting(mailgun_events_enabled: true)
+
         allow(Gitlab::ApplicationRateLimiter::LabkitAdapter).to receive(:run_peek!).and_return(true)
       end
 
@@ -67,6 +69,18 @@ RSpec.describe NotificationRecipient, feature_category: :team_planning do
 
         it 'returns false' do
           expect(recipient.notifiable?).to be(false)
+        end
+
+        context 'when Mailgun events are disabled' do
+          before do
+            stub_application_setting(mailgun_events_enabled: false)
+          end
+
+          it 'does not read the failure counters' do
+            expect(Gitlab::ApplicationRateLimiter).not_to receive(:peek)
+
+            expect(recipient.notifiable?).to be(true)
+          end
         end
       end
 

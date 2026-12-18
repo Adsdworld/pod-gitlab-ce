@@ -101,7 +101,7 @@ describe('ReviewDrawer', () => {
 
     trackingSpy = mockTracking(undefined, null, jest.spyOn);
     wrapper = mountExtended(ReviewDrawer, {
-      pinia,
+      global: { plugins: [pinia] },
       apolloProvider,
       stubs: { PreviewItem: stubComponent(PreviewItem) },
     });

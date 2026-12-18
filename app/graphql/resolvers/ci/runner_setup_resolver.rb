@@ -30,7 +30,7 @@ module Resolvers
         deprecated: { reason: 'No longer used', milestone: '13.11' },
         description: 'Group to register the runner for.'
 
-      def resolve(platform:, architecture:, **args)
+      def resolve(platform:, architecture:, **_args)
         instructions = Gitlab::Ci::RunnerInstructions.new(
           os: platform,
           arch: architecture

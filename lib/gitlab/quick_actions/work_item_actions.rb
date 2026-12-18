@@ -169,7 +169,9 @@ module Gitlab
       end
 
       def type_change_allowed?
-        true
+        return true unless quick_action_target.persisted?
+
+        Ability.allowed?(current_user, :update_work_item, quick_action_target)
       end
 
       def supports_promote_to?(type_name)

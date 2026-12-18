@@ -79,7 +79,7 @@ module Milestones
           project: merge_request.project,
           current_user: current_user,
           params: update_params
-        ).execute(merge_request)
+        ).execute_without_rate_limiting(merge_request)
       end
     end
 

@@ -121,6 +121,21 @@ RSpec.describe Oauth::DynamicRegistrationsController, :with_current_organization
 
         it_behaves_like 'creates application successfully'
 
+        context 'when the uid claim fails on both attempts' do
+          include_context 'with claiming tools'
+
+          before do
+            allow(claim_service).to receive(:begin_update).and_raise(GRPC::DeadlineExceeded)
+          end
+
+          it 'returns the claim error', :aggregate_failures do
+            expect { create_registration }.not_to change { Authn::OauthApplication.count }
+
+            expect(response).to have_gitlab_http_status(:bad_request)
+            expect(response.parsed_body['error_description']).to eq('Request timed out. Please try again.')
+          end
+        end
+
         it 'returns correct JSON response structure' do
           create_registration
 

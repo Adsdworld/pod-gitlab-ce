@@ -45,7 +45,7 @@ module Packages
           "#{subquery_name}.#{Gitlab::Database.quote_column_name(cn)}"
         end
 
-        # rubocop: disable CodeReuse/ActiveRecord
+        # rubocop: disable CodeReuse/ActiveRecord -- Custom CTE, select and from clauses
         pkgs = packages_class.unscope(where: :package_type)
         pkgs = pkgs.with(project_ids_cte.to_arel) if use_project_ids_cte?
         pkgs = pkgs.select(column_names.join(','))
@@ -60,12 +60,13 @@ module Packages
       end
 
       def package_names_partition
-        # rubocop: disable CodeReuse/ActiveRecord
+        # rubocop: disable CodeReuse/ActiveRecord -- Custom select SQL with a ROW_NUMBER window function
         table_name = Gitlab::Database.quote_table_name(packages_class.table_name)
         name_column = "#{table_name}.#{Gitlab::Database.quote_column_name('name')}"
         created_at_column = "#{table_name}.#{Gitlab::Database.quote_column_name('created_at')}"
 
-        select_sql = "ROW_NUMBER() OVER (PARTITION BY #{name_column} ORDER BY #{created_at_column} DESC) AS row_number, #{table_name}.*"
+        select_sql = "ROW_NUMBER() OVER (PARTITION BY #{name_column} ORDER BY #{created_at_column} DESC) " \
+          "AS row_number, #{table_name}.*"
 
         nuget_packages.select(select_sql)
                       .with_name(paginated_matching_package_names)
@@ -81,7 +82,7 @@ module Packages
       end
 
       def non_paginated_matching_package_names
-        # rubocop: disable CodeReuse/ActiveRecord
+        # rubocop: disable CodeReuse/ActiveRecord -- Composes the query with the project IDs CTE
         pkgs = base_matching_package_names
         pkgs = pkgs.with(project_ids_cte.to_arel) if use_project_ids_cte?
         pkgs
@@ -89,7 +90,7 @@ module Packages
       end
 
       def base_matching_package_names
-        # rubocop: disable CodeReuse/ActiveRecord
+        # rubocop: disable CodeReuse/ActiveRecord -- Composes scopes with custom ordering and a distinct select
         pkgs = nuget_packages.order_name
                                .select_distinct_name
                                .where(project_id: project_ids)
@@ -120,12 +121,12 @@ module Packages
       def project_ids
         return @project_or_group.id if project?
 
-        if use_project_ids_cte?
-          # rubocop: disable CodeReuse/ActiveRecord
-          Project.select(:id)
-                 .from(project_ids_cte.table)
-          # rubocop: enable CodeReuse/ActiveRecord
-        end
+        return unless use_project_ids_cte?
+
+        # rubocop: disable CodeReuse/ActiveRecord -- Selects project IDs from the CTE table
+        Project.select(:id)
+               .from(project_ids_cte.table)
+        # rubocop: enable CodeReuse/ActiveRecord
       end
 
       def use_project_ids_cte?

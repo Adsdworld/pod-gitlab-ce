@@ -12,6 +12,112 @@ RSpec.describe 'Projects blob controller', feature_category: :code_review_workfl
     sign_in(user)
   end
 
+  describe 'repository read rate limit', :clean_gitlab_redis_rate_limiting do
+    let_it_be(:public_project) { create(:project, :public, :repository) }
+
+    def show_blob
+      get project_blob_path(public_project, 'master/README.md')
+    end
+
+    context 'when the limit is disabled (default 0)' do
+      before do
+        sign_out(user)
+      end
+
+      it 'does not throttle repeated requests' do
+        3.times { show_blob }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'when an anonymous per-namespace limit is configured' do
+      before do
+        stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+      end
+
+      it 'throttles anonymous requests over the limit', :aggregate_failures do
+        sign_out(user)
+
+        show_blob
+        expect(response).to have_gitlab_http_status(:ok)
+
+        show_blob
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+
+      it 'does not throttle authenticated requests over the anonymous limit' do
+        3.times { show_blob }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'when a throttled request is short-circuited' do
+      before do
+        sign_out(user)
+        stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+        show_blob
+      end
+
+      it 'returns 429 without making Gitaly calls', :aggregate_failures do
+        expect(Gitlab::GitalyClient).not_to receive(:call)
+
+        show_blob
+
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+    end
+
+    context 'on the other limited actions' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:action) { %i[diff diff_lines] }
+
+      with_them do
+        before do
+          sign_out(user)
+          stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+          show_blob
+        end
+
+        it 'returns 429 once the limit is exhausted' do
+          get public_send(:"project_blob_#{action}_path", public_project, 'master/README.md')
+
+          expect(response).to have_gitlab_http_status(:too_many_requests)
+        end
+      end
+    end
+
+    context 'when an authenticated per-user limit is configured' do
+      before do
+        stub_application_setting(repository_read_request_limit: 1)
+      end
+
+      it 'throttles the authenticated user over the per-user limit', :aggregate_failures do
+        show_blob
+        expect(response).to have_gitlab_http_status(:ok)
+
+        show_blob
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+    end
+
+    context 'when observing (flag disabled, default)' do
+      before do
+        sign_out(user)
+        stub_feature_flags(enforce_repository_read_rate_limit: false)
+        stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+      end
+
+      it 'does not throttle requests over the limit' do
+        2.times { show_blob }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+  end
+
   describe 'GET show' do
     let(:blob_path) { project_blob_path(project, 'master/README.md') }
 
@@ -39,7 +145,7 @@ RSpec.describe 'Projects blob controller', feature_category: :code_review_workfl
 
       context 'when repository_single_vue_app is enabled' do
         before do
-          stub_feature_flags(repository_single_vue_app: project)
+          stub_feature_flags(repository_single_vue_app: user)
         end
 
         it 'renders only the single repository app mount point' do
@@ -67,8 +173,41 @@ RSpec.describe 'Projects blob controller', feature_category: :code_review_workfl
     it 'redirects an encoded extra trailing slash through the missing path flow', :aggregate_failures do
       get "#{blob_path}/%2F"
 
-      expect(response).to redirect_to(project_tree_path(project, 'master'))
-      expect(flash[:notice]).to eq('"README.md/" did not exist on "master"')
+      expect(response).to redirect_to(project_tree_path(project, 'master', ref_type: 'heads'))
+      expect(flash[:notice]).to eq(
+        "<code>README.md/</code> doesn&#39;t exist on <strong class=\"ref-name\">master</strong>, " \
+          "so you&#39;re viewing the root of <strong class=\"ref-name\">master</strong>."
+      )
+    end
+  end
+
+  describe 'GET show for a GeoJSON file' do
+    let_it_be(:geojson_project) do
+      create(:project, :public, :custom_repo, files: { 'map.geojson' => '{"type":"FeatureCollection","features":[]}' })
+    end
+
+    let(:blob_path) { project_blob_path(geojson_project, 'master/map.geojson') }
+
+    context 'when the rich viewer is requested as JSON' do
+      it 'renders the highlighted source', :aggregate_failures do
+        get blob_path, params: { viewer: 'rich' }, as: :json
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['html']).to include('FeatureCollection')
+      end
+    end
+
+    context 'when the blob is expanded on the legacy page' do
+      before do
+        stub_feature_flags(repository_single_vue_app: false)
+      end
+
+      it 'renders the highlighted source', :aggregate_failures do
+        get blob_path, params: { viewer: 'rich', expanded: true }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.body).to include('FeatureCollection')
+      end
     end
   end
 
@@ -240,7 +379,7 @@ RSpec.describe 'Projects blob controller', feature_category: :code_review_workfl
 
         # The file is absent from the tag, so the blob view cannot render the
         # branch content under the tag ref - it redirects to the tag tree.
-        expect(response).to redirect_to(project_tree_path(public_project, 'v1.1.0'))
+        expect(response).to redirect_to(project_tree_path(public_project, 'v1.1.0', ref_type: 'tags'))
       end
     end
 
@@ -249,6 +388,44 @@ RSpec.describe 'Projects blob controller', feature_category: :code_review_workfl
         get_show(ref_type: nil)
 
         expect(response).to redirect_to(project_tree_path(public_project, 'v1.1.0'))
+      end
+    end
+
+    describe 'ambiguous ref modal mount point' do
+      let(:file_path) { 'v1.1.0/README.md' }
+
+      context 'when repository_single_vue_app is enabled' do
+        before do
+          sign_in(user)
+          stub_feature_flags(repository_single_vue_app: user)
+        end
+
+        it 'flags the ambiguous ref on the single repository app only', :aggregate_failures do
+          get_show(ref_type: nil)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.body).to have_css('#js-repository-app[data-ambiguous-ref="true"]')
+          expect(response.body).to have_no_css('#js-ambiguous-ref-modal')
+        end
+
+        it 'does not flag the ref when ref_type is set' do
+          get_show(ref_type: 'heads')
+
+          expect(response.body).to have_css('#js-repository-app[data-ambiguous-ref="false"]')
+        end
+      end
+
+      context 'when repository_single_vue_app is disabled' do
+        before do
+          stub_feature_flags(repository_single_vue_app: false)
+        end
+
+        it 'renders the standalone ambiguous ref modal mount point' do
+          get_show(ref_type: nil)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.body).to have_css('#js-ambiguous-ref-modal[data-ambiguous="true"]')
+        end
       end
     end
   end
@@ -274,14 +451,15 @@ RSpec.describe 'Projects blob controller', feature_category: :code_review_workfl
       it_behaves_like 'archive download links anchored to the ref_type', ref_type: 'heads'
       it_behaves_like 'archive download links not anchored to a ref_type'
 
-      context 'when repository_single_vue_app is enabled' do
+      context 'when repository_single_vue_app is disabled' do
         before do
-          stub_feature_flags(repository_single_vue_app: true)
+          stub_feature_flags(repository_single_vue_app: false)
         end
 
         it_behaves_like 'archive download links anchored to the ref_type',
-          ref_type: 'heads', selector: '#js-repository-app'
-        it_behaves_like 'archive download links not anchored to a ref_type', selector: '#js-repository-app'
+          ref_type: 'heads', selector: '#js-repository-blob-header-app'
+        it_behaves_like 'archive download links not anchored to a ref_type',
+          selector: '#js-repository-blob-header-app'
       end
     end
 
@@ -295,14 +473,15 @@ RSpec.describe 'Projects blob controller', feature_category: :code_review_workfl
       it_behaves_like 'archive download links anchored to the ref_type', ref_type: 'tags'
       it_behaves_like 'archive download links not anchored to a ref_type'
 
-      context 'when repository_single_vue_app is enabled' do
+      context 'when repository_single_vue_app is disabled' do
         before do
-          stub_feature_flags(repository_single_vue_app: true)
+          stub_feature_flags(repository_single_vue_app: false)
         end
 
         it_behaves_like 'archive download links anchored to the ref_type',
-          ref_type: 'tags', selector: '#js-repository-app'
-        it_behaves_like 'archive download links not anchored to a ref_type', selector: '#js-repository-app'
+          ref_type: 'tags', selector: '#js-repository-blob-header-app'
+        it_behaves_like 'archive download links not anchored to a ref_type',
+          selector: '#js-repository-blob-header-app'
       end
     end
   end

@@ -7,7 +7,7 @@ module Gitlab
 
       override :repository
       def repository
-        @repository ||= exportable.design_repository
+        @repository ||= ::DesignManagement.repository_for(exportable)
       end
 
       private

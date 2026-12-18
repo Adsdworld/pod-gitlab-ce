@@ -93,4 +93,30 @@ RSpec.shared_examples 'a GraphQL query for access levels' do |access_level_kind|
       end
     end
   end
+
+  describe 'granular PAT authorization' do
+    let_it_be(:protected_branch, freeze: false) do
+      create(:protected_branch, "maintainers_can_#{access_level_kind}", project: project)
+    end
+
+    let(:user) { current_user }
+    let(:boundary_object) { project }
+    let(:fields) { 'accessLevel' }
+    let(:branch_rule_data_path) { [:project, :branch_rules, :nodes, 1] }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }, variables: variables) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_project, :read_branch_rule, :read_protected_branch] do
+      let(:skipped_data_path) do
+        branch_rule_data_path +
+          [:branch_protection, :"#{access_level_kind}_access_levels", :nodes, 0, :access_level]
+      end
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+      [:read_project, :read_branch_rule] do
+      let(:parent_data_path) { branch_rule_data_path }
+      let(:field_data_path) { branch_rule_data_path + [:branch_protection] }
+    end
+  end
 end

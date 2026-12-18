@@ -119,6 +119,23 @@ RSpec.describe 'Project.value_streams', feature_category: :value_stream_manageme
       expect(graphql_data).to eq(expected_value_stream)
     end
 
+    describe 'granular token authorization' do
+      let(:boundary_object) { project }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }, variables: variables) }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_cycle_analytics, :read_project]
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+        let(:parent_data_path) { %i[project] }
+        let(:field_data_path) { %i[project value_streams] }
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_cycle_analytics, :read_project] do
+        let(:skipped_data_path) { %i[project value_streams nodes stages name] }
+      end
+    end
+
     context 'when specifying the value stream id argument' do
       let(:variables) { { fullPath: project.full_path } }
 

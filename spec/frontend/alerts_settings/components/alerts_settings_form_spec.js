@@ -112,17 +112,21 @@ describe('AlertsSettingsForm', () => {
       expect(findNameField().exists()).toBe(false);
     });
 
-    it('shows the rest of the form when the dropdown is used', async () => {
-      await selectOptionAtIndex(1);
+    describe('when the dropdown is used', () => {
+      it('shows the rest of the form', async () => {
+        await selectOptionAtIndex(1);
 
-      expect(findNameField().exists()).toBe(true);
+        expect(findNameField().exists()).toBe(true);
+      });
     });
 
-    it('disables the dropdown and shows help text when multi integrations are not supported', async () => {
-      await createComponent({ props: { canAddIntegration: false } });
+    describe('when multi integrations are not supported', () => {
+      it('disables the dropdown and shows help text', async () => {
+        await createComponent({ props: { canAddIntegration: false } });
 
-      expect(findSelect().attributes('disabled')).toBe('disabled');
-      expect(findMultiSupportText().exists()).toBe(true);
+        expect(findSelect().attributes('disabled')).toBe('disabled');
+        expect(findMultiSupportText().exists()).toBe(true);
+      });
     });
 
     it('verify pricing link url', async () => {
@@ -316,13 +320,9 @@ describe('AlertsSettingsForm', () => {
       ${'valid payload, unconfirmed and disabled'} | ${validSamplePayload} | ${false}                        | ${'disabled'}
       ${'empty payload, unconfirmed and enabled'}  | ${emptySamplePayload} | ${false}                        | ${undefined}
     `('given $context', ({ payload, resetPayloadAndMappingConfirmed, disabled }) => {
-      const payloadResetMsg = resetPayloadAndMappingConfirmed
-        ? 'was confirmed'
-        : 'was not confirmed';
       const enabledState = disabled === 'disabled' ? 'disabled' : 'enabled';
-      const validPayloadMsg = payload === emptySamplePayload ? 'not valid' : 'valid';
 
-      it(`textarea should be ${enabledState} when payload reset ${payloadResetMsg} and payload is ${validPayloadMsg}`, async () => {
+      beforeEach(async () => {
         const updatedCurrentIntegration = {
           id: '1',
           name: 'Test',
@@ -341,7 +341,9 @@ describe('AlertsSettingsForm', () => {
         }
 
         await nextTick();
+      });
 
+      it(`renders the textarea as ${enabledState}`, () => {
         expect(
           findSamplePayloadSection().findComponent(GlFormTextarea).attributes('disabled'),
         ).toBe(disabled);
@@ -356,12 +358,7 @@ describe('AlertsSettingsForm', () => {
         ${'valid payload, confirmed'}   | ${true}                         | ${validSamplePayload} | ${'Parse payload fields'}
         ${'empty payload, unconfirmed'} | ${false}                        | ${emptySamplePayload} | ${'Parse payload fields'}
       `('given $context', ({ resetPayloadAndMappingConfirmed, payloadExample, caption }) => {
-        const samplePayloadMsg = payloadExample ? 'was provided' : 'was not provided';
-        const payloadResetMsg = resetPayloadAndMappingConfirmed
-          ? 'was confirmed'
-          : 'was not confirmed';
-
-        it(`shows ${caption} button when sample payload ${samplePayloadMsg} and payload reset ${payloadResetMsg}`, async () => {
+        beforeEach(async () => {
           const updatedCurrentIntegration = {
             type: typeSet.http,
             payloadExample,
@@ -378,6 +375,9 @@ describe('AlertsSettingsForm', () => {
           }
 
           await nextTick();
+        });
+
+        it(`shows the ${caption} button`, () => {
           expect(findActionBtn().text()).toBe(caption);
         });
       });
@@ -421,11 +421,8 @@ describe('AlertsSettingsForm', () => {
       'given alertFieldsProvided: $alertFieldsProvided, multiIntegrations: $multiIntegrations, integrationOption: $integrationOption, visible: $visible',
       ({ alertFieldsProvided, multiIntegrations, integrationOption, visible }) => {
         const visibleMsg = visible ? 'rendered' : 'not rendered';
-        const alertFieldsMsg = alertFieldsProvided ? 'provided' : 'not provided';
-        const integrationType = integrationOption === 1 ? typeSet.http : typeSet.prometheus;
-        const multiIntegrationsEnabled = multiIntegrations ? 'enabled' : 'not enabled';
 
-        it(`is ${visibleMsg} when multiIntegrations are ${multiIntegrationsEnabled}, integration type is ${integrationType} and alert fields are ${alertFieldsMsg}`, async () => {
+        beforeEach(async () => {
           await createComponent({
             multiIntegrations,
             props: {
@@ -433,7 +430,9 @@ describe('AlertsSettingsForm', () => {
             },
           });
           await selectOptionAtIndex(integrationOption);
+        });
 
+        it(`is ${visibleMsg}`, () => {
           expect(findMappingBuilder().exists()).toBe(visible);
         });
       },
@@ -445,42 +444,54 @@ describe('AlertsSettingsForm', () => {
       await createComponent();
     });
 
-    it('should not be able to submit when no integration type is selected', async () => {
-      await selectOptionAtIndex(0);
+    describe('when no integration type is selected', () => {
+      it('should not be able to submit', async () => {
+        await selectOptionAtIndex(0);
 
-      expect(findSubmitButton().attributes('aria-disabled')).toBe('true');
+        expect(findSubmitButton().attributes('aria-disabled')).toBe('true');
+      });
     });
 
-    it('should not be able to submit when HTTP integration form is invalid', async () => {
-      await selectOptionAtIndex(1);
-      await findNameFieldComponent().vm.$emit('input', '');
-      expect(findSubmitButton().attributes('aria-disabled')).toBe('true');
+    describe('when HTTP integration form is invalid', () => {
+      it('should not be able to submit', async () => {
+        await selectOptionAtIndex(1);
+        await findNameFieldComponent().vm.$emit('input', '');
+        expect(findSubmitButton().attributes('aria-disabled')).toBe('true');
+      });
     });
 
-    it('should be able to submit when HTTP integration  form is valid', async () => {
-      await selectOptionAtIndex(1);
-      await findNameFieldComponent().vm.$emit('input', 'Name');
-      expect(findSubmitButton().attributes('aria-disabled')).toBeUndefined();
+    describe('when HTTP integration form is valid', () => {
+      it('should be able to submit', async () => {
+        await selectOptionAtIndex(1);
+        await findNameFieldComponent().vm.$emit('input', 'Name');
+        expect(findSubmitButton().attributes('aria-disabled')).toBeUndefined();
+      });
     });
 
-    it('should be able to submit when Prometheus integration  form is valid', async () => {
-      await selectOptionAtIndex(2);
+    describe('when Prometheus integration form is valid', () => {
+      it('should be able to submit', async () => {
+        await selectOptionAtIndex(2);
 
-      expect(findSubmitButton().attributes('aria-disabled')).toBeUndefined();
+        expect(findSubmitButton().attributes('aria-disabled')).toBeUndefined();
+      });
     });
 
-    it('should be able to submit when form is dirty', async () => {
-      const currentIntegration = { type: typeSet.http, name: 'Existing integration' };
-      await createComponent({ currentIntegration });
+    describe('when form is dirty', () => {
+      it('should be able to submit', async () => {
+        const currentIntegration = { type: typeSet.http, name: 'Existing integration' };
+        await createComponent({ currentIntegration });
 
-      await findNameFieldComponent().vm.$emit('input', 'Updated name');
-      expect(findSubmitButton().attributes('aria-disabled')).toBeUndefined();
+        await findNameFieldComponent().vm.$emit('input', 'Updated name');
+        expect(findSubmitButton().attributes('aria-disabled')).toBeUndefined();
+      });
     });
 
-    it('should not be able to submit when form is pristine', async () => {
-      const currentIntegration = { type: typeSet.http, name: 'Existing integration' };
-      await createComponent({ currentIntegration });
-      expect(findSubmitButton().attributes('aria-disabled')).toBe('true');
+    describe('when form is pristine', () => {
+      it('should not be able to submit', async () => {
+        const currentIntegration = { type: typeSet.http, name: 'Existing integration' };
+        await createComponent({ currentIntegration });
+        expect(findSubmitButton().attributes('aria-disabled')).toBe('true');
+      });
     });
 
     it('should disable submit button after click on validation failure', async () => {

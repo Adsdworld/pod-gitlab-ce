@@ -1,13 +1,15 @@
 <script>
 import { GlEmptyState } from '@gitlab/ui';
 import { debounce } from 'lodash-es';
-import { s__ } from '~/locale';
+import { __, s__ } from '~/locale';
 import { createAlert } from '~/alert';
 import { cleanLeadingSeparator } from '~/lib/utils/url_utility';
 import { formatDate } from '~/lib/utils/datetime_utility';
 import { ISO_SHORT_FORMAT } from '~/vue_shared/constants';
 import { exploreCatalogIndexPath } from '~/lib/utils/path_helpers/explore';
 import CiResourceDetails from 'ee_else_ce/ci/catalog/components/details/ci_resource_details.vue';
+import getCiCatalogResourceComponents from '../../graphql/queries/get_ci_catalog_resource_components.query.graphql';
+import getCiCatalogResourceReadme from '../../graphql/queries/get_ci_catalog_resource_readme.query.graphql';
 import getCatalogCiResourceSharedData from '../../graphql/queries/get_ci_catalog_resource_shared_data.query.graphql';
 import getCiCatalogResourceVersions from '../../graphql/queries/get_ci_catalog_resource_versions.query.graphql';
 import CiResourceHeader from '../details/ci_resource_header.vue';
@@ -30,6 +32,8 @@ export default {
       selectedVersion: null,
       latestVersionName: null,
       searchTerm: '',
+      versionComponents: [],
+      readmeHtml: null,
     };
   },
   apollo: {
@@ -89,6 +93,44 @@ export default {
         createAlert({ message: e.message });
       },
     },
+    versionComponents: {
+      query: getCiCatalogResourceComponents,
+      skip() {
+        return this.isLoadingData || this.isEmpty;
+      },
+      variables() {
+        return {
+          fullPath: this.cleanFullPath,
+          version: this.version,
+        };
+      },
+      update(data) {
+        return data?.ciCatalogResource?.versions?.nodes[0]?.components?.nodes || [];
+      },
+      error() {
+        createAlert({
+          message: s__("CiCatalogComponent|There was an error fetching this resource's components"),
+        });
+      },
+    },
+    readmeHtml: {
+      query: getCiCatalogResourceReadme,
+      skip() {
+        return this.isLoadingData || this.isEmpty;
+      },
+      variables() {
+        return {
+          fullPath: this.cleanFullPath,
+          version: this.version,
+        };
+      },
+      update(data) {
+        return data?.ciCatalogResource?.versions?.nodes[0]?.readmeHtml || null;
+      },
+      error() {
+        createAlert({ message: __("There was a problem loading this project's readme content.") });
+      },
+    },
   },
   computed: {
     exploreCatalogIndexPath() {
@@ -103,6 +145,12 @@ export default {
         this.$apollo.queries.resourceSharedData.loading
       );
     },
+    isLoadingComponents() {
+      return this.$apollo.queries.versionComponents.loading;
+    },
+    isLoadingReadme() {
+      return this.$apollo.queries.readmeHtml.loading;
+    },
     isSearchingVersions() {
       return this.$apollo.queries.versions.loading;
     },
@@ -115,7 +163,7 @@ export default {
       this.searchTerm = searchTerm;
     }, SEARCH_DEBOUNCE_MS);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedSearch?.cancel();
   },
   methods: {
@@ -147,6 +195,13 @@ export default {
       @version-selected="selectedVersion = $event"
       @version-search="onVersionSearch"
     />
-    <ci-resource-details v-if="!isLoadingData" :resource-path="cleanFullPath" :version="version" />
+    <ci-resource-details
+      v-if="!isLoadingData"
+      :resource-path="cleanFullPath"
+      :components="versionComponents"
+      :is-loading-components="isLoadingComponents"
+      :readme-html="readmeHtml"
+      :is-loading-readme="isLoadingReadme"
+    />
   </div>
 </template>

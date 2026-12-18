@@ -33,7 +33,7 @@ Every request carries OpenBao's inline auth headers, so each call authenticates 
 | `auth_mount` | `'gitlab_rails_jwt'` | The JWT auth mount to authenticate against. |
 | `use_cel_auth` | `false` | Authenticate at the mount's `cel/login` path instead of `login`. |
 | `namespace` | `""` | The OpenBao namespace that data-plane requests are relative to. |
-| `timeout` | `nil` | Per-request open, read, and write timeout in seconds. |
+| `timeout` | `30` | Per-request open, read, and write timeout in seconds. |
 
 The client host and base path come from `SecretsManagerClient.configure`, set in `ee/config/initializers/secrets_manager.rb`.
 
@@ -188,6 +188,7 @@ Environment and branch values are hex-encoded with `BaseSecretsManager#hex` (`va
 
 - Provisioning writes one policy per default role (`SecretsManagers::DefaultRolePoliciesHelper#create_default_role_policies`). Project provisioning grants Owner (`read`, `write`, `delete`), Maintainer (`read`, `write`), and Developer (`read`, `create`) on the management mount's paths. Developer gets `create` but not `write`, so a Developer can add a secret but cannot change one that already exists. Group provisioning grants Owner only, because a group grant reaches the pipelines of every descendant project.
 - Granting or updating a secrets permission (`SecretsPermissions::UpdateServiceHelpers#store_permission`) writes two policies: a management policy (metadata read, write, delete, never a value read) and, only if `read_value` is granted, a read-only API policy under the `api/` prefix. If no API capability remains, the API policy is deleted instead of written empty.
+- A grant can hold `update` alone, which maps to `update` on the data and metadata paths without `create`. Readback reports `write` for `create` plus `update`, `create` for create only, and `update` for update only.
 - `list` on the metadata and detailed-metadata paths comes only with `read` or `read_metadata`, so a grant without metadata read cannot list secrets. No policy grants `scan`. The API policy lists the metadata path only, not detailed metadata.
 - Every policy write replaces the full capability set for that policy's paths before adding the current set back, so revoking a capability clears it rather than leaving a stale grant.
 

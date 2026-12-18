@@ -2,13 +2,14 @@ import { watch } from 'vue';
 import { EXPAND_FILE, MOUNTED } from '~/rapid_diffs/adapter_events';
 import DiffFileDiscussions from '~/rapid_diffs/app/discussions/diff_file_discussions.vue';
 import { apolloProvider } from '~/graphql_shared/issuable_client';
+import { pinia } from '~/pinia/instance';
 import { initVueApp, unmountVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 
 function provideAppData(appData) {
   return {
     discussions: appData.discussionsEndpoint,
     previewMarkdown: appData.previewMarkdownEndpoint,
-    markdownDocs: appData.markdownDocsEndpoint,
+    markdownDocs: appData.markdownDocsPath,
     register: appData.registerPath,
     signIn: appData.signInPath,
     reportAbuse: appData.reportAbusePath,
@@ -30,6 +31,7 @@ function mountFileDiscussionsApp({
   const instance = initVueApp({
     el: mountTarget,
     component: DiffFileDiscussions,
+    pinia,
     apolloProvider,
     name: 'DiffFileDiscussionsRoot',
     // The comment form focuses itself on mount; a plain move into place would drop that focus.

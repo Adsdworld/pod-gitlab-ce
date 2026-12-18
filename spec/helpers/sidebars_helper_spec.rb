@@ -69,7 +69,7 @@ RSpec.describe SidebarsHelper, feature_category: :navigation do
         header_search_context: { some: "search data" },
         current_user_mode: current_user_mode
       )
-      allow(panel).to receive_messages(super_sidebar_menu_items: nil, super_sidebar_context_header: nil)
+      allow(panel).to receive_messages(super_sidebar_menu_items: [], super_sidebar_context_header: nil)
 
       if user
         allow(helper).to receive(:show_feature_library_shimmer?).and_return(true)
@@ -210,17 +210,17 @@ RSpec.describe SidebarsHelper, feature_category: :navigation do
     end
 
     describe 'explore_pages_available' do
-      let(:builder) { Onboarding::FeatureLibrary::ExplorePagesBuilder }
+      let(:serializer) { Onboarding::FeatureLibrary::ExplorePagesSerializer }
       let(:group) { build_stubbed(:group) }
 
       it 'checks the group for the user' do
-        expect(builder).to receive(:available?).with(user: user, resource: group).and_return(true)
+        expect(serializer).to receive(:available?).with(user: user, resource: group).and_return(true)
 
         is_expected.to include(explore_pages_available: true)
       end
 
       it 'returns false when the group is not available' do
-        allow(builder).to receive(:available?).with(user: user, resource: group).and_return(false)
+        allow(serializer).to receive(:available?).with(user: user, resource: group).and_return(false)
 
         is_expected.to include(explore_pages_available: false)
       end
@@ -229,7 +229,7 @@ RSpec.describe SidebarsHelper, feature_category: :navigation do
         let(:project) { build_stubbed(:project) }
 
         it 'checks the project rather than its group' do
-          expect(builder).to receive(:available?).with(user: user, resource: project).and_return(true)
+          expect(serializer).to receive(:available?).with(user: user, resource: project).and_return(true)
 
           is_expected.to include(explore_pages_available: true)
         end
@@ -239,6 +239,129 @@ RSpec.describe SidebarsHelper, feature_category: :navigation do
         let(:group) { nil }
 
         it { is_expected.to include(explore_pages_available: false) }
+      end
+    end
+
+    describe 'feature catalog tier gating' do
+      let(:group) { build_stubbed(:group) }
+      let(:plan_context_class) { Onboarding::FeatureLibrary::CurrentPlanContext }
+      let(:menu_items) do
+        [
+          {
+            id: 'plan_menu',
+            items: [
+              { id: :issues, tier: :free },
+              { id: :iterations, tier: :premium },
+              { id: :requirements, tier: :ultimate },
+              { id: :agents, tier: :add_on },
+              { id: :legacy, tier: :gold }
+            ]
+          },
+          { id: 'single_link_menu' }
+        ]
+      end
+
+      let(:gated_menu_items) do
+        [
+          {
+            id: 'plan_menu',
+            items: [
+              { id: :issues, tier: :free },
+              { id: :iterations, tier: :premium, tier_gated: false },
+              { id: :requirements, tier: :ultimate, tier_gated: true },
+              { id: :agents, tier: :add_on },
+              { id: :legacy, tier: :gold }
+            ]
+          },
+          { id: 'single_link_menu' }
+        ]
+      end
+
+      before do
+        allow(panel).to receive(:super_sidebar_menu_items).and_return(menu_items)
+        allow_next_instance_of(plan_context_class) do |plan_context|
+          allow(plan_context).to receive(:base_plan).and_return(:premium)
+        end
+      end
+
+      it 'marks each Premium and Ultimate item by whether the base plan includes it' do
+        expect(subject[:current_menu_items]).to eq(gated_menu_items)
+      end
+
+      context 'when logged out' do
+        let(:user) { nil }
+
+        it 'marks the items the same way' do
+          expect(subject[:current_menu_items]).to eq(gated_menu_items)
+        end
+      end
+
+      it 'builds the plan context for the group once' do
+        expect(plan_context_class).to receive(:new).with(resource: group).once.and_call_original
+
+        subject
+      end
+
+      context 'with a project' do
+        let(:project) { build_stubbed(:project) }
+
+        it 'builds the plan context for the project rather than its group' do
+          expect(plan_context_class).to receive(:new).with(resource: project).once.and_call_original
+
+          subject
+        end
+      end
+
+      context 'when no item has a plan tier' do
+        let(:menu_items) { [{ id: 'plan_menu', items: [{ id: :issues }, { id: :agents, tier: :add_on }] }] }
+
+        it 'leaves the items unchanged without building a plan context' do
+          expect(plan_context_class).not_to receive(:new)
+
+          expect(subject[:current_menu_items]).to eq(menu_items)
+        end
+      end
+
+      context 'without a project or group' do
+        let(:group) { nil }
+
+        it 'leaves the items unchanged without building a plan context' do
+          expect(plan_context_class).not_to receive(:new)
+
+          expect(subject[:current_menu_items]).to eq(menu_items)
+        end
+      end
+
+      context 'when the settings menu renders as side navigation' do
+        let(:menu_items) do
+          [
+            { id: 'plan_menu', items: [{ id: :iterations, tier: :premium }] },
+            { id: 'settings_menu', is_active: true, items: [{ id: :general }] }
+          ]
+        end
+
+        before do
+          stub_feature_flags(settings_side_navigation: true)
+        end
+
+        it 'keeps the settings menu collapsed alongside the tier gating' do
+          expect(subject[:current_menu_items]).to eq([
+            { id: 'plan_menu', items: [{ id: :iterations, tier: :premium, tier_gated: false }] },
+            { id: 'settings_menu', is_active: true, items: [{ id: :general }], keep_collapsed: true }
+          ])
+        end
+
+        context 'with the admin panel, which has no project or group' do
+          let(:group) { nil }
+          let(:panel_type) { 'admin' }
+          let(:menu_items) { [{ id: 'admin_settings_menu', is_active: true }] }
+
+          it 'keeps the settings menu collapsed' do
+            expect(subject[:current_menu_items]).to eq([
+              { id: 'admin_settings_menu', is_active: true, keep_collapsed: true }
+            ])
+          end
+        end
       end
     end
 
@@ -668,6 +791,50 @@ RSpec.describe SidebarsHelper, feature_category: :navigation do
           .to be_a(Sidebars::UserSettings::Panel)
       end
 
+      context 'when hide_unpinned_sidebar_items is enabled' do
+        before do
+          stub_feature_flags(hide_unpinned_sidebar_items: true)
+        end
+
+        it 'returns the current user\'s User profile Panel for profile nav', :aggregate_failures do
+          panel = helper.super_sidebar_nav_panel(nav: 'profile', user: user)
+
+          expect(panel).to be_a(Sidebars::UserProfile::Panel)
+          expect(panel.context.container).to eq(user)
+        end
+
+        it 'includes the settings menu on the current user\'s own profile' do
+          panel = helper.super_sidebar_nav_panel(nav: 'user_profile', user: user, viewed_user: user)
+
+          expect(panel.super_sidebar_menu_items.pluck(:id)).to include('settings_menu')
+        end
+      end
+
+      context 'when settings_side_navigation is enabled' do
+        before do
+          stub_feature_flags(settings_side_navigation: true, hide_unpinned_sidebar_items: false)
+        end
+
+        it 'returns the current user\'s User profile Panel for profile nav', :aggregate_failures do
+          panel = helper.super_sidebar_nav_panel(nav: 'profile', user: user)
+
+          expect(panel).to be_a(Sidebars::UserProfile::Panel)
+          expect(panel.context.container).to eq(user)
+        end
+
+        it 'includes the settings menu on the current user\'s own profile' do
+          panel = helper.super_sidebar_nav_panel(nav: 'user_profile', user: user, viewed_user: user)
+
+          expect(panel.super_sidebar_menu_items.pluck(:id)).to include('settings_menu')
+        end
+
+        it 'does not include the settings menu on another user\'s profile' do
+          panel = helper.super_sidebar_nav_panel(nav: 'user_profile', user: user, viewed_user: build(:user))
+
+          expect(panel.super_sidebar_menu_items.pluck(:id)).not_to include('settings_menu')
+        end
+      end
+
       it 'returns "Your Work" Panel for your_work nav', :use_clean_rails_memory_store_caching do
         expect(helper.super_sidebar_nav_panel(nav: 'your_work', user: user))
           .to be_a(Sidebars::YourWork::Panel)
@@ -752,6 +919,80 @@ RSpec.describe SidebarsHelper, feature_category: :navigation do
       end
 
       it_behaves_like 'nav panels available to all users'
+    end
+  end
+
+  describe '#settings_side_nav_menu_id' do
+    using RSpec::Parameterized::TableSyntax
+
+    let(:user) { build_stubbed(:user) }
+    let(:panel) do
+      instance_double(Sidebars::Panel, super_sidebar_menu_items: [
+        { id: 'manage_menu', is_active: active_menu_id == 'manage_menu' },
+        { id: 'settings_menu', is_active: active_menu_id == 'settings_menu' },
+        { id: 'admin_settings_menu', is_active: active_menu_id == 'admin_settings_menu' }
+      ])
+    end
+
+    subject { helper.settings_side_nav_menu_id(panel, panel_type) }
+
+    before do
+      allow(helper).to receive(:current_user).and_return(user)
+      stub_feature_flags(settings_side_navigation: flag_enabled)
+    end
+
+    where(:panel_type, :flag_enabled, :active_menu_id, :expected) do
+      'project'            | true  | 'settings_menu'       | 'settings_menu'
+      'group'              | true  | 'settings_menu'       | 'settings_menu'
+      'admin'              | true  | 'admin_settings_menu' | 'admin_settings_menu'
+      'organization_admin' | true  | 'settings_menu'       | 'settings_menu'
+      'profile'            | true  | 'settings_menu'       | 'settings_menu'
+      'project'            | false | 'settings_menu'       | nil
+      'admin'              | false | 'admin_settings_menu' | nil
+      'organization_admin' | false | 'settings_menu'       | nil
+      'profile'            | false | 'settings_menu'       | nil
+      'project'            | true  | 'manage_menu'         | nil
+      'admin'              | true  | 'manage_menu'         | nil
+      'admin'              | true  | 'settings_menu'       | nil
+      'project'            | true  | 'admin_settings_menu' | nil
+    end
+
+    with_them do
+      it { is_expected.to eq(expected) }
+    end
+  end
+
+  describe '#super_sidebar_current_menu_items' do
+    let(:user) { build_stubbed(:user) }
+    let(:menu_items) do
+      [
+        { id: 'manage_menu', is_active: false },
+        { id: 'settings_menu', is_active: true }
+      ]
+    end
+
+    let(:panel) { instance_double(Sidebars::Panel, super_sidebar_menu_items: menu_items) }
+
+    subject { helper.super_sidebar_current_menu_items(panel, 'project') }
+
+    before do
+      allow(helper).to receive(:current_user).and_return(user)
+      stub_feature_flags(settings_side_navigation: true)
+    end
+
+    it 'keeps the settings menu collapsed when it renders as side navigation' do
+      is_expected.to eq([
+        { id: 'manage_menu', is_active: false },
+        { id: 'settings_menu', is_active: true, keep_collapsed: true }
+      ])
+    end
+
+    context 'when the settings_side_navigation flag is disabled' do
+      before do
+        stub_feature_flags(settings_side_navigation: false)
+      end
+
+      it { is_expected.to eq(menu_items) }
     end
   end
 

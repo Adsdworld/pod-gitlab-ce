@@ -12,7 +12,7 @@ RSpec.describe RuboCop::Cop::Migration::AvoidFinalizeBackgroundMigration, featur
 
            def up
              finalize_background_migration(MIGRATION)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{described_class::MSG}
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Prefer `ensure_batched_background_migration_is_finished` over `finalize_background_migration` in batched background migrations. See https://docs.gitlab.com/development/database/batched_background_migrations/
            end
         end
       RUBY

@@ -40,7 +40,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.iid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -88,7 +87,7 @@ export default {
       }
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     // Stop polling, for example when closing a work item drawer
     this.stopPolling();
   },

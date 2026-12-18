@@ -160,7 +160,7 @@ module Gitlab
 
             # Do not use the first 2 runner tags ('runner-fleet', "#{registration_prefix}runner").
             #  See Gitlab::Seeders::Ci::Runner::RunnerFleetSeeder#additional_runner_args
-            tags = runner.tags.offset(2).sample(Random.rand(1..5)) # rubocop: disable CodeReuse/ActiveRecord
+            tags = runner.tags.offset(2).sample(Random.rand(1..5)) # rubocop: disable CodeReuse/ActiveRecord -- seed data only
 
             job_definition = find_or_create_job_definition(pipeline, tags)
 
@@ -186,10 +186,10 @@ module Gitlab
               build = ::Ci::Build.new(
                 importing: true,
                 **build_attrs.except(:tag_list),
+                partition_id: pipeline.partition_id,
                 job_definition_instance_attributes: {
                   project_id: pipeline.project_id,
-                  job_definition: job_definition,
-                  partition_id: pipeline.partition_id
+                  job_definition: job_definition
                 }
               ).tap(&:save!)
               ::Ci::RunningBuild.upsert_build!(build) if build.running?

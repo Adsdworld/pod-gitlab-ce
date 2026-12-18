@@ -29,10 +29,6 @@ export default {
     GlTooltip: GlTooltipDirective,
   },
   mixins: [glSlotsMixin],
-  i18n: {
-    expandLabel: __('Expand to full width'),
-    collapseLabel: __('Collapse to drawer'),
-  },
   props: {
     /**
      * Controls the visibility state of the drawer. Passed through to GlDrawer.
@@ -138,7 +134,7 @@ export default {
       return this.headerSticky || this.showSecondary;
     },
     toggleLabel() {
-      return this.isExpanded ? this.$options.i18n.collapseLabel : this.$options.i18n.expandLabel;
+      return this.isExpanded ? __('Collapse to drawer') : __('Expand to full width');
     },
     toggleIcon() {
       return this.isExpanded ? 'collapse-right' : 'collapse-left';
@@ -238,7 +234,7 @@ export default {
     :z-index="zIndex"
     :aria-labelledby="titleId"
     tabindex="-1"
-    class="gl-@container"
+    class="gl-@container motion-reduce:!gl-transition-none"
     :class="{ '!gl-w-full': isExpanded }"
     data-testid="extended-drawer"
     @opened="onOpened"

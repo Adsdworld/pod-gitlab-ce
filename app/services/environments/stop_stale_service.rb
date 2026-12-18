@@ -5,7 +5,9 @@ module Environments
     def execute
       return ServiceResponse.error(message: 'Before date must be provided') unless params[:before].present?
 
-      return ServiceResponse.error(message: 'Unauthorized') unless can?(current_user, :stop_environment, project)
+      unless Ability.allowed?(current_user, :stop_environment, project)
+        return ServiceResponse.error(message: 'Unauthorized')
+      end
 
       Environment.available
       .deployed_and_updated_before(project.id, params[:before])

@@ -7,7 +7,7 @@ RSpec.describe GitlabSchema.types['ContainerProtectionTagRule'], feature_categor
 
   specify { expect(described_class.description).to be_present }
 
-  specify { expect(described_class).to require_graphql_authorizations(:admin_container_image) }
+  specify { expect(described_class).to require_graphql_authorizations(:read_container_registry_protection_tag_rule) }
 
   specify do
     expect(described_class).to expose_permissions_using(Types::PermissionTypes::ContainerRegistry::Protection::TagRule)

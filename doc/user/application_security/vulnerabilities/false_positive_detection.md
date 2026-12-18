@@ -49,7 +49,7 @@ across multiple projects and groups at once, use the
 ## Prerequisites
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../duo_agent_platform/_index.md#prerequisites).
-- Turn on **Allow foundational flows** and **SAST False Positive Detection** [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select {{< ui text="FoundationalFlow|SAST False Positive Detection" >}} under {{< ui text="DuoAgentPlatform|Foundational flows" >}} [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 - [Configure push rules to allow a service account](../../duo_agent_platform/troubleshooting.md#configure-push-rules-to-allow-a-service-account).
 - Set [a default GitLab Duo namespace](../../profile/preferences.md#set-a-default-gitlab-duo-namespace) in your user preferences.
 - [Configure your own runners](../../duo_agent_platform/flows/execution/_index.md#configure-runners-to-execute-flows) or turn on [GitLab hosted runners](../../../ci/runners/hosted_runners/_index.md) for your project.
@@ -60,9 +60,14 @@ across multiple projects and groups at once, use the
 You can allow all projects in a group to use the foundational flow. Individual projects must still enable the feature in their project settings.
 To allow false positive detection for all projects in a group:
 
-1. In the left sidebar, select **Search or go to** and find your group.
-1. Select **Settings** > **GitLab Duo**.
-1. Under **Allow foundational flows**, select the **SAST False Positive Detection** checkbox.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your top-level group.
+1. Go to the group's GitLab Duo settings:
+   - On GitLab.com, select {{< ui text="Settings" >}} > {{< ui text="GitLab Duo" >}},
+     then select {{< ui text="AiPowered|Change configuration" >}}.
+   - On GitLab Self-Managed and GitLab Dedicated, select {{< ui text="Settings" >}} > {{< ui text="General" >}},
+     then expand {{< ui text="GitLab Duo features" >}}.
+1. Under {{< ui text="DuoAgentPlatform|Flow execution" >}}, in the {{< ui text="DuoAgentPlatform|Foundational flows" >}} list, select the
+   {{< ui text="FoundationalFlow|SAST False Positive Detection" >}} checkbox.
 1. Select **Save changes**.
 
 ## Turn on for a project
@@ -97,12 +102,9 @@ The analysis happens in the background and results appear in the vulnerability r
 
 - Support for tracked branches [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/258183) in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named `fp_detection_non_default_branches`. Enabled by default.
 - Support for tracked tags [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/262141) in GitLab 19.6.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268778) in GitLab 19.7. Feature flag `fp_detection_non_default_branches` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 The flow also runs automatically for SAST vulnerabilities that are new on another
 [tracked branch or tag](../vulnerability_report/_index.md#tracking-vulnerabilities-across-contexts).
@@ -167,7 +169,7 @@ Prerequisites:
 
 ### Known limitations
 
-- The progress report only shows the amount of vulnerabilities that are eligable for resolution.
+- The progress report only shows the number of vulnerabilities that are eligible for resolution.
   If you select 10 vulnerabilities and three are eligible, the progress report only reports three.
 - Only one run of each flow can be active in a project at a time.
   The run belongs to the project, so a run started by another user also blocks a new run.

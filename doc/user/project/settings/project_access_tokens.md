@@ -9,7 +9,7 @@ availability_details: no
 
 {{< details >}}
 
-Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 
 {{< /details >}}
 
@@ -111,6 +111,11 @@ To view your project access tokens:
 
 Active and usable access tokens are stored in the **Active project access tokens** section.
 Expired, rotated, or revoked tokens are stored in the **Inactive project access tokens** section.
+
+The token list does not show who created a token.
+On GitLab Premium and Ultimate, users with the Maintainer or Owner role for the project
+can find who created a token in the [project audit events](../../compliance/audit_events.md#project-audit-events).
+Look for the `project_access_token_created` event.
 
 ## Rotate a project access token
 

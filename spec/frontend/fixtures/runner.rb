@@ -18,11 +18,11 @@ RSpec.describe 'Runner (JavaScript fixtures)', feature_category: :fleet_visibili
   end
 
   let_it_be(:runner_mach_1, freeze: false) do
-    create(:ci_runner_machine, runner: runner, version: '1.0.0', contacted_at: Time.current)
+    create(:ci_runner_manager, runner: runner, version: '1.0.0', contacted_at: Time.current)
   end
 
   let_it_be(:runner_mach_2, freeze: false) do
-    create(:ci_runner_machine, runner: runner, version: '1.0.0', contacted_at: Time.current)
+    create(:ci_runner_manager, runner: runner, version: '1.0.0', contacted_at: Time.current)
   end
 
   let_it_be(:group_runner, freeze: false) { create(:ci_runner, :group, groups: [group]) }

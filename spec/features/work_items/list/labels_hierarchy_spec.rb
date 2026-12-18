@@ -163,34 +163,6 @@ RSpec.describe 'Labels Hierarchy', :js, feature_category: :team_planning do
     end
   end
 
-  context 'when creating new issuable', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/553234' do
-    before do
-      visit new_project_issue_path(project_1)
-    end
-
-    it 'is able to assign ancestor group labels' do
-      fill_in 'Title', with: 'new created issue'
-      fill_in 'Description', with: 'new issue description'
-
-      within_testid('work-item-labels') do
-        click_button 'Edit'
-        select_listbox_item(grandparent_group_label.title)
-        select_listbox_item(parent_group_label.title)
-        select_listbox_item(project_label_1.title)
-        send_keys(:escape)
-      end
-
-      click_button 'Create issue'
-
-      expect(page).to have_css('h1', text: 'new created issue')
-      within_testid('work-item-labels') do
-        expect(page).to have_link(grandparent_group_label.title)
-        expect(page).to have_link(parent_group_label.title)
-        expect(page).to have_link(project_label_1.title)
-      end
-    end
-  end
-
   context 'issuable sidebar' do
     let!(:issue) { create(:issue, project: project_1) }
 

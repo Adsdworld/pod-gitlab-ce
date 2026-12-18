@@ -30,7 +30,7 @@ module API
           package_path(package)
         end
 
-        expose :delete_api_path, if: can_destroy(:package, &:project) do |package|
+        expose :delete_api_path, if: can_delete(:package, &:project) do |package|
           expose_url api_v4_projects_packages_path(package_id: package.id, id: package.project_id)
         end
       end
@@ -45,7 +45,7 @@ module API
       expose :project_path, documentation: { type: 'String', example: 'gitlab/foo/bar' }, if: ->(obj, opts) do
         opts[:group] && Ability.allowed?(opts[:user], :read_project, obj.project)
       end
-      expose :tags
+      expose :tags, documentation: { type: 'Hash', is_array: true }
 
       expose :pipeline, if: ->(package, opts) {
         can_read_pipeline?(package, opts) && last_build_info(package, opts)

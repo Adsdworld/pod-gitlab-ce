@@ -4,27 +4,26 @@ module Authz
   class ReverifyProjectAuthorizationsCronWorker
     include ApplicationWorker
     include LoopWithRuntimeLimit
-    include CronjobQueue
+    include CronjobChildWorker
+    include LimitedCapacity::Worker
     include Authz::UserRefreshLock
 
     data_consistency :sticky
     feature_category :permissions
     idempotent!
-    deduplicate :until_executing
-    concurrency_limit -> { 10 }
     defer_on_database_health_signal :gitlab_main_org, [], 5.minutes,
-      indicators: [Gitlab::Database::HealthStatus::Indicators::WalRate]
+      indicators: Gitlab::Database::HealthStatus::GLOBAL_INDICATORS
 
+    MAX_RUNNING_JOBS = 4
+    INCREASED_MAX_RUNNING_JOBS = 10
     MAX_RUNTIME = 200.seconds
 
     def self.defer_on_database_health_signal?
       Feature.enabled?(:defer_safety_net_auth_refresh_on_wal_rate, :instance)
     end
 
-    def perform
+    def perform_work
       return if Feature.enabled?(:do_not_run_safety_net_auth_refresh_jobs, :instance)
-
-      requeue_abandoned
 
       users_processed = 0
       queue_lag_s = nil
@@ -46,6 +45,20 @@ module Authz
       log_extra_metadata_on_done(:users_processed, users_processed)
       log_extra_metadata_on_done(:queue_drained, queue_drained)
       log_extra_metadata_on_done(:queue_lag_s, queue_lag_s || 0)
+    end
+
+    def remaining_work_count
+      return 0 if Feature.enabled?(:do_not_run_safety_net_auth_refresh_jobs, :instance)
+
+      Authz::ProjectAuthorizationReverification.to_be_processed.limit(max_running_jobs + 1).count
+    end
+
+    def max_running_jobs
+      if Feature.enabled?(:increased_reverify_project_authorizations_capacity, :instance)
+        INCREASED_MAX_RUNNING_JOBS
+      else
+        MAX_RUNNING_JOBS
+      end
     end
 
     private
@@ -82,12 +95,6 @@ module Authz
 
           with_user_refresh_lock(user) { service.execute }
         end
-      end
-    end
-
-    def requeue_abandoned
-      Authz::ProjectAuthorizationReverification.abandoned.each_batch do |batch|
-        batch.update_all(status: :pending, refresh_started_at: nil)
       end
     end
   end

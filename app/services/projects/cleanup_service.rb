@@ -15,8 +15,6 @@ module Projects
     MERGE_REQUEST_DIFF_BATCH_SIZE = 25
     NOTE_DIFF_FILE_BATCH_SIZE = 1000
 
-    include Gitlab::Utils::StrongMemoize
-
     class << self
       def enqueue(project, current_user, bfg_object_map)
         # Fail before storing the upload, which would replace the object map of a cleanup already in progress.
@@ -40,7 +38,7 @@ module Projects
       private
 
       def read_only_error(reason)
-        { status: :error, message: (_('Failed to make repository read-only: %{reason}') % { reason: reason }) }
+        { status: :error, message: format(_('Failed to make repository read-only: %{reason}'), reason: reason) }
       end
     end
 

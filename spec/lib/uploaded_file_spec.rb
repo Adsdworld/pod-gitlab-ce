@@ -14,8 +14,10 @@ RSpec.describe UploadedFile, feature_category: :package_registry do
     FileUtils.rm_f(temp_file)
   end
 
-  context 'from_params functions' do
-    RSpec.shared_examples 'using the file path' do |filename:, content_type:, sha256:, path_suffix:, upload_duration:, sha1:, md5:|
+  context 'with from_params functions' do
+    RSpec.shared_examples 'using the file path' do |
+      filename:, content_type:, sha256:, path_suffix:, upload_duration:, sha1:, md5:
+    |
       it { is_expected.not_to be_nil }
 
       it 'sets properly the attributes' do
@@ -40,7 +42,9 @@ RSpec.describe UploadedFile, feature_category: :package_registry do
       end
     end
 
-    RSpec.shared_examples 'using the remote id' do |filename:, content_type:, sha256:, size:, remote_id:, upload_duration:, sha1:, md5:|
+    RSpec.shared_examples 'using the remote id' do |
+      filename:, content_type:, sha256:, size:, remote_id:, upload_duration:, sha1:, md5:
+    |
       it { is_expected.not_to be_nil }
 
       it 'sets properly the attributes' do
@@ -63,22 +67,22 @@ RSpec.describe UploadedFile, feature_category: :package_registry do
         FileUtils.rm_r(upload_path) if upload_path
       end
 
-      subject do
+      subject(:uploaded_file) do
         described_class.from_params(params, [upload_path, Dir.tmpdir])
       end
 
       context 'when valid file is specified' do
-        context 'only local path is specified' do
+        context 'when only local path is specified' do
           let(:params) { { 'path' => temp_file.path } }
 
           it { is_expected.not_to be_nil }
 
           it 'generates filename from path' do
-            expect(subject.original_filename).to eq(::File.basename(temp_file.path))
+            expect(uploaded_file.original_filename).to eq(::File.basename(temp_file.path))
           end
         end
 
-        context 'all parameters are specified' do
+        context 'when all parameters are specified' do
           context 'with a filepath' do
             let(:params) do
               { 'path' => temp_file.path,
@@ -189,7 +193,7 @@ RSpec.describe UploadedFile, feature_category: :package_registry do
           end
 
           it 'raises an error' do
-            expect { subject }.to raise_error(UploadedFile::InvalidPathError, /insecure path used/)
+            expect { uploaded_file }.to raise_error(UploadedFile::InvalidPathError, /insecure path used/)
           end
         end
       end

@@ -72,7 +72,7 @@ module Members
       # within the project.
       # Only OWNERs in a project should be able to manage any action around OWNERship in that project.
       member.is_a?(ProjectMember) &&
-        !can?(current_user, :manage_owners, member.source)
+        !Ability.allowed?(current_user, :manage_owners, member.source)
     end
 
     alias_method :cannot_revoke_owner_responsibilities_from_member_in_project?,

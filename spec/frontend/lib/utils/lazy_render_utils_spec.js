@@ -35,7 +35,7 @@ describe('lazy_render_utils', () => {
       });
     });
 
-    it('creates observer with null root when no root element provided', () => {
+    it('creates observer with null root without a root element', () => {
       const mockIntersectionObserver = jest.fn();
       global.IntersectionObserver = mockIntersectionObserver;
       createItemVisibilityObserver(jest.fn());
@@ -46,7 +46,7 @@ describe('lazy_render_utils', () => {
       });
     });
 
-    it('unobserves target after first intersection when once is true', () => {
+    it('unobserves target after first intersection with the once option', () => {
       const target = document.createElement('div');
       target.dataset.itemId = 'test-1';
       const unobserve = jest.fn();
@@ -63,7 +63,7 @@ describe('lazy_render_utils', () => {
       expect(unobserve).toHaveBeenCalledWith(target);
     });
 
-    it('skips non-intersecting entries when once is true', () => {
+    it('skips non-intersecting entries with the once option', () => {
       const target = document.createElement('div');
       target.dataset.itemId = 'test-1';
       const setItemVisibility = jest.fn();

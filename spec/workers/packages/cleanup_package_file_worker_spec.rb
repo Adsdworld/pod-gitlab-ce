@@ -14,7 +14,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
   end
 
   describe '#perform_work' do
-    subject { worker.perform_work }
+    subject(:work_result) { worker.perform_work }
 
     context 'with no work to do' do
       it { is_expected.to be_nil }
@@ -23,12 +23,14 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
     context 'with work to do' do
       let_it_be(:package_file1) { create(:package_file, package: package) }
       let_it_be(:package_file2) { create(:package_file, :pending_destruction, package: package) }
-      let_it_be(:package_file3) { create(:package_file, :pending_destruction, package: package, updated_at: 1.year.ago, created_at: 1.year.ago) }
+      let_it_be(:package_file3) do
+        create(:package_file, :pending_destruction, package: package, updated_at: 1.year.ago, created_at: 1.year.ago)
+      end
 
       it 'deletes the oldest package file pending destruction based on id', :aggregate_failures do
         expect(worker).to receive(:log_extra_metadata_on_done).twice
 
-        expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+        expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
                                 .and not_change { Packages::Package.count }
         expect { package_file2.reload }.to raise_error(ActiveRecord::RecordNotFound)
       end
@@ -42,7 +44,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
         end
 
         it 'deletes one of the duplicates' do
-          expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+          expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
                                   .and not_change { Packages::Package.count }
           expect { package_file2.reload }.to raise_error(ActiveRecord::RecordNotFound)
         end
@@ -58,8 +60,9 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
         end
 
         it 'handles the error' do
-          expect(Gitlab::ErrorTracking).to receive(:log_exception).with(instance_of(RuntimeError), class: described_class.name)
-          expect { subject }.to change { Packages::PackageFile.error.count }.from(0).to(1)
+          expect(Gitlab::ErrorTracking).to receive(:log_exception)
+            .with(instance_of(RuntimeError), class: described_class.name)
+          expect { work_result }.to change { Packages::PackageFile.error.count }.from(0).to(1)
           expect(package_file.reload).to be_error
         end
       end
@@ -78,8 +81,9 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
         end
 
         it 'handles the error' do
-          expect(Gitlab::ErrorTracking).to receive(:log_exception).with(instance_of(RuntimeError), class: described_class.name)
-          expect { subject }.not_to change { Packages::PackageFile.count }
+          expect(Gitlab::ErrorTracking).to receive(:log_exception)
+            .with(instance_of(RuntimeError), class: described_class.name)
+          expect { work_result }.not_to change { Packages::PackageFile.count }
           expect(package_file.reload).to be_error
         end
       end
@@ -91,7 +95,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
       it 'deletes the package file and the package' do
         expect(worker).to receive(:log_extra_metadata_on_done).twice
 
-        expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+        expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
           .and change { Packages::Package.count }.by(-1)
       end
     end
@@ -103,7 +107,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
       it 'deletes the package file but keeps the package' do
         expect(worker).to receive(:log_extra_metadata_on_done).twice
 
-        expect { subject }
+        expect { work_result }
           .to change { Packages::PackageFile.count }.by(-1)
           .and not_change { Packages::Package.count }
       end
@@ -114,7 +118,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
         end
 
         it 'deletes the package file and the package' do
-          expect { subject }
+          expect { work_result }
             .to change { Packages::PackageFile.count }.by(-1)
             .and change { Packages::Package.count }.by(-1)
         end
@@ -125,7 +129,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'deletes the package file but keeps the package' do
-            expect { subject }
+            expect { work_result }
               .to change { Packages::PackageFile.count }.by(-1)
               .and not_change { Packages::Package.count }
           end
@@ -135,7 +139,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           let!(:candidate) { create(:ml_candidates, project: package.project, package: package) }
 
           it 'deletes the package and clears the package of the run', :aggregate_failures do
-            expect { subject }.to change { Packages::Package.count }.by(-1)
+            expect { work_result }.to change { Packages::Package.count }.by(-1)
 
             expect(candidate.reload.package_id).to be_nil
           end
@@ -148,7 +152,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'deletes the package file but keeps the package' do
-            expect { subject }
+            expect { work_result }
               .to change { Packages::PackageFile.count }.by(-1)
               .and not_change { Packages::Package.count }
           end
@@ -165,7 +169,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'deletes the old package and keeps the new one', :aggregate_failures do
-            expect { subject }.to change { Packages::Package.count }.by(-1)
+            expect { work_result }.to change { Packages::Package.count }.by(-1)
 
             expect(Packages::Package.find_by(id: package.id)).to be_nil
             expect(new_package.reload).to be_default
@@ -176,7 +180,10 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
 
     context 'with a Conan package file' do
       let_it_be(:package) { create(:conan_package, without_package_files: true) }
-      let_it_be(:package_file) { create(:conan_package_file, :conan_package_info, :pending_destruction, package: package) }
+      let_it_be(:package_file) do
+        create(:conan_package_file, :conan_package_info, :pending_destruction, package: package)
+      end
+
       let_it_be(:package_file_2) { create(:conan_package_file, package: package) }
       let_it_be(:recipe_revision) { package.conan_recipe_revisions.first }
       let_it_be(:package_reference) { package.conan_package_references.first }
@@ -190,7 +197,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'deletes the recipe revision and its dependent objects' do
-            expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+            expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
               .and change { Packages::Conan::RecipeRevision.count }.by(-1)
               .and change { Packages::Conan::PackageReference.count }.by(-1)
               .and change { Packages::Conan::PackageRevision.count }.by(-1)
@@ -204,7 +211,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'does not delete the recipe revision' do
-            expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+            expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
               .and not_change { Packages::Conan::RecipeRevision.count }
           end
         end
@@ -212,15 +219,21 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
 
       context 'when deleting package reference' do
         context 'when the package reference is orphan but there are other package references' do
-          let_it_be(:package_reference2) { create(:conan_package_reference, package: package, recipe_revision: recipe_revision) }
-          let_it_be(:package_revision2) { create(:conan_package_revision, package: package, package_reference: package_reference2) }
+          let_it_be(:package_reference2) do
+            create(:conan_package_reference, package: package, recipe_revision: recipe_revision)
+          end
+
+          let_it_be(:package_revision2) do
+            create(:conan_package_revision, package: package, package_reference: package_reference2)
+          end
+
           let_it_be(:other_metadata) do
             create(:conan_file_metadatum, recipe_revision: recipe_revision, package_reference: package_reference2,
               package_revision: package_revision2, package_file: package_file_2, conan_file_type: 'package_file')
           end
 
           it 'deletes the package reference and its dependent package revision' do
-            expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+            expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
               .and change { Packages::Conan::PackageReference.count }.by(-1)
               .and change { Packages::Conan::PackageRevision.count }.by(-1)
               .and not_change { Packages::Conan::RecipeRevision.count }
@@ -239,7 +252,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'does not delete the package reference' do
-            expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+            expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
               .and not_change { Packages::Conan::PackageReference.count }
           end
         end
@@ -254,7 +267,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'deletes the package revision' do
-            expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+            expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
               .and change { Packages::Conan::PackageRevision.count }.by(-1)
               .and not_change { Packages::Conan::RecipeRevision.count }
               .and not_change { Packages::Conan::PackageReference.count }
@@ -269,7 +282,7 @@ RSpec.describe Packages::CleanupPackageFileWorker, feature_category: :package_re
           end
 
           it 'does not delete the package revision' do
-            expect { subject }.to change { Packages::PackageFile.count }.by(-1)
+            expect { work_result }.to change { Packages::PackageFile.count }.by(-1)
               .and not_change { Packages::Conan::PackageRevision.count }
           end
         end

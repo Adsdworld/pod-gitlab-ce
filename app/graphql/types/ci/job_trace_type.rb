@@ -5,6 +5,9 @@ module Types
   module Ci
     class JobTraceType < BaseObject
       graphql_name 'CiJobTrace'
+
+      authorize_granular_token parent_authorizes: :read_job
+
       MAX_SIZE_KB = 16
       MAX_SIZE_B = MAX_SIZE_KB * 1024
 

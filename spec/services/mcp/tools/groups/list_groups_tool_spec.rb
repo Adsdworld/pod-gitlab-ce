@@ -32,11 +32,25 @@ RSpec.describe Mcp::Tools::Groups::ListGroupsTool, feature_category: :mcp_server
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'reads the groups root field' do
-      expect(tool.operation_name).to eq('groups')
+    it 'relies on root-field inference instead of an explicit operation name' do
+      expect(tool.operation_name).to be_nil
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by nothing when no group is named' do
+      expect(tool.governed_containers.compact).to be_empty
+    end
+
+    context 'with a group_id' do
+      let(:params) { { group_id: top_group.full_path } }
+
+      it 'governs by the parent group' do
+        expect(tool.governed_containers).to contain_exactly(top_group)
+      end
     end
   end
 

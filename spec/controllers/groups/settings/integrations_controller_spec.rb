@@ -50,6 +50,18 @@ RSpec.describe Groups::Settings::IntegrationsController, feature_category: :inte
       end
     end
 
+    context 'when an integration is not available for the group' do
+      before do
+        allow(Integrations::Asana).to receive(:available_for_group?).with(group).and_return(false)
+      end
+
+      it 'does not list the integration' do
+        request
+
+        expect(assigns(:integrations).map(&:to_param)).not_to include('asana')
+      end
+    end
+
     it 'sorts integrations alphabetically' do
       request
 
@@ -134,6 +146,18 @@ RSpec.describe Groups::Settings::IntegrationsController, feature_category: :inte
       post :reset, params: { group_id: group, id: integration.class.to_param }
     end
 
+    context 'when the integration is not available for the group' do
+      before do
+        allow(Integrations::Asana).to receive(:available_for_group?).and_return(false)
+      end
+
+      it 'renders not_found' do
+        post :reset, params: { group_id: group, id: 'asana' }
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
+
     context 'when user is not owner' do
       before do
         sign_in(user_non_owner)
@@ -177,6 +201,67 @@ RSpec.describe Groups::Settings::IntegrationsController, feature_category: :inte
           expect(response).to have_gitlab_http_status(:unprocessable_entity)
           expect(response.body).to eq({ message: 'Integration cannot be reset.' }.to_json)
         end
+      end
+    end
+  end
+
+  describe 'permission checks' do
+    let_it_be(:integration) { create(:jira_integration, :group, group: group, project: nil) }
+
+    let(:integration_route_params) { { group_id: group, id: integration.to_param } }
+
+    def deny_permission(permission)
+      allow(Ability).to receive(:allowed?).and_call_original
+      allow(Ability).to receive(:allowed?).with(user, permission, group).and_return(false)
+    end
+
+    it 'checks read_integration to list integrations' do
+      deny_permission(:read_integration)
+
+      get :index, params: { group_id: group }
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+
+    it 'checks update_integration to edit an integration' do
+      deny_permission(:update_integration)
+
+      get :edit, params: integration_route_params
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+
+    it 'checks update_integration to update an integration' do
+      deny_permission(:update_integration)
+
+      put :update, params: integration_route_params.merge(integration: { url: 'https://jira.example.com' })
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+
+    it 'checks update_integration to reset an integration' do
+      deny_permission(:update_integration)
+
+      post :reset, params: integration_route_params
+
+      expect(response).to have_gitlab_http_status(:not_found)
+      expect(Integration.exists?(integration.id)).to be(true)
+    end
+
+    context 'when the group is archived' do
+      let_it_be(:archived_group) { create(:group, :archived, owners: [user]) }
+      let_it_be(:archived_integration) { create(:jira_integration, :group, group: archived_group, project: nil) }
+
+      it 'lists integrations' do
+        get :index, params: { group_id: archived_group }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
+      it 'does not show the edit form' do
+        get :edit, params: { group_id: archived_group, id: archived_integration.to_param }
+
+        expect(response).to have_gitlab_http_status(:not_found)
       end
     end
   end

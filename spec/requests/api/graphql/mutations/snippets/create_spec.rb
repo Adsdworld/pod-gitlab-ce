@@ -4,6 +4,7 @@ require 'spec_helper'
 
 RSpec.describe 'Creating a Snippet', :with_current_organization, feature_category: :source_code_management do
   include GraphqlHelpers
+  include WorkhorseHelpers
 
   let_it_be(:user) { create(:user) }
   let_it_be_with_reload(:project) { create(:project) }
@@ -17,6 +18,7 @@ RSpec.describe 'Creating a Snippet', :with_current_organization, feature_categor
   let(:actions) { [{ action: action }.merge(file_1), { action: action }.merge(file_2)] }
   let(:project_path) { nil }
   let(:uploaded_files) { nil }
+  let(:content_file) { fixture_file_upload('spec/fixtures/doc_sample.txt', 'text/plain') }
   let(:category) { ::Mutations::Snippets::Create }
   let(:mutation_vars) do
     {
@@ -101,6 +103,102 @@ RSpec.describe 'Creating a Snippet', :with_current_organization, feature_categor
 
         it_behaves_like 'a mutation that returns errors in the response', errors: ['Snippet actions have invalid data']
         it_behaves_like 'does not create snippet'
+      end
+
+      context 'with content file' do
+        let(:actions) do
+          [
+            {
+              action: :create,
+              filePath: 'uploaded_file.txt',
+              contentFile: content_file
+            }
+          ]
+        end
+
+        it 'creates the snippet with the uploaded file content', :aggregate_failures do
+          expect do
+            post_graphql_mutation_with_uploads(mutation, current_user: current_user)
+          end.to change { Snippet.count }.by(1)
+
+          snippet = Snippet.last
+          created_file = snippet.repository.blob_at(snippet.default_branch, 'uploaded_file.txt')
+
+          expect(created_file.data).to eq(File.read('spec/fixtures/doc_sample.txt'))
+          expect(mutation_response['snippet']['title']).to eq(title)
+          expect(mutation_response['errors']).to be_empty
+        end
+
+        context 'when the file is Markdown with non-ASCII characters' do
+          let(:file_content) { "# café ☃\n" }
+          let(:tempfile) do
+            Tempfile.new(['snippet-upload', '.md']).tap { |file| file.write(file_content) && file.flush }
+          end
+
+          let(:content_file) { fixture_file_upload(tempfile.path, 'text/markdown') }
+          let(:actions) { [{ action: :create, filePath: 'uploaded_file.md', contentFile: content_file }] }
+
+          after do
+            tempfile.close!
+          end
+
+          it 'creates the snippet with the uploaded file content', :aggregate_failures do
+            expect do
+              post_graphql_mutation_with_uploads(mutation, current_user: current_user)
+            end.to change { Snippet.count }.by(1)
+
+            snippet = Snippet.last
+
+            expect(mutation_response['errors']).to be_empty
+            expect(snippet.content).to eq(file_content)
+            expect(snippet.repository.blob_at(snippet.default_branch, 'uploaded_file.md').data).to eq(file_content)
+          end
+        end
+
+        context 'when the file is not valid UTF-8' do
+          let(:tempfile) do
+            Tempfile.new('snippet-upload', binmode: true).tap { |file| file.write("caf\xE9".b) && file.flush }
+          end
+
+          let(:content_file) { fixture_file_upload(tempfile.path, 'text/plain') }
+
+          after do
+            tempfile.close!
+          end
+
+          it 'returns a top-level error and does not create the snippet', :aggregate_failures do
+            expect do
+              post_graphql_mutation_with_uploads(mutation, current_user: current_user)
+            end.not_to change { Snippet.count }
+
+            expect(graphql_errors.first['message']).to eq('contentFile must be UTF-8 encoded')
+            expect(mutation_response).to be_nil
+          end
+        end
+      end
+
+      context 'when both content and content file are provided' do
+        let(:actions) do
+          [
+            {
+              action: :create,
+              filePath: 'uploaded_file.txt',
+              content: 'inline content',
+              contentFile: content_file
+            }
+          ]
+        end
+
+        it 'returns a mutually exclusive argument error', :aggregate_failures do
+          expect do
+            post_graphql_mutation_with_uploads(mutation, current_user: current_user)
+          end.not_to change { Snippet.count }
+
+          expect(response).to have_gitlab_http_status(:success)
+          expect(json_response['errors'].first['message'])
+            .to eq('Only one of [content, contentFile] arguments is allowed at the same time.')
+          expect(mutation_response).to be_nil
+        end
       end
 
       it_behaves_like 'snippet edit usage data counters'

@@ -2,6 +2,7 @@ import { TableHeader } from '@tiptap/extension-table-header';
 import { VueNodeViewRenderer } from '@tiptap/vue-2';
 import { CellSelection, isInTable, selectionCell } from '@tiptap/pm/tables';
 import TableCellHeaderWrapper from '../components/wrappers/table_cell_header.vue';
+import { htmlAttributes } from '../services/html_attributes';
 
 export default TableHeader.extend({
   content: 'block+',
@@ -10,10 +11,11 @@ export default TableHeader.extend({
     return {
       ...this.parent?.(),
       align: {
-        default: 'left',
-        parseHTML: (element) => element.getAttribute('align') || element.style.textAlign || 'left',
+        default: null,
+        parseHTML: (element) => element.getAttribute('align') || element.style.textAlign || null,
         renderHTML: () => '',
       },
+      ...htmlAttributes(['dir', 'lang', 'valign']),
     };
   },
 

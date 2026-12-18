@@ -55,17 +55,25 @@ describe('OrganizationsListItem', () => {
   });
 
   describe('unconfirmed badge', () => {
-    it('renders when organization state is UNCONFIRMED', () => {
-      createComponent({ organization: { ...organization, state: 'UNCONFIRMED' } });
+    describe('when organization state is UNCONFIRMED', () => {
+      beforeEach(() => {
+        createComponent({ organization: { ...organization, state: 'UNCONFIRMED' } });
+      });
 
-      expect(findUnconfirmedBadge().props('variant')).toBe('warning');
-      expect(findUnconfirmedBadge().text()).toBe('Unconfirmed');
+      it('renders', () => {
+        expect(findUnconfirmedBadge().props('variant')).toBe('warning');
+        expect(findUnconfirmedBadge().text()).toBe('Unconfirmed');
+      });
     });
 
-    it.each(['ACTIVE', 'CONFIRMED'])('does not render when organization state is %s', (state) => {
-      createComponent({ organization: { ...organization, state } });
+    describe.each(['ACTIVE', 'CONFIRMED'])('when organization state is %s', (state) => {
+      beforeEach(() => {
+        createComponent({ organization: { ...organization, state } });
+      });
 
-      expect(findUnconfirmedBadge().exists()).toBe(false);
+      it('does not render', () => {
+        expect(findUnconfirmedBadge().exists()).toBe(false);
+      });
     });
   });
 

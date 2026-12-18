@@ -121,8 +121,11 @@ RSpec.describe ApplicationSettingsHelper, feature_category: :shared do
         *%i[
           issues_create_limit notes_create_limit project_export_limit
           project_download_export_limit project_export_limit project_import_limit
-          github_gists_import_limit
+          project_export_limit_per_root_namespace
+          github_gists_import_limit bitbucket_server_import_limit gitea_import_limit
           raw_blob_request_limit raw_blob_request_limit_unauthenticated group_export_limit group_download_export_limit
+          repository_read_request_limit repository_read_request_limit_unauthenticated
+          repository_read_request_limit_unauthenticated_per_namespace
           project_relations_export_limit project_relations_export_download_limit
           group_relations_export_limit group_relations_export_download_limit
           group_import_limit users_get_by_id_limit search_rate_limit search_rate_limit_unauthenticated
@@ -161,11 +164,18 @@ RSpec.describe ApplicationSettingsHelper, feature_category: :shared do
           pipeline_limit_per_user
           group_hooks_create_limit
           discussions_resolve_limit
+          merge_request_branches_autocomplete_request_limit
+          merge_request_branches_autocomplete_unauthenticated_request_limit
+          merge_request_closes_issues_request_limit
+          merge_request_diff_download_request_limit
+          merge_request_notes_index_unauthenticated_limit
           merge_requests_create_limit
           environment_delete_rows_limit_per_user
           feature_flag_user_list_write_bytes_limit_per_user
+          merge_requests_merge_ref_limit
           merge_requests_rebase_limit
           draft_notes_create_limit
+          notes_update_limit
           pages_domain_create_limit
           pages_domain_verify_limit
           project_hooks_create_limit
@@ -177,6 +187,8 @@ RSpec.describe ApplicationSettingsHelper, feature_category: :shared do
           markdown_upload_limit_megabytes_per_day
           ipv6_rate_limit_prefix_length
           merge_request_diff_resources_request_limit
+          graphql_participant_fields_request_limit
+          participant_walk_seconds_limit
         ])
     end
 

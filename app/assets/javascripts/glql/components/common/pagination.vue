@@ -32,6 +32,8 @@ export default {
   },
   emits: ['load-more'],
   computed: {
+    // The label counts the rows left, so the footer follows the total count rather than the page
+    // info the resolver turns pages with.
     hasNextPage() {
       return this.count < this.totalCount;
     },
@@ -49,18 +51,19 @@ export default {
 };
 </script>
 <template>
-  <div class="gl-flex gl-items-center gl-justify-center" data-testid="footer">
-    <gl-button
-      v-if="hasNextPage"
-      data-testid="load-more-button"
-      category="primary"
-      size="small"
-      variant="default"
-      :aria-label="loadMoreLabel"
-      :loading="Boolean(loading)"
-      @click="$emit('load-more', actualPageSize)"
-    >
-      {{ loadMoreLabel }}
-    </gl-button>
+  <div v-if="hasNextPage" class="glql-load-more gl-border-t gl-p-3">
+    <div class="gl-flex gl-items-center gl-justify-center" data-testid="footer">
+      <gl-button
+        data-testid="load-more-button"
+        category="primary"
+        size="small"
+        variant="default"
+        :aria-label="loadMoreLabel"
+        :loading="Boolean(loading)"
+        @click="$emit('load-more', actualPageSize)"
+      >
+        {{ loadMoreLabel }}
+      </gl-button>
+    </div>
   </div>
 </template>

@@ -399,7 +399,7 @@ To increase the token duration:
 
 1. In the upper-right corner, select **Admin**.
 1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Container Registry**.
+1. Expand **Container registry**.
 1. For the **Authorization token duration (minutes)**, update the value.
 1. Select **Save changes**.
 
@@ -1292,6 +1292,9 @@ else
 
     project.container_repositories.each do |repository|
       repository.tags.each do |tag|
+        # tag.layers is nil if the registry does not return a manifest for the tag
+        next if tag.layers.nil?
+
         tag.layers.each do |layer|
           project_layers[layer.digest] ||= layer.size
         end

@@ -6,7 +6,7 @@ require 'rspec-parameterized'
 require_relative '../../../../rubocop/cop/performance/active_record_subtransaction_methods'
 
 RSpec.describe RuboCop::Cop::Performance::ActiveRecordSubtransactionMethods, feature_category: :database do
-  let(:message) { described_class::MSG }
+  let(:message) { 'Methods that rely on subtransactions should not be used. For more information see: https://gitlab.com/gitlab-org/gitlab/-/issues/338346' }
 
   shared_examples 'a method that uses a subtransaction' do |method_name|
     it 'registers an offense' do

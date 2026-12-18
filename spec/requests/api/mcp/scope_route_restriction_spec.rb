@@ -13,11 +13,87 @@ RSpec.describe 'mcp scope route restriction', feature_category: :mcp_server do
     project.add_maintainer(user)
   end
 
+  def call_mcp_tool(token, name, arguments)
+    post api('/mcp', personal_access_token: token), params: {
+      jsonrpc: '2.0', method: 'tools/call', params: { name: name, arguments: arguments }, id: '1'
+    }
+  end
+
+  before do
+    stub_application_setting(instance_level_ai_beta_features_enabled: true)
+  end
+
   describe 'GET /projects/:id/pipelines' do
-    it 'is allowed, since this route is a registered mcp tool' do
+    it 'is rejected when called directly, naming the scopes that would authorize it', :aggregate_failures do
       get api("/projects/#{project.id}/pipelines", personal_access_token: mcp_token)
 
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(json_response['error']).to eq('insufficient_scope')
+      expect(json_response['scope'].split).to include('api', 'read_api')
+      expect(json_response['scope'].split).not_to include('mcp')
+      expect(json_response['error_description']).to include('/api/v4/mcp: call its list_pipelines tool.')
+      expect(response.headers['WWW-Authenticate']).to include('insufficient_scope', 'call its list_pipelines tool.')
+      expect(response.headers['WWW-Authenticate']).not_to match(/scope="[^"]*\bmcp\b/)
+    end
+
+    it 'is rejected when a client sends a header that looks like the dispatch marker' do
+      get api("/projects/#{project.id}/pipelines", personal_access_token: mcp_token),
+        headers: { 'Gitlab-Mcp-Tool-Dispatch' => 'true' }
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+    end
+
+    it 'is allowed when the MCP server dispatches it' do
+      call_mcp_tool(mcp_token, 'list_pipelines', { id: project.full_path })
+
       expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response.dig('result', 'isError')).to be_falsey
+    end
+
+    it 'is rejected when called directly with an oauth token' do
+      oauth_token = create(:oauth_access_token, user: user, scopes: [:mcp])
+
+      get api("/projects/#{project.id}/pipelines", oauth_access_token: oauth_token)
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(json_response['error']).to eq('insufficient_scope')
+    end
+
+    it 'is allowed when called directly and another scope of the token authorizes it' do
+      api_token = create(:personal_access_token, user: user, scopes: [:mcp, :read_api])
+
+      get api("/projects/#{project.id}/pipelines", personal_access_token: api_token)
+
+      expect(response).to have_gitlab_http_status(:ok)
+    end
+  end
+
+  # Duo sessions call the REST API directly with an ai_workflows + mcp OAuth token, and each
+  # API class decides on its own whether ai_workflows covers a route.
+  context 'with the ai_workflows + mcp token Duo sessions use, called directly' do
+    let_it_be(:duo_token) { create(:oauth_access_token, user: user, scopes: [:ai_workflows, :mcp]) }
+
+    it 'allows GET /projects/:id/pipelines, since ai_workflows covers it' do
+      get api("/projects/#{project.id}/pipelines", oauth_access_token: duo_token)
+
+      expect(response).to have_gitlab_http_status(:ok)
+    end
+
+    it 'rejects GET /projects/:id/pipeline_schedules, since only mcp covers it', :aggregate_failures do
+      get api("/projects/#{project.id}/pipeline_schedules", oauth_access_token: duo_token)
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(json_response['error']).to eq('insufficient_scope')
+      expect(json_response['error_description']).to include('call its list_pipeline_schedules tool.')
+    end
+  end
+
+  describe 'GET /search' do
+    it 'is rejected when called directly, naming the aggregated tool that serves it' do
+      get api('/search', personal_access_token: mcp_token), params: { scope: 'projects', search: 'foo' }
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(json_response['error_description']).to include('/api/v4/mcp: call its search tool.')
     end
   end
 
@@ -33,16 +109,17 @@ RSpec.describe 'mcp scope route restriction', feature_category: :mcp_server do
   end
 
   describe 'PUT /projects/:id/merge_requests/:merge_request_iid' do
-    it 'is allowed, since this route is a registered mcp tool' do
+    it 'is rejected when called directly, since the token is only for the MCP server' do
       put api("/projects/#{project.id}/merge_requests/#{merge_request.iid}", personal_access_token: mcp_token),
         params: { title: 'Updated title' }
 
-      expect(response).to have_gitlab_http_status(:ok)
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(merge_request.reload.title).not_to eq('Updated title')
     end
 
     it 'refuses a quick action in the description', :aggregate_failures do
       put api("/projects/#{project.id}/merge_requests/#{merge_request.iid}", personal_access_token: mcp_token),
-        params: { description: "text\n/merge" }
+        params: { description: "text\n/merge" }, env: mcp_tool_dispatch_env
 
       expect(response).to have_gitlab_http_status(:forbidden)
       expect(json_response['message']).to include('cannot be used with AI workflows')
@@ -69,19 +146,12 @@ RSpec.describe 'mcp scope route restriction', feature_category: :mcp_server do
     it 'is external when an mcp-scoped token calls a tool route directly' do
       get api("/projects/#{project.id}/pipelines", personal_access_token: mcp_token)
 
-      expect(response).to have_gitlab_http_status(:ok)
+      expect(response).to have_gitlab_http_status(:forbidden)
       expect(API::API::LOGGER).to have_received(:info).with(hash_including(mcp_request_origin: 'external'))
     end
 
     it 'is mcp_server when the MCP server dispatches the tool route' do
-      stub_application_setting(instance_level_ai_beta_features_enabled: true)
-
-      post api('/mcp', personal_access_token: mcp_token), params: {
-        jsonrpc: '2.0',
-        method: 'tools/call',
-        params: { name: 'list_pipelines', arguments: { id: project.full_path } },
-        id: '1'
-      }
+      call_mcp_tool(mcp_token, 'list_pipelines', { id: project.full_path })
 
       expect(response).to have_gitlab_http_status(:ok)
       expect(json_response.dig('result', 'isError')).to be_falsey

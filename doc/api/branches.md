@@ -19,6 +19,12 @@ To change the branch protections configured for a project, use the [protected br
 
 ## List all repository branches
 
+{{< history >}}
+
+- `422 Unprocessable Entity` response for an invalid `page_token` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272015) in GitLab 19.7.
+
+{{< /history >}}
+
 Lists all repository branches from a project, sorted by name alphabetically. Search by name, or
 use regular expressions to find specific branch patterns. Returns detailed information about the branch,
 including its protection status, merge status, and commit details.
@@ -35,8 +41,10 @@ Supported attributes:
 | Attribute | Type              | Required | Description |
 |-----------|-------------------|----------|-------------|
 | `id`      | integer or string | Yes      | ID or [URL-encoded path of the project](rest/_index.md#namespaced-paths). |
+| `page_token` | string | No | Token for the next page of results, from the `Link` header of the previous response. Do not create or edit this token. Used for keyset pagination. |
 | `regex`   | string            | No       | Return list of branches with names matching a [re2](https://github.com/google/re2/wiki/Syntax) regular expression. Cannot be used together with `search`. |
 | `search`  | string            | No       | Return list of branches containing the search string. You can use `^term` to find branches that begin with `term`, and `term$` to find branches that end with `term`. |
+| `sort`    | string            | No       | Return list of branches sorted by `name_asc`, `updated_asc`, or `updated_desc`. Default is `name_asc`. |
 
 If successful, returns [`200 OK`](rest/troubleshooting.md#status-codes) and the following
 response attributes:
@@ -340,6 +348,7 @@ curl --request DELETE \
 {{< history >}}
 
 - Rate limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269510) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `delete_merged_branches_rate_limit`. Disabled by default.
+- Rate limit made configurable with the `delete_merged_branches_limit` setting [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272637) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -348,9 +357,9 @@ curl --request DELETE \
 
 Deletes all branches that are merged into the project's default branch.
 
-When the rate limit is enabled, this endpoint is limited to 60 requests per minute for each authenticated user.
-The limit is shared with deleting merged branches in the UI. Requests over the limit return
-[`429 Too Many Requests`](rest/troubleshooting.md#status-codes).
+This endpoint is [rate limited](../rate_limits/api/projects.md#configure-rate-limits-on-deleting-merged-branches).
+On GitLab.com, each user can make 60 requests every minute. The limit is shared with deleting merged
+branches in the UI. Requests over the limit return [`429 Too Many Requests`](rest/troubleshooting.md#status-codes).
 
 > [!note]
 > [Protected branches](../user/project/repository/branches/protected.md) are not deleted as part of this operation.

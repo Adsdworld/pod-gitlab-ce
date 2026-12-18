@@ -4,6 +4,8 @@
 - form_url = organization_admin_settings_hooks_path(@organization)
 -# rubocop:enable Gitlab/AvoidOrganizationUrlRoutes
 
+= render 'shared/web_hooks/delivery_logging_callout', hook: @hook
+
 = render ::Layouts::SettingsSectionComponent.new(page_title) do |c|
   - c.with_description do
     = render 'shared/web_hooks/description', hook: @hook

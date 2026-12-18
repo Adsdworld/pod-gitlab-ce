@@ -10,7 +10,9 @@ class FeatureFlagsUserListsFinder
   end
 
   def execute
-    return Operations::FeatureFlagsUserList.none unless Ability.allowed?(current_user, :read_feature_flag, project)
+    unless Ability.allowed?(current_user, :read_feature_flag_user_list, project)
+      return Operations::FeatureFlags::UserList.none
+    end
 
     items = feature_flags_user_lists
     by_search(items)

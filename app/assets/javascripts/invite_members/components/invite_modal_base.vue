@@ -180,6 +180,9 @@ export default {
     selectId() {
       return `${this.modalId}_search`;
     },
+    introTextSuffixId() {
+      return `${this.modalId}_intro_text_suffix`;
+    },
     dropdownId() {
       return `${this.modalId}_dropdown`;
     },
@@ -225,6 +228,10 @@ export default {
     },
   },
   methods: {
+    selectDescribedById() {
+      // Screen readers announce the intro suffix (like the seat hint) with the search input.
+      return this.glSlots()['intro-text-suffix'] ? this.introTextSuffixId : '';
+    },
     onReset() {
       // This component isn't necessarily disposed, so we might need to reset its state.
       this.resetSelectedAccessLevel();
@@ -309,7 +316,7 @@ export default {
                 <strong>{{ content }}</strong>
               </template>
             </gl-sprintf>
-            <slot name="intro-text-suffix"></slot>
+            <slot name="intro-text-suffix" v-bind="{ id: introTextSuffixId }"></slot>
           </p>
         </div>
 
@@ -327,7 +334,10 @@ export default {
             <span class="gl-text-subtle">{{ formGroupDescription }}</span>
           </template>
           <template v-if="glSlots().select" #default
-            ><slot name="select" v-bind="{ exceptionState, inputId: selectId }"></slot
+            ><slot
+              name="select"
+              v-bind="{ exceptionState, inputId: selectId, describedById: selectDescribedById() }"
+            ></slot
           ></template>
         </gl-form-group>
 

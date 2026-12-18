@@ -1,15 +1,14 @@
 <script>
 import { GlTableLite } from '@gitlab/ui';
-import DuoWorkflowAction from 'ee_component/ai/shared/widgets/duo_workflow_action.vue';
+import FixPipelineAction from 'ee_component/ai/shared/widgets/fix_pipeline_action.vue';
 import { buildFixPipelineContext } from '~/ci/utils';
-import { cleanLeadingSeparator, relativePathToAbsolute } from '~/lib/utils/url_utility';
+import { relativePathToAbsolute } from '~/lib/utils/url_utility';
 import { s__, __ } from '~/locale';
 import Tracking from '~/tracking';
 import { PIPELINE_ID_KEY, PIPELINE_IID_KEY, TRACKING_CATEGORIES } from '~/ci/constants';
 import { keepLatestDownstreamPipelines } from '~/ci/pipeline_details/utils/parsing_utils';
 import PipelineFailedJobsWidget from '~/ci/pipelines_page/components/failure_widget/pipeline_failed_jobs_widget.vue';
 import PipelineMiniGraph from '~/ci/pipeline_mini_graph/pipeline_mini_graph.vue';
-import { FIX_PIPELINE_AGENT_PRIVILEGES } from '~/duo_agent_platform/constants';
 import PipelineOperations from '../pipelines_page/components/pipeline_operations.vue';
 import PipelineTriggerer from '../pipelines_page/components/pipeline_triggerer.vue';
 import PipelineUrl from '../pipelines_page/components/pipeline_url.vue';
@@ -25,8 +24,6 @@ const HIDE_WHEN_STACKED = '@max-md/panel:!gl-hidden';
  * fetch the list of pipelines and instead expects it as a prop.
  * GraphQL actions for pipelines, such as retrying, canceling, etc.
  * are handled within this component.
- *
- * Use this `legacy_pipelines_table_wrapper` if you need a fully functional REST component.
  *
  * IMPORTANT: When using this component, make sure to handle the following events:
  * 1- @refresh-pipeline-table
@@ -45,7 +42,7 @@ export default {
     PipelineStatusBadge,
     PipelineTriggerer,
     PipelineUrl,
-    DuoWorkflowAction,
+    FixPipelineAction,
   },
   mixins: [Tracking.mixin()],
   inject: {
@@ -139,22 +136,22 @@ export default {
       return !item.isLoading && this.useFailedJobsWidget;
     },
     failedJobsCount(pipeline) {
-      return pipeline?.failed_builds_count || pipeline?.failedJobsCount || 0;
+      return pipeline?.failedJobsCount || 0;
     },
     getDownstreamPipelines(pipeline) {
-      return keepLatestDownstreamPipelines(pipeline.triggered || pipeline?.downstream?.nodes || []);
+      return keepLatestDownstreamPipelines(pipeline?.downstream?.nodes || []);
     },
     getDownstreamCount(pipeline) {
       return pipeline?.downstream?.count || 0;
     },
     getUpstreamPipeline(pipeline) {
-      return pipeline.triggered_by || pipeline.upstream;
+      return pipeline.upstream;
     },
     getProjectPath(item) {
-      return cleanLeadingSeparator(item.project.full_path || item.project.fullPath);
+      return item.project.fullPath;
     },
     getStages(item) {
-      return item?.details?.stages || item?.stages?.nodes || [];
+      return item?.stages?.nodes || [];
     },
     onCancelPipeline(pipeline) {
       this.$emit('cancel-pipeline', pipeline);
@@ -174,10 +171,10 @@ export default {
       this.track('click_minigraph', { label: TRACKING_CATEGORIES.table });
     },
     isFailed(item) {
-      return item?.details?.status?.group === 'failed' || item?.detailedStatus?.name === 'FAILED';
+      return item?.detailedStatus?.name === 'FAILED';
     },
     isLatest(item) {
-      return Boolean(item?.flags?.latest || item?.latest);
+      return Boolean(item?.latest);
     },
     getPipelinePath(item) {
       if (item.path) {
@@ -186,10 +183,7 @@ export default {
       return null;
     },
     currentBranch(item) {
-      const mergeRequestSourceBranch =
-        item.merge_request?.source_branch || item.mergeRequest?.sourceBranch;
-      const refName = item.ref?.name || item.ref;
-      return mergeRequestSourceBranch || refName || null;
+      return item.mergeRequest?.sourceBranch || item.ref || null;
     },
     showDuoWorkflowAction(item) {
       return (
@@ -210,7 +204,6 @@ export default {
   TBODY_TR_ATTR: {
     'data-testid': 'pipeline-table-row',
   },
-  FIX_PIPELINE_AGENT_PRIVILEGES,
   SOURCE: 'fix_pipeline',
 };
 </script>
@@ -285,16 +278,14 @@ export default {
           @retry-pipeline="onRetryPipeline"
         >
           <template #duo-workflow-action>
-            <duo-workflow-action
+            <fix-pipeline-action
               v-if="showDuoWorkflowAction(item)"
               :project-path="getProjectPath(item)"
               :goal="getPipelinePath(item)"
               :hover-message="__('Fix pipeline with Duo')"
-              :agent-privileges="$options.FIX_PIPELINE_AGENT_PRIVILEGES"
               :source="$options.SOURCE"
               :source-branch="currentBranch(item)"
               :additional-context="getAdditionalContext(item)"
-              workflow-definition="fix_pipeline/v1"
               size="medium"
             />
           </template>

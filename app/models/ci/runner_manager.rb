@@ -143,8 +143,9 @@ module Ci
       scope = where(runner_type: runner_type).not_contacted_since(deadline)
       # Each branch reads the contacted_at index in its order, so it reads only stale managers. Without the order, the
       # planner can scan the primary key instead, and each batch then filters out more live managers than the last.
+      # Oldest first: they are the least likely to be used again, and a backlog would otherwise reach them last.
       candidates = where(runner_type: runner_type).where(created_at: ..deadline)
-        .order(contacted_at: :desc, id: :desc).limit(limit)
+        .order(contacted_at: :asc, id: :asc).limit(limit)
       ids = from_union(
         candidates.never_contacted,
         candidates.where(contacted_at: ..deadline),
@@ -194,29 +195,10 @@ module Ci
       end
     end
 
-    def self.ids_with_running_builds(ids)
-      return [] if ids.empty?
-
-      id_in(ids).where_exists(
-        ::Ci::RunningBuild
-          .joins(:runner_manager_build)
-          .where("#{::Ci::RunningBuild.quoted_table_name}.runner_id = #{quoted_table_name}.runner_id")
-          .where("#{::Ci::RunnerManagerBuild.quoted_table_name}.runner_machine_id = #{quoted_table_name}.id")
-      ).limit(ids.size).pluck(:id)
-    end
-
-    # Running builds leave out `canceling` builds because they're short-lived.
+    # @note Running builds leave out `canceling` builds because they're short-lived. We read the running
+    #   builds of the managers' runners once, so execution cost follows those builds, and filter the
+    #   managers outside the partitioned table, so planning doesn't repeat the filter per partition.
     def self.ids_with_running_builds_for_runner_managers(runner_managers)
-      if Feature.enabled?(:ci_runner_manager_job_status_by_runner, Feature.current_request)
-        ids_with_running_builds_by_runner(runner_managers)
-      else
-        ids_with_running_builds(runner_managers.map(&:id))
-      end
-    end
-
-    # We read the running builds of the managers' runners once, so execution cost follows those builds,
-    # and filter the managers outside the partitioned table, so planning doesn't repeat the filter per partition.
-    def self.ids_with_running_builds_by_runner(runner_managers)
       return [] if runner_managers.empty?
 
       runner_manager_builds = ::Ci::RunnerManagerBuild.quoted_table_name
@@ -242,7 +224,6 @@ module Ci
         .limit(runner_managers.size)
         .pluck(:runner_machine_id)
     end
-    private_class_method :ids_with_running_builds_by_runner
 
     def uncached_contacted_at
       read_attribute(:contacted_at)
@@ -317,9 +298,6 @@ module Ci
     end
 
     def runner_version_update_allowed?(new_version)
-      enforced = Feature.enabled?(:enforce_runner_version_update_limit, Ci::Runner.actor_from_id(runner_id))
-      return true unless enforced || Feature.enabled?(:log_runner_version_update_limit, :instance)
-
       added, versions_count = track_runner_version(new_version)
 
       if added && versions_count > MAX_RUNNER_VERSIONS_PER_WINDOW
@@ -328,14 +306,13 @@ module Ci
           runner_id: runner_id,
           runner_manager_id: id,
           versions_count: versions_count,
-          limit: MAX_RUNNER_VERSIONS_PER_WINDOW,
-          enforced: enforced
+          limit: MAX_RUNNER_VERSIONS_PER_WINDOW
         )
 
-        return !enforced
+        return false
       end
 
-      added || !enforced
+      added
     rescue ::Redis::BaseError, ::RedisClient::Error => e
       # Failing open keeps the heartbeat working and enqueues as before the limit existed
       Gitlab::ErrorTracking.track_exception(e, runner_id: runner_id, runner_manager_id: id)

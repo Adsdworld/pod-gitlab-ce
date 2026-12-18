@@ -87,14 +87,20 @@ RSpec.describe MergeRequests::GetUrlsService, feature_category: :code_review_wor
     end
 
     context 'pushing to existing branch and merge request opened' do
-      let!(:merge_request) { create(:merge_request, source_project: project, source_branch: source_branch) }
+      let!(:merge_request) do
+        create(:merge_request, :skip_diff_creation, source_project: project, source_branch: source_branch)
+      end
+
       let(:changes) { existing_branch_changes }
 
       it_behaves_like 'show_merge_request_url'
     end
 
     context 'pushing to existing branch and merge request is reopened' do
-      let!(:merge_request) { create(:merge_request, :opened, source_project: project, source_branch: source_branch) }
+      let!(:merge_request) do
+        create(:merge_request, :skip_diff_creation, :opened, source_project: project, source_branch: source_branch)
+      end
+
       let(:changes) { existing_branch_changes }
 
       it_behaves_like 'show_merge_request_url'
@@ -103,7 +109,13 @@ RSpec.describe MergeRequests::GetUrlsService, feature_category: :code_review_wor
     context 'pushing to existing branch from forked project' do
       let(:user) { create(:user) }
       let!(:forked_project) { fork_project(project, user, repository: true) }
-      let!(:merge_request) { create(:merge_request, source_project: forked_project, target_project: project, source_branch: source_branch) }
+      let!(:merge_request) do
+        create(
+          :merge_request, :skip_diff_creation,
+          source_project: forked_project, target_project: project, source_branch: source_branch
+        )
+      end
+
       let(:changes) { existing_branch_changes }
       # Source project is now the forked one
       let(:service) { described_class.new(project: forked_project) }
@@ -116,21 +128,30 @@ RSpec.describe MergeRequests::GetUrlsService, feature_category: :code_review_wor
     end
 
     context 'pushing to existing branch and merge request is closed' do
-      let!(:merge_request) { create(:merge_request, :closed, source_project: project, source_branch: source_branch) }
+      let!(:merge_request) do
+        create(:merge_request, :skip_diff_creation, :closed, source_project: project, source_branch: source_branch)
+      end
+
       let(:changes) { existing_branch_changes }
 
       it_behaves_like 'new_merge_request_link'
     end
 
     context 'pushing to existing branch and merge request is merged' do
-      let!(:merge_request) { create(:merge_request, :merged, source_project: project, source_branch: source_branch) }
+      let!(:merge_request) do
+        create(:merge_request, :skip_diff_creation, :merged, source_project: project, source_branch: source_branch)
+      end
+
       let(:changes) { existing_branch_changes }
 
       it_behaves_like 'new_merge_request_link'
     end
 
     context 'pushing new branch and existing branch (with merge request created) at once' do
-      let!(:merge_request) { create(:merge_request, source_project: project, source_branch: "markdown") }
+      let!(:merge_request) do
+        create(:merge_request, :skip_diff_creation, source_project: project, source_branch: "markdown")
+      end
+
       let(:new_branch_changes) { "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/new_branch" }
       let(:existing_branch_changes) { "d14d6c0abdd253381df51a723d58691b2ee1ab08 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/markdown" }
       let(:changes) { "#{new_branch_changes}\n#{existing_branch_changes}" }

@@ -5,18 +5,20 @@ require 'spec_helper'
 RSpec.describe 'Issue Boards', :js, feature_category: :planning_views do
   include BoardHelpers
 
-  let(:project) { create(:project, :public) }
-  let(:board) { create(:board, project: project) }
-  let(:user) { create(:user) }
-  let(:label) { create(:label, project: project) }
-  let!(:list1) { create(:list, board: board, label: label, position: 0) }
-  let!(:issue1) { create(:labeled_issue, project: project, title: 'testing 1', labels: [label], relative_position: 3) }
-  let!(:issue2) { create(:labeled_issue, project: project, title: 'testing 2', labels: [label], relative_position: 2) }
-  let!(:issue3) { create(:labeled_issue, project: project, title: 'testing 3', labels: [label], relative_position: 1) }
+  let_it_be(:project) { create(:project, :public) }
+  let_it_be(:board, freeze: false) { create(:board, project: project) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:label, freeze: false) { create(:label, project: project) }
+  let_it_be(:list1) { create(:list, board: board, label: label, position: 0) }
+  let_it_be(:issue1) { create(:labeled_issue, project: project, title: 'testing 1', labels: [label], relative_position: 3) }
+  let_it_be(:issue2) { create(:labeled_issue, project: project, title: 'testing 2', labels: [label], relative_position: 2) }
+  let_it_be(:issue3) { create(:labeled_issue, project: project, title: 'testing 3', labels: [label], relative_position: 1) }
+
+  before_all do
+    project.add_maintainer(user)
+  end
 
   before do
-    project.add_maintainer(user)
-
     sign_in(user)
   end
 
@@ -137,19 +139,6 @@ RSpec.describe 'Issue Boards', :js, feature_category: :planning_views do
       wait_for_requests
     end
 
-    it 'moves to end of list' do
-      expect(all('.board-card').first).to have_content(issue3.title)
-
-      page.within(find('[data-testid="board-list"]:nth-child(2)')) do
-        first('.board-card').hover
-        move_to_position.click
-
-        click_button 'Move to end of list'
-
-        expect(page).to have_selector('.board-card:last-child', text: issue3.title)
-      end
-    end
-
     it 'moves to start of list' do
       expect(all('.board-card').last).to have_content(issue1.title)
 
@@ -163,7 +152,7 @@ RSpec.describe 'Issue Boards', :js, feature_category: :planning_views do
       end
     end
 
-    it 'shows toast notification when moving to end of list', :aggregate_failures do
+    it 'moves to end of list and shows toast notification', :aggregate_failures do
       expect(find('.board-card:first-child')).to have_content(issue3.title)
 
       page.within(find('[data-testid="board-list"]:nth-child(2)')) do
@@ -182,9 +171,9 @@ RSpec.describe 'Issue Boards', :js, feature_category: :planning_views do
   context 'ordering when changing list' do
     let(:label2) { create(:label, project: project) }
     let!(:list2) { create(:list, board: board, label: label2, position: 1) }
-    let!(:issue4) { create(:labeled_issue, project: project, title: 'testing 4', labels: [label2], relative_position: 3.0) }
-    let!(:issue5) { create(:labeled_issue, project: project, title: 'testing 5', labels: [label2], relative_position: 2.0) }
-    let!(:issue6) { create(:labeled_issue, project: project, title: 'testing 6', labels: [label2], relative_position: 1.0) }
+    let!(:issue4) { create(:labeled_issue, project: project, title: 'testing 4', labels: [label2], relative_position: 3) }
+    let!(:issue5) { create(:labeled_issue, project: project, title: 'testing 5', labels: [label2], relative_position: 2) }
+    let!(:issue6) { create(:labeled_issue, project: project, title: 'testing 6', labels: [label2], relative_position: 1) }
 
     before do
       visit project_board_path(project, board)

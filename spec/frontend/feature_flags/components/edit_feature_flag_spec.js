@@ -60,24 +60,27 @@ describe('Edit feature flag form', () => {
   const findWarningGlAlert = () => wrapper.findComponent(GlAlert);
   const findAlertsWrapper = () => wrapper.find('[data-testid="base-layout-alerts"]');
 
-  it('should display the title without the iid, with a monospace name', () => {
+  it('displays the title without the iid, with a monospace name', () => {
     const heading = wrapper.find('h1');
     expect(heading.text()).toMatchInterpolatedText('Feature flag feature_flag');
   });
 
-  it('should display the labeled ID reference in the heading description, with a bold label', () => {
+  it('displays the labeled ID reference in the heading description, with a bold label', () => {
     const description = wrapper.find('[data-testid="page-heading-description"]');
     expect(description.text()).toMatchInterpolatedText('ID: ^5');
   });
 
-  it('should render the toggle', () => {
+  it('renders the toggle', () => {
     expect(wrapper.findComponent(GlToggle).exists()).toBe(true);
   });
 
   describe('with error', () => {
-    it('should render the error', async () => {
+    beforeEach(async () => {
       store.dispatch('receiveUpdateFeatureFlagError', { message: ['The name is required'] });
       await nextTick();
+    });
+
+    it('renders the error', () => {
       const warningGlAlert = findWarningGlAlert();
       expect(findAlertsWrapper().exists()).toBe(true);
       expect(warningGlAlert.exists()).toEqual(true);
@@ -94,22 +97,28 @@ describe('Edit feature flag form', () => {
       expect(wrapper.text()).toContain('Feature flag feature_flag');
     });
 
-    it('should render feature flag form', () => {
+    it('renders the feature flag form', () => {
       expect(wrapper.findComponent(Form).exists()).toEqual(true);
     });
 
-    it('should track when the toggle is clicked', () => {
-      const toggle = wrapper.findComponent(GlToggle);
-      const spy = mockTracking('_category_', toggle.element, jest.spyOn);
+    describe('when the toggle is clicked', () => {
+      let spy;
 
-      toggle.trigger('click');
+      beforeEach(() => {
+        const toggle = wrapper.findComponent(GlToggle);
+        spy = mockTracking('_category_', toggle.element, jest.spyOn);
 
-      expect(spy).toHaveBeenCalledWith('_category_', 'click_button', {
-        label: 'feature_flag_toggle',
+        toggle.trigger('click');
+      });
+
+      it('tracks the click', () => {
+        expect(spy).toHaveBeenCalledWith('_category_', 'click_button', {
+          label: 'feature_flag_toggle',
+        });
       });
     });
 
-    it('should render the toggle with the Status label', () => {
+    it('renders the toggle with the Status label', () => {
       expect(wrapper.findComponent(GlToggle).props()).toMatchObject({
         label: 'Status',
       });

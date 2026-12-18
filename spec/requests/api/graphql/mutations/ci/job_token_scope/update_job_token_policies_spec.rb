@@ -107,6 +107,20 @@ RSpec.describe 'CiJobTokenScopeUpdatePolicies', feature_category: :continuous_in
           let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
         end
 
+        it 'returns the allowlist entry to a token that can also read the allowlist' do
+          pat = create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+            permissions: %w[update_job_token_scope read_job_token_scope_allowlist])
+          entry_mutation = graphql_mutation(:ci_job_token_scope_update_policies,
+            { project_path: project.full_path, target_path: target_path,
+              default_permissions: true, job_token_policies: policies },
+            'errors ciJobTokenScopeAllowlistEntry { direction }')
+
+          post_graphql_mutation(entry_mutation, token: { personal_access_token: pat })
+
+          expect(graphql_errors).to be_nil
+          expect(mutation_response.dig('ciJobTokenScopeAllowlistEntry', 'direction')).to eq('inbound')
+        end
+
         context 'when target path is invalid' do
           before do
             variables[:target_path] = 'unknown/project'

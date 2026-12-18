@@ -3,7 +3,6 @@
 module ContainerRegistry
   module Protection
     class DeleteTagRuleService
-      include Gitlab::Allowable
       include ContainerRegistry::Protection::InternalEventsTracking
 
       def initialize(container_protection_tag_rule, current_user:)
@@ -17,7 +16,8 @@ module ContainerRegistry
       end
 
       def execute
-        unless can?(current_user, :admin_container_image, container_protection_tag_rule.project)
+        unless Ability.allowed?(current_user, :delete_container_registry_protection_tag_rule,
+          container_protection_tag_rule)
           return service_response_error(message: _('Unauthorized to delete a protection rule for container image tags'))
         end
 

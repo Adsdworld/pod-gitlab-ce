@@ -46,6 +46,6 @@ class X509Certificate < ApplicationRecord
   end
 
   def mark_commit_signatures_unverified
-    X509CertificateRevokeWorker.perform_async(self.id) if revoked?
+    X509CertificateRevokeWorker.perform_async(id) if revoked?
   end
 end

@@ -43,13 +43,17 @@ describe('Header actions', () => {
   };
 
   describe('confirmation modal', () => {
-    it('should display modal when delete button is clicked', () => {
-      createComponent({ pipeline: pipelineHeaderFailed.data.project.pipeline });
+    describe('when delete button is clicked', () => {
+      beforeEach(() => {
+        createComponent({ pipeline: pipelineHeaderFailed.data.project.pipeline });
 
-      findDeleteButton().vm.$emit('click');
+        findDeleteButton().vm.$emit('click');
+      });
 
-      expect(findModal().props('modalId')).toBe('pipeline-delete-modal');
-      expect(glModalDirective).toHaveBeenCalledWith('pipeline-delete-modal');
+      it('should display modal', () => {
+        expect(findModal().props('modalId')).toBe('pipeline-delete-modal');
+        expect(glModalDirective).toHaveBeenCalledWith('pipeline-delete-modal');
+      });
     });
   });
 

@@ -9,5 +9,5 @@ RSpec.describe API::Entities::Ci::Runner, feature_category: :runner_core do
 
   subject(:runner_entity) { entity.presented.as_json }
 
-  it_behaves_like 'job_execution_status field', :runner
+  it_behaves_like 'job_execution_status field', :runner, :lazy_job_execution_status
 end

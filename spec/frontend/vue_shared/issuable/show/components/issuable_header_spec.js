@@ -287,6 +287,12 @@ describe('IssuableHeader component', () => {
         expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'click' }));
       });
     });
+
+    it('does not render when showSidebarToggle is false', () => {
+      createComponent({ showSidebarToggle: false });
+
+      expect(findToggleButton().exists()).toBe(false);
+    });
   });
 
   describe('header actions', () => {

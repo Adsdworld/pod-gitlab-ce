@@ -30,7 +30,7 @@ export const getStorageTabMetadata = ({
     testid: 'storage-tab',
     featureCategory: 'consumables_cost_management',
     component: {
-      name: 'NamespaceStorageTab',
+      name: 'StorageUsageTab',
       provide: parseProvideData(el),
       apolloProvider,
       render(createElement) {

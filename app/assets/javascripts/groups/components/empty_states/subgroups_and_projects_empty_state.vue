@@ -10,16 +10,6 @@ export default {
   components: { ResourceListsEmptyState, GlButton },
   SEARCH_MINIMUM_LENGTH,
   groupsEmptyStateIllustration,
-  i18n: {
-    title: s__('GroupsEmptyState|Organize your work with projects and subgroups'),
-    noPermissionsTitle: s__('GroupsEmptyState|There are no subgroups or projects in this group'),
-    description: s__(
-      'GroupsEmptyState|Use projects to store Git repositories and collaborate on issues. Use subgroups as folders to organize related projects and manage team access.',
-    ),
-    noPermissionsDescription: s__(
-      'GroupsEmptyState|You do not have necessary permissions to create a subgroup or project in this group. Please contact an owner of this group to create a new subgroup or project.',
-    ),
-  },
   inject: ['newSubgroupPath', 'newProjectPath', 'canCreateSubgroups', 'canCreateProjects'],
   props: {
     search: {
@@ -34,11 +24,17 @@ export default {
     },
     description() {
       return this.hasActions
-        ? this.$options.i18n.description
-        : this.$options.i18n.noPermissionsDescription;
+        ? s__(
+            'GroupsEmptyState|Use projects to store Git repositories and collaborate on issues. Use subgroups as folders to organize related projects and manage team access.',
+          )
+        : s__(
+            'GroupsEmptyState|You do not have necessary permissions to create a subgroup or project in this group. Please contact an owner of this group to create a new subgroup or project.',
+          );
     },
     title() {
-      return this.hasActions ? this.$options.i18n.title : this.$options.i18n.noPermissionsTitle;
+      return this.hasActions
+        ? s__('GroupsEmptyState|Organize your work with projects and subgroups')
+        : s__('GroupsEmptyState|There are no subgroups or projects in this group');
     },
   },
 };

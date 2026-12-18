@@ -51,6 +51,12 @@ module QA
             element 'revoke-button'
           end
 
+          base.view 'app/assets/javascripts/vue_shared/access_tokens/components/access_token_table.vue' do
+            element 'access-token-options'
+            element 'revoke-token-item'
+            element 'token-action-confirm-button'
+          end
+
           base.view 'app/views/projects/settings/access_tokens/index.html.haml' do
             element 'add-new-token-button'
           end
@@ -98,15 +104,24 @@ module QA
         end
 
         def first_token_row_for_name(token_name)
-          page.find('tr', text: token_name, match: :first, wait: 1.0)
+          page.find('tr', text: token_name, match: :first)
         end
 
         def revoke_first_token_with_name(token_name)
-          within first_token_row_for_name(token_name) do
-            click_element('revoke-button')
+          # A feature flag decides whether the legacy or the shared token table renders, so wait for either.
+          # Remove the legacy branch with migrate_impersonation_tokens:
+          # https://gitlab.com/gitlab-org/gitlab/-/work_items/634397
+          action = within first_token_row_for_name(token_name) do
+            find('[data-testid="revoke-button"], [data-testid="access-token-options"]')
           end
+          action.click
 
-          click_confirmation_ok_button
+          if action['data-testid'] == 'revoke-button'
+            click_confirmation_ok_button
+          else
+            click_element('revoke-token-item')
+            click_element('token-action-confirm-button')
+          end
         end
       end
     end

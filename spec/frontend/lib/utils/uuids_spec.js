@@ -48,7 +48,7 @@ describe('UUIDs Util', () => {
       ${[123, 1234, 12345, 6]}       | ${'40aa2ee6-0a11-4e67-8f09-72f5eba04244'}
       ${[0]}                         | ${'8c7f0aac-97c4-4a2f-b716-a675d821ccc0'}
     `(
-      'should always output the UUID $uuid when the options.seeds argument is $seeds',
+      'should always output the UUID $uuid for the options.seeds argument $seeds',
       ({ uuid, seeds }) => {
         expect(uuids({ seeds })[0]).toEqual(uuid);
       },

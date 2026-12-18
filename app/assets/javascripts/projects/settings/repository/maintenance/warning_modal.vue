@@ -7,8 +7,6 @@ import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
 export default {
   name: 'WarningModal',
   i18n: {
-    title: __('Are you absolutely sure?'),
-    confirmText: __('Enter the following to confirm:'),
     warningListItems: [
       s__(
         'ProjectMaintenance|Open merge requests might fail to merge and require manual rebasing.',
@@ -89,7 +87,7 @@ export default {
     @show="userInput = ''"
     v-on="glListeners()"
   >
-    <template #modal-title>{{ $options.i18n.title }}</template>
+    <template #modal-title>{{ __('Are you absolutely sure?') }}</template>
     <div>
       <gl-alert class="gl-mb-5" variant="danger" :dismissible="false">
         <h4 class="gl-alert-title">
@@ -106,7 +104,7 @@ export default {
       </gl-alert>
 
       <p>
-        {{ $options.i18n.confirmText }} <code>{{ confirmPhrase }}</code>
+        {{ __('Enter the following to confirm:') }} <code>{{ confirmPhrase }}</code>
       </p>
 
       <gl-form-input v-model="userInput" autofocus />

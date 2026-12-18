@@ -18,7 +18,9 @@ module Git
       changes_by_action = group_changes_by_action(changes)
 
       changes_by_action.each do |action, changes|
-        process_changes(ref_type, action, changes, execute_project_hooks: execute_project_hooks?(changes)) if changes.any?
+        if changes.any?
+          process_changes(ref_type, action, changes, execute_project_hooks: execute_project_hooks?(changes))
+        end
       end
     end
 

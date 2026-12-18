@@ -20,7 +20,7 @@ module Members
     end
 
     def can_request_access?(source)
-      can?(current_user, :request_access, source)
+      Ability.allowed?(current_user, :request_access, source)
     end
   end
 end

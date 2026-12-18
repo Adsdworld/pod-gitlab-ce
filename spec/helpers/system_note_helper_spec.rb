@@ -14,5 +14,25 @@ RSpec.describe SystemNoteHelper, feature_category: :code_review_workflow do
         expect(system_note_icon_name).to eq('error')
       end
     end
+
+    context 'for a merge request note that aborted the automatic merge' do
+      where(note_action: %w[
+        merge
+        auto_merge_aborted_source_branch_updated
+        auto_merge_aborted_target_branch_updated
+        auto_merge_aborted_target_branch_merged
+      ])
+
+      with_them do
+        let(:note) do
+          build_stubbed(:note_on_merge_request, :system,
+            system_note_metadata: build_stubbed(:system_note_metadata, action: note_action))
+        end
+
+        it 'returns the merge request system note icon name' do
+          expect(helper.system_note_icon_name(note)).to eq('mr-system-note-empty')
+        end
+      end
+    end
   end
 end

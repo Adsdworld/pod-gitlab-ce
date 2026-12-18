@@ -1,6 +1,9 @@
+@import 'mixins_and_variables_and_functions';
+
 .event-item > .system-note-image {
   @apply gl-bg-transparent;
-  top: 19px;
+  top: calc(#{$gl-padding} + #{$gl-line-height-20} * 0.5);
+  transform: translateY(-50%);
 }
 
 .event-item > .system-note-image > svg {

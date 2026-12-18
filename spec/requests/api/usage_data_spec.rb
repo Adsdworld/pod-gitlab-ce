@@ -894,6 +894,38 @@ RSpec.describe API::UsageData, feature_category: :service_ping do
         expect(response.media_type).to eq('application/yaml')
         expect(response.body).to eq(metric_yaml)
       end
+
+      it 'lets shared caches store the response for an hour' do
+        get(api(endpoint))
+
+        expect(response.headers['Cache-Control']).to eq('public, max-age=3600')
+      end
+
+      it 'does not let shared caches store an error', :aggregate_failures do
+        allow(Gitlab::Usage::MetricDefinition).to receive(:dump_metrics_yaml).and_raise(StandardError)
+
+        get(api(endpoint))
+
+        expect(response).to have_gitlab_http_status(:internal_server_error)
+        expect(response.headers['Cache-Control'].to_s).not_to include('public')
+      end
+    end
+
+    context 'with a signed-in session', :clean_gitlab_redis_sessions do
+      include LoginHelpers
+
+      before do
+        stub_basic_saml_config
+        sign_in(user)
+      end
+
+      it 'does not let shared caches store the per-session headers', :aggregate_failures do
+        get(api(endpoint))
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.headers[Gitlab::Middleware::SessionExpiryHeader::HEADER]).to be_present
+        expect(response.headers['Cache-Control'].to_s).not_to include('public')
+      end
     end
 
     context 'with an invalid token' do
@@ -901,6 +933,17 @@ RSpec.describe API::UsageData, feature_category: :service_ping do
         get api(endpoint), headers: { 'PRIVATE-TOKEN' => 'invalid-token' }
 
         expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'with a valid personal access token' do
+      let_it_be(:personal_access_token) { create(:personal_access_token, user: user) }
+
+      it 'lets shared caches store the response for an hour', :aggregate_failures do
+        get api(endpoint, personal_access_token: personal_access_token)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.headers['Cache-Control']).to eq('public, max-age=3600')
       end
     end
 
@@ -934,6 +977,12 @@ RSpec.describe API::UsageData, feature_category: :service_ping do
         expect(payload[1]).to include(metric2_attributes)
         expect(payload[1]['file_path']).to end_with('metrics/test_metric2.yml')
       end
+
+      it 'lets shared caches store the response for an hour' do
+        get(api(endpoint), params: { include_paths: include_paths })
+
+        expect(response.headers['Cache-Control']).to eq('public, max-age=3600')
+      end
     end
 
     describe 'rate limiting' do
@@ -960,12 +1009,13 @@ RSpec.describe API::UsageData, feature_category: :service_ping do
           Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits.limit_for(:metric_definitions_download)
         end
 
-        it 'rejects them with 429' do
+        it 'rejects them with 429 that shared caches do not store', :aggregate_failures do
           limit.times { get api(endpoint) }
 
           get api(endpoint)
 
           expect(response).to have_gitlab_http_status(:too_many_requests)
+          expect(response.headers['Cache-Control'].to_s).not_to include('public')
         end
 
         context 'when rate_limit_metric_definitions is disabled' do

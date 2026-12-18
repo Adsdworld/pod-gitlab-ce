@@ -10,7 +10,6 @@ class SwapColumnsForCiSourcesPipelinesBigintConversion < Gitlab::Database::Migra
   TABLE_NAME = 'ci_sources_pipelines'
   PRIMARY_KEY_NAME = 'ci_sources_pipelines_pkey'
   COLUMNS = %w[id project_id source_project_id].freeze
-  SHARDING_KEY = 'project_id'
 
   INDEXES = %w[
     index_ci_sources_pipelines_on_project_id
@@ -43,10 +42,7 @@ class SwapColumnsForCiSourcesPipelinesBigintConversion < Gitlab::Database::Migra
     with_lock_retries(raise_on_exhaustion: true) do
       # Swap columns
       COLUMNS.each do |column|
-        # swap_not_null_check_names below already exchanges the names, and letting the helper
-        # do it as well would swap them back.
-        swap_columns(TABLE_NAME, column, convert_to_bigint_column(column),
-          swap_check_constraint_names: false)
+        swap_columns(TABLE_NAME, column, convert_to_bigint_column(column))
         swap_columns_default(TABLE_NAME, column, convert_to_bigint_column(column))
       end
 
@@ -59,8 +55,6 @@ class SwapColumnsForCiSourcesPipelinesBigintConversion < Gitlab::Database::Migra
 
       # Swap indexes
       INDEXES.each { |index| swap_index_if_exists(index) }
-
-      swap_not_null_check_names
     end
     # rubocop:enable Migration/WithLockRetriesDisallowedMethod
   end
@@ -77,29 +71,6 @@ class SwapColumnsForCiSourcesPipelinesBigintConversion < Gitlab::Database::Migra
     end
 
     swap_indexes(TABLE_NAME, index, bigint_idx_name)
-  end
-
-  # A check constraint stays on the physical column, so after the rename the
-  # sharding key check would guard the retired column. Exchanging the two names
-  # puts the canonical name back on project_id, and is its own inverse.
-  def swap_not_null_check_names
-    unless check_constraint_exists?(TABLE_NAME, not_null_constraint_name) &&
-        check_constraint_exists?(TABLE_NAME, tmp_not_null_constraint_name)
-      say "Skipping constraint swap, #{not_null_constraint_name} or #{tmp_not_null_constraint_name} is missing"
-      return
-    end
-
-    rename_constraint(TABLE_NAME, not_null_constraint_name, :temp_name_for_renaming)
-    rename_constraint(TABLE_NAME, tmp_not_null_constraint_name, not_null_constraint_name)
-    rename_constraint(TABLE_NAME, :temp_name_for_renaming, tmp_not_null_constraint_name)
-  end
-
-  def not_null_constraint_name
-    check_constraint_name(TABLE_NAME, SHARDING_KEY, 'not_null')
-  end
-
-  def tmp_not_null_constraint_name
-    "#{not_null_constraint_name}_tmp"
   end
 
   # Recreates the same bigint PK index as the preceding index-duplication migration,

@@ -73,7 +73,7 @@ describe('toggles/index.js', () => {
         expect(toggleWrapper.querySelector(LOADING_CLASS)).toBe(null);
       });
 
-      it('emits "change" event when value changes', () => {
+      it('emits "change" event with each new value', () => {
         const wrapper = createWrapper(instance);
         const event = 'change';
         const listener = jest.fn();

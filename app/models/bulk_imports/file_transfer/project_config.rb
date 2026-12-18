@@ -7,8 +7,7 @@ module BulkImports
         group_members
       ].freeze
 
-      # Direct transfer fetches snippet repositories over git, so only offline exports need the bundles
-      DIRECT_TRANSFER_SKIPPED_RELATIONS = %w[project_members snippet_repositories].freeze
+      DIRECT_TRANSFER_SKIPPED_RELATIONS = %w[project_members snippet_repositories wiki].freeze
 
       LFS_OBJECTS_RELATION = 'lfs_objects'
       REPOSITORY_BUNDLE_RELATION = 'repository'
@@ -32,7 +31,8 @@ module BulkImports
           LFS_OBJECTS_RELATION,
           REPOSITORY_BUNDLE_RELATION,
           DESIGN_BUNDLE_RELATION,
-          SNIPPET_REPOSITORIES_RELATION
+          SNIPPET_REPOSITORIES_RELATION,
+          WIKI_RELATION
         ]
       end
 

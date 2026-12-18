@@ -119,4 +119,37 @@ RSpec.describe ::API::Entities::MergeRequestBasic, feature_category: :code_revie
 
     it_behaves_like 'exposes the issuable milestone only when readable #security', :merge_request, :source_project
   end
+
+  describe 'merged_at' do
+    let!(:merged_merge_request) do
+      create(:merge_request, :merged,
+        source_project: merge_request.target_project,
+        target_project: merge_request.target_project,
+        author: user)
+    end
+
+    let!(:merged_event) do
+      create(:event, :merged, created_at: 2.days.ago,
+        project: merged_merge_request.target_project,
+        target: merged_merge_request, author: user)
+    end
+
+    before do
+      MergeRequest::Metrics.where(merge_request_id: merged_merge_request.id).delete_all
+    end
+
+    it 'is null by default' do
+      expect(described_class.new(merged_merge_request).as_json[:merged_at]).to be_nil
+    end
+
+    context 'when the fallback is enabled' do
+      subject(:merged_at) do
+        described_class.new(merged_merge_request, include_merged_at_fallback: true).as_json[:merged_at]
+      end
+
+      it 'returns the merge event time' do
+        expect(merged_at).to be_like_time(merged_event.created_at)
+      end
+    end
+  end
 end

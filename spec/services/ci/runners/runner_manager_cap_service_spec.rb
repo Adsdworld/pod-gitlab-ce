@@ -24,7 +24,7 @@ RSpec.describe Ci::Runners::RunnerManagerCapService, :freeze_time, feature_categ
   end
 
   def create_manager(target_runner = runner, created_at: 1.minute.ago, contacted_at: created_at)
-    create(:ci_runner_machine, runner: target_runner, created_at: created_at, contacted_at: contacted_at)
+    create(:ci_runner_manager, runner: target_runner, created_at: created_at, contacted_at: contacted_at)
   end
 
   context 'when all feature flags are disabled' do
@@ -36,7 +36,7 @@ RSpec.describe Ci::Runners::RunnerManagerCapService, :freeze_time, feature_categ
         enforce_runner_manager_cap: false,
         enforce_runner_manager_ceiling: false
       )
-      create_list(:ci_runner_machine, 3, runner: runner)
+      create_list(:ci_runner_manager, 3, runner: runner)
     end
 
     it 'does nothing' do
@@ -49,7 +49,7 @@ RSpec.describe Ci::Runners::RunnerManagerCapService, :freeze_time, feature_categ
     let(:cap) { 0 }
 
     before do
-      create_list(:ci_runner_machine, 3, runner: runner)
+      create_list(:ci_runner_manager, 3, runner: runner)
     end
 
     it 'does nothing' do
@@ -310,7 +310,7 @@ RSpec.describe Ci::Runners::RunnerManagerCapService, :freeze_time, feature_categ
 
     context 'when a runner reaches the ceiling' do
       before do
-        create_list(:ci_runner_machine, 3, runner: runner, created_at: 1.minute.ago, contacted_at: 1.minute.ago)
+        create_list(:ci_runner_manager, 3, runner: runner, created_at: 1.minute.ago, contacted_at: 1.minute.ago)
         create_manager(other_runner)
       end
 
@@ -417,7 +417,7 @@ RSpec.describe Ci::Runners::RunnerManagerCapService, :freeze_time, feature_categ
 
     context 'when a recorded runner has not created managers recently' do
       before do
-        create_list(:ci_runner_machine, 3, runner: runner, created_at: 1.hour.ago, contacted_at: 1.hour.ago)
+        create_list(:ci_runner_manager, 3, runner: runner, created_at: 1.hour.ago, contacted_at: 1.hour.ago)
         ceiling_set.record(reached_runner_ids: [runner.id], cleared_runner_ids: [])
       end
 
@@ -459,7 +459,7 @@ RSpec.describe Ci::Runners::RunnerManagerCapService, :freeze_time, feature_categ
 
     context 'when a recorded runner also created managers recently' do
       before do
-        create_list(:ci_runner_machine, 3, runner: runner, created_at: 1.minute.ago, contacted_at: 1.minute.ago)
+        create_list(:ci_runner_manager, 3, runner: runner, created_at: 1.minute.ago, contacted_at: 1.minute.ago)
         ceiling_set.record(reached_runner_ids: [runner.id], cleared_runner_ids: [])
       end
 
@@ -490,7 +490,7 @@ RSpec.describe Ci::Runners::RunnerManagerCapService, :freeze_time, feature_categ
       let(:ceiling) { 0 }
 
       before do
-        create_list(:ci_runner_machine, 3, runner: runner, created_at: 1.minute.ago, contacted_at: 1.minute.ago)
+        create_list(:ci_runner_manager, 3, runner: runner, created_at: 1.minute.ago, contacted_at: 1.minute.ago)
       end
 
       it 'does not record runners' do

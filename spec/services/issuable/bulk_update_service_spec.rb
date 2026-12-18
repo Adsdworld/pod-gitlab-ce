@@ -180,7 +180,7 @@ RSpec.describe Issuable::BulkUpdateService, :clean_gitlab_redis_rate_limiting, f
       let(:issue_below_limit) { create(:issue, project: project) }
 
       before do
-        stub_const('Issue::MAX_NUMBER_OF_LABELS', 2)
+        stub_const('Issuable::MAX_NUMBER_OF_LABELS', 2)
       end
 
       it 'updates the other issues and reports the failure', :aggregate_failures do
@@ -212,7 +212,9 @@ RSpec.describe Issuable::BulkUpdateService, :clean_gitlab_redis_rate_limiting, f
 
     context 'with the work item bulk update rate limit' do
       context 'when bulk updating merge requests' do
-        let(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+        let(:merge_request) do
+          create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+        end
 
         it 'does not check the rate limit' do
           allow(::Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
@@ -319,6 +321,33 @@ RSpec.describe Issuable::BulkUpdateService, :clean_gitlab_redis_rate_limiting, f
       end
     end
 
+    context 'with the merge requests update limit', :freeze_time do
+      let(:merge_requests) do
+        create_list(:merge_request, 2, :skip_diff_creation, :unique_branches,
+          source_project: project, target_project: project)
+      end
+
+      before do
+        stub_application_setting(merge_requests_update_limit: 2)
+      end
+
+      it 'charges one unit per merge request and updates every merge request in the batch' do
+        result = bulk_update(merge_requests, state_event: 'close')
+
+        expect(result).to be_success
+        expect(merge_requests.map(&:reload)).to all(be_closed)
+        expect(::Gitlab::ApplicationRateLimiter.throttled?(:merge_requests_update, scope: { user: user })).to be(true)
+      end
+
+      it 'rejects the batch once the limit is reached' do
+        ::Gitlab::ApplicationRateLimiter.throttled?(:merge_requests_update, scope: { user: user })
+
+        expect { bulk_update(merge_requests, state_event: 'close') }
+          .to raise_error(::RateLimitedService::RateLimitedError)
+        expect(merge_requests.map(&:reload)).to all(be_opened)
+      end
+    end
+
     describe 'close issues' do
       it 'succeeds and returns the correct number of issues updated' do
         result = bulk_update(issues, state_event: 'close')
@@ -364,7 +393,9 @@ RSpec.describe Issuable::BulkUpdateService, :clean_gitlab_redis_rate_limiting, f
     end
 
     describe 'updating merge request assignee' do
-      let(:merge_request) { create(:merge_request, target_project: project, source_project: project, assignees: [user]) }
+      let(:merge_request) do
+        create(:merge_request, :skip_diff_creation, target_project: project, source_project: project, assignees: [user])
+      end
 
       context 'when the new assignee ID is a valid user' do
         it 'succeeds' do
@@ -538,9 +569,15 @@ RSpec.describe Issuable::BulkUpdateService, :clean_gitlab_redis_rate_limiting, f
       end
 
       context 'when merge requests' do
-        let(:merge_request1) { create(:merge_request, source_project: project, source_branch: 'branch-1') }
-        let(:merge_request2) { create(:merge_request, source_project: project, source_branch: 'branch-2') }
-        let(:issuables)      { [merge_request1, merge_request2] }
+        let(:merge_request1) do
+          create(:merge_request, :skip_diff_creation, source_project: project, source_branch: 'branch-1')
+        end
+
+        let(:merge_request2) do
+          create(:merge_request, :skip_diff_creation, source_project: project, source_branch: 'branch-2')
+        end
+
+        let(:issuables) { [merge_request1, merge_request2] }
 
         it_behaves_like 'updates milestones'
       end
@@ -560,7 +597,9 @@ RSpec.describe Issuable::BulkUpdateService, :clean_gitlab_redis_rate_limiting, f
       end
 
       context 'with merge requests' do
-        let(:issuables) { [create(:merge_request, source_project: project, target_project: project)] }
+        let(:issuables) do
+          [create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)]
+        end
 
         it 'does not throw an error' do
           result = bulk_update(issuables, confidential: true)

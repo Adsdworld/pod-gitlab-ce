@@ -16,4 +16,13 @@ RSpec.describe TermAgreement do
       expect(described_class.accepted).to contain_exactly(accepted)
     end
   end
+
+  describe 'term_uuid' do
+    it "copies the term's UUID on create" do
+      agreement = create(:term_agreement)
+
+      expect(agreement.reload.term_uuid).to be_present
+      expect(agreement.term_uuid).to eq(ApplicationSetting::Term.find(agreement.term_id).uuid)
+    end
+  end
 end

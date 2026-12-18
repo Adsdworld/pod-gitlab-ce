@@ -200,6 +200,7 @@ module Repositories
       set_workhorse_internal_api_content_type
 
       params = { authentication_context: authentication_result.authentication_context }
+      params.merge!(pending_repository_params)
       yield(params) if block_given?
 
       render json: Gitlab::Workhorse.git_http_ok(repository, repo_type, user, action_name, **params)
@@ -252,7 +253,20 @@ module Repositories
         redirected_path: redirected_path,
         auth_result_type: auth_result_type,
         personal_access_token: personal_access_token,
-        oauth_access_token: oauth_access_token)
+        oauth_access_token: oauth_access_token,
+        supports_pending_repository_creation: workhorse_can_create_repository?)
+    end
+
+    # Same default branch Projects::CreateService gives an eagerly created repository
+    def pending_repository_params
+      return {} unless access.pending_repository_creation?
+
+      { pending_repository_default_branch: project.default_branch_or_main }
+    end
+
+    # Only info_refs and git_receive_pack tell Workhorse to create the repository.
+    def workhorse_can_create_repository?
+      !ssh_over_http_request? && git_command == 'git-receive-pack'
     end
 
     def git_access_protocol
@@ -281,12 +295,7 @@ module Repositories
 
       return unless project && user
 
-      Gitlab::EventStore.publish(
-        Users::ActivityEvent.new(data: {
-          user_id: user.id,
-          namespace_id: project.root_ancestor.id
-        })
-      )
+      Gitlab::EventStore.publish(Users::ActivityEvent.build(user: user, resource_parent: project))
     end
 
     def append_info_to_payload(payload)

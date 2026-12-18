@@ -45,21 +45,20 @@ class LicenseTemplateFinder
   end
 
   def vendored_licenses
-    strong_memoize(:vendored_licenses) do
-      available_licenses.map do |license|
-        LicenseTemplate.new(
-          key: license.key,
-          name: license.name,
-          project: project,
-          nickname: license.nickname,
-          category: (license.featured? ? :Popular : :Other),
-          content: license.content,
-          url: license.url,
-          meta: license.meta
-        )
-      end
+    available_licenses.map do |license|
+      LicenseTemplate.new(
+        key: license.key,
+        name: license.name,
+        project: project,
+        nickname: license.nickname,
+        category: (license.featured? ? :Popular : :Other),
+        content: license.content,
+        url: license.url,
+        meta: license.meta
+      )
     end
   end
+  strong_memoize_attr :vendored_licenses
 
   def popular_only?
     params.fetch(:popular, nil)

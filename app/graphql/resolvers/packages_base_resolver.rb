@@ -47,7 +47,7 @@ module Resolvers
     }.freeze
 
     def resolve(**_args)
-      raise NotImplementedError
+      raise Gitlab::AbstractMethodError
     end
 
     private

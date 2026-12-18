@@ -6,8 +6,6 @@ class Namespace::AggregationSchedule < ApplicationRecord
 
   self.primary_key = :namespace_id
 
-  REDIS_SHARED_KEY = 'gitlab:update_namespace_statistics_delay'
-
   belongs_to :namespace
 
   after_create :schedule_root_storage_statistics

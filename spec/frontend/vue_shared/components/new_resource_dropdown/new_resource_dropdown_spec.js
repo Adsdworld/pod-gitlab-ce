@@ -104,18 +104,22 @@ describe('NewResourceDropdown component', () => {
       expect(items[2].text).toBe(project3.nameWithNamespace);
     });
 
-    it('renders "No matches found" when there are no matches', async () => {
-      mountComponent({
-        query,
-        queryResponse: emptyResponse,
-        mountFn: mount,
-        propsData,
+    describe('when there are no matches', () => {
+      beforeEach(async () => {
+        mountComponent({
+          query,
+          queryResponse: emptyResponse,
+          mountFn: mount,
+          propsData,
+        });
+
+        await showDropdown();
       });
 
-      await showDropdown();
-
-      expect(findListbox().props('noResultsText')).toBe(NewResourceDropdown.i18n.noMatchesFound);
-      expect(findListbox().props('items')).toHaveLength(0);
+      it('renders "No matches found"', () => {
+        expect(findListbox().props('noResultsText')).toBe('No matches found');
+        expect(findListbox().props('items')).toHaveLength(0);
+      });
     });
 
     describe.each`

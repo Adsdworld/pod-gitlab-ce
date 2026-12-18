@@ -3,7 +3,7 @@ title: Get started with GitLab Pages
 description: 'Use GitLab Pages to deploy your static website. Follow these steps to create the configuration file, .gitlab-ci.yml, and start a pipeline to deploy the site.'
 steps:
   - inputs:
-      - label: Select your build image
+      - label: Build image
         monospace: true
         description: A Docker image, used to create an instance where your job runs.
         placeholder: node:lts
@@ -11,7 +11,7 @@ steps:
         target: $BUILD_IMAGE
         required: true
         pattern: '(?:[a-z]+/)?([a-z]+)(?::[0-9]+)?'
-        invalid-feedback: Please enter a valid docker image
+        invalid-feedback: Enter a valid Docker image
       - label: Choose a directory to publish
         monospace: true
         required: true
@@ -31,7 +31,7 @@ steps:
           # a pages deploy
           - if: $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH
   - inputs:
-      - label: Installation Steps
+      - label: Installation steps
         monospace: true
         description: 'Enter steps to set up a local build environment, like installing dependencies.'
         placeholder: npm ci
@@ -42,7 +42,7 @@ steps:
         # Functions that should be executed before the build script is run
         before_script: $INSTALLATION_STEPS
   - inputs:
-      - label: Build Steps
+      - label: Build steps
         monospace: true
         description: 'Enter steps to build a production version of your application.'
         widget: list

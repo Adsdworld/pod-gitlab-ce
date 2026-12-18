@@ -12,17 +12,18 @@ module Gitlab
       # a day; once the window closes, the next window start takes over.
       RETRY_DELAY = 15.minutes
 
-      def initialize(user, sender:)
+      def initialize(user, sender:, held_todo_ids: [])
         @recipient = Recipient.new(user)
         @sender = sender
+        @held_todo_ids = held_todo_ids
       end
 
       def resume
         skip_reason = recipient.skip_reason
         return skip_reason if skip_reason
         return :skipped_schedule_disabled unless recipient.working_hours_enabled?
-        # Cleared on the web overnight: an alert with a badge of 0 points at nothing.
-        return :skipped_nothing_pending if recipient.user.todos_pending_count == 0
+        # Dealt with on the web overnight: an alert about them points at nothing.
+        return :skipped_nothing_pending unless held_todo_pending?
         # A narrower window or a dropped weekday since the skip: wait for the
         # current schedule rather than land outside it.
         return reschedule unless recipient.deliver_now?
@@ -32,7 +33,15 @@ module Gitlab
 
       private
 
-      attr_reader :recipient, :sender
+      attr_reader :recipient, :sender, :held_todo_ids
+
+      # @note Holds recorded before the ids were kept fall back to the pending
+      #   count, as does a hold whose ids a racing claim consumed.
+      def held_todo_pending?
+        return recipient.user.todos_pending_count > 0 if held_todo_ids.empty?
+
+        recipient.user.todos.pending.not_snoozed.id_in(held_todo_ids).exists?
+      end
 
       def deliver
         payload = SummaryPayload.new(recipient.user)
@@ -49,7 +58,7 @@ module Gitlab
       def reschedule(resume_at = recipient.next_window_start)
         return :dropped_no_window unless resume_at
 
-        WorkingHoursHold.record(recipient.user.id, resume_at)
+        WorkingHoursHold.record(recipient.user.id, resume_at, todo_ids: held_todo_ids)
         :rescheduled
       end
 

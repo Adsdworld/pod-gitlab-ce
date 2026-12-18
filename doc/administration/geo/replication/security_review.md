@@ -14,7 +14,7 @@ title: Geo security review (Q&A)
 
 The following security review of the Geo feature set focuses on security aspects of
 the feature as they apply to customers running their own GitLab instances. The review
-questions are based in part on the [OWASP Application Security Verification Standard Project](https://owasp.org/www-project-application-security-verification-standard/)
+questions are based in part on the [OWASP Application Security Verification Standard Project](https://asvs.owasp.org/)
 from [owasp.org](https://owasp.org/).
 
 ## Business Model
@@ -211,7 +211,7 @@ from [owasp.org](https://owasp.org/).
 
 - Data is entered via the web application exposed by GitLab itself. Some data is
   also entered using system administration commands on the GitLab servers (for example
-  `gitlab-ctl set-primary-node`).
+  `gitlab-ctl set-geo-primary-node`).
 - Secondary sites also receive inputs via PostgreSQL streaming replication from the primary site.
 
 ### What data output paths does the application support?

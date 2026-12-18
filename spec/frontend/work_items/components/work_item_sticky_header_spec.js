@@ -29,22 +29,27 @@ describe('WorkItemStickyHeader', () => {
     archived = false,
     workItemState = STATE_OPEN,
     workItemType = taskType,
+    namespaceId = null,
   } = {}) => {
+    const { workItem } = workItemResponseFactory({
+      canUpdate,
+      confidential,
+      discussionLocked,
+      hidden,
+      imported,
+      movedToWorkItemUrl,
+      duplicatedToWorkItemUrl,
+      promotedToEpicUrl,
+      workItemType,
+      state: workItemState,
+    }).data;
+    if (namespaceId) {
+      workItem.namespace.id = namespaceId;
+    }
+
     wrapper = shallowMountExtended(WorkItemStickyHeader, {
       propsData: {
-        workItem: workItemResponseFactory({
-          canUpdate,
-          confidential,
-          discussionLocked,
-          hidden,
-          imported,
-          movedToWorkItemUrl,
-          duplicatedToWorkItemUrl,
-          promotedToEpicUrl,
-          workItemType,
-          state: workItemState,
-        }).data.workItem,
-        updateInProgress: false,
+        workItem,
         workItemState,
         isDrawer,
         archived,
@@ -159,6 +164,23 @@ describe('WorkItemStickyHeader', () => {
         expect(findConfidentialityBadge().exists()).toBe(true);
       });
     });
+
+    describe.each`
+      namespaceId                                      | workspaceType
+      ${'gid://gitlab/Group/1'}                        | ${'group'}
+      ${'gid://gitlab/Namespaces::ProjectNamespace/1'} | ${'project'}
+    `(
+      'when confidential and the namespace ID is $namespaceId',
+      ({ namespaceId, workspaceType }) => {
+        beforeEach(() => {
+          createComponent({ confidential: true, namespaceId });
+        });
+
+        it(`passes workspace type ${workspaceType}`, () => {
+          expect(findConfidentialityBadge().props('workspaceType')).toBe(workspaceType);
+        });
+      },
+    );
   });
 
   describe('locked badge', () => {

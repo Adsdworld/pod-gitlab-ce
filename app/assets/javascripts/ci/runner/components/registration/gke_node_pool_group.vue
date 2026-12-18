@@ -164,7 +164,7 @@ export default {
           <help-popover :aria-label="s__('Runners|Node count help')">
             <p>
               {{
-                s__('Runners|Plan the node count size to ensure you can accomodate your workload')
+                s__('Runners|Plan the node count size to ensure you can accommodate your workload')
               }}
             </p>
             <google-cloud-learn-more-link :href="$options.links.nodeCount" />

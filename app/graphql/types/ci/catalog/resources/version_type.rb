@@ -8,6 +8,8 @@ module Types
         class VersionType < BaseObject
           graphql_name 'CiCatalogResourceVersion'
 
+          authorize_granular_token parent_authorizes: :read_catalog_resource
+
           include ::Gitlab::Utils::StrongMemoize
 
           connection_type_class Types::CountableConnectionType
@@ -42,7 +44,10 @@ module Types
               extension ::Gitlab::Graphql::Limit::FieldCallCount, limit: 1
             end
 
-          markdown_field :readme_html, null: true
+          markdown_field :readme_html, null: true,
+            extensions: [{ ::Gitlab::Graphql::Limit::FieldCallCount => { limit: 1 } }],
+            description: 'GitLab Flavored Markdown rendering of `readme`. ' \
+              'This field can only be resolved for one version in any single request.'
 
           def readme
             return unless can_read_catalog_resource?
@@ -61,7 +66,30 @@ module Types
             Gitlab::Graphql::Loaders::BatchModelLoader.new(User, object.author_id).find
           end
 
+          # @note An Array on both flag states keeps cursors offset-based while the flag rolls out.
+          def components
+            return object.components.to_a unless Feature.enabled?(:ci_catalog_windowed_versions_loading,
+              Feature.current_request)
+
+            BatchLoader::GraphQL.for(object).batch do |versions, loader|
+              preload_components(versions)
+
+              versions.each { |version| loader.call(version, version.components.to_a) }
+            end
+          end
+
           private
+
+          # @note Components are built with their version's project, so it is assigned instead of loaded.
+          def preload_components(versions)
+            ActiveRecord::Associations::Preloader.new(
+              records: versions, associations: [:components, { project: [:route, { namespace: :route }] }]
+            ).call
+
+            versions.each do |version|
+              version.components.each { |component| component.project = version.project }
+            end
+          end
 
           def can_read_catalog_resource?
             Ability.allowed?(current_user, :read_catalog_resource, object.project)

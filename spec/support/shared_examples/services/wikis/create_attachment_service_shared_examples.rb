@@ -48,7 +48,7 @@ RSpec.shared_examples 'Wikis::CreateAttachmentService#execute' do |container_typ
     let(:branch_name) { 'new_branch' }
     let(:opts) { file_opts.merge(branch_name: branch_name) }
 
-    it do
+    it 'creates the branch' do
       expect(wiki.repository.branches).to be_empty
       expect { service.execute }.to change { wiki.repository.branches.count }.by(1)
       expect(wiki.repository.branches.first.name).to eq branch_name

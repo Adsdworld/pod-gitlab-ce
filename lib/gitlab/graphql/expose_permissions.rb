@@ -8,11 +8,13 @@ module Gitlab
         def self.expose_permissions(
           permission_type,
           description: 'Permissions for the current user on the resource',
+          directives: nil,
           &block)
           field :user_permissions, permission_type,
             description: description,
             null: false,
             method: :itself,
+            directives: directives,
             &block
         end
       end

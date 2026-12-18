@@ -4,14 +4,11 @@ require 'spec_helper'
 
 RSpec.describe Projects::ObservabilityController, feature_category: :observability do
   include ContentSecurityPolicyHelpers
+  include ReactiveCachingHelpers
 
   let_it_be(:group) { create(:group, :public) }
   let_it_be(:project) { create(:project, :public, namespace: group) }
-  let_it_be(:user, freeze: false) { create(:user) }
-
-  before_all do
-    group.add_maintainer(user)
-  end
+  let_it_be(:user, freeze: false) { create(:user, maintainer_of: group) }
 
   before do
     sign_in(user)
@@ -92,6 +89,43 @@ RSpec.describe Projects::ObservabilityController, feature_category: :observabili
       end
     end
 
+    context 'when the project is in a subgroup covered by a parent group setting' do
+      let_it_be(:subgroup) { create(:group, parent: group) }
+      let_it_be(:subgroup_project) { create(:project, :public, namespace: subgroup) }
+      let_it_be(:subgroup_owner) { create(:user) }
+
+      let!(:observability_setting) do
+        create(:observability_group_o11y_setting, group: group, o11y_service_url: 'https://observability.example.com')
+      end
+
+      before_all do
+        subgroup.add_owner(subgroup_owner)
+      end
+
+      it 'renders the portal page for a member of the parent group', :aggregate_failures do
+        get project_observability_path(subgroup_project, 'services')
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.body).to include('js-observability')
+      end
+
+      context 'when the user is only a member of the subgroup' do
+        before do
+          sign_in(subgroup_owner)
+        end
+
+        where(:format) { [:html, :json] }
+
+        with_them do
+          it 'returns 404' do
+            get project_observability_path(subgroup_project, 'services', format: format)
+
+            expect(response).to have_gitlab_http_status(:not_found)
+          end
+        end
+      end
+    end
+
     context 'when no ancestor group has an observability setting' do
       subject(:services_page) { get project_observability_path(project, 'services') }
 
@@ -109,11 +143,7 @@ RSpec.describe Projects::ObservabilityController, feature_category: :observabili
     context 'when project belongs to a personal namespace' do
       let_it_be(:personal_project) { create(:project, :public, :in_user_namespace) }
       let_it_be(:owner) { personal_project.first_owner }
-      let_it_be(:developer) { create(:user) }
-
-      before_all do
-        personal_project.add_developer(developer)
-      end
+      let_it_be(:developer) { create(:user, developer_of: personal_project) }
 
       before do
         stub_feature_flags(observability_saas_features_user_namespace: personal_project.root_namespace)
@@ -143,11 +173,7 @@ RSpec.describe Projects::ObservabilityController, feature_category: :observabili
       context 'when the namespace has no observability setting' do
         using RSpec::Parameterized::TableSyntax
 
-        let_it_be(:guest) { create(:user) }
-
-        before_all do
-          personal_project.add_guest(guest)
-        end
+        let_it_be(:guest) { create(:user, guest_of: personal_project) }
 
         where(:role, :expected_status, :expected_redirect, :expected_body) do
           :owner     | :found     | lazy { project_observability_setup_path(personal_project) } | nil
@@ -209,21 +235,6 @@ RSpec.describe Projects::ObservabilityController, feature_category: :observabili
         get project_observability_path(project, 'services', format: :json)
       end
 
-      it 'returns the full JSON structure' do
-        get_json
-
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(response.content_type).to include('application/json')
-        expect(json_response).to include(
-          'o11y_url' => 'https://observability.example.com',
-          'path' => 'services',
-          'title' => s_('Observability|Services'),
-          'query_params' => {}
-        )
-        expect(json_response).to have_key('auth_tokens')
-        expect(json_response['auth_tokens']).to eq({ 'test_token' => 'value' })
-      end
-
       context 'when no ancestor has an observability setting' do
         let!(:observability_setting) { nil }
 
@@ -231,6 +242,66 @@ RSpec.describe Projects::ObservabilityController, feature_category: :observabili
           get_json
 
           expect(response).to redirect_to(group_observability_setup_path(group))
+        end
+      end
+    end
+
+    context 'with the per-user BFF flag' do
+      using RSpec::Parameterized::TableSyntax
+
+      let!(:observability_setting) do
+        create(:observability_group_o11y_setting, group: group, o11y_service_url: 'https://observability.example.com')
+      end
+
+      let_it_be(:subgroup_project) { create(:project, :public, namespace: create(:group, parent: group)) }
+      let(:shared_tokens_json) { { 'auth_tokens' => { 'test_token' => 'value' } } }
+      let(:shared_tokens_attr) { 'data-auth-tokens-test-token="value"' }
+      let(:session_endpoint_attr) do
+        %(data-session-endpoint="#{project_observability_session_path(target_project)}")
+      end
+
+      where(:target_project, :bff_enabled, :expected_auth_tokens, :rendered_attr, :omitted_attr, :token_fetches) do
+        ref(:project) | false | ref(:shared_tokens_json) | ref(:shared_tokens_attr) | 'data-session-endpoint' | 2
+        ref(:project) | true | {} | ref(:session_endpoint_attr) | 'data-auth-tokens' | 0
+        ref(:subgroup_project) | true | {} | ref(:session_endpoint_attr) | 'data-auth-tokens' | 0
+      end
+
+      with_them do
+        before do
+          stub_feature_flags(observability_per_user_bff_auth: bff_enabled && group)
+        end
+
+        it 'returns the JSON structure with shared auth tokens only when the flag is off', :aggregate_failures do
+          get project_observability_path(target_project, 'services', format: :json)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.content_type).to include('application/json')
+          expect(json_response).to include(
+            'o11y_url' => 'https://observability.example.com',
+            'path' => 'services',
+            'title' => s_('Observability|Services'),
+            'query_params' => {}
+          )
+          expect(json_response.slice('auth_tokens')).to eq(expected_auth_tokens)
+        end
+
+        it 'renders either the shared auth tokens or the session endpoint into the page', :aggregate_failures do
+          get project_observability_path(target_project, 'services')
+
+          expect(response.body).to include(rendered_attr)
+          expect(response.body).not_to include(omitted_attr)
+        end
+
+        it 'logs in to the shared account only when the flag is off' do
+          # Replaces the top-level auth_tokens stub so the real token fetch runs.
+          allow_next_instance_of(Observability::ObservabilityPresenter) do |presenter|
+            synchronous_reactive_cache(presenter)
+          end
+
+          expect(Observability::O11yToken).to receive(:generate_tokens).exactly(token_fetches).times
+
+          get project_observability_path(target_project, 'services', format: :json)
+          get project_observability_path(target_project, 'services')
         end
       end
     end

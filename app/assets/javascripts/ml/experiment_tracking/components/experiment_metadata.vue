@@ -31,17 +31,15 @@ export default {
       tdClass: 'gl-content-center',
     },
   ],
-  i18n: {
-    metadataLabel: s__('MlExperimentTracking|Experiment metadata'),
-    noMetadataMessage: s__('MlExperimentTracking|No logged experiment metadata'),
-  },
 };
 </script>
 
 <template>
   <section>
     <div class="experiment-metadata">
-      <h3 class="gl-heading-3" data-testid="metadata-header">{{ $options.i18n.metadataLabel }}</h3>
+      <h3 class="gl-heading-3" data-testid="metadata-header">
+        {{ s__('MlExperimentTracking|Experiment metadata') }}
+      </h3>
 
       <gl-table-lite
         v-if="hasMetadata"
@@ -53,7 +51,7 @@ export default {
         <template #cell(value)="{ item: { value } }">{{ value }}</template>
       </gl-table-lite>
       <div v-else class="gl-text-subtle" data-testid="metadata-empty-state">
-        {{ $options.i18n.noMetadataMessage }}
+        {{ s__('MlExperimentTracking|No logged experiment metadata') }}
       </div>
     </div>
   </section>

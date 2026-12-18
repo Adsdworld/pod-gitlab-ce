@@ -22,7 +22,7 @@ describe('Merge Conflict Resolver App', () => {
 
   const mountComponent = () => {
     wrapper = shallowMountExtended(component, {
-      pinia,
+      global: { plugins: [pinia] },
       stubs: { GlSprintf },
       provide() {
         return {

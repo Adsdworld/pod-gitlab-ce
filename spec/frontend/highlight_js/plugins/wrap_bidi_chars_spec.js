@@ -10,4 +10,12 @@ describe('Highlight.js plugin for wrapping BiDi characters', () => {
     wrapBidiChars(hljsResultMock);
     expect(hljsResultMock.value).toContain(outputValue);
   });
+
+  it('uses the given tooltip and escapes it', () => {
+    const hljsResultMock = { value: `// some content ${BIDI_CHARS[0]}` };
+
+    wrapBidiChars(hljsResultMock, 'Caractère "inattendu"');
+
+    expect(hljsResultMock.value).toContain('title="Caractère &quot;inattendu&quot;"');
+  });
 });

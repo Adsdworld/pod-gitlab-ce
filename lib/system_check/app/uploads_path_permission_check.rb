@@ -11,7 +11,7 @@ module SystemCheck
       end
 
       def check?
-        File.stat(uploads_fullpath).mode == 040700
+        File.stat(uploads_fullpath).mode == 0o40700
       end
 
       def show_error

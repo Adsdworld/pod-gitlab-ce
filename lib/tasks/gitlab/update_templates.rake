@@ -20,16 +20,12 @@ namespace :gitlab do
 
     template_names = args.extras.to_set
 
-    if Rails.env.production?
-      raise "This rake task is not meant for production instances"
-    end
+    raise "This rake task is not meant for production instances" if Rails.env.production?
 
     # Find an admin user with an SSH key
     admin = User.where(admin: true).joins(:keys).where.not(keys: { id: nil }).take
 
-    unless admin
-      raise "No admin user with SSH key could be found"
-    end
+    raise "No admin user with SSH key could be found" unless admin
 
     tmp_organization_path = "tmp-organization-import-#{SecureRandom.hex(4)}"
     puts "Creating temporary organization #{tmp_organization_path}"
@@ -62,9 +58,7 @@ namespace :gitlab do
       puts "Creating project for #{template.title}"
       project = Projects::CreateService.new(admin, params).execute
 
-      unless project.persisted?
-        raise "Failed to create project: #{project.errors.messages}"
-      end
+      raise "Failed to create project: #{project.errors.messages}" unless project.persisted?
 
       uri_encoded_project_path = template.uri_encoded_project_path
 

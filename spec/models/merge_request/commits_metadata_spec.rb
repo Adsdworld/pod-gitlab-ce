@@ -261,6 +261,8 @@ RSpec.describe MergeRequest::CommitsMetadata, feature_category: :code_review_wor
   describe '.oldest_merge_request_id_per_commit' do
     let_it_be(:project) { create(:project) }
     let_it_be(:other_project) { create(:project) }
+    let_it_be(:commit_author) { create(:merge_request_diff_commit_user) }
+    let_it_be(:committer) { create(:merge_request_diff_commit_user) }
 
     let_it_be(:commit_sha_1) { OpenSSL::Digest::SHA256.hexdigest('abc') }
     let_it_be(:commit_sha_2) { OpenSSL::Digest::SHA256.hexdigest('def') }
@@ -268,28 +270,43 @@ RSpec.describe MergeRequest::CommitsMetadata, feature_category: :code_review_wor
     let_it_be(:commit_sha_4) { OpenSSL::Digest::SHA256.hexdigest('jkl') }
 
     let_it_be(:commits_metadata_1) do
-      create(:merge_request_commits_metadata, project: project, sha: commit_sha_1)
+      create(:merge_request_commits_metadata, project: project, sha: commit_sha_1,
+        commit_author: commit_author, committer: committer)
     end
 
     let_it_be(:commits_metadata_2) do
-      create(:merge_request_commits_metadata, project: project, sha: commit_sha_2)
+      create(:merge_request_commits_metadata, project: project, sha: commit_sha_2,
+        commit_author: commit_author, committer: committer)
     end
 
     let_it_be(:commits_metadata_3) do
-      create(:merge_request_commits_metadata, project: project, sha: commit_sha_3)
+      create(:merge_request_commits_metadata, project: project, sha: commit_sha_3,
+        commit_author: commit_author, committer: committer)
     end
 
     let_it_be(:commits_metadata_4) do
-      create(:merge_request_commits_metadata, project: project, sha: commit_sha_4)
+      create(:merge_request_commits_metadata, project: project, sha: commit_sha_4,
+        commit_author: commit_author, committer: committer)
     end
 
     subject(:result) { described_class.oldest_merge_request_id_per_commit(project.id, shas) }
 
     context 'when there are merged merge requests' do
-      let_it_be_with_reload(:mr_1) { create(:merge_request, :merged, target_project: project, id: 100) }
-      let_it_be_with_reload(:mr_2) { create(:merge_request, :merged, target_project: project, id: 200) }
-      let_it_be_with_reload(:mr_3) { create(:merge_request, :merged, target_project: project, id: 150) }
-      let_it_be_with_reload(:mr_4) { create(:merge_request, :merged, target_project: project, id: 300) }
+      let_it_be_with_reload(:mr_1) do
+        create(:merge_request, :merged, source_project: other_project, target_project: project, id: 100)
+      end
+
+      let_it_be_with_reload(:mr_2) do
+        create(:merge_request, :merged, source_project: other_project, target_project: project, id: 200)
+      end
+
+      let_it_be_with_reload(:mr_3) do
+        create(:merge_request, :merged, source_project: other_project, target_project: project, id: 150)
+      end
+
+      let_it_be_with_reload(:mr_4) do
+        create(:merge_request, :merged, source_project: other_project, target_project: project, id: 300)
+      end
 
       let_it_be(:mr_diff_1) { create(:merge_request_diff, merge_request: mr_1) }
       let_it_be(:mr_diff_2) { create(:merge_request_diff, merge_request: mr_2) }
@@ -355,9 +372,21 @@ RSpec.describe MergeRequest::CommitsMetadata, feature_category: :code_review_wor
         it 'does not fall back to querying merge_request_diff_commits directly' do
           recorder = ActiveRecord::QueryRecorder.new { result.to_a }
 
-          expect(recorder.log.size).to eq(1)
           expect(recorder.log.first).to match(/"merge_request_commits_metadata"."sha" =/)
-          expect(recorder.log.first).not_to match(/"merge_request_diff_commits"."sha" =/)
+          expect(recorder.log).not_to include(match(/"merge_request_diff_commits"."sha" =/))
+        end
+
+        context 'when feature flag oldest_merge_requests_commits_without_cross_join is disabled' do
+          before do
+            stub_feature_flags(oldest_merge_requests_commits_without_cross_join: false)
+          end
+
+          it 'finds the merge request in a single query' do
+            recorder = ActiveRecord::QueryRecorder.new { result.to_a }
+
+            expect(recorder.log.size).to eq(1)
+            expect(recorder.log.first).to match(/"merge_request_commits_metadata"."sha" =/)
+          end
         end
 
         context 'when reading from the legacy commits table' do
@@ -426,13 +455,14 @@ RSpec.describe MergeRequest::CommitsMetadata, feature_category: :code_review_wor
 
     context 'when merge requests belong to different projects' do
       let_it_be(:other_commits_metadata) do
-        create(:merge_request_commits_metadata, project: other_project, sha: commit_sha_1)
+        create(:merge_request_commits_metadata, project: other_project, sha: commit_sha_1,
+          commit_author: commit_author, committer: committer)
       end
 
       let(:shas) { [commit_sha_1] }
 
       let_it_be_with_reload(:other_mr) do
-        create(:merge_request, :merged, target_project: other_project, id: 50)
+        create(:merge_request, :merged, source_project: project, target_project: other_project, id: 50)
       end
 
       let_it_be(:other_mr_diff) { create(:merge_request_diff, merge_request: other_mr) }
@@ -455,9 +485,15 @@ RSpec.describe MergeRequest::CommitsMetadata, feature_category: :code_review_wor
     let(:shas) { [sha_a] }
     let_it_be(:sha_a) { OpenSSL::Digest::SHA256.hexdigest('sha_a') }
     let_it_be(:sha_b) { OpenSSL::Digest::SHA256.hexdigest('sha_b') }
-    let_it_be(:metadata_a) { create(:merge_request_commits_metadata, project: project, sha: sha_a) }
+    let_it_be(:commit_author) { create(:merge_request_diff_commit_user) }
+    let_it_be(:committer) { create(:merge_request_diff_commit_user) }
+    let_it_be(:metadata_a) do
+      create(:merge_request_commits_metadata, project: project, sha: sha_a,
+        commit_author: commit_author, committer: committer)
+    end
+
     let_it_be(:mr_1) { create(:merge_request, :merged, target_project: project) }
-    let_it_be(:mr_2) { create(:merge_request, :merged, target_project: project) }
+    let_it_be(:mr_2) { create(:merge_request, :merged, source_project: project) }
 
     before_all do
       create(:merge_request_diff_commit, merge_request_diff: mr_1.merge_request_diff,
@@ -468,64 +504,187 @@ RSpec.describe MergeRequest::CommitsMetadata, feature_category: :code_review_wor
 
     subject(:result) { described_class.oldest_merge_requests_commits_from_metadata(project.id, shas) }
 
-    it 'returns the sha and the minimum merge_request_id across merged MRs' do
-      expect(result.to_a.pluck(:sha, :merge_request_id)).to contain_exactly([sha_a, mr_1.id])
-    end
-
-    it 'includes a project_id filter on merge_request_diff_commits for partition pruning' do
-      expect { result.load }.not_to query_diff_commits_without_project_id
-    end
-
-    it 'excludes SHAs not in the provided list' do
-      expect(described_class.oldest_merge_requests_commits_from_metadata(project.id, [sha_b])).to be_empty
-    end
-
-    context 'when the commit has no merge_request_diff_commits link' do
-      let_it_be(:metadata_b) { create(:merge_request_commits_metadata, project: project, sha: sha_b) }
-
-      let(:shas) { [sha_b] }
-
-      it 'excludes it via the INNER JOIN on merge_request_diff_commits' do
-        expect(result).to be_empty
+    shared_context 'with a second commit in the second merge request' do
+      let_it_be(:metadata_b) do
+        create(:merge_request_commits_metadata, project: project, sha: sha_b,
+          commit_author: commit_author, committer: committer)
       end
-    end
 
-    context 'when the commit is linked only to non-merged MRs' do
-      let_it_be(:open_sha) { OpenSSL::Digest::SHA256.hexdigest('open_sha') }
-      let(:shas) { [open_sha] }
-      let_it_be(:open_metadata) { create(:merge_request_commits_metadata, project: project, sha: open_sha) }
-      let_it_be(:mr_open) { create(:merge_request, :opened, source_project: project, target_project: project) }
+      let(:shas) { [sha_a, sha_b] }
 
       before_all do
-        create(:merge_request_diff_commit, merge_request_diff: mr_open.merge_request_diff,
-          merge_request_commits_metadata: open_metadata)
-      end
-
-      it 'returns empty results' do
-        expect(result).to be_empty
+        create(:merge_request_diff_commit, merge_request_diff: mr_2.merge_request_diff,
+          merge_request_commits_metadata: metadata_b,
+          relative_order: mr_2.merge_request_diff.merge_request_diff_commits.count)
       end
     end
 
-    context 'when the commit belongs to a different project' do
-      let_it_be(:other_project) { create(:project) }
-
-      it 'returns empty results for the other project' do
-        expect(described_class.oldest_merge_requests_commits_from_metadata(other_project.id, shas)).to be_empty
-      end
-    end
-
-    context 'when reading from the legacy commits table' do
-      before do
-        stub_read_new_commits_table(false)
-      end
-
-      it 'returns correct results' do
+    shared_examples 'finding the oldest merged merge request per commit' do
+      it 'returns the sha and the minimum merge_request_id across merged MRs' do
         expect(result.to_a.pluck(:sha, :merge_request_id)).to contain_exactly([sha_a, mr_1.id])
       end
 
-      it 'omits the project_id filter on merge_request_diff_commits' do
-        expect { result.load }.to query_diff_commits_without_project_id
+      it 'includes a project_id filter on merge_request_diff_commits for partition pruning' do
+        expect { result.to_a }.not_to query_diff_commits_without_project_id
       end
+
+      it 'excludes SHAs not in the provided list' do
+        expect(described_class.oldest_merge_requests_commits_from_metadata(project.id, [sha_b])).to be_empty
+      end
+
+      context 'when the commit has no merge_request_diff_commits link' do
+        let_it_be(:metadata_b) do
+          create(:merge_request_commits_metadata, project: project, sha: sha_b,
+            commit_author: commit_author, committer: committer)
+        end
+
+        let(:shas) { [sha_b] }
+
+        it 'excludes it via the INNER JOIN on merge_request_diff_commits' do
+          expect(result).to be_empty
+        end
+      end
+
+      context 'when the commit is linked only to non-merged MRs' do
+        let_it_be(:open_sha) { OpenSSL::Digest::SHA256.hexdigest('open_sha') }
+        let(:shas) { [open_sha] }
+        let_it_be(:open_metadata) do
+          create(:merge_request_commits_metadata, project: project, sha: open_sha,
+            commit_author: commit_author, committer: committer)
+        end
+
+        let_it_be(:mr_open) { create(:merge_request, :opened, source_project: project, target_project: project) }
+
+        before_all do
+          create(:merge_request_diff_commit, merge_request_diff: mr_open.merge_request_diff,
+            merge_request_commits_metadata: open_metadata)
+        end
+
+        it 'returns empty results' do
+          expect(result).to be_empty
+        end
+      end
+
+      context 'when the commit belongs to a different project' do
+        let_it_be(:other_project) { create(:project) }
+
+        it 'returns empty results for the other project' do
+          expect(described_class.oldest_merge_requests_commits_from_metadata(other_project.id, shas)).to be_empty
+        end
+      end
+
+      context 'when reading from the legacy commits table' do
+        before do
+          stub_read_new_commits_table(false)
+        end
+
+        it 'returns correct results' do
+          expect(result.to_a.pluck(:sha, :merge_request_id)).to contain_exactly([sha_a, mr_1.id])
+        end
+
+        it 'omits the project_id filter on merge_request_diff_commits' do
+          expect { result.to_a }.to query_diff_commits_without_project_id
+        end
+      end
+    end
+
+    it_behaves_like 'finding the oldest merged merge request per commit'
+
+    it 'does not reference merge_requests in the merge request diff commits query' do
+      recorder = ActiveRecord::QueryRecorder.new { result.to_a }
+      diff_queries = recorder.log.select { |sql| sql.include?('FROM "merge_request_diff_commits"') }
+
+      expect(diff_queries).to be_present
+      expect(diff_queries).to all(satisfy { |sql| sql.exclude?('"merge_requests"') })
+    end
+
+    context 'when the commits span several slices' do
+      include_context 'with a second commit in the second merge request'
+
+      before do
+        stub_const("#{described_class}::OLDEST_MERGE_REQUEST_COMMITS_BATCH_SIZE", 1)
+      end
+
+      it 'returns the oldest merged merge request for every commit' do
+        expect(result.pluck(:sha, :merge_request_id)).to contain_exactly([sha_a, mr_1.id], [sha_b, mr_2.id])
+      end
+
+      it 'reads the diff commits of one slice per query' do
+        recorder = ActiveRecord::QueryRecorder.new { result.to_a }
+        diff_queries = recorder.log.select { |sql| sql.include?('FROM "merge_request_diff_commits"') }
+
+        expect(diff_queries.size).to eq(2)
+        expect(diff_queries).to all(match(/"merge_request_diff_commits"\."merge_request_commits_metadata_id" = \d+/))
+      end
+    end
+
+    context 'when the older merge request has the newer latest diff' do
+      before do
+        stub_const("#{described_class}::MERGE_REQUEST_DIFF_IDS_BATCH_SIZE", 1)
+
+        newer_diff = create(:merge_request_diff, merge_request: mr_1)
+        create(:merge_request_diff_commit, merge_request_diff: newer_diff, merge_request_commits_metadata: metadata_a)
+        MergeRequest.where(id: mr_1.id).update_all(latest_merge_request_diff_id: newer_diff.id)
+      end
+
+      it 'returns the lowest merge request id across diff id slices' do
+        expect(result.pluck(:sha, :merge_request_id)).to contain_exactly([sha_a, mr_1.id])
+      end
+    end
+
+    context 'when a slice of commits has more diff rows than the slice limit' do
+      include_context 'with a second commit in the second merge request'
+
+      before do
+        stub_const("#{described_class}::COMMITS_SLICE_DIFF_ROWS_LIMIT", 1)
+        stub_const("#{described_class}::OLDEST_MERGE_REQUEST_COMMITS_SUB_BATCH_SIZE", 1)
+        allow(Gitlab::AppLogger).to receive(:info).and_call_original
+      end
+
+      it 'reads the slice again in sub-batches', :aggregate_failures do
+        recorder = ActiveRecord::QueryRecorder.new { result.to_a }
+        diff_queries = recorder.log.select { |sql| sql.include?('FROM "merge_request_diff_commits"') }
+
+        expect(diff_queries.size).to eq(3)
+        expect(diff_queries).to all(match(/ LIMIT 2\b/))
+      end
+
+      it 'skips the sub-batch over the limit, logs it, and still resolves the others' do
+        expect(result.pluck(:sha, :merge_request_id)).to contain_exactly([sha_b, mr_2.id])
+        expect(Gitlab::AppLogger).to have_received(:info).with(
+          hash_including(
+            event: 'oldest_merge_request_commits_skipped',
+            Labkit::Fields::GL_PROJECT_ID.to_sym => project.id,
+            shas: [sha_a],
+            commits_count: 1
+          )
+        )
+      end
+
+      context 'when a commit under the limit shares the sub-batch' do
+        before do
+          stub_const("#{described_class}::OLDEST_MERGE_REQUEST_COMMITS_SUB_BATCH_SIZE", 2)
+        end
+
+        it 'skips and logs every commit in the sub-batch', :aggregate_failures do
+          expect(result.to_a).to be_empty
+          expect(Gitlab::AppLogger).to have_received(:info).with(
+            hash_including(
+              event: 'oldest_merge_request_commits_skipped',
+              shas: contain_exactly(sha_a, sha_b),
+              commits_count: 2
+            )
+          )
+        end
+      end
+    end
+
+    context 'when feature flag oldest_merge_requests_commits_without_cross_join is disabled' do
+      before do
+        stub_feature_flags(oldest_merge_requests_commits_without_cross_join: false)
+      end
+
+      it_behaves_like 'finding the oldest merged merge request per commit'
     end
   end
 end

@@ -34,6 +34,7 @@ import {
 } from '~/work_items/board/grouping/ordering';
 import { getGroupId } from '~/work_items/board/grouping/identity';
 import { I18N_GROUP_MOVED } from '~/work_items/board/constants';
+import { GROUP_BY_NONE } from '~/work_items/constants';
 
 export default {
   name: 'WorkItemDisplaySettingsGroupBy',
@@ -46,19 +47,6 @@ export default {
     GlToggle,
   },
   mixins: [InternalEvents.mixin(), GlToastMixin],
-  i18n: {
-    groupBy: s__('WorkItems|Group by'),
-    sort: s__('WorkItems|Sort'),
-    ascending: __('Ascending'),
-    descending: __('Descending'),
-    manual: s__('WorkItems|Manual'),
-    groups: s__('WorkItems|Groups'),
-    searchPlaceholder: s__('WorkItems|Search groups'),
-    shown: s__('WorkItems|Shown'),
-    hidden: s__('WorkItems|Hidden'),
-    hideAll: s__('WorkItems|Hide all'),
-    noGroupsFound: s__('WorkItems|No groups match your search.'),
-  },
   props: {
     fullPath: {
       type: String,
@@ -69,9 +57,20 @@ export default {
       required: false,
       default: () => ({}),
     },
+    canSelectNone: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    selectedGroupBy: {
+      type: String,
+      required: false,
+      default: DEFAULT_GROUP_BY.property,
+    },
   },
-  emits: ['update-settings'],
+  emits: ['update-settings', 'group-by-change'],
   GROUP_BY_LABEL_ID: 'work-item-display-settings-group-by-label',
+  GROUP_BY_NONE,
   SORT_LABEL_ID: 'work-item-display-settings-sort-label',
   groupSortableOptions: {
     ...defaultSortableOptions,
@@ -118,7 +117,17 @@ export default {
       });
     },
     groupByOptions() {
-      return [{ text: this.strategy.label, value: this.strategy.property }];
+      const options = [{ text: this.strategy.label, value: this.strategy.property }];
+      return this.canSelectNone
+        ? [{ text: __('None'), value: GROUP_BY_NONE }, ...options]
+        : options;
+    },
+    isGrouped() {
+      return !this.canSelectNone || this.selectedGroupBy !== GROUP_BY_NONE;
+    },
+    groupByToggleText() {
+      const selected = this.isGrouped ? this.strategy.property : GROUP_BY_NONE;
+      return this.groupByOptions.find((option) => option.value === selected)?.text;
     },
     groupSort() {
       return effectiveGroupSort({
@@ -131,9 +140,9 @@ export default {
     },
     sortByOptions() {
       return [
-        { text: this.$options.i18n.ascending, value: GROUP_SORT.ASC },
-        { text: this.$options.i18n.descending, value: GROUP_SORT.DESC },
-        { text: this.$options.i18n.manual, value: GROUP_SORT.MANUAL },
+        { text: __('Ascending'), value: GROUP_SORT.ASC },
+        { text: __('Descending'), value: GROUP_SORT.DESC },
+        { text: s__('WorkItems|Manual'), value: GROUP_SORT.MANUAL },
       ];
     },
     sortToggleText() {
@@ -184,7 +193,7 @@ export default {
       return {
         query: this.strategy.valuesQuery,
         skip() {
-          return !this.strategy;
+          return !this.strategy || !this.isGrouped;
         },
         variables() {
           return { fullPath: this.fullPath };
@@ -258,6 +267,11 @@ export default {
       });
       this.$toast.show(sprintf(I18N_GROUP_MOVED, { groupName: moved.name }, false));
     },
+    handleGroupBySelect(groupBy) {
+      if (groupBy !== this.selectedGroupBy) {
+        this.$emit('group-by-change', groupBy);
+      }
+    },
     persist(partialSettings) {
       this.$emit('update-settings', { ...this.namespacePreferences, ...partialSettings });
     },
@@ -269,21 +283,22 @@ export default {
   <div data-testid="display-settings-group-by" class="gl-flex gl-h-full gl-flex-col gl-p-5">
     <div class="gl-mb-4 gl-flex gl-items-center gl-justify-between">
       <label :id="$options.GROUP_BY_LABEL_ID" class="gl-mb-0 gl-font-normal">{{
-        $options.i18n.groupBy
+        s__('WorkItems|Group by')
       }}</label>
       <gl-collapsible-listbox
-        disabled
+        :disabled="!canSelectNone"
         size="small"
-        :toggle-text="strategy.label"
+        :toggle-text="groupByToggleText"
         :items="groupByOptions"
-        :selected="strategy.property"
+        :selected="isGrouped ? strategy.property : $options.GROUP_BY_NONE"
         :toggle-aria-labelled-by="$options.GROUP_BY_LABEL_ID"
         data-testid="group-by-listbox"
+        @select="handleGroupBySelect"
       />
     </div>
-    <div class="gl-mb-4 gl-flex gl-items-center gl-justify-between">
+    <div v-if="isGrouped" class="gl-mb-4 gl-flex gl-items-center gl-justify-between">
       <label :id="$options.SORT_LABEL_ID" class="gl-mb-0 gl-font-normal">{{
-        $options.i18n.sort
+        s__('WorkItems|Sort')
       }}</label>
       <gl-collapsible-listbox
         size="small"
@@ -295,11 +310,11 @@ export default {
         @select="handleSortSelect"
       />
     </div>
-    <div class="gl-border-t gl-pt-4">
-      <span>{{ $options.i18n.groups }}</span>
+    <div v-if="isGrouped" class="gl-border-t gl-pt-4">
+      <span>{{ s__('WorkItems|Groups') }}</span>
       <gl-search-box-by-type
         v-model="searchQuery"
-        :placeholder="$options.i18n.searchPlaceholder"
+        :placeholder="s__('WorkItems|Search groups')"
         class="gl-mt-3"
         data-testid="group-by-search"
       />
@@ -309,7 +324,7 @@ export default {
         data-testid="no-groups-found"
         class="gl-mb-0 gl-mt-4 gl-text-sm gl-text-subtle"
       >
-        {{ $options.i18n.noGroupsFound }}
+        {{ s__('WorkItems|No groups match your search.') }}
       </p>
       <template v-else>
         <p
@@ -321,14 +336,14 @@ export default {
         </p>
         <div v-if="shownGroups.length" class="gl-mt-4" data-testid="shown-groups">
           <div class="gl-flex gl-items-center gl-justify-between">
-            <span class="gl-text-sm gl-font-bold">{{ $options.i18n.shown }}</span>
+            <span class="gl-text-sm gl-font-bold">{{ s__('WorkItems|Shown') }}</span>
             <button
               type="button"
               class="gl-border-none gl-bg-transparent gl-p-0 gl-text-sm gl-text-subtle"
               data-testid="hide-all"
               @click="hideAll"
             >
-              {{ $options.i18n.hideAll }}
+              {{ s__('WorkItems|Hide all') }}
             </button>
           </div>
           <draggable-compat
@@ -359,7 +374,7 @@ export default {
           </draggable-compat>
         </div>
         <div v-if="hiddenGroups.length" class="gl-mt-4" data-testid="hidden-groups">
-          <span class="gl-text-sm gl-font-bold">{{ $options.i18n.hidden }}</span>
+          <span class="gl-text-sm gl-font-bold">{{ s__('WorkItems|Hidden') }}</span>
           <ul class="gl-m-0 gl-mt-2 gl-list-none gl-p-0">
             <li
               v-for="row in hiddenGroups"

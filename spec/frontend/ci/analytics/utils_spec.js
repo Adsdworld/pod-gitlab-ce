@@ -1,11 +1,13 @@
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import {
+  calculateDatesFromRelativeDays,
   calculatePipelineCountPercentage,
   calculateRateDenominator,
   formatPipelineCountPercentage,
   formatPipelineDuration,
   formatPipelineDurationForAxis,
 } from '~/ci/analytics/utils';
+import { useTimeZoneWestOfUtc } from './time_zone_helper';
 
 const largeNumber = '12345678901234567890'; // Larger than MAX_SAFE_INTEGER
 
@@ -70,10 +72,14 @@ describe('Stats formatting utilities', () => {
       expect(captureExceptionSpy).not.toHaveBeenCalled();
     });
 
-    it('does not report to Sentry when the denominator is zero', () => {
-      calculatePipelineCountPercentage('10', '0');
+    describe('when the denominator is zero', () => {
+      beforeEach(() => {
+        calculatePipelineCountPercentage('10', '0');
+      });
 
-      expect(captureExceptionSpy).not.toHaveBeenCalled();
+      it('does not report to Sentry', () => {
+        expect(captureExceptionSpy).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -119,7 +125,7 @@ describe('Stats formatting utilities', () => {
       ${null}      | ${null}      | ${'0'}
       ${undefined} | ${undefined} | ${'0'}
     `(
-      'returns "$expected" when successCount=$successCount, failedCount=$failedCount',
+      'returns "$expected" for successCount=$successCount, failedCount=$failedCount',
       ({ successCount, failedCount, expected }) => {
         expect(calculateRateDenominator(successCount, failedCount)).toBe(expected);
         expect(captureExceptionSpy).not.toHaveBeenCalled();
@@ -136,7 +142,7 @@ describe('Stats formatting utilities', () => {
         expect(calculateRateDenominator('not-a-number', '1', '99')).toBe('99');
       });
 
-      it('returns null when no fallback is provided', () => {
+      it('returns null without a fallback', () => {
         expect(calculateRateDenominator('not-a-number', '1')).toBe(null);
       });
 
@@ -181,6 +187,19 @@ describe('Stats formatting utilities', () => {
       ${'60000'}        | ${'-'}
     `('formats $input to "$output"', ({ input, output }) => {
       expect(formatPipelineDurationForAxis(input)).toBe(output);
+    });
+  });
+});
+
+describe('calculateDatesFromRelativeDays', () => {
+  describe('when the viewer is in a time zone with daylight saving time', () => {
+    useTimeZoneWestOfUtc();
+
+    it('starts the range at UTC midnight across a clock change', () => {
+      const { fromTime, toTime } = calculateDatesFromRelativeDays(180);
+
+      expect(fromTime.toISOString()).toBe('2020-01-08T00:00:00.000Z');
+      expect(toTime.toISOString()).toBe('2020-07-06T00:00:00.000Z');
     });
   });
 });

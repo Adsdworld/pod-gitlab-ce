@@ -423,55 +423,78 @@ describe('Blob Embeddable', () => {
   });
 
   describe('GetBlobContent query', () => {
-    it('renders empty content when the response contains no snippet', async () => {
-      const handler = jest.fn().mockResolvedValue({
-        data: { snippets: { __typename: 'SnippetConnection', id: '1', nodes: [] } },
+    let handler;
+
+    describe('when the response contains no snippet', () => {
+      beforeEach(async () => {
+        createComponent({
+          handler: jest.fn().mockResolvedValue({
+            data: { snippets: { __typename: 'SnippetConnection', id: '1', nodes: [] } },
+          }),
+        });
+        await waitForPromises();
       });
-      createComponent({ handler });
-      await waitForPromises();
 
-      expect(findBlobContent().props('content')).toBe('');
-    });
-
-    it('renders empty content when the response contains no matching blob', async () => {
-      createComponent({ handler: mockDefaultHandler({ nodes: [] }) });
-      await waitForPromises();
-
-      expect(findBlobContent().props('content')).toBe('');
-    });
-
-    it('renders empty content when the query fails', async () => {
-      createComponent({ handler: jest.fn().mockRejectedValue(new Error('GraphQL error')) });
-      await waitForPromises();
-
-      expect(findBlobContent().props('content')).toBe('');
-    });
-
-    it('passes projectId when snippet has a project', async () => {
-      const handler = mockDefaultHandler();
-      createComponent({ handler });
-      await waitForPromises();
-
-      expect(handler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          projectId: 'gid://gitlab/Project/7',
-        }),
-      );
-    });
-
-    it('does not pass projectId when snippet has no project', async () => {
-      const handler = mockDefaultHandler();
-      createComponent({
-        snippetProps: { project: null },
-        handler,
+      it('renders empty content', () => {
+        expect(findBlobContent().props('content')).toBe('');
       });
-      await waitForPromises();
+    });
 
-      expect(handler).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          projectId: expect.anything(),
-        }),
-      );
+    describe('when the response contains no matching blob', () => {
+      beforeEach(async () => {
+        createComponent({ handler: mockDefaultHandler({ nodes: [] }) });
+        await waitForPromises();
+      });
+
+      it('renders empty content', () => {
+        expect(findBlobContent().props('content')).toBe('');
+      });
+    });
+
+    describe('when the query fails', () => {
+      beforeEach(async () => {
+        createComponent({ handler: jest.fn().mockRejectedValue(new Error('GraphQL error')) });
+        await waitForPromises();
+      });
+
+      it('renders empty content', () => {
+        expect(findBlobContent().props('content')).toBe('');
+      });
+    });
+
+    describe('when snippet has a project', () => {
+      beforeEach(async () => {
+        handler = mockDefaultHandler();
+        createComponent({ handler });
+        await waitForPromises();
+      });
+
+      it('passes projectId', () => {
+        expect(handler).toHaveBeenCalledWith(
+          expect.objectContaining({
+            projectId: 'gid://gitlab/Project/7',
+          }),
+        );
+      });
+    });
+
+    describe('when snippet has no project', () => {
+      beforeEach(async () => {
+        handler = mockDefaultHandler();
+        createComponent({
+          snippetProps: { project: null },
+          handler,
+        });
+        await waitForPromises();
+      });
+
+      it('does not pass projectId', () => {
+        expect(handler).not.toHaveBeenCalledWith(
+          expect.objectContaining({
+            projectId: expect.anything(),
+          }),
+        );
+      });
     });
   });
 });

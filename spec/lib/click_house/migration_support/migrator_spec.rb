@@ -64,6 +64,32 @@ RSpec.describe ClickHouse::MigrationSupport::Migrator, feature_category: :databa
     end
   end
 
+  describe '.migrations_paths' do
+    let(:regular_path) { 'db/click_house/migrate/main' }
+    let(:post_deployment_path) { 'db/click_house/post_migrate/main' }
+
+    it 'includes post-deployment migrations' do
+      stub_env('SKIP_POST_DEPLOYMENT_MIGRATIONS', 'false')
+
+      expect(described_class.migrations_paths(:main)).to eq([regular_path, post_deployment_path])
+    end
+
+    context 'when SKIP_POST_DEPLOYMENT_MIGRATIONS is set' do
+      before do
+        stub_env('SKIP_POST_DEPLOYMENT_MIGRATIONS', 'true')
+      end
+
+      it 'leaves out post-deployment migrations' do
+        expect(described_class.migrations_paths(:main)).to eq([regular_path])
+      end
+
+      it 'includes post-deployment migrations when include_post_deployment is true' do
+        expect(described_class.migrations_paths(:main, include_post_deployment: true))
+          .to eq([regular_path, post_deployment_path])
+      end
+    end
+  end
+
   describe 'retry mechanism' do
     context 'when migration succeeds on the first attempt' do
       before do

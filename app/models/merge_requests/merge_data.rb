@@ -26,7 +26,7 @@ module MergeRequests
 
     enum :merge_status, MERGE_STATUSES, scope: false, instance_methods: false
 
-    belongs_to :merge_request, inverse_of: :merge_data
+    belongs_to :merge_request
     belongs_to :project
     belongs_to :merge_user, class_name: 'User'
 

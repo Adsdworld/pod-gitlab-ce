@@ -25,19 +25,6 @@ module Gitlab
 
       INTEGER_IDS_YET_TO_INITIALIZED_TO_BIGINT_FILE_PATH = 'db/integer_ids_not_yet_initialized_to_bigint.yml'
 
-      TABLE_INT_IDS_YAML_FILE_COMMENT = <<-MESSAGE.strip_heredoc
-        # -- DON'T MANUALLY EDIT --
-        # Contains the list of integer IDs which were converted to bigint for new installations in
-        # https://gitlab.com/gitlab-org/gitlab/-/issues/438124, but they are still integers for existing instances.
-        # On initialize_conversion_of_integer_to_bigint those integer IDs will be removed automatically from here.
-      MESSAGE
-
-      PENDING_INT_IDS_ERROR_MSG = "'%{table}' table still has %{int_ids} integer IDs. "\
-        "Please include them in the 'columns' param and in your backfill migration. "\
-        "For more info: https://gitlab.com/gitlab-org/gitlab/-/issues/482470"
-
-      ENFORCE_INITIALIZE_ALL_INT_IDS_FROM_MILESTONE = '17.4'
-
       DEFAULT_TIMESTAMP_COLUMNS = %i[created_at updated_at].freeze
 
       def define_batchable_model(
@@ -50,11 +37,11 @@ module Gitlab
       end
 
       def each_batch(table_name, connection: self.connection, **kwargs)
-        super(table_name, connection: connection, **kwargs)
+        super
       end
 
       def each_batch_range(table_name, connection: self.connection, **kwargs)
-        super(table_name, connection: connection, **kwargs)
+        super
       end
 
       # Adds `created_at` and `updated_at` columns with timezone information.
@@ -89,29 +76,6 @@ module Gitlab
             null: options[:null] || false
           )
         end
-      end
-
-      # To be used in the `#down` method of migrations that
-      # use `#add_timestamps_with_timezone`.
-      #
-      # Available options are:
-      #  :columns - the column names to remove. Must be one
-      #             Default value: `DEFAULT_TIMESTAMP_COLUMNS`
-      #
-      # All options are optional.
-      def remove_timestamps(table_name, options = {})
-        columns = options.fetch(:columns, DEFAULT_TIMESTAMP_COLUMNS)
-        columns.each do |column_name|
-          remove_column(table_name, column_name)
-        end
-      end
-
-      def true_value
-        Database.true_value
-      end
-
-      def false_value
-        Database.false_value
       end
 
       # Updates the value of a column in batches.
@@ -239,13 +203,9 @@ module Gitlab
       # batch_column_name - option is for tables without primary key, in this
       #        case another unique integer column can be used. Example: :user_id
       def rename_column_concurrently(table, old, new, type: nil, type_cast_function: nil, batch_column_name: :id)
-        unless column_exists?(table, batch_column_name)
-          raise "Column #{batch_column_name} does not exist on #{table}"
-        end
+        raise "Column #{batch_column_name} does not exist on #{table}" unless column_exists?(table, batch_column_name)
 
-        if transaction_open?
-          raise 'rename_column_concurrently can not be run inside a transaction'
-        end
+        raise 'rename_column_concurrently can not be run inside a transaction' if transaction_open?
 
         check_trigger_permissions!(table)
 
@@ -328,13 +288,9 @@ module Gitlab
         hashed_identifier = Digest::SHA256.hexdigest(identifier).first(10)
         temp_undo_cleanup_column = "tmp_undo_cleanup_column_#{hashed_identifier}"
 
-        unless column_exists?(table, batch_column_name)
-          raise "Column #{batch_column_name} does not exist on #{table}"
-        end
+        raise "Column #{batch_column_name} does not exist on #{table}" unless column_exists?(table, batch_column_name)
 
-        if transaction_open?
-          raise 'undo_cleanup_concurrent_column_type_change can not be run inside a transaction'
-        end
+        raise 'undo_cleanup_concurrent_column_type_change can not be run inside a transaction' if transaction_open?
 
         check_trigger_permissions!(table)
 
@@ -363,9 +319,7 @@ module Gitlab
           #  fail, we'll be left with an inconsistent schema
           # For those reasons, we make sure that we drop temp_undo_cleanup_column
           #  if an error is caught
-          if column_exists?(table, temp_undo_cleanup_column)
-            remove_column(table, temp_undo_cleanup_column)
-          end
+          remove_column(table, temp_undo_cleanup_column) if column_exists?(table, temp_undo_cleanup_column)
 
           raise
         end
@@ -404,13 +358,9 @@ module Gitlab
       # batch_column_name - option is for tables without primary key, in this
       #        case another unique integer column can be used. Example: :user_id
       def undo_cleanup_concurrent_column_rename(table, old, new, type: nil, batch_column_name: :id)
-        unless column_exists?(table, batch_column_name)
-          raise "Column #{batch_column_name} does not exist on #{table}"
-        end
+        raise "Column #{batch_column_name} does not exist on #{table}" unless column_exists?(table, batch_column_name)
 
-        if transaction_open?
-          raise 'undo_cleanup_concurrent_column_rename can not be run inside a transaction'
-        end
+        raise 'undo_cleanup_concurrent_column_rename can not be run inside a transaction' if transaction_open?
 
         check_trigger_permissions!(table)
 
@@ -647,19 +597,6 @@ module Gitlab
         column
       end
 
-      # This will replace the first occurrence of a string in a column with
-      # the replacement using `regexp_replace`
-      def replace_sql(column, pattern, replacement)
-        quoted_pattern = Arel::Nodes::Quoted.new(pattern.to_s)
-        quoted_replacement = Arel::Nodes::Quoted.new(replacement.to_s)
-
-        replace = Arel::Nodes::NamedFunction.new(
-          "regexp_replace", [column, quoted_pattern, quoted_replacement]
-        )
-
-        Arel::Nodes::SqlLiteral.new(replace.to_sql)
-      end
-
       def index_exists_by_name?(table, index)
         index_name_exists?(table, index)
       end
@@ -694,20 +631,6 @@ module Gitlab
             ON CONFLICT (plan_id) DO UPDATE SET #{limit_name_quoted} = EXCLUDED.#{limit_name_quoted}, plan_name_uid = EXCLUDED.plan_name_uid;
           SQL
         end
-      end
-
-      # Note this should only be used with very small tables
-      def backfill_iids(table)
-        sql = <<-SQL
-          UPDATE #{table}
-          SET iid = #{table}_with_calculated_iid.iid_num
-          FROM (
-            SELECT id, ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY id ASC) AS iid_num FROM #{table}
-          ) AS #{table}_with_calculated_iid
-          WHERE #{table}.id = #{table}_with_calculated_iid.id
-        SQL
-
-        execute(sql)
       end
 
       def add_primary_key_using_index(table_name, pk_name, index_to_use)
@@ -746,9 +669,7 @@ module Gitlab
       def remove_column_default(table_name, column_name)
         column = connection.columns(table_name).find { |col| col.name == column_name.to_s }
 
-        if column.default || column.default_function
-          change_column_default(table_name, column_name, to: nil)
-        end
+        change_column_default(table_name, column_name, to: nil) if column.default || column.default_function
       end
 
       def lock_tables(*tables, mode: :access_exclusive, only: nil, nowait: nil)
@@ -788,9 +709,7 @@ module Gitlab
 
         old_value = Arel::Table.new(table)[old]
 
-        if type_cast_function.present?
-          old_value = Arel::Nodes::NamedFunction.new(type_cast_function, [old_value])
-        end
+        old_value = Arel::Nodes::NamedFunction.new(type_cast_function, [old_value]) if type_cast_function.present?
 
         Gitlab::Database::QueryAnalyzers::RestrictAllowedSchemas.with_suppressed do
           Gitlab::Database::QueryAnalyzers::GitlabSchemasValidateConnection.with_suppressed do
@@ -810,7 +729,7 @@ module Gitlab
 
         raise <<~MESSAGE
           Illegal timestamp column name! Got #{column_name}.
-          Must end with `_at`}
+          Must end with `_at`
         MESSAGE
       end
     end

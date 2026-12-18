@@ -3,7 +3,7 @@
 module MergeRequests
   class RequestReviewService < MergeRequests::BaseService
     def execute(merge_request, user)
-      return error("Invalid permissions") unless can?(current_user, :update_merge_request, merge_request)
+      return error("Invalid permissions") unless Ability.allowed?(current_user, :update_merge_request, merge_request)
 
       with_valid_reviewer(merge_request, user) do |reviewer|
         # Capture old state for webhook (re_requested will be false for historical state)

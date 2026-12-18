@@ -4,14 +4,10 @@ require 'spec_helper'
 
 RSpec.describe "Groups::Observability::AccessRequests", feature_category: :observability do
   let_it_be(:group) { create(:group, :public) }
-  let_it_be(:user) { create(:user) }
+  let_it_be(:user) { create(:user, developer_of: group) }
   let_it_be(:project) { create(:project, :empty_repo, group: group) }
 
   let(:service_instance) { instance_double(::Observability::AccessRequestService) }
-
-  before_all do
-    group.add_developer(user)
-  end
 
   before do
     sign_in(user)
@@ -99,6 +95,39 @@ RSpec.describe "Groups::Observability::AccessRequests", feature_category: :obser
       end
 
       include_examples 'observability requires permissions'
+
+      context 'when a parent group already has observability settings' do
+        let_it_be(:parent_group) { create(:group, :public, name: 'Covering Parent') }
+        let_it_be(:subgroup) { create(:group, :public, parent: parent_group) }
+
+        subject(:create_access_request) { post group_observability_access_requests_path(subgroup) }
+
+        before_all do
+          parent_group.add_developer(user)
+          create(:observability_group_o11y_setting, group: parent_group)
+        end
+
+        before do
+          stub_feature_flags(observability_sass_features: true)
+          allow(::Observability::AccessRequestService).to receive(:new).and_call_original
+        end
+
+        it 'redirects to the subgroup setup path with an alert naming the parent group' do
+          create_access_request
+
+          aggregate_failures do
+            expect(response).to redirect_to(group_observability_setup_path(subgroup))
+            expect(flash[:alert]).to eq(
+              format(s_('Observability|Observability is already enabled through the %{group_name} group.'),
+                group_name: parent_group.full_name)
+            )
+          end
+        end
+
+        it 'does not track the create_observability_access_request internal event' do
+          expect { create_access_request }.not_to trigger_internal_events('create_observability_access_request')
+        end
+      end
 
       context 'when observability is already enabled' do
         before do

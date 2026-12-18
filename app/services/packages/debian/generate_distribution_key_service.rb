@@ -17,11 +17,11 @@ module Packages
       def execute
         return INVALID_PASSPHRASE_ERROR if invalid_passphrase?
 
-        using_pinentry do |ctx|
+        using_keychain do |ctx|
           # Generate key
           ctx.generate_key generate_key_params
 
-          key = ctx.keys.first # rubocop:disable Gitlab/KeysFirstAndValuesFirst
+          key = ctx.keys.first # rubocop:disable Gitlab/KeysFirstAndValuesFirst -- ctx.keys is a GPGME method, not a Hash
           fingerprint = key.fingerprint
 
           # Export private key
@@ -56,32 +56,14 @@ module Packages
       end
       strong_memoize_attr :passphrase
 
-      def pinentry_script_content
-        escaped_passphrase = Shellwords.escape(passphrase)
-
-        <<~SHELL
-          #!/bin/sh
-
-          echo OK Pleased to meet you
-
-          while read -r cmd; do
-            case "$cmd" in
-              GETPIN) echo D #{escaped_passphrase}; echo OK;;
-              *) echo OK;;
-            esac
-          done
-        SHELL
-      end
-
-      def using_pinentry
+      def using_keychain
         Gitlab::Gpg.using_tmp_keychain do
-          home_dir = Gitlab::Gpg.current_home_dir
-
-          File.write("#{home_dir}/pinentry.sh", pinentry_script_content, mode: 'w', perm: 0755)
-
-          File.write("#{home_dir}/gpg-agent.conf", "pinentry-program #{home_dir}/pinentry.sh\n", mode: 'w')
-
-          GPGME::Ctx.new(armor: true, offline: true) do |ctx|
+          GPGME::Ctx.new(
+            armor: true,
+            offline: true,
+            pinentry_mode: GPGME::PINENTRY_MODE_LOOPBACK,
+            password: passphrase
+          ) do |ctx|
             yield ctx
           end
         end

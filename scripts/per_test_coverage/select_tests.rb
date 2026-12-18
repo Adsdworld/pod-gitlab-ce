@@ -16,10 +16,20 @@
 #   if early ones miss, so the bucket sweep is robust to occasional skipped
 #   ticks.
 #
-# Output: three files in OUTPUT_DIR, one per test list (FOSS rspec, EE rspec,
-# jest). Rspec halves are consumed by generate_rspec_pipeline.rb; the jest half
-# is consumed by generate_jest_pipeline.rb. Partition by file extension: paths
-# ending in _spec.js route to jest, the rest split FOSS / EE by `ee/` prefix.
+# Output: five files in OUTPUT_DIR, one per test list (FOSS rspec, EE rspec,
+# FOSS and EE rspec whose every example group is tagged :click_house, jest). Rspec lists are consumed by
+# generate_rspec_pipeline.rb; the jest list is consumed by
+# generate_jest_pipeline.rb. Partition by file extension: paths ending in
+# _spec.js route to jest, the rest split FOSS / EE by `ee/` prefix.
+#
+# Only a file whose top level holds nothing but requires and `describe` blocks,
+# each tagged :click_house, with no nested opt-out, moves to a ClickHouse list.
+# A partly tagged file stays in the regular list, which skips its ClickHouse
+# examples. It can't run in both jobs: both would write rows for
+# the same (test_file, source_file) keys with the same timestamp, and the
+# ReplacingMergeTree would keep whichever insert landed last instead of the
+# union. Nor can it run whole in the ClickHouse job: some untagged examples
+# expect ClickHouse to be unconfigured.
 #
 # Exit codes:
 #   0: at least one test queued, queue files written
@@ -32,10 +42,12 @@ require 'json'
 require 'net/http'
 require 'open3'
 require 'optparse'
+require 'prism'
 require 'time'
 require 'uri'
 
 require_relative '../../tooling/quality/test_level'
+require_relative '../generate_rspec_pipeline'
 
 module PerTestCoverage
   class SelectTests
@@ -44,6 +56,13 @@ module PerTestCoverage
     FOSS_QUEUE_FILENAME = 'per-test-coverage-queue-foss.txt'
     EE_QUEUE_FILENAME = 'per-test-coverage-queue-ee.txt'
     JEST_QUEUE_FILENAME = 'per-test-coverage-queue-jest.txt'
+    FOSS_CLICKHOUSE_QUEUE_FILENAME = 'per-test-coverage-queue-foss-clickhouse.txt'
+    EE_CLICKHOUSE_QUEUE_FILENAME = 'per-test-coverage-queue-ee-clickhouse.txt'
+    CLICKHOUSE_TAG = :click_house
+    # A nested group can opt out of the tag, and `--tag click_house` would then
+    # skip it in the ClickHouse job too.
+    CLICKHOUSE_OPT_OUT_REGEXP = /(?<!\w)click_house:\s*(?:false|nil)\b/
+    REQUIRE_METHODS = %i[require require_relative].freeze
     # A git pathspec with a wildcard must match the whole path, hence the trailing /*.
     SOURCE_FILE_PATHS = %w[
       app lib ee/app ee/lib domains/*/app/* domains/*/lib/* domains/*/ee/app/* domains/*/ee/lib/* config/initializers
@@ -159,7 +178,7 @@ module PerTestCoverage
       end
     end
 
-    def initialize(
+    def initialize( # rubocop:disable Metrics/ParameterLists -- every collaborator is injectable so the spec runs without git, ClickHouse, the GitLab API, or the file system
       clickhouse_client: nil,
       gitlab_api: nil,
       now: Time.now.utc,
@@ -167,7 +186,8 @@ module PerTestCoverage
       project_path: ENV.fetch('CI_PROJECT_PATH', PROJECT_DIR_DEFAULT),
       output_dir: OUTPUT_DIR_DEFAULT,
       test_file_glob: method(:default_test_file_glob),
-      file_exists: File.method(:exist?))
+      file_exists: File.method(:exist?),
+      read_file: File.method(:read))
       @clickhouse_client = clickhouse_client
       @gitlab_api = gitlab_api
       @now = now
@@ -176,6 +196,7 @@ module PerTestCoverage
       @output_dir = output_dir
       @test_file_glob = test_file_glob
       @file_exists = file_exists
+      @read_file = read_file
     end
 
     def run!
@@ -183,16 +204,21 @@ module PerTestCoverage
       queue = drop_unrunnable(queue.uniq)
 
       jest, rspec = queue.partition { |path| jest_test?(path) }
-      foss, ee = rspec.partition { |path| !path.match?(Quality::TestLevel::EE_SPEC_PATH) }
+      clickhouse, rspec = rspec.partition { |path| clickhouse_test?(path) }
+      foss, ee = partition_by_edition(rspec)
+      foss_clickhouse, ee_clickhouse = partition_by_edition(clickhouse)
 
       FileUtils.mkdir_p(@output_dir)
       File.write(foss_queue_path, foss.join("\n"))
       File.write(ee_queue_path, ee.join("\n"))
+      File.write(foss_clickhouse_queue_path, foss_clickhouse.join("\n"))
+      File.write(ee_clickhouse_queue_path, ee_clickhouse.join("\n"))
       File.write(jest_queue_path, jest.join("\n"))
 
-      info "Wrote #{foss.size} FOSS rspec, #{ee.size} EE rspec, #{jest.size} jest tests to the queue"
+      info "Wrote #{foss.size} FOSS rspec, #{ee.size} EE rspec, #{foss_clickhouse.size} FOSS ClickHouse rspec, " \
+        "#{ee_clickhouse.size} EE ClickHouse rspec, #{jest.size} jest tests to the queue"
 
-      return unless foss.empty? && ee.empty? && jest.empty?
+      return unless queue.empty?
 
       info "Queue is empty for this slot. Caller should emit skip.yml for the child pipeline."
       exit(EMPTY_QUEUE_EXIT_CODE)
@@ -220,6 +246,68 @@ module PerTestCoverage
 
     def jest_queue_path
       File.join(@output_dir, JEST_QUEUE_FILENAME)
+    end
+
+    def foss_clickhouse_queue_path
+      File.join(@output_dir, FOSS_CLICKHOUSE_QUEUE_FILENAME)
+    end
+
+    def ee_clickhouse_queue_path
+      File.join(@output_dir, EE_CLICKHOUSE_QUEUE_FILENAME)
+    end
+
+    def partition_by_edition(paths)
+      paths.partition { |path| !path.match?(Quality::TestLevel::EE_SPEC_PATH) }
+    end
+
+    def clickhouse_test?(path)
+      return false unless GenerateRspecPipeline::CLICKHOUSE_TEST_LEVELS.include?(test_level_service.level_for(path))
+
+      source = @read_file.call(path)
+      source.include?(CLICKHOUSE_TAG.to_s) && !source.match?(CLICKHOUSE_OPT_OUT_REGEXP) &&
+        all_example_groups_tagged?(Prism.parse(source).value)
+    rescue Quality::TestLevel::UnknownTestLevelError
+      false
+    end
+
+    # True when the top level holds only requires and at least one `describe`,
+    # and each `describe` carries the tag (`:click_house` or `click_house:`;
+    # CLICKHOUSE_OPT_OUT_REGEXP has already rejected false and nil). Anything else at the top level returns false,
+    # so a file this can't read stays in the regular queue. Tags reached through
+    # shared examples aren't visible here.
+    def all_example_groups_tagged?(program)
+      _requires, groups = program.statements.body.partition { |node| require_call?(node) }
+
+      groups.any? && groups.all? { |node| example_group?(node) && clickhouse_tagged?(node) }
+    end
+
+    def require_call?(node)
+      node.is_a?(Prism::CallNode) && node.receiver.nil? && REQUIRE_METHODS.include?(node.name)
+    end
+
+    def example_group?(node)
+      node.is_a?(Prism::CallNode) && node.name == :describe &&
+        (node.receiver.nil? || (node.receiver.is_a?(Prism::ConstantReadNode) && node.receiver.name == :RSpec))
+    end
+
+    def clickhouse_tagged?(call)
+      Array(call.arguments&.arguments).any? do |argument|
+        case argument
+        when Prism::SymbolNode
+          argument.unescaped == CLICKHOUSE_TAG.to_s
+        when Prism::KeywordHashNode
+          # A splat could carry `click_house: false`, so it counts as untagged.
+          argument.elements.none?(Prism::AssocSplatNode) && argument.elements.any? do |element|
+            element.key.is_a?(Prism::SymbolNode) && element.key.unescaped == CLICKHOUSE_TAG.to_s
+          end
+        else
+          false
+        end
+      end
+    end
+
+    def test_level_service
+      @test_level_service ||= Quality::TestLevel.new(['', 'ee/'])
     end
 
     # Jest specs live under spec/frontend/ or ee/spec/frontend/ and end in
@@ -361,17 +449,16 @@ module PerTestCoverage
 
     def last_capture_sha
       @last_capture_sha ||= begin
-        # argMax picks the SHA of the newest capture by timestamp. A plain
+        # argMax picks the SHA of the newest capture by time. A plain
         # max(captured_sha) is a lexicographic string max, which freezes the
         # base on whichever SHA happens to sort highest. qa/ rows come from the
         # E2E export, which writes its own captured_sha on a separate schedule,
         # so counting them would move the base past commits no rspec or jest
-        # capture has covered.
+        # capture has covered. coverage_captures has one row per capture sha.
         sql = <<~SQL
-          SELECT argMax(captured_sha, timestamp) AS sha
-          FROM code_coverage.test_coverage_per_file FINAL
-          WHERE ci_project_path = '#{escape_sql_string(project_path)}' AND captured_sha != ''
-            AND test_file NOT LIKE 'qa/%'
+          SELECT argMax(captured_sha, captured_at) AS sha
+          FROM code_coverage.coverage_captures
+          WHERE ci_project_path = '#{escape_sql_string(project_path)}' AND NOT is_qa
         SQL
         rows = clickhouse_client.query(sql, format: 'JSONEachRow')
         rows.dig(0, 'sha').to_s

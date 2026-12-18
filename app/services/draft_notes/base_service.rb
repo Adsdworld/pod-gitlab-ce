@@ -20,7 +20,7 @@ module DraftNotes
 
     def draft_notes
       drafts = merge_request.draft_notes.order_id_asc.authored_by(current_user)
-      drafts = drafts.id_in(params[:ids]) if params[:ids].present?
+      drafts = drafts.id_in(params[:ids]) unless params[:ids].nil?
 
       drafts
     end

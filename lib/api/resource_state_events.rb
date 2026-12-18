@@ -25,6 +25,12 @@ module API
         desc "List all #{parent_type} #{human_eventable_str} state events" do
           detail "Lists all state events for a specified #{human_eventable_str}."
           success Entities::ResourceStateEvent
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           is_array true
           tags ['resource_events']
         end
@@ -46,6 +52,12 @@ module API
         desc "Retrieve #{eventable_article} #{human_eventable_str} state event" do
           detail "Retrieves a state event for a specified #{parent_type} #{human_eventable_str}."
           success Entities::ResourceStateEvent
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['resource_events']
         end
         params do

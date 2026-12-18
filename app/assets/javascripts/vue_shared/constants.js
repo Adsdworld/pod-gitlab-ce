@@ -1,5 +1,7 @@
-import { __, n__, s__, sprintf } from '~/locale';
-import { TYPE_ISSUE, NAMESPACE_PROJECT } from '~/issues/constants';
+import { __, n__, s__ } from '~/locale';
+
+export const NAMESPACE_GROUP = 'group';
+export const NAMESPACE_PROJECT = 'project';
 
 const INTERVALS = {
   minute: 'minute',
@@ -24,26 +26,26 @@ export const DATE_FORMATS = [
   LONG_DATE_FORMAT_WITH_TZ,
 ];
 
-const getTimeLabel = (days) => n__('1 day', '%d days', days);
+const getTimeLabel = (days) => n__('%d day', '%d days', days);
 
 /* eslint-disable @gitlab/require-i18n-strings */
 export const timeRanges = [
   {
-    label: n__('1 minute', '%d minutes', 30),
+    label: n__('%d minute', '%d minutes', 30),
     shortcut: '30_minutes',
     duration: { seconds: 60 * 30 },
     name: 'thirtyMinutes',
     interval: INTERVALS.minute,
   },
   {
-    label: n__('1 hour', '%d hours', 3),
+    label: n__('%d hour', '%d hours', 3),
     shortcut: '3_hours',
     duration: { seconds: 60 * 60 * 3 },
     name: 'threeHours',
     interval: INTERVALS.hour,
   },
   {
-    label: n__('1 hour', '%d hours', 8),
+    label: n__('%d hour', '%d hours', 8),
     shortcut: '8_hours',
     duration: { seconds: 60 * 60 * 8 },
     name: 'eightHours',
@@ -84,20 +86,63 @@ export const timeRanges = [
 export const AVATAR_SHAPE_OPTION_CIRCLE = 'circle';
 export const AVATAR_SHAPE_OPTION_RECT = 'rect';
 
-export const confidentialityInfoText = (workspaceType, issuableType) =>
-  sprintf(
-    __(
-      'Only %{workspaceType} members with %{permissions} can view or be notified about this %{issuableType}.',
+// Full sentences per workspace and type, so translators can change the word order.
+// Keys are the lowercase type names with underscores, for example `test_case` and `key_result`.
+const CONFIDENTIALITY_INFO_TEXT = {
+  [NAMESPACE_PROJECT]: {
+    issue: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role, the author, and assignees can view or be notified about this issue.',
     ),
-    {
-      workspaceType: workspaceType === NAMESPACE_PROJECT ? __('project') : __('group'),
-      issuableType: issuableType.toLowerCase().replaceAll('_', ' '),
-      permissions:
-        issuableType === TYPE_ISSUE
-          ? __('at least the Planner role, the author, and assignees')
-          : __('at least the Planner role'),
-    },
-  );
+    incident: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this incident.',
+    ),
+    ticket: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this ticket.',
+    ),
+    test_case: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this test case.',
+    ),
+    epic: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this epic.',
+    ),
+    task: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this task.',
+    ),
+    objective: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this objective.',
+    ),
+    key_result: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this key result.',
+    ),
+    requirement: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this requirement.',
+    ),
+    default: s__(
+      'ConfidentialityBadge|Only project members with at least the Planner role can view or be notified about this item.',
+    ),
+  },
+  [NAMESPACE_GROUP]: {
+    issue: s__(
+      'ConfidentialityBadge|Only group members with at least the Planner role, the author, and assignees can view or be notified about this issue.',
+    ),
+    epic: s__(
+      'ConfidentialityBadge|Only group members with at least the Planner role can view or be notified about this epic.',
+    ),
+    default: s__(
+      'ConfidentialityBadge|Only group members with at least the Planner role can view or be notified about this item.',
+    ),
+  },
+};
+
+export const confidentialityInfoText = (workspaceType, issuableType) => {
+  const texts =
+    workspaceType === NAMESPACE_PROJECT
+      ? CONFIDENTIALITY_INFO_TEXT[NAMESPACE_PROJECT]
+      : CONFIDENTIALITY_INFO_TEXT[NAMESPACE_GROUP];
+  const key = issuableType.toLowerCase().replaceAll(' ', '_');
+
+  return Object.hasOwn(texts, key) ? texts[key] : texts.default;
+};
 
 export const EDITING_MODE_KEY = 'gl-markdown-editor-mode';
 export const EDITING_MODE_MARKDOWN_FIELD = 'markdownField';

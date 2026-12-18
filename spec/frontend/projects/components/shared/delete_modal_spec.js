@@ -3,7 +3,6 @@ import { GlModal } from '@gitlab/ui';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import DeleteModal from '~/projects/components/shared/delete_modal.vue';
 import GroupsProjectsDeleteModal from '~/groups_projects/components/delete_modal.vue';
-import { sprintf } from '~/locale';
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
 import { stubComponent } from 'helpers/stub_component';
 import { RESOURCE_TYPES } from '~/groups_projects/constants';
@@ -96,11 +95,13 @@ describe('DeleteModal', () => {
     });
 
     it('displays correct alert title', () => {
-      expect(alertText()).toContain(DeleteModal.i18n.isForkAlertTitle);
+      expect(alertText()).toContain('You are about to delete this forked project containing:');
     });
 
     it('displays correct alert body', () => {
-      expect(alertText()).toContain(DeleteModal.i18n.isForkAlertBody);
+      expect(alertText()).toContain(
+        'This process deletes the project repository and all related resources.',
+      );
     });
   });
 
@@ -110,14 +111,12 @@ describe('DeleteModal', () => {
     });
 
     it('displays correct alert title', () => {
-      expect(alertText()).toContain(
-        sprintf(DeleteModal.i18n.isNotForkAlertTitle, { strongStart: '', strongEnd: '' }),
-      );
+      expect(alertText()).toContain('You are about to delete this project containing:');
     });
 
     it('displays correct alert body', () => {
       expect(alertText()).toContain(
-        sprintf(DeleteModal.i18n.isNotForkAlertBody, { strongStart: '', strongEnd: '' }),
+        'This project is NOT a fork. This process deletes the project repository and all related resources.',
       );
     });
   });

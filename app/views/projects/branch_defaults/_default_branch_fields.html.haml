@@ -25,3 +25,12 @@
     = f.gitlab_ui_checkbox_component :autoclose_referenced_issues,
         s_('ProjectSettings|Auto-close referenced issues on default branch'),
         help_text: (help_text + "&nbsp;" + help_icon).html_safe
+
+  - if Feature.enabled?(:ignore_negated_issue_closing_keywords, @project)
+    .form-group
+      = f.fields_for :project_setting do |settings|
+        - help_text = s_("ProjectSettings|Closing keywords that directly follow a negation, like doesn't or never, do not close issues.")
+        - help_icon = link_to sprite_icon('question-o'), help_page_path('user/project/issues/managing_issues.md', anchor: 'prevent-negated-keywords-from-closing-issues'), target: '_blank', rel: 'noopener noreferrer'
+        = settings.gitlab_ui_checkbox_component :ignore_negated_closing_keywords,
+            s_('ProjectSettings|Ignore negated closing keywords'),
+            help_text: (help_text + "&nbsp;" + help_icon).html_safe

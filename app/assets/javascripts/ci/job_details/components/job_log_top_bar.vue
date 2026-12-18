@@ -23,12 +23,6 @@ export default {
     scrollToNextResult: s__('Job|Scroll to next result'),
     scrollToPreviousResult: s__('Job|Scroll to previous result'),
     showRawButtonLabel: s__('Job|Show complete raw'),
-    searchPlaceholder: s__('Job|Search visible log output'),
-    noResults: s__('Job|No search results found'),
-    logLineNumberNotFound: s__('Job|We could not find this element'),
-    enterFullscreen: s__('Job|Show full screen'),
-    exitFullScreen: s__('Job|Exit full screen'),
-    fullScreenNotAvailable: s__('Job|Full screen mode is not available'),
   },
   components: {
     GlLink,
@@ -125,14 +119,12 @@ export default {
       return !this.hasFailures;
     },
     fullScreenButtonLabel() {
-      return this.fullScreenEnabled
-        ? this.$options.i18n.exitFullScreen
-        : this.$options.i18n.enterFullscreen;
+      return this.fullScreenEnabled ? s__('Job|Exit full screen') : s__('Job|Show full screen');
     },
     fullScreenTooltipContent() {
       return this.fullScreenModeAvailable
         ? this.fullScreenButtonLabel
-        : this.$options.i18n.fullScreenNotAvailable;
+        : s__('Job|Full screen mode is not available');
     },
   },
   mounted() {
@@ -239,10 +231,10 @@ export default {
 
           this.$toast.show(message);
         } else {
-          this.$toast.show(this.$options.i18n.logLineNumberNotFound);
+          this.$toast.show(s__('Job|We could not find this element'));
         }
       } else {
-        this.$toast.show(this.$options.i18n.noResults);
+        this.$toast.show(s__('Job|No search results found'));
       }
     },
   },
@@ -289,7 +281,7 @@ export default {
       <gl-search-box-by-click
         v-model="searchTerm"
         class="gl-w-30 gl-grow gl-flex-nowrap"
-        :placeholder="$options.i18n.searchPlaceholder"
+        :placeholder="s__('Job|Search visible log output')"
         :wrapper-attributes="$options.jobLogTestId"
         @clear="handleClearSearch"
         @submit="searchJobLog"
@@ -320,7 +312,7 @@ export default {
 
         <gl-button
           v-if="rawPath"
-          v-gl-tooltip.body
+          v-gl-tooltip
           :title="$options.i18n.showRawButtonLabel"
           :aria-label="$options.i18n.showRawButtonLabel"
           :href="rawPath"

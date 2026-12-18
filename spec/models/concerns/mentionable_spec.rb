@@ -105,6 +105,21 @@ RSpec.describe Issue, "Mentionable", feature_category: :team_planning do
 
       issue.create_cross_references!(author, [commit2])
     end
+
+    context 'with note_author' do
+      let_it_be(:user) { create(:user, developer_of: project) }
+      let_it_be(:note_author) { create(:user) }
+      let_it_be(:mentioned_issue) { create(:issue, :confidential, project: project) }
+
+      let(:issue) { create(:issue, project: project, description: "See #{mentioned_issue.to_reference}") }
+
+      it 'resolves references as author and authors the note as note_author' do
+        expect(SystemNoteService)
+          .to receive(:cross_reference).with(mentioned_issue, issue, user, note_author: note_author)
+
+        issue.create_cross_references!(user, note_author: note_author)
+      end
+    end
   end
 
   describe '#create_new_cross_references!' do

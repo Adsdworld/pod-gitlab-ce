@@ -25,45 +25,51 @@ describe('Duration Cell', () => {
     );
   };
 
-  it('does not display duration or finished time when no properties are present', () => {
-    createComponent();
+  describe('when no properties are present', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findJobDuration().exists()).toBe(false);
-    expect(findJobFinishedTime().exists()).toBe(false);
+    it('does not display duration or finished time', () => {
+      expect(findJobDuration().exists()).toBe(false);
+      expect(findJobFinishedTime().exists()).toBe(false);
+    });
   });
 
-  it('displays duration and finished time when both properties are present', () => {
-    const props = {
-      duration: 7,
-      finishedAt: '2021-04-26T13:37:52Z',
-    };
+  describe('when the duration and finishedAt properties are present', () => {
+    beforeEach(() => {
+      createComponent({
+        duration: 7,
+        finishedAt: '2021-04-26T13:37:52Z',
+      });
+    });
 
-    createComponent(props);
-
-    expect(findJobDuration().exists()).toBe(true);
-    expect(findJobFinishedTime().exists()).toBe(true);
+    it('displays duration and finished time', () => {
+      expect(findJobDuration().exists()).toBe(true);
+      expect(findJobFinishedTime().exists()).toBe(true);
+    });
   });
 
-  it('displays only the duration of the job when the duration property is present', () => {
-    const props = {
-      duration: 7,
-    };
+  describe('when the duration property is present', () => {
+    beforeEach(() => {
+      createComponent({ duration: 7 });
+    });
 
-    createComponent(props);
-
-    expect(findJobDuration().exists()).toBe(true);
-    expect(findJobFinishedTime().exists()).toBe(false);
+    it('displays only the duration of the job', () => {
+      expect(findJobDuration().exists()).toBe(true);
+      expect(findJobFinishedTime().exists()).toBe(false);
+    });
   });
 
-  it('displays only the finished time of the job when the finshedAt property is present', () => {
-    const props = {
-      finishedAt: '2021-04-26T13:37:52Z',
-    };
+  describe('when the finishedAt property is present', () => {
+    beforeEach(() => {
+      createComponent({ finishedAt: '2021-04-26T13:37:52Z' });
+    });
 
-    createComponent(props);
-
-    expect(findJobFinishedTime().exists()).toBe(true);
-    expect(findJobDuration().exists()).toBe(false);
+    it('displays only the finished time of the job', () => {
+      expect(findJobFinishedTime().exists()).toBe(true);
+      expect(findJobDuration().exists()).toBe(false);
+    });
   });
 
   it('displays icons for finished time and duration', () => {

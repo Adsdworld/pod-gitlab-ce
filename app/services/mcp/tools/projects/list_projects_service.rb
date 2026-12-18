@@ -6,8 +6,9 @@ module Mcp
       class ListProjectsService < Base::GraphqlService
         MIN_ACCESS_LEVELS = %w[guest planner reporter developer maintainer owner].freeze
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'List GitLab projects, or the projects in a group.',
           description: 'List GitLab projects. Without group_id, lists projects you have at least ' \
             'guest access to; pass min_access_level to raise the threshold. With group_id, lists every ' \
             'project in that group and its subgroups regardless of access level; adding min_access_level ' \
@@ -60,11 +61,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

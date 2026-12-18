@@ -137,6 +137,24 @@ RSpec.describe Gitlab::Database::BackgroundOperation::Runner, feature_category: 
         end
       end
 
+      context 'when the operation range has a single row' do
+        let_it_be(:event) { create(:event) }
+
+        before do
+          worker.update!(min_cursor: [event.id], max_cursor: [event.id])
+        end
+
+        it 'runs a job for that row, then finishes the operation', :aggregate_failures do
+          expect(executor).to receive(:perform).once(&:succeed!)
+
+          expect { runner.run_operation_job(worker) }.to change { operation_jobs.count }.by(1)
+          expect(operation_jobs.sole).to have_attributes(min_cursor: [event.id], max_cursor: [event.id])
+
+          expect { runner.run_operation_job(worker.reload) }.not_to change { operation_jobs.count }
+          expect(worker.reload).to be_finished
+        end
+      end
+
       context 'when the operation has no batches to process' do
         it_behaves_like 'it has completed the operation'
       end
@@ -206,6 +224,20 @@ RSpec.describe Gitlab::Database::BackgroundOperation::Runner, feature_category: 
           end
 
           it_behaves_like 'it has completed the operation'
+        end
+
+        context 'when the row at the previous job maximum was deleted' do
+          before do
+            Event.where(id: event2.id).delete_all
+          end
+
+          it 'runs the operation job for the last row', :aggregate_failures do
+            expect(executor).to receive(:perform)
+
+            expect { runner.run_operation_job(worker) }.to change { operation_jobs.count }.by(1)
+            expect(operation_jobs.where.not(id: previous_job.id).sole)
+              .to have_attributes(min_cursor: [event3.id], max_cursor: [event3.id])
+          end
         end
       end
 

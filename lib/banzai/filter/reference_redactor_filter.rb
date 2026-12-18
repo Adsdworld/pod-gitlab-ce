@@ -9,7 +9,7 @@ module Banzai
     #
     class ReferenceRedactorFilter < HTML::Pipeline::Filter
       include Concerns::ContextAccessors
-      include Concerns::ReferenceResolving
+      prepend Concerns::ReferenceScoping
 
       def call
         unless context[:skip_redaction]

@@ -8,9 +8,6 @@ export default {
   name: 'ProjectSelect',
   i18n: {
     headerTitle: s__(`BoardNewIssue|Projects`),
-    dropdownText: s__(`BoardNewIssue|Select a project`),
-    searchPlaceholder: s__(`BoardNewIssue|Search projects`),
-    emptySearchResult: s__(`BoardNewIssue|No matching results`),
     errorFetchingProjects: s__(
       'Boards|An error occurred while fetching group projects. Please try again.',
     ),
@@ -83,7 +80,7 @@ export default {
       );
     },
     selectedProjectName() {
-      return this.selectedProject.name || this.$options.i18n.dropdownText;
+      return this.selectedProject.name || s__(`BoardNewIssue|Select a project`);
     },
     hasNextPage() {
       return this.projects.pageInfo?.hasNextPage;
@@ -149,8 +146,8 @@ export default {
       toggle-aria-labelled-by="project-select-listbox-label"
       :loading="initialLoading"
       :searching="isLoading"
-      :search-placeholder="$options.i18n.searchPlaceholder"
-      :no-results-text="$options.i18n.emptySearchResult"
+      :search-placeholder="s__(`BoardNewIssue|Search projects`)"
+      :no-results-text="s__(`BoardNewIssue|No matching results`)"
       :infinite-scroll-loading="isLoadingMore"
       @select="selectProject"
       @search="onSearch"

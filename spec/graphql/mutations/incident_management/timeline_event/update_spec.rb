@@ -40,6 +40,8 @@ RSpec.describe Mutations::IncidentManagement::TimelineEvent::Update, feature_cat
   let(:occurred_at) { 1.minute.ago }
   let(:tag_names) { [] }
 
+  specify { expect(described_class).to require_graphql_authorizations(:update_timeline_event) }
+
   describe '#resolve' do
     let(:current_user) { developer }
 

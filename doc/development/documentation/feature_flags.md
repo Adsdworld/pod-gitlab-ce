@@ -90,6 +90,26 @@ This note renders on the GitLab documentation site as:
 > For more information, see the history.
 > This feature is available for testing, but not ready for production use.
 
+If the flag controls only part of the feature, like an attribute, option, or limit,
+name that part instead of using `this feature`.
+For example:
+
+```markdown
+> [!flag]
+> The availability of the rate limit is controlled by a feature flag.
+> For more information, see the history.
+```
+
+Do not add a feature flag note when both of the following apply:
+
+- The feature flag controls only the name or UI presentation of a feature,
+  not whether the feature is available.
+- The feature flag is enabled by default at launch.
+
+In this case, add history text only.
+The note wrongly implies the feature is unavailable
+until someone turns on the feature flag.
+
 ## History examples
 
 The following examples show the progression of a feature flag. Update the history with every change:

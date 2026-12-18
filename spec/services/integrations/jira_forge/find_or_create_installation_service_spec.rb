@@ -59,6 +59,15 @@ RSpec.describe Integrations::JiraForge::FindOrCreateInstallationService, feature
         expect(existing.reload.jira_api_base_url).to eq('https://api.atlassian.com/ex/jira/cloud-xyz')
       end
     end
+
+    context 'without a system token' do
+      let(:system_token) { nil }
+
+      it 'keeps the stored token', :aggregate_failures do
+        expect(existing.forge_system_token).to be_present
+        expect(result.reload.forge_system_token).to eq(existing.forge_system_token)
+      end
+    end
   end
 
   context 'when a concurrent first link from another organization wins the insert' do
@@ -109,6 +118,17 @@ RSpec.describe Integrations::JiraForge::FindOrCreateInstallationService, feature
         forge_system_token: system_token
       )
       expect(result.forge_direct?).to be(true)
+    end
+
+    context 'when jira_connect_use_forge_system_token is disabled' do
+      before do
+        stub_feature_flags(jira_connect_use_forge_system_token: false)
+      end
+
+      it 'adopts the row without the system token', :aggregate_failures do
+        expect(result.id).to eq(existing.id)
+        expect(result).to have_attributes(jira_api_base_url: api_base_url, forge_system_token: nil)
+      end
     end
   end
 

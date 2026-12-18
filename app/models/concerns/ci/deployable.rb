@@ -13,6 +13,8 @@ module Ci
 
       state_machine :status do
         after_transition any => [:success] do |job|
+          next unless job.has_environment_keyword?
+
           job.run_after_commit do
             Environments::StopJobSuccessWorker.perform_async(id)
             Environments::RecalculateAutoStopWorker.perform_async(id)
@@ -36,7 +38,7 @@ module Ci
     def has_outdated_deployment?
       deployment_job? &&
         project.ci_forward_deployment_enabled? &&
-        (!project.ci_forward_deployment_rollback_allowed? || incomplete?) &&
+        rollback_disallowed? &&
         deployment&.persisted? &&
         deployment.older_than_last_successful_deployment?
     end
@@ -212,13 +214,6 @@ module Ci
       persisted_environment.try(:slug)
     end
 
-    def environment_status
-      return unless has_environment_keyword? && merge_request
-
-      EnvironmentStatus.new(project, persisted_environment, merge_request, pipeline.sha)
-    end
-    strong_memoize_attr :environment_status
-
     def on_stop
       environment_processing_metadata[:on_stop]
     end
@@ -238,6 +233,12 @@ module Ci
     end
 
     private
+
+    def rollback_disallowed?
+      return true unless project.ci_forward_deployment_rollback_allowed?
+
+      Feature.enabled?(:ci_prevent_unsuccessful_outdated_deployment_retries, project) ? !success? : incomplete?
+    end
 
     # Processing options are only available until a pipeline is archived. To
     # retrieve options for historical jobs, use `#environment_permanent_metadata`.

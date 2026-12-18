@@ -45,7 +45,12 @@ module Packages
 
         result ||= error
 
-        ::Packages::Debian::GenerateDistributionWorker.perform_async(distribution.class.container_type, distribution.id) if result.success?
+        if result.success?
+          ::Packages::Debian::GenerateDistributionWorker.perform_async(
+            distribution.class.container_type,
+            distribution.id
+          )
+        end
 
         result
       end

@@ -15,6 +15,7 @@ module Gitlab
           remove_email_single
           q
           status
+          decision
           ship
           run_pipeline
           approve

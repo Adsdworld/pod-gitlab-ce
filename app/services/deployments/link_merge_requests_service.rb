@@ -113,6 +113,11 @@ module Deployments
       # See https://gitlab.com/gitlab-org/gitlab/-/work_items/628637.
       merge_request_diffs = MergeRequestDiff.by_head_commit_sha(commits).by_project_id(project.id)
 
+      # Plucking keeps merge_request_diffs and merge_requests in separate statements.
+      if Feature.enabled?(:link_merge_requests_by_head_commit_sha_without_cross_join, project)
+        merge_request_diffs = merge_request_diffs.pluck_primary_key
+      end
+
       project.merge_requests.merged.by_latest_merge_request_diffs(merge_request_diffs)
     end
 

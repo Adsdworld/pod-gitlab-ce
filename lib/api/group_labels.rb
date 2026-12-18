@@ -40,7 +40,7 @@ module API
           desc: 'If `true`, returns only group labels. If `false`, also returns project labels.'
         optional :search,
           type: String,
-          desc: 'Keyword to filter labels by.'
+          desc: 'Keyword to filter labels by. Returns labels with an exact, case-insensitive name match first.'
         optional :archived, type: Boolean,
           desc: 'If `true`, returns only archived labels. If `false`, returns only non-archived labels. ' \
             'If omitted, returns all labels. Introduced in GitLab 18.10.'
@@ -90,7 +90,9 @@ module API
       end
 
       desc 'Update a group label' do
-        detail 'Updates an existing group label. At least one parameter is required to update the group label.'
+        detail 'Updates an existing group label. At least one parameter is required to update the group label. ' \
+          'Deprecated. Use PUT /groups/:id/labels/:name instead.'
+        deprecated true
         success Entities::GroupLabel
         tags ['labels']
       end
@@ -106,7 +108,8 @@ module API
       end
 
       desc 'Delete a group label' do
-        detail 'Deletes a specified group label.'
+        detail 'Deletes a specified group label. Deprecated. Use DELETE /groups/:id/labels/:name instead.'
+        deprecated true
         success Entities::GroupLabel
         tags ['labels']
       end
@@ -133,8 +136,19 @@ module API
       end
 
       desc 'Delete a group label' do
-        detail 'Deletes a specified group label.'
+        detail 'Deletes a specified group label. This endpoint has a rate limit of 500 requests per minute ' \
+          'for each user by default. The limit is shared with deleting project labels and with deleting labels in ' \
+          'the UI. Administrators can change the limit with the `label_delete_limit` application setting. ' \
+          'Exceeding the limit returns `429 Too Many Requests`. The rate limit is behind a feature flag named ' \
+          '`label_delete_rate_limit`, disabled by default.'
         success Entities::GroupLabel
+        failure [
+          { code: 400, message: 'Label is locked and was not removed' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Label Not Found' },
+          { code: 429, message: 'Too Many Requests' }
+        ]
         tags ['labels']
       end
       params do

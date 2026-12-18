@@ -114,7 +114,7 @@ export default {
         >
           <template #toggle>
             <gl-button
-              v-gl-tooltip.top.window.hover
+              v-gl-tooltip.top.hover
               :title="showAllUsersButtonText"
               :aria-label="usersBadgeSrOnlyText"
               class="!gl-h-7 !gl-min-w-7 !gl-rounded-full !gl-border-0 !gl-bg-strong !gl-p-0 !gl-text-sm !gl-text-default"

@@ -14,14 +14,14 @@ RSpec.describe Packages::Nuget::SymbolUploader, feature_category: :package_regis
 
   describe '#store_dir' do
     it 'uses the object_storage_key' do
-      expect(subject.store_dir).to eq(object_storage_key)
+      expect(uploader.store_dir).to eq(object_storage_key)
     end
 
     context 'without the object_storage_key' do
       let(:object_storage_key) { nil }
 
       it 'raises the error' do
-        expect { subject.store_dir }
+        expect { uploader.store_dir }
           .to raise_error(
             described_class::ObjectNotReadyError,
             'Packages::Nuget::Symbol model not ready'

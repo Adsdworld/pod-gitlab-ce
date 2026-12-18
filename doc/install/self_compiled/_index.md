@@ -276,7 +276,7 @@ requirements for these are:
 
 - `node` 22.x releases (v22.23.0 or later).
   [Other LTS versions of Node.js](https://github.com/nodejs/release#release-schedule) might be able to build assets, but we only guarantee Node.js 22.x.
-- `yarn` = v1.22.x (Yarn 2 is not supported yet)
+- `yarn` 4.x. GitLab 19.6 and earlier require Yarn 1.22.
 
 In many distributions,
 the versions provided by the official package repositories are out of date, so
@@ -287,10 +287,10 @@ we must install through the following commands:
 curl --location "https://deb.nodesource.com/setup_22.x" | sudo bash -
 sudo apt-get install -y nodejs
 
-npm install --global yarn
+npm install --global @yarnpkg/cli-dist@4.18.1
 ```
 
-Visit the official websites for [node](https://nodejs.org/en/download) and [yarn](https://classic.yarnpkg.com/en/docs/install/) if you have any trouble with these steps.
+Visit the official websites for [node](https://nodejs.org/en/download) and [Yarn](https://yarnpkg.com/getting-started/install) if you have any trouble with these steps.
 
 ## 6. System users
 
@@ -659,10 +659,8 @@ connection [must be to the same database](../../administration/postgresql/_index
 > [!note]
 > As of Bundler 1.5.2, you can invoke `bundle install -jN` (where `N` is the number of your processor cores) and enjoy parallel gems installation with measurable difference in completion time (~60% faster). Check the number of your cores with `nproc`. For more information, see this [post](https://thoughtbot.com/blog/parallel-gem-installing-using-bundler).
 
-Make sure you have `bundle` (run `bundle -v`):
-
-- `>= 1.5.2`, because some [issues](https://devcenter.heroku.com/changelog-items/411) were [fixed](https://github.com/rubygems/bundler/pull/2817) in 1.5.2.
-- `< 2.x`.
+Make sure you have Bundler installed (run `bundle -v`).
+Use the Bundler version in the `BUNDLED WITH` section at the end of `/home/git/gitlab/Gemfile.lock`, or a later version.
 
 Install the gems (if you want to use Kerberos for user authentication, omit
 `kerberos` in the `--without` option in the following commands):
@@ -932,15 +930,12 @@ sudo -u git -H bundle exec rake gitlab:env:info RAILS_ENV=production
 ### Compile Assets
 
 ```shell
-sudo -u git -H yarn install --production --pure-lockfile
+sudo -u git -H env NODE_ENV=production yarn workspaces focus --production
 sudo -u git -H bundle exec rake gitlab:assets:compile RAILS_ENV=production NODE_ENV=production
 ```
 
-If `rake` fails with a `JavaScript heap out of memory` error, try to run it with `NODE_OPTIONS` set as follows.
-
-```shell
-sudo -u git -H bundle exec rake gitlab:assets:compile RAILS_ENV=production NODE_ENV=production NODE_OPTIONS="--max_old_space_size=4096"
-```
+The asset build sets the Node.js heap limit to 10240 MB, unless the `NODE_OPTIONS` environment variable is set.
+If `rake` fails with a `JavaScript heap out of memory` error, unset `NODE_OPTIONS`, or make sure `NODE_OPTIONS` includes `--max-old-space-size=10240`.
 
 ### Start Your GitLab Instance
 
@@ -1263,7 +1258,7 @@ This can occur when Yarn kills a container that runs out of memory. To fix this:
 1. Run the `yarn` command again to resolve any conflicts:
 
    ```shell
-   sudo -u git -H yarn install --production --pure-lockfile
+   sudo -u git -H env NODE_ENV=production yarn workspaces focus --production
    ```
 
 1. Recompile the assets:

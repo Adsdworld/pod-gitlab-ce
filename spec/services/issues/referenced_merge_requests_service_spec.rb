@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Issues::ReferencedMergeRequestsService, feature_category: :team_planning do
   def create_referencing_mr(attributes = {})
-    create(:merge_request, attributes).tap do |merge_request|
+    create(:merge_request, :skip_diff_creation, attributes).tap do |merge_request|
       create(:note, :system, project: project, noteable: issue, author: user, note: merge_request.to_reference(full: true))
     end
   end
@@ -97,6 +97,68 @@ RSpec.describe Issues::ReferencedMergeRequestsService, feature_category: :team_p
       expect(service.referenced_merge_requests(issue)).not_to include(referencing_mr_other_project)
     end
 
+    it 'does not share the memoized result between users', :request_store do
+      private_project = create(:project, :private)
+      private_mr = create_referencing_mr(source_project: private_project)
+
+      expect(service.referenced_merge_requests(issue)).not_to include(private_mr)
+
+      member_service = described_class.new(container: project, current_user: create(:user, developer_of: private_project))
+
+      expect(member_service.referenced_merge_requests(issue)).to include(private_mr)
+    end
+
+    it 'does not hand the same array to every caller', :request_store do
+      service.referenced_merge_requests(issue).clear
+
+      expect(service.referenced_merge_requests(issue)).not_to be_empty
+    end
+
+    context 'when the memo key holds a nil', :request_store do
+      let(:anonymous_service) { described_class.new(container: project, current_user: nil) }
+
+      it 'does not share the memoized result between an anonymous and a signed-in user' do
+        private_project = create(:project, :private)
+        private_mr = create_referencing_mr(source_project: private_project)
+        member_service = described_class.new(
+          container: project, current_user: create(:user, developer_of: private_project)
+        )
+
+        expect(anonymous_service.referenced_merge_requests(issue)).not_to include(private_mr)
+        expect(member_service.referenced_merge_requests(issue)).to include(private_mr)
+        expect(described_class.new(container: project, current_user: nil).referenced_merge_requests(issue))
+          .not_to include(private_mr)
+      end
+
+      it 'memoizes the result of an anonymous user across service instances' do
+        expect(anonymous_service.current_user).to be_nil
+
+        anonymous_service.referenced_merge_requests(issue)
+
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+          described_class.new(container: project, current_user: nil).referenced_merge_requests(issue)
+        end
+
+        expect(control.count).to eq(0)
+      end
+
+      it 'memoizes a group-level issue, whose project is nil, across service instances' do
+        group = create(:group, :public)
+        group_issue = create(:issue, :group_level, namespace: group, author: user,
+          description: referencing_mr.to_reference(full: true))
+        group_service = described_class.new(container: group, current_user: user)
+
+        expect(group_service.project).to be_nil
+        expect(group_service.referenced_merge_requests(group_issue)).to contain_exactly(referencing_mr)
+
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+          described_class.new(container: group, current_user: user).referenced_merge_requests(group_issue)
+        end
+
+        expect(control.count).to eq(0)
+      end
+    end
+
     context 'performance' do
       it 'does not run a query for each note author', :use_clean_rails_memory_store_caching do
         service.referenced_merge_requests(issue) # warm cache
@@ -107,12 +169,31 @@ RSpec.describe Issues::ReferencedMergeRequestsService, feature_category: :team_p
 
         expect { service.referenced_merge_requests(issue) }.not_to exceed_query_limit(control)
       end
+
+      it 'extracts the references once per request across service instances', :request_store do
+        service.referenced_merge_requests(issue)
+
+        other_service = described_class.new(container: project, current_user: user)
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+          other_service.referenced_merge_requests(issue)
+        end
+
+        expect(control.count).to eq(0)
+        expect(other_service.referenced_merge_requests(issue)).to match_array([
+          closing_mr,
+          closing_mr_other_project,
+          referencing_mr,
+          referencing_mr_other_project
+        ])
+      end
     end
   end
 
   describe '#related_merge_requests' do
     let_it_be(:explicitly_related_mr, freeze: false) do
-      create(:merge_request, source_project: project, source_branch: 'improve/awesome').tap do |merge_request|
+      create(
+        :merge_request, :skip_diff_creation, source_project: project, source_branch: 'improve/awesome'
+      ).tap do |merge_request|
         create(:merge_request_issue,
           issue: issue, merge_request: merge_request, link_type: :related, from_mr_description: false)
       end
@@ -129,7 +210,9 @@ RSpec.describe Issues::ReferencedMergeRequestsService, feature_category: :team_p
     end
 
     it 'includes an explicitly related merge request from another project the user can read' do
-      other_project_mr = create(:merge_request, source_project: other_project, source_branch: 'improve/awesome')
+      other_project_mr = create(
+        :merge_request, :skip_diff_creation, source_project: other_project, source_branch: 'improve/awesome'
+      )
       create(:merge_request_issue,
         issue: issue, merge_request: other_project_mr, link_type: :related, from_mr_description: false)
 
@@ -156,7 +239,9 @@ RSpec.describe Issues::ReferencedMergeRequestsService, feature_category: :team_p
         service.related_merge_requests(issue) # warm cache
         control = ActiveRecord::QueryRecorder.new { service.related_merge_requests(issue) }
 
-        create(:merge_request, source_project: project, source_branch: 'signed-commits').tap do |merge_request|
+        create(
+          :merge_request, :skip_diff_creation, source_project: project, source_branch: 'signed-commits'
+        ).tap do |merge_request|
           create(:merge_request_issue,
             issue: issue, merge_request: merge_request, link_type: :related, from_mr_description: false)
         end
@@ -187,7 +272,9 @@ RSpec.describe Issues::ReferencedMergeRequestsService, feature_category: :team_p
 
   describe '#related_merge_request_ids' do
     let_it_be(:explicitly_related_mr, freeze: false) do
-      create(:merge_request, source_project: project, source_branch: 'improve/awesome').tap do |merge_request|
+      create(
+        :merge_request, :skip_diff_creation, source_project: project, source_branch: 'improve/awesome'
+      ).tap do |merge_request|
         create(:merge_request_issue,
           issue: issue, merge_request: merge_request, link_type: :related, from_mr_description: false)
       end

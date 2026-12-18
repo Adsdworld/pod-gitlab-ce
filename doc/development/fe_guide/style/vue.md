@@ -30,7 +30,7 @@ Check the [rules](https://github.com/vuejs/eslint-plugin-vue#bulb-rules) for mor
        ...anotherDataset
      },
      render: createElement => createElement('component-name'),
-   }));
+   });
 
    // good
    const { foobar, barfoo } = someDataset;
@@ -51,7 +51,7 @@ Check the [rules](https://github.com/vuejs/eslint-plugin-vue#bulb-rules) for mor
        bar
      },
      render: createElement => createElement('component-name'),
-   }));
+   });
    ```
 
    We discourage the use of the spread operator in this specific case in
@@ -73,7 +73,7 @@ Check the [rules](https://github.com/vuejs/eslint-plugin-vue#bulb-rules) for mor
        bar: parseBoolean(bar)
      },
      render: createElement => createElement('component-name'),
-   }));
+   });
    ```
 
 ## Component usage within templates
@@ -352,7 +352,7 @@ describe('MyComponent', () => {
    expect(wrapper.attributes().myAttr).toBe(true);
 
    // better
-   expect(wrapper.props('myProp').toBe(true);
+   expect(wrapper.props('myProp')).toBe(true);
    expect(wrapper.attributes('myAttr')).toBe(true);
    ```
 

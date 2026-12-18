@@ -3,6 +3,8 @@
 # Interface to the Redis-backed cache store
 module Gitlab
   class RepositoryCache
+    EXPIRE_BATCH_SIZE = 1_000
+
     attr_reader :repository, :namespace, :backend
 
     def initialize(repository, extra_namespace: nil, backend: self.class.store)
@@ -19,6 +21,16 @@ module Gitlab
 
     def expire(key)
       backend.delete(cache_key(key))
+    end
+
+    # @note Batching bounds the size of a single DEL on a non-cluster Redis. On Redis
+    #   Cluster `pipeline_per_key` sends one DEL per key, so keys may span slots.
+    def expire_multi(keys)
+      Gitlab::Instrumentation::RedisClusterValidator.allow_cross_slot_commands do
+        keys.each_slice(EXPIRE_BATCH_SIZE) do |batch|
+          backend.delete_multi(batch.map { |key| cache_key(key) }, pipeline_per_key: true)
+        end
+      end
     end
 
     def fetch(key, &block)

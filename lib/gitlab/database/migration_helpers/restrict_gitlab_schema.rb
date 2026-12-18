@@ -28,7 +28,7 @@ module Gitlab
           end
 
           Gitlab::Database::QueryAnalyzer.instance.within([validator_class, connection_validator_class]) do
-            validator_class.allowed_gitlab_schemas = self.allowed_gitlab_schemas
+            validator_class.allowed_gitlab_schemas = allowed_gitlab_schemas
 
             super
           end
@@ -51,7 +51,7 @@ module Gitlab
         end
 
         def unmatched_schemas
-          (self.allowed_gitlab_schemas || []) - allowed_schemas_for_connection
+          (allowed_gitlab_schemas || []) - allowed_schemas_for_connection
         end
 
         def allowed_schemas_for_connection

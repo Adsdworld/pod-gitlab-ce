@@ -27,7 +27,7 @@ module Packages
 
       def preload_associations
         ActiveRecord::Associations::Preloader
-          .new(records: [@package], associations: [dependency_links: %i[dependency nuget_metadatum]])
+          .new(records: [@package], associations: [{ dependency_links: %i[dependency nuget_metadatum] }])
           .call
       end
     end

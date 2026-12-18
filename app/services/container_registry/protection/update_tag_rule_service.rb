@@ -3,7 +3,6 @@
 module ContainerRegistry
   module Protection
     class UpdateTagRuleService
-      include Gitlab::Allowable
       include ContainerRegistry::Protection::InternalEventsTracking
 
       ALLOWED_ATTRIBUTES = %i[
@@ -24,7 +23,8 @@ module ContainerRegistry
       end
 
       def execute
-        unless can?(current_user, :admin_container_image, container_protection_tag_rule.project)
+        unless Ability.allowed?(current_user, :update_container_registry_protection_tag_rule,
+          container_protection_tag_rule.project)
           return service_response_error(message: _('Unauthorized to update a protection rule for container image tags'))
         end
 

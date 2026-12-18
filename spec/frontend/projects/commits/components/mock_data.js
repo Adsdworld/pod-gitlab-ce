@@ -7,13 +7,15 @@ export const mockCommit = {
   titleHtml: 'Edit CODEOWNERS',
   description: 'Some commit description',
   descriptionHtml: '',
-  hasAgentSession: false,
   message: 'Edit CODEOWNERS',
   webPath: '/gitlab-org/gitlab-shell/-/commit/8e3336548a7aa36b7cae362fbd8c694793ecc110',
   webUrl: '/gitlab-org/gitlab-shell/-/tree/8e3336548a7aa36b7cae362fbd8c694793ecc110',
   authoredDate: '2025-06-23T18:03:33+00:00',
   committedDate: '2025-06-23T18:03:33+00:00',
   authorName: 'Administrator with very very long name',
+  authorEmail: 'admin@example.com',
+  committerName: 'Administrator with very very long name',
+  committerEmail: 'admin@example.com',
   authorGravatar:
     'https://secure.gravatar.com/avatar/7272d4da0ca779e0ca6fdb7fdc7a17b232462e054839e1060934d03f6ded8609?s=80&d=identicon',
   author: {
@@ -24,6 +26,7 @@ export const mockCommit = {
     avatarUrl:
       'https://secure.gravatar.com/avatar/7272d4da0ca779e0ca6fdb7fdc7a17b232462e054839e1060934d03f6ded8609?s=80&d=identicon',
     webPath: '/root',
+    bot: false,
   },
   signature: {
     __typename: 'GpgSignature',
@@ -54,7 +57,6 @@ const mockCommitSecond = {
     "GitLab currently doesn't support patches that involve a merge commit: add a commit here",
   description: '',
   descriptionHtml: '',
-  hasAgentSession: false,
   message:
     "GitLab currently doesn't support patches that involve a merge commit: add a commit here\n",
   webPath: '/gitlab-org/gitlab-test/-/commit/5f923865dde3436854e9ceb9cdb7815618d4e849',
@@ -62,6 +64,9 @@ const mockCommitSecond = {
   authoredDate: '2025-06-23T07:27:12+00:00',
   committedDate: '2025-06-23T07:27:12+00:00',
   authorName: 'Stan Hu',
+  authorEmail: 'stanhu@example.com',
+  committerName: 'Stan Hu',
+  committerEmail: 'stanhu@example.com',
   authorGravatar:
     'https://secure.gravatar.com/avatar/0234fd3e726423a4d0b21773b3f2ae487b04bfad5d299f8a6e50fe29ca55c667?s=80&d=identicon',
   author: null,
@@ -93,13 +98,15 @@ const mockCommitThird = {
   titleHtml: 'Another commit on a different day',
   description: '',
   descriptionHtml: '',
-  hasAgentSession: false,
   message: 'Another commit on a different day\n',
   webPath: '/gitlab-org/gitlab-test/-/commit/abc123def456',
   webUrl: '/gitlab-org/gitlab-test/-/commit/abc123def456',
   authoredDate: '2025-06-21T18:03:33+00:00',
   committedDate: '2025-06-21T18:03:33+00:00',
   authorName: 'Alfonzo Dickinson',
+  authorEmail: 'alfonzo@example.com',
+  committerName: 'Alfonzo Dickinson',
+  committerEmail: 'alfonzo@example.com',
   authorGravatar:
     'https://secure.gravatar.com/avatar/95ed2ed013f50a00587f6715b6f1e0d0ea50a6bb77bfd6e00556254f3efe25cd?s=80&d=identicon&width=96',
   author: {
@@ -110,6 +117,7 @@ const mockCommitThird = {
     avatarUrl:
       'https://secure.gravatar.com/avatar/95ed2ed013f50a00587f6715b6f1e0d0ea50a6bb77bfd6e00556254f3efe25cd?s=80&d=identicon&width=96',
     webPath: '/andera_welch',
+    bot: false,
   },
   signature: null,
   latestPipeline: null,
@@ -175,6 +183,8 @@ export const mockCommitsWithSignaturesQueryResponse = createMockResponse([
 ]);
 
 export const mockEmptyCommitsQueryResponse = createMockResponse([]);
+
+export const mockCommitsWithNullNodeQueryResponse = createMockResponse([...mockCommitsNodes, null]);
 
 export const mockCommitsQueryResponseWithNextPage = createMockResponse(mockCommitsNodes, {
   hasNextPage: true,

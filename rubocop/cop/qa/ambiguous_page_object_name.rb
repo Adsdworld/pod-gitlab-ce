@@ -5,7 +5,7 @@ require_relative '../../qa_helpers'
 module RuboCop
   module Cop
     module QA
-      # This cop checks for the usage of the ambiguous name "page"
+      # Checks for the usage of the ambiguous name "page"
       #
       # @example
       #
@@ -39,6 +39,7 @@ module RuboCop
         end
 
         alias_method :on_numblock, :on_block
+        alias_method :on_itblock, :on_block
 
         private
 

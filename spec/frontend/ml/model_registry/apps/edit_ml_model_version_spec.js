@@ -21,27 +21,35 @@ describe('ml/model_registry/apps/edit_ml_model.vue', () => {
 
   const findModelVersionEdit = () => wrapper.findComponent(ModelVersionEdit);
 
-  it('when user has no permission does not render the model edit component', () => {
-    mountComponent(false);
+  describe('when user has no permission', () => {
+    beforeEach(() => {
+      mountComponent(false);
+    });
 
-    expect(findModelVersionEdit().exists()).toBe(false);
+    it('does not render the model edit component', () => {
+      expect(findModelVersionEdit().exists()).toBe(false);
+    });
   });
 
-  it('when user has permission renders the model edit component', () => {
-    mountComponent(true);
+  describe('when user has permission', () => {
+    beforeEach(() => {
+      mountComponent(true);
+    });
 
-    expect(findModelVersionEdit().props()).toEqual({
-      projectPath: 'project/path',
-      disableAttachments: false,
-      modelWithVersion: {
-        id: 'gid://gitlab/Ml::Model/1',
-        version: {
-          version: '1.0.0',
-          description: 'No desc',
+    it('renders the model edit component', () => {
+      expect(findModelVersionEdit().props()).toEqual({
+        projectPath: 'project/path',
+        disableAttachments: false,
+        modelWithVersion: {
+          id: 'gid://gitlab/Ml::Model/1',
+          version: {
+            version: '1.0.0',
+            description: 'No desc',
+          },
         },
-      },
-      modelVersionPath: 'model/version/path',
-      markdownPreviewPath: 'markdown/preview/path',
+        modelVersionPath: 'model/version/path',
+        markdownPreviewPath: 'markdown/preview/path',
+      });
     });
   });
 });

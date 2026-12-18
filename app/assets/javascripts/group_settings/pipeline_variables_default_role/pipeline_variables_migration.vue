@@ -48,11 +48,6 @@ export default {
       this.isSubmitting = false;
     },
   },
-  i18n: {
-    labelDescription: s__(
-      'CiVariables|In all projects that do not use pipeline variables, change the %{strongStart}Minimum role to use pipeline variables%{strongEnd} setting to %{strongStart}No one allowed%{strongEnd}. Project owners can later choose a different setting if needed.',
-    ),
-  },
 };
 </script>
 
@@ -62,7 +57,13 @@ export default {
       :label="s__('CiVariables|Disable pipeline variables in projects that don\'t use them')"
     >
       <template #label-description>
-        <gl-sprintf :message="$options.i18n.labelDescription">
+        <gl-sprintf
+          :message="
+            s__(
+              'CiVariables|In all projects that do not use pipeline variables, change the %{strongStart}Minimum role to use pipeline variables%{strongEnd} setting to %{strongStart}No one allowed%{strongEnd}. Project owners can later choose a different setting if needed.',
+            )
+          "
+        >
           <template #strong="{ content }">
             <strong>{{ content }}</strong>
           </template>

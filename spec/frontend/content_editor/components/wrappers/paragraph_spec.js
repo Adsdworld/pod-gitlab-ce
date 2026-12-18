@@ -68,4 +68,33 @@ describe('content/components/wrappers/paragraph', () => {
 
     expect(wrapper.text()).not.toContain('·');
   });
+
+  describe('media paragraphs', () => {
+    const buildNode = (...types) => ({
+      content: '',
+      childCount: types.length,
+      firstChild: types.length ? { type: { name: types[0] } } : null,
+    });
+
+    it.each(['image', 'video', 'drawioDiagram', 'iframe'])(
+      'marks a paragraph with only one %s',
+      (type) => {
+        createWrapper(buildNode(type));
+
+        expect(wrapper.findComponent(NodeViewWrapper).classes()).toContain('md-media-paragraph');
+      },
+    );
+
+    it.each`
+      description            | node
+      ${'text and an image'} | ${buildNode('text', 'image')}
+      ${'two images'}        | ${buildNode('image', 'image')}
+      ${'only text'}         | ${buildNode('text')}
+      ${'only audio'}        | ${buildNode('audio')}
+    `('does not mark a paragraph with $description', ({ node }) => {
+      createWrapper(node);
+
+      expect(wrapper.findComponent(NodeViewWrapper).classes()).not.toContain('md-media-paragraph');
+    });
+  });
 });

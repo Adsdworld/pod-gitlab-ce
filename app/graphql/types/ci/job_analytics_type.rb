@@ -6,6 +6,8 @@ module Types
       graphql_name 'CiJobAnalytics'
       description 'CI/CD job analytics data'
 
+      authorize_granular_token parent_authorizes: :read_ci_cd_analytics
+
       field :name, GraphQL::Types::String,
         null: true,
         description: 'Job name.'

@@ -61,7 +61,9 @@ class CommitStatusPresenter < Gitlab::View::Presenter::Delegated
     job_token_expired: N_('Job|The CI job token has expired. The job may have exceeded the maximum time limit.'),
     id_token_burned_project_path: N_('Job|ID token issuance is disabled in CI because a project path in the `sub` claim was previously used by a different project. ' \
       'To restore ID tokens, set `ci_id_token_sub_claim_components` to start with the ID component that matches the path component ' \
-      '(`project_id`, `job_project_id`, or `source_project_id`) and update your cloud trust policy to match.')
+      '(`project_id`, `job_project_id`, or `source_project_id`) and update your cloud trust policy to match.'),
+    id_token_target_audience_not_allowed: N_('Job|This job could not be executed because an ID token sets `target_audience` but its `aud` ' \
+      'is not the token exchange URL. Set `aud` to `$CI_SERVER_URL/api/v4/token_exchange`, or remove `target_audience`.')
   }.freeze
 
   private_constant :CALLOUT_FAILURE_MESSAGES

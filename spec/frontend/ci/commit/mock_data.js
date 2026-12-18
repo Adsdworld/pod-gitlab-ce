@@ -24,7 +24,6 @@ const generateCommitPipelinesResponse = ({
 
 export const projectId = projectData.id;
 export const projectFullPath = firstPipeline.project.fullPath;
-export const commitSha = firstPipeline.commit.sha;
 
 export const defaultCommitPipelinesResponse = generateCommitPipelinesResponse();
 export const paginatedCommitPipelinesResponse = generateCommitPipelinesResponse({

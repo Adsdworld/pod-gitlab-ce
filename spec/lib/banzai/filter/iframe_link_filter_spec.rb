@@ -5,9 +5,7 @@ require 'spec_helper'
 RSpec.describe Banzai::Filter::IframeLinkFilter, feature_category: :markdown do
   using RSpec::Parameterized::TableSyntax
 
-  let_it_be(:group) { create(:group) }
-  let_it_be(:subgroup) { create(:group, parent: group) }
-  let_it_be(:project) { create(:project, group: subgroup) }
+  let_it_be(:project) { create(:project) }
 
   let(:src) { 'https://www.youtube.com/embed/foo' }
   let(:embed_src) { src }
@@ -171,34 +169,8 @@ RSpec.describe Banzai::Filter::IframeLinkFilter, feature_category: :markdown do
     it_behaves_like 'an unchanged element'
   end
 
-  context 'when allow_iframes_in_markdown is disabled' do
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: false)
-    end
-
-    it_behaves_like 'an unchanged element'
-  end
-
-  context 'when allow_iframes_in_markdown is set for the project' do
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: project)
-    end
-
-    it_behaves_like 'an iframe embed'
-  end
-
-  context 'when allow_iframes_in_markdown is set for the immediate group' do
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: subgroup)
-    end
-
-    it_behaves_like 'an iframe embed'
-  end
-
-  context 'when allow_iframes_in_markdown is set for an ancestor group' do
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: group)
-    end
+  context 'without a project' do
+    let(:project) { nil }
 
     it_behaves_like 'an iframe embed'
   end

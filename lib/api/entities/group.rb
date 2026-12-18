@@ -12,14 +12,14 @@ module API
         }
       expose :two_factor_grace_period, documentation: { type: 'Integer' }
       expose :project_creation_level_str, as: :project_creation_level
-      expose :auto_devops_enabled
+      expose :auto_devops_enabled, documentation: { type: 'Boolean', nullable: true }
       expose :subgroup_creation_level_str, as: :subgroup_creation_level
       expose(:emails_disabled, documentation: { type: 'Boolean' }) { |group, options| group.emails_disabled? }
       expose :emails_enabled, documentation: { type: 'Boolean' }
       expose(:show_diff_preview_in_email, documentation: { type: 'Boolean' }) do |group, options|
         group.show_diff_preview_in_email?
       end
-      expose :mentions_disabled
+      expose :mentions_disabled, documentation: { type: 'Boolean', nullable: true }
       expose :lfs_enabled?, as: :lfs_enabled, documentation: { type: 'Boolean' }
       expose(:archived, documentation: { type: 'Boolean' }) { |group, _options| group.self_or_ancestors_archived? }
       expose :math_rendering_limits_enabled, documentation: { type: 'Boolean' }
@@ -29,14 +29,15 @@ module API
       expose :lock_resource_access_token_notify_inherited, documentation: { type: 'Boolean' }
       expose :default_branch_name, as: :default_branch
       expose :default_branch_protection, documentation: { type: 'Integer' }
-      expose :default_branch_protection_settings, as: :default_branch_protection_defaults
+      expose :default_branch_protection_settings, as: :default_branch_protection_defaults,
+        documentation: { type: 'Hash' }
       expose :avatar_url do |group, options|
         group.avatar_url(only_path: false)
       end
       expose :request_access_enabled, documentation: { type: 'Boolean' }
       expose :full_name, :full_path
       expose :created_at
-      expose :parent_id
+      expose :parent_id, documentation: { type: 'Integer', format: 'int64', nullable: true }
       expose :organization_id, documentation: { type: 'Integer', format: 'int64' }
       expose :shared_runners_setting
       expose :max_artifacts_size, documentation: { type: 'Integer' }
@@ -45,15 +46,15 @@ module API
 
       expose :statistics, if: :statistics do
         with_options format_with: ->(value) { value.to_i } do
-          expose :storage_size
-          expose :repository_size
-          expose :wiki_size
-          expose :lfs_objects_size
-          expose :build_artifacts_size, as: :job_artifacts_size
-          expose :pipeline_artifacts_size
-          expose :packages_size
-          expose :snippets_size
-          expose :uploads_size
+          expose :storage_size, documentation: { type: 'Integer' }
+          expose :repository_size, documentation: { type: 'Integer' }
+          expose :wiki_size, documentation: { type: 'Integer' }
+          expose :lfs_objects_size, documentation: { type: 'Integer' }
+          expose :build_artifacts_size, as: :job_artifacts_size, documentation: { type: 'Integer' }
+          expose :pipeline_artifacts_size, documentation: { type: 'Integer' }
+          expose :packages_size, documentation: { type: 'Integer' }
+          expose :snippets_size, documentation: { type: 'Integer' }
+          expose :uploads_size, documentation: { type: 'Integer' }
         end
       end
 

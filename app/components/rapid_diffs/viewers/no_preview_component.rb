@@ -59,7 +59,9 @@ module RapidDiffs
 
       def matched_no_preview_reason
         return if @diff_file.empty?
+        return :external_diff_missing if @diff_file.external_diff_missing_without_preview?
         return :too_large if @diff_file.too_large?
+        return :generated_collapsed if @diff_file.collapsed? && @diff_file.generated?
         return :stored_externally if @diff_file.stored_externally?
         return collapsed_reason if @diff_file.collapsed?
         return :not_diffable unless @diff_file.diffable?
@@ -70,7 +72,6 @@ module RapidDiffs
       strong_memoize_attr :matched_no_preview_reason
 
       def collapsed_reason
-        return :generated_collapsed if @diff_file.generated?
         # "File deleted." already explains why there is nothing to show.
         return if collapsed_for_deletion?
 
@@ -79,6 +80,7 @@ module RapidDiffs
 
       def no_preview_reasons
         {
+          external_diff_missing: -> { s_("RapidDiffs|The stored diff for this file could not be read.") },
           too_large: -> { _("File size exceeds preview limit.") },
           stored_externally: -> { stored_externally_message },
           generated_collapsed: -> { generated_collapsed_message },
@@ -126,8 +128,10 @@ module RapidDiffs
         (@diff_file.collapsed? && expandable?) || (@diff_file.whitespace_only? && !@diff_file.too_large?)
       end
 
+      # @note A missing stored diff stays missing when the file is expanded, so it gets the view links instead.
       def expandable?
-        @diff_file.diffable_text? && !@diff_file.too_large?
+        !@diff_file.too_large? && !@diff_file.external_diff_missing_without_preview? &&
+          (@diff_file.diffable_text? || (@diff_file.image_diff? && @diff_file.modified_file?))
       end
 
       def file_changed?
@@ -136,7 +140,9 @@ module RapidDiffs
 
       # A deletion is an expected change, so it does not get the warning style.
       def important?
-        (@diff_file.collapsed? && !collapsed_for_deletion?) || @diff_file.too_large?
+        (@diff_file.collapsed? && !collapsed_for_deletion?) ||
+          @diff_file.too_large? ||
+          @diff_file.external_diff_missing_without_preview?
       end
 
       def old_blob_path

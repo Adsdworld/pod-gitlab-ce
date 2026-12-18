@@ -2,7 +2,7 @@
 import { mapState } from 'pinia';
 import { isEmpty } from 'lodash-es';
 import { GlFormGroup, GlFormRadio, GlFormRadioGroup } from '@gitlab/ui';
-import { __, s__, sprintf } from '~/locale';
+import { s__, sprintf } from '~/locale';
 
 import {
   jiraAuthTypes,
@@ -183,15 +183,11 @@ export default {
   },
 
   authTypeOptions,
-
-  i18n: {
-    authTypeLabel: __('Authentication method'),
-  },
 };
 </script>
 
 <template>
-  <gl-form-group :label="$options.i18n.authTypeLabel" label-for="service[jira_auth_type]">
+  <gl-form-group :label="__('Authentication method')" label-for="service[jira_auth_type]">
     <input name="service[jira_auth_type]" type="hidden" :value="authType" />
 
     <gl-form-radio-group

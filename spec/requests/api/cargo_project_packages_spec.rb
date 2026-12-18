@@ -806,15 +806,15 @@ RSpec.describe API::CargoProjectPackages, feature_category: :package_registry do
   describe 'PUT /api/v4/projects/:id/packages/cargo/api/v1/crates/new' do
     include_context 'workhorse headers'
 
-    # Cargo publish format: [4-byte LE JSON length][JSON][4-byte LE crate length][crate]
+    # @note Cargo publish format: [4-byte LE JSON length][JSON][4-byte LE crate length][crate]
     def build_cargo_publish_body(index_content:, crate_data:)
       json_bytes = Gitlab::Json.dump(index_content).b
 
       [json_bytes.bytesize].pack('L<') + json_bytes + [crate_data.bytesize].pack('L<') + crate_data
     end
 
-    # PackagesManagerApiSpecHelpers#temp_file writes in text mode, which cannot
-    # represent the binary publish body.
+    # @note PackagesManagerApiSpecHelpers#temp_file writes in text mode, which cannot
+    #   represent the binary publish body.
     def upload_body(content)
       upload_path = ::Packages::PackageFileUploader.workhorse_local_upload_path
       file_path = File.join(upload_path, 'cargo-publish-body')

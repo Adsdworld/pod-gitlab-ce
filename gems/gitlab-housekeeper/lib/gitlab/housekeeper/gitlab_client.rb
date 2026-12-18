@@ -8,6 +8,8 @@ module Gitlab
   module Housekeeper
     class GitlabClient
       Error = Class.new(StandardError)
+      # Bots the users API doesn't flag as bots.
+      UNFLAGGED_BOTS = %w[gitlab-bot].freeze
 
       def initialize
         @token = ENV.fetch("HOUSEKEEPER_GITLAB_API_TOKEN")
@@ -45,7 +47,7 @@ module Gitlab
           next false if note["author"]["id"] == current_user_id
 
           match = match_system_note(note['body'])
-          changes << match if match
+          changes << match if match && !housekeeper_change?(note['author'], match)
         end
 
         resource_label_events = get_merge_request_resource_label_events(
@@ -61,7 +63,7 @@ module Gitlab
           # re-add them.
           #
           # TODO: Inspect the actual labels housekeeper wants to add, and add if they haven't previously been removed.
-          changes << :labels if event["action"] == "remove"
+          changes << :labels if event["action"] == "remove" && !housekeeper_change?(event['user'], :labels)
         end
 
         changes.to_a
@@ -127,7 +129,38 @@ module Gitlab
         data.first
       end
 
+      def approval_state(target_project_id:, iid:)
+        request(:get, "/projects/#{target_project_id}/merge_requests/#{iid}/approval_state")
+      end
+
+      # @param reviewer_ids [Array<Integer>] replaces the merge request's reviewers
+      def update_merge_request_reviewers(target_project_id:, iid:, reviewer_ids:)
+        request(:put, "/projects/#{target_project_id}/merge_requests/#{iid}", body: { reviewer_ids: reviewer_ids })
+      end
+
+      def get_user(id)
+        request(:get, "/users/#{id}")
+      end
+
+      # @note Notes and MR reviewers in the API have no bot flag, so it comes from the users API.
+      def bot?(user)
+        return false unless user
+        return true if UNFLAGGED_BOTS.include?(user['username'])
+
+        bots.fetch(user.fetch('id')) { |id| bots[id] = get_user(id)['bot'] }
+      end
+
       private
+
+      # @note Changes by housekeeper's former `gitlab-bot` identity are its own. Other bots' approvals are automatic,
+      #   but their other changes, such as a fix a person asked an agent to push, are left alone like a person's.
+      def housekeeper_change?(user, change)
+        UNFLAGGED_BOTS.include?(user&.dig('username')) || (change == :approvals && bot?(user))
+      end
+
+      def bots
+        @bots ||= {}
+      end
 
       def match_system_note(note)
         case note
@@ -183,12 +216,16 @@ module Gitlab
       def update_existing_merge_request(change:, existing_merge_request:, target_project_id:)
         body = {}
         # Keeps pick reviewers from whoever is available on each run, so replacing existing reviewers would rotate them.
-        update_reviewers = change.update_required?(:reviewers) && existing_merge_request['reviewers'].blank?
+        # A keep that wants rotation replaces both, even after a human changed them.
+        rotate = change.rotate_assignees_and_reviewers
+        update_assignees = rotate || change.update_required?(:assignees)
+        update_reviewers = rotate ||
+          (change.update_required?(:reviewers) && existing_merge_request['reviewers'].blank?)
 
         body[:title] = change.title if change.update_required?(:title)
         body[:description] = change.mr_description if change.update_required?(:description)
         body[:add_labels] = Array(change.labels).join(',') if change.update_required?(:labels)
-        body[:assignee_ids] = usernames_to_ids(change.assignees) if change.update_required?(:assignees)
+        body[:assignee_ids] = usernames_to_ids(change.assignees) if update_assignees
         body[:reviewer_ids] = usernames_to_ids(change.reviewers) if update_reviewers
 
         return if body.empty?

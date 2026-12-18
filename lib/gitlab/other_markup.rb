@@ -22,8 +22,9 @@ module Gitlab
 
       html = Banzai.render(html, context)
       html.html_safe
-    # org-ruby raises ArgumentError on code markup inside a bare internal link, e.g. `[[foo ~bar~ baz]]`
-    rescue Timeout::Error, ArgumentError => e
+    # org-ruby raises ArgumentError on code markup inside a bare internal link, e.g. `[[foo ~bar~ baz]]`,
+    # and RegexpError on a `#+TODO:` keyword with regexp metacharacters, e.g. `TODO[`
+    rescue Timeout::Error, ArgumentError, RegexpError => e
       class_name = name.demodulize
       Gitlab::ErrorTracking.track_exception(e, project_id: context[:project]&.id, class_name: class_name,
         file_name: file_name)

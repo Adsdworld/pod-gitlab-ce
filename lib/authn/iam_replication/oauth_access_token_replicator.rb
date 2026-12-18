@@ -4,7 +4,7 @@ module Authn
   module IamReplication
     class OauthAccessTokenReplicator
       # Tokens revoked before the sweep first ran were never live in IAM, so the sweep skips them.
-      REVOCATION_CUTOFF = Date.new(2026, 10, 21)
+      REVOCATION_CUTOFF = Date.new(2026, 12, 15)
 
       def self.reconciliation_enabled?
         Feature.enabled?(:iam_replication_reconciliation_oauth_access_tokens, :instance, type: :ops)
@@ -38,11 +38,25 @@ module Authn
 
           upsert(token)
         when 'delete'
-          # No IAM delete endpoint yet, see https://gitlab.com/gitlab-org/gitlab/-/work_items/632077
-          ::Authn::IamReplication::Results::SKIPPED
+          delete_upstream([outbox_event])
+          ::Authn::IamReplication::Results::DELIVERED
         else
           raise ArgumentError, "unhandled event_type: #{outbox_event.event_type}"
         end
+      end
+
+      # @param outbox_events [Array<Authn::IamOutbox>] delete events only
+      # @return [Symbol] {Authn::IamReplication::Results::DELIVERED}, or SKIPPED for an empty list
+      def bulk_deliver(outbox_events)
+        return ::Authn::IamReplication::Results::SKIPPED if outbox_events.empty?
+
+        types = outbox_events.map(&:event_type).uniq
+        unless types == %w[delete]
+          raise ArgumentError, "bulk_deliver handles only delete events, got: #{types.join(', ')}"
+        end
+
+        delete_upstream(outbox_events)
+        ::Authn::IamReplication::Results::DELIVERED
       end
 
       def upsert(token)
@@ -74,6 +88,15 @@ module Authn
       private
 
       attr_reader :client
+
+      def delete_upstream(outbox_events)
+        token_ids = outbox_events.map do |outbox_event|
+          payload = outbox_event.payload.symbolize_keys
+          { owning_cell_id: payload.fetch(:owning_cell_id), source_id: payload.fetch(:source_id) }
+        end
+
+        client.bulk_delete_oauth_refresh_tokens(token_ids: token_ids.uniq)
+      end
 
       # No expires_at: Doorkeeper refresh tokens never expire.
       def upsert_attributes(token)

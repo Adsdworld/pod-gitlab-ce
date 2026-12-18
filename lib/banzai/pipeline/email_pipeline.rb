@@ -10,7 +10,7 @@ module Banzai
       end
 
       def self.transform_context(context)
-        super(context).merge(
+        super.merge(
           only_path: false,
           emailable_links: true,
           no_sourcepos: true,

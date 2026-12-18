@@ -50,8 +50,10 @@ module MicrosoftTeams
       {
         type: "message",
         'attachments' => [
-          contentType: "application/vnd.microsoft.card.adaptive",
-          content: { type: "AdaptiveCard", msteams: { width: "Full" }, version: "1.0", body: body }
+          {
+            contentType: "application/vnd.microsoft.card.adaptive",
+            content: { type: "AdaptiveCard", msteams: { width: "Full" }, version: "1.0", body: body }
+          }
         ]
       }.to_json
     end

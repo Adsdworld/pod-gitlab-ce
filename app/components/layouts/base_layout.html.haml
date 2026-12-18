@@ -3,6 +3,9 @@
     - if show_heading_skeleton?
       - c.with_heading_wrapper do
         .gl-animate-skeleton-loader.gl-my-2.gl-h-8.gl-w-88.gl-max-w-full.gl-rounded-base{ aria: { hidden: 'true' }, data: { testid: 'base-layout-heading-skeleton' } }
+    - elsif heading_wrapper?
+      - c.with_heading_wrapper do
+        = heading_wrapper
     - else
       - c.with_heading do
         = heading || @heading

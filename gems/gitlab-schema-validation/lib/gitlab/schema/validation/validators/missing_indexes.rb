@@ -36,8 +36,8 @@ module Gitlab
           end
 
           def invalid_indexes_by_key
-            @invalid_indexes_by_key ||= database.invalid_indexes.each_with_object({}) do |index, map| # rubocop:disable Rails/IndexBy -- This gem does not depend on ActiveSupport.
-              map[[index.schema_name, index.name]] = index
+            @invalid_indexes_by_key ||= database.invalid_indexes.to_h do |index|
+              [[index.schema_name, index.name], index]
             end
           end
         end

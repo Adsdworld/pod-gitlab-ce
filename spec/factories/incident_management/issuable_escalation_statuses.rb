@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :incident_management_issuable_escalation_status, class: 'IncidentManagement::IssuableEscalationStatus' do
-    association :issue, factory: :incident
+    issue { association(:incident, **@overrides.slice(:project).compact) }
     triggered
 
     trait :triggered do

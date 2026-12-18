@@ -29,7 +29,7 @@ module API
     end
 
     desc 'List all deploy tokens' do
-      detail 'Lists all deploy tokens for the instance.'
+      detail 'Lists all deploy tokens for the instance. Requires administrator access.'
       success Entities::DeployToken
       failure [
         { code: 401, message: 'Unauthorized' },
@@ -157,7 +157,7 @@ module API
       end
       route_setting :authorization, permissions: :delete_deploy_token, boundary_type: :project
       delete ':id/deploy_tokens/:token_id' do
-        authorize!(:destroy_deploy_token, user_project)
+        authorize!(:delete_deploy_token, user_project)
 
         ::Projects::DeployTokens::DestroyService.new(
           user_project, current_user, token_id: params[:token_id]
@@ -270,7 +270,7 @@ module API
       end
       route_setting :authorization, permissions: :delete_deploy_token, boundary_type: :group
       delete ':id/deploy_tokens/:token_id' do
-        authorize!(:destroy_deploy_token, user_group)
+        authorize!(:delete_deploy_token, user_group)
 
         ::Groups::DeployTokens::DestroyService.new(
           user_group, current_user, token_id: params[:token_id]

@@ -19,8 +19,7 @@ export default {
       this.isResolving = true;
       const isResolved = this.discussionResolved || resolvedState;
       const discussion = this.resolveAsThread;
-      let endpoint =
-        discussion && this.discussion ? this.discussion.resolve_path : `${this.note.path}/resolve`;
+      let endpoint = this.discussion?.resolve_path;
 
       if (this.discussionResolvePath) {
         endpoint = this.discussionResolvePath;

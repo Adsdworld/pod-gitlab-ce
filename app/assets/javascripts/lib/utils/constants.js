@@ -6,8 +6,6 @@ export const TRUNCATE_WIDTH_DEFAULT_WIDTH = 80;
 export const TRUNCATE_WIDTH_DEFAULT_FONT_SIZE = 12;
 export const BV_SHOW_MODAL = 'bv::show::modal';
 export const BV_HIDE_MODAL = 'bv::hide::modal';
-export const BV_HIDE_TOOLTIP = 'bv::hide::tooltip';
-export const BV_SHOW_TOOLTIP = 'bv::show::tooltip';
 
 export const BV_HIDE_POPOVER = 'bv::hide::popover';
 
@@ -22,7 +20,7 @@ export const CI_CONFIG_PATH_EXTENSION = /(\.gitlab-ci\.yml)/;
 
 export const PREFERS_DARK = '(prefers-color-scheme: dark)';
 
-export const IMAGE_FORMATS = /^[\w.\-+]+\.(png|jpg|jpeg|gif|bmp|tiff|ico|webp)$/;
+export const IMAGE_FORMATS = /^[\w.\-+]+\.(png|jpg|jpeg|gif|bmp|tiff|ico|webp|avif)$/;
 
 export const VIDEO_FORMATS = [
   { mime: 'video/mp4', ext: 'mp4' },

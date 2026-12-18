@@ -22,9 +22,11 @@ module Authn
         cut_off = revoke_iam_tokens if Feature.enabled?(:iam_svc_oauth, current_user)
 
         ApplicationRecord.transaction do
+          # First, to lock the consent grant before the tokens, in the same order as the job
+          # that revokes the grants of an application whose granular scopes changed
+          revoke_granular_consent_grant
           Authn::OauthApplication.revoke_tokens_and_grants_for(application_id, current_user)
           revoke_consents(before: cut_off) if cut_off
-          revoke_granular_consent_grant
         end
 
         log_event(cut_off)

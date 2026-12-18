@@ -9,6 +9,14 @@ export default {
     MountingPortal,
   },
   mixins: [glSlotsMixin],
+  props: {
+    // Mounts after the page's own panel actions, in DOM and focus order.
+    trailing: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+  },
   data() {
     return {
       resolvedSelector: null,
@@ -18,7 +26,9 @@ export default {
     const panelView = this.$el.closest(this.$options.panelSelector);
     if (!panelView) return;
 
-    const target = panelView.querySelector(this.$options.targetSelector);
+    const target = panelView.querySelector(
+      this.trailing ? this.$options.trailingTargetSelector : this.$options.targetSelector,
+    );
     if (!target) return;
 
     if (!target.id) {
@@ -26,9 +36,29 @@ export default {
     }
 
     this.resolvedSelector = `#${target.id}`;
+
+    this.landmark = target.closest(this.$options.landmarkSelector);
+    if (this.landmark && this.glSlots().default) {
+      this.landmark.setAttribute('aria-label', this.landmark.dataset.label);
+    }
+  },
+  unmounted() {
+    if (!this.landmark) return;
+
+    const targets = Array.from(
+      this.landmark.querySelectorAll(
+        `${this.$options.targetSelector}, ${this.$options.trailingTargetSelector}`,
+      ),
+    );
+    const hasActions =
+      targets.some((target) => target.children.length > 0) ||
+      Array.from(this.landmark.children).some((child) => !targets.includes(child));
+    if (!hasActions) this.landmark.removeAttribute('aria-label');
   },
   panelSelector: '.js-paneled-view',
   targetSelector: '.js-panel-actions-portal-target',
+  trailingTargetSelector: '.js-panel-actions-trailing-portal-target',
+  landmarkSelector: '.js-panel-actions-landmark',
 };
 </script>
 

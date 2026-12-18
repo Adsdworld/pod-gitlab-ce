@@ -5,7 +5,7 @@ require 'rubocop_spec_helper'
 require_relative '../../../rubocop/cop/redis_queue_usage'
 
 RSpec.describe RuboCop::Cop::RedisQueueUsage, feature_category: :scalability do
-  let(:msg) { described_class::MSG }
+  let(:msg) { 'Gitlab::Redis::Queues should only be used by Sidekiq initializers. Assignments or using its params to initialise another connection is not allowed.' }
 
   context 'when assigning Gitlab::Redis::Queues as a variable' do
     it 'registers offence for any variable assignment' do

@@ -287,7 +287,7 @@ export default {
       </gl-banner>
     </local-storage-sync>
 
-    <slot name="alerts"></slot>
+    <slot name="alerts" />
 
     <gl-tabs v-model="currentTab">
       <gl-tab v-for="tab in agentTabs" :key="tab.name" :title="tab.name">

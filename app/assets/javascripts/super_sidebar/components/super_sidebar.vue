@@ -5,7 +5,6 @@ import { PortalTarget } from 'portal-vue';
 import { Mousetrap } from '~/lib/mousetrap';
 import { TAB_KEY_CODE } from '~/lib/utils/keycodes';
 import { keysFor, TOGGLE_SUPER_SIDEBAR } from '~/behaviors/shortcuts/keybindings';
-import { s__ } from '~/locale';
 import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import AccessorUtilities from '~/lib/utils/accessor';
 import ScrollScrim from '~/vue_shared/components/scroll_scrim/scroll_scrim.vue';
@@ -29,6 +28,7 @@ import {
   toggleSuperSidebarIconOnly,
 } from '../super_sidebar_collapsed_state_manager';
 import { trackContextAccess } from '../utils';
+import { initSpotlightHover } from '../spotlight_hover';
 import IconOnlyToggle from './icon_only_toggle.vue';
 import ManageOrganizationButton from './manage_organization_button.vue';
 import HelpCenter from './help_center.vue';
@@ -51,9 +51,6 @@ export default {
   },
   mixins: [glFeatureFlagsMixin()],
   settingsDisclosurePortalName: SETTINGS_DISCLOSURE_PORTAL_NAME,
-  i18n: {
-    primaryNavigation: s__('Navigation|Primary navigation'),
-  },
   inject: ['showTrialWidget'],
   provide() {
     return {
@@ -120,16 +117,8 @@ export default {
     showOldCategories() {
       return this.navMode === SIDEBAR_NAV_MODE_FULL;
     },
-    // Settings portals into the context header when it renders, else the footer.
-    showHeaderSettingsDisclosure() {
-      return (
-        this.glFeatures.hideUnpinnedSidebarItems &&
-        Boolean(this.sidebarData.current_context_header) &&
-        !this.isIconOnly
-      );
-    },
     showFooterSettingsDisclosure() {
-      return this.glFeatures.hideUnpinnedSidebarItems && !this.showHeaderSettingsDisclosure;
+      return this.glFeatures.hideUnpinnedSidebarItems;
     },
   },
   watch: {
@@ -162,8 +151,14 @@ export default {
     this.$nextTick(() => {
       this.isAnimatable = true;
     });
+
+    // The ref is missing when the sidebar has no menu items.
+    if (this.glFeatures.hideUnpinnedSidebarItems && this.$refs.contextualNav) {
+      this.destroySpotlightHover = initSpotlightHover(this.$refs.contextualNav);
+    }
   },
-  beforeDestroy() {
+  beforeUnmount() {
+    this.destroySpotlightHover?.();
     document.removeEventListener('keydown', this.focusTrap);
     Mousetrap.unbind(keysFor(TOGGLE_SUPER_SIDEBAR));
   },
@@ -296,23 +291,26 @@ export default {
       @transitionend="handleTransitionEnd"
     >
       <h2 id="super-sidebar-heading" class="gl-sr-only">
-        {{ $options.i18n.primaryNavigation }}
+        {{ s__('Navigation|Primary navigation') }}
       </h2>
-      <div class="contextual-nav gl-flex gl-grow gl-flex-col gl-overflow-hidden gl-pt-2">
+      <div
+        ref="contextualNav"
+        class="contextual-nav gl-flex gl-grow gl-flex-col gl-overflow-hidden gl-pt-2"
+        :class="{ 'super-sidebar-spotlight': glFeatures.hideUnpinnedSidebarItems }"
+      >
         <div
           v-if="sidebarData.current_context_header && !isIconOnly"
           id="super-sidebar-context-header"
-          class="super-sidebar-context-header gl-m-0 gl-mt-1 gl-flex gl-items-center gl-gap-2 gl-px-5 gl-pb-3 gl-pt-2 gl-font-bold gl-leading-reset"
-          :class="{ '!gl-pb-2 !gl-pt-0': canToggleOldCategories }"
+          class="super-sidebar-context-header gl-m-0 gl-flex gl-items-center gl-gap-2 gl-px-5 gl-pb-3 gl-pt-2 gl-font-bold gl-leading-reset"
+          :class="{
+            '!gl-pb-2 !gl-pt-0': canToggleOldCategories,
+            'gl-mt-2': glFeatures.hideUnpinnedSidebarItems,
+            'gl-mt-1': !glFeatures.hideUnpinnedSidebarItems,
+          }"
         >
           <span id="super-sidebar-context-header-title" class="gl-min-w-0 gl-grow">{{
             sidebarData.current_context_header
           }}</span>
-          <portal-target
-            v-if="showHeaderSettingsDisclosure"
-            :name="$options.settingsDisclosurePortalName"
-            class="gl-shrink-0"
-          />
           <sidebar-preferences v-if="canToggleOldCategories" :mode="navMode" @select="setNavMode" />
         </div>
         <scroll-scrim class="gl-grow" data-testid="nav-container">
@@ -325,7 +323,6 @@ export default {
             :pinned-item-ids="sidebarData.pinned_items"
             :show-feature-library-shimmer="sidebarData.show_feature_library_shimmer"
             :show-old-categories="showOldCategories"
-            :settings-in-header="showHeaderSettingsDisclosure"
             :show-tailored-navigation-onboarding="sidebarData.show_tailored_navigation_onboarding"
             :nav-mode="navMode"
             @nav-mode-change="setNavMode"
@@ -354,9 +351,9 @@ export default {
           class="gl-p-3"
           :class="{ 'gl-pt-0': glFeatures.hideUnpinnedSidebarItems }"
         />
-        <div v-else class="gl-p-2">
+        <div v-else class="gl-px-3 gl-py-2">
           <div class="gl-flex gl-flex-col gl-justify-end">
-            <help-center ref="helpCenter" :sidebar-data="sidebarData" class="gl-mr-2" />
+            <help-center ref="helpCenter" :sidebar-data="sidebarData" />
           </div>
         </div>
         <div v-if="canIconOnly" class="-gl-mt-2 gl-hidden gl-px-3 gl-pb-3 xl:gl-block">

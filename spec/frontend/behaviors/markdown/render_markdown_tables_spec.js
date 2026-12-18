@@ -1,16 +1,16 @@
 import renderMarkdownTables from '~/behaviors/markdown/render_markdown_tables';
 import waitForPromises from 'helpers/wait_for_promises';
 
-const mockMarkdownTableDestroyed = jest.fn();
+const mockMarkdownTableUnmounted = jest.fn();
 
-// The real component, with a `destroyed` hook so the cleanup below is observable.
+// The real component, with an `unmounted` hook so the cleanup below is observable.
 // It has to be the real one: these tests are about which nodes end up in the
 // mounted table, which is the component's job.
 jest.mock('~/behaviors/components/markdown_table.vue', () => ({
   __esModule: true,
   default: {
     ...jest.requireActual('~/behaviors/components/markdown_table.vue').default,
-    destroyed: mockMarkdownTableDestroyed,
+    unmounted: mockMarkdownTableUnmounted,
   },
 }));
 
@@ -93,7 +93,7 @@ const expectSameCells = (rows, expectedCells) => {
 
 describe('renderMarkdownTables', () => {
   beforeEach(() => {
-    mockMarkdownTableDestroyed.mockClear();
+    mockMarkdownTableUnmounted.mockClear();
   });
 
   afterEach(async () => {
@@ -703,6 +703,34 @@ describe('renderMarkdownTables', () => {
     });
   });
 
+  describe('with column groups', () => {
+    let container;
+
+    beforeEach(async () => {
+      const table = buildTable();
+      const group = document.createElement('colgroup');
+      ['width: 30%', 'width: 70%'].forEach((style) => {
+        const col = document.createElement('col');
+        col.setAttribute('style', style);
+        group.appendChild(col);
+      });
+      table.prepend(group);
+      container = appendTable(table);
+
+      await renderMarkdownTables([table]);
+    });
+
+    it('keeps them on the rendered table', () => {
+      const columns = findRendered(container).querySelectorAll(':scope > colgroup > col');
+
+      expect(Array.from(columns, (col) => col.style.width)).toEqual(['30%', '70%']);
+    });
+
+    it('keeps the table sortable', () => {
+      expect(findSortButtons(container)).toHaveLength(2);
+    });
+  });
+
   describe('with section attributes', () => {
     it('keeps them on the rendered sections', async () => {
       const table = buildTableFrom({ head: [headerRow()], bodies: [bodyRows()] });
@@ -781,7 +809,7 @@ describe('renderMarkdownTables', () => {
     });
 
     it('destroys the Vue app', () => {
-      expect(mockMarkdownTableDestroyed).toHaveBeenCalledTimes(1);
+      expect(mockMarkdownTableUnmounted).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -799,7 +827,7 @@ describe('renderMarkdownTables', () => {
     });
 
     it('keeps the Vue app mounted', () => {
-      expect(mockMarkdownTableDestroyed).not.toHaveBeenCalled();
+      expect(mockMarkdownTableUnmounted).not.toHaveBeenCalled();
     });
   });
 });

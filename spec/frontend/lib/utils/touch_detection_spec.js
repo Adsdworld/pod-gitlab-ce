@@ -45,61 +45,81 @@ describe('Touch Detection Utility', () => {
   });
 
   describe('hasTouchCapability', () => {
-    it('returns true when ontouchstart is available', () => {
-      window.ontouchstart = null;
+    describe('when ontouchstart is available', () => {
+      beforeEach(() => {
+        window.ontouchstart = null;
+      });
 
-      expect(hasTouchCapability()).toBe(true);
+      it('returns true', () => {
+        expect(hasTouchCapability()).toBe(true);
+      });
     });
 
-    it('returns true when maxTouchPoints is greater than 0', () => {
-      Object.defineProperty(navigator, 'maxTouchPoints', {
-        value: 1,
-        configurable: true,
+    describe('when maxTouchPoints is greater than 0', () => {
+      beforeEach(() => {
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: 1,
+          configurable: true,
+        });
       });
 
-      expect(hasTouchCapability()).toBe(true);
+      it('returns true', () => {
+        expect(hasTouchCapability()).toBe(true);
+      });
     });
 
-    it('returns true when msMaxTouchPoints is greater than 0', () => {
-      Object.defineProperty(navigator, 'maxTouchPoints', {
-        value: 0,
-        configurable: true,
-      });
-      Object.defineProperty(navigator, 'msMaxTouchPoints', {
-        value: 1,
-        configurable: true,
+    describe('when msMaxTouchPoints is greater than 0', () => {
+      beforeEach(() => {
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: 0,
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'msMaxTouchPoints', {
+          value: 1,
+          configurable: true,
+        });
       });
 
-      expect(hasTouchCapability()).toBe(true);
+      it('returns true', () => {
+        expect(hasTouchCapability()).toBe(true);
+      });
     });
 
-    it('returns false when no touch capability detected', () => {
-      Object.defineProperty(navigator, 'maxTouchPoints', {
-        value: 0,
-        configurable: true,
-      });
-      Object.defineProperty(navigator, 'msMaxTouchPoints', {
-        value: 0,
-        configurable: true,
+    describe('when no touch capability is detected', () => {
+      beforeEach(() => {
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: 0,
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'msMaxTouchPoints', {
+          value: 0,
+          configurable: true,
+        });
       });
 
-      expect(hasTouchCapability()).toBe(false);
+      it('returns false', () => {
+        expect(hasTouchCapability()).toBe(false);
+      });
     });
 
-    it('returns true when DocumentTouch is available and document is instance of DocumentTouch', () => {
-      Object.defineProperty(navigator, 'maxTouchPoints', {
-        value: 0,
-        configurable: true,
-      });
-      Object.defineProperty(navigator, 'msMaxTouchPoints', {
-        value: 0,
-        configurable: true,
+    describe('when DocumentTouch is available and document is instance of DocumentTouch', () => {
+      beforeEach(() => {
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: 0,
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'msMaxTouchPoints', {
+          value: 0,
+          configurable: true,
+        });
+
+        window.DocumentTouch = function DocumentTouch() {};
+        Object.setPrototypeOf(document, window.DocumentTouch.prototype);
       });
 
-      window.DocumentTouch = function DocumentTouch() {};
-      Object.setPrototypeOf(document, window.DocumentTouch.prototype);
-
-      expect(hasTouchCapability()).toBe(true);
+      it('returns true', () => {
+        expect(hasTouchCapability()).toBe(true);
+      });
     });
   });
 });

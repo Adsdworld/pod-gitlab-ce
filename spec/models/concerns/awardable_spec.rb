@@ -35,16 +35,6 @@ RSpec.describe Awardable do
         it 'ranks a skin tone the same as the plain thumbs' do
           expect(Note.order_upvotes_desc.to_a).to eq [toned_note, note2, note]
         end
-
-        context 'when the emoji_skin_tone_preference feature flag is disabled' do
-          before do
-            stub_feature_flags(emoji_skin_tone_preference: false)
-          end
-
-          it 'ignores the skin tones' do
-            expect(Note.order_upvotes_desc.to_a.first).to eq note2
-          end
-        end
       end
     end
 
@@ -98,17 +88,6 @@ RSpec.describe Awardable do
     it 'counts every skin tone as a vote' do
       expect(toned_note.upvotes).to be 2
       expect(toned_note.downvotes).to be 1
-    end
-
-    context 'when the emoji_skin_tone_preference feature flag is disabled' do
-      before do
-        stub_feature_flags(emoji_skin_tone_preference: false)
-      end
-
-      it 'counts the plain thumbs only' do
-        expect(toned_note.upvotes).to be 1
-        expect(toned_note.downvotes).to be 0
-      end
     end
   end
 

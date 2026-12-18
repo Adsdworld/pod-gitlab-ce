@@ -7,7 +7,7 @@ class InvalidGpgSignatureUpdateWorker # rubocop:disable Scalability/IdempotentWo
 
   sidekiq_options retry: 3
 
-  feature_category :source_code_management
+  feature_category :repository_services
   weight 2
 
   def perform(gpg_key_id)

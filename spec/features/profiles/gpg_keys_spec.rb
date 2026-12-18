@@ -38,6 +38,22 @@ RSpec.describe 'User Settings > GPG keys', feature_category: :user_profile do
     end
   end
 
+  describe 'User updates a key' do
+    before do
+      create(:gpg_key, user: user, key: GpgHelpers::User1.public_key)
+      visit user_settings_gpg_keys_path
+    end
+
+    it 'adds the subkeys of the new version to the stored key', :aggregate_failures do
+      click_button('Add new key')
+      fill_in('Key', with: GpgHelpers::User1.public_key_with_extra_signing_key)
+      click_button('Add key')
+
+      expect(page).to have_content(s_('Profiles|GPG key updated.'))
+      expect(page).to have_content('B549163445E929C75BE33C7EE481AAC4D2E3AE11')
+    end
+  end
+
   it 'user sees their key' do
     gpg_key = create(:gpg_key, user: user, key: GpgHelpers::User2.public_key)
     visit user_settings_gpg_keys_path

@@ -18,7 +18,7 @@ RSpec.describe Atlassian::Forge::InvocationToken, feature_category: :integration
         installationId: 'forge-installation-id',
         module: { type: 'jira:adminPage', key: 'gitlab-configuration' }
       },
-      context: { cloudId: 'jira-cloud-id-abc' }
+      context: { cloudId: 'jira-cloud-id-abc', siteUrl: 'https://example.atlassian.net' }
     }
   end
 
@@ -37,6 +37,7 @@ RSpec.describe Atlassian::Forge::InvocationToken, feature_category: :integration
       expect(token).to have_attributes(
         installation_id: 'forge-installation-id',
         cloud_id: 'jira-cloud-id-abc',
+        site_url: 'https://example.atlassian.net',
         app_id: audience,
         module_type: 'jira:adminPage',
         module_key: 'gitlab-configuration',
@@ -95,6 +96,83 @@ RSpec.describe Atlassian::Forge::InvocationToken, feature_category: :integration
       let(:raw_token) { 'not-a-jwt' }
 
       it { is_expected.not_to be_valid }
+    end
+  end
+
+  describe '.verified' do
+    before do
+      stub_application_setting(jira_forge_app_id: audience)
+      allow(Atlassian::Forge::JwksClient).to receive(:new).and_return(jwks_client)
+    end
+
+    it 'returns the token for a valid FIT' do
+      expect(described_class.verified(raw_token)).to have_attributes(installation_id: 'forge-installation-id')
+    end
+
+    it 'returns nil for a FIT issued to another app' do
+      stub_application_setting(jira_forge_app_id: 'ari:cloud:ecosystem::app/11111111-1111-1111-1111-111111111111')
+      allow(Gitlab::ErrorTracking).to receive(:track_exception)
+
+      expect(described_class.verified(raw_token)).to be_nil
+    end
+
+    context 'when the setting holds several Forge app ids' do
+      let(:other_app_id) { 'ari:cloud:ecosystem::app/11111111-1111-1111-1111-111111111111' }
+
+      it 'returns the token for a FIT issued to any of them' do
+        stub_application_setting(jira_forge_app_id: "#{other_app_id},\n#{audience}")
+
+        expect(described_class.verified(raw_token, require_audience: true)).to be_present
+      end
+
+      it 'returns nil for a FIT issued to none of them' do
+        stub_application_setting(
+          jira_forge_app_id: "#{other_app_id}, ari:cloud:ecosystem::app/22222222-2222-2222-2222-222222222222"
+        )
+        allow(Gitlab::ErrorTracking).to receive(:track_exception)
+
+        expect(described_class.verified(raw_token, require_audience: true)).to be_nil
+      end
+    end
+
+    context 'when the setting holds only separators' do
+      before do
+        stub_application_setting(jira_forge_app_id: ' , ')
+      end
+
+      it 'falls back to the configured forge_app_id' do
+        stub_config(jira_connect: { forge_app_id: audience })
+
+        expect(described_class.verified(raw_token, require_audience: true)).to be_present
+      end
+
+      it 'returns nil when the audience is required and nothing is configured' do
+        stub_config(jira_connect: { forge_app_id: nil })
+
+        expect(described_class.verified(raw_token, require_audience: true)).to be_nil
+      end
+    end
+
+    context 'when no Forge app id is configured' do
+      before do
+        stub_application_setting(jira_forge_app_id: nil)
+        stub_config(jira_connect: { forge_app_id: nil })
+      end
+
+      it 'skips the audience check by default' do
+        expect(described_class.verified(raw_token)).to be_present
+      end
+
+      it 'returns nil when the audience is required' do
+        expect(described_class.verified(raw_token, require_audience: true)).to be_nil
+      end
+    end
+
+    it 'returns nil without a key lookup for a bearer that is not a FIT', :aggregate_failures do
+      expect(described_class.verified(JWT.encode({ iss: 'client-key' }, 'secret', 'HS256'))).to be_nil
+      expect(described_class.verified(nil)).to be_nil
+      expect(described_class.verified('not-a-jwt')).to be_nil
+      expect(jwks_client).not_to have_received(:verification_key_for)
     end
   end
 end

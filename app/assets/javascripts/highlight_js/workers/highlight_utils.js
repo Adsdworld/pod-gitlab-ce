@@ -28,12 +28,13 @@ const splitIntoChunks = (language, rawContent, highlightedContent) => {
   return result;
 };
 
-const highlight = async (fileType, rawContent, lang) => {
+// eslint-disable-next-line max-params
+const highlight = async (fileType, rawContent, lang, bidiTooltip) => {
   const language = ROUGE_TO_HLJS_LANGUAGE_MAP[lang.toLowerCase()];
   let highlightedChunks;
 
   if (language) {
-    const plugins = highlightPlugins(fileType, rawContent, true);
+    const plugins = highlightPlugins(fileType, rawContent, true, bidiTooltip);
     const highlightedContent = await highlightContent(lang, rawContent, plugins);
     highlightedChunks = splitIntoChunks(language, rawContent, highlightedContent);
   }

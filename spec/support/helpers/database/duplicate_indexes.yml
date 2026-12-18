@@ -41,6 +41,11 @@ list_user_preferences:
 member_tasks:
   index_member_tasks_on_member_id_and_project_id:
   - index_member_tasks_on_member_id
+ml_candidate_metrics:
+  index_ml_candidate_metrics_on_candidate_id_and_id:
+  - index_ml_candidate_metrics_on_candidate_id
+  index_ml_candidate_metrics_on_candidate_id_name_id_desc:
+  - index_ml_candidate_metrics_on_candidate_id
 ml_candidate_params:
   index_ml_candidate_params_on_candidate_id_on_name:
   - index_ml_candidate_params_on_candidate_id
@@ -58,12 +63,6 @@ pages_domains:
 pm_affected_packages:
   i_affected_packages_unique_for_upsert:
   - index_pm_affected_packages_on_pm_advisory_id
-pm_package_version_licenses:
-  i_pm_package_version_licenses_join_ids:
-  - index_pm_package_version_licenses_on_pm_package_version_id
-pm_package_versions:
-  i_pm_package_versions_on_package_id_and_version:
-  - index_pm_package_versions_on_pm_package_id
 project_compliance_standards_adherence:
   u_project_compliance_standards_adherence_for_reporting:
   - index_project_compliance_standards_adherence_on_project_id
@@ -85,9 +84,6 @@ sprints:
 taggings:
   taggings_idx:
   - index_taggings_on_tag_id
-term_agreements:
-  term_agreements_unique_index:
-  - index_term_agreements_on_user_id
 aws_roles:
   aws_roles_pkey:
     - index_aws_roles_on_user_id
@@ -112,6 +108,9 @@ lfs_object_states:
 merge_request_approval_metrics:
   merge_request_approval_metrics_pkey:
     - index_merge_request_approval_metrics_on_merge_request_id
+merge_request_assignees:
+  index_merge_request_assignees_on_user_id_project_id_and_mr_id:
+    - index_merge_request_assignees_on_user_id
 merge_request_diff_details:
   merge_request_diff_details_pkey:
     - index_merge_request_diff_details_on_merge_request_diff_id

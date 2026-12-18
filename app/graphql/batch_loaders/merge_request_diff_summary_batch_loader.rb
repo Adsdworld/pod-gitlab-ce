@@ -17,7 +17,7 @@ module BatchLoaders
                         deletions: metrics.removed_lines,
                         file_count: merge_request.merge_request_diff&.files_count || 0
                       }
-                    elsif merge_request.diff_stats.blank?
+                    elsif !merge_request.project.repository.exists? || merge_request.diff_stats.blank?
                       NIL_STATS
                     else
                       merge_request.diff_stats.each_with_object(NIL_STATS.dup) do |status, summary|

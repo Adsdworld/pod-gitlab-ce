@@ -26,7 +26,7 @@ RSpec.describe Packages::Npm::ProcessTemporaryPackageFileWorker, feature_categor
   let(:job_args) { [user_gid, package_file.id, deprecate] }
 
   let(:json_doc) do
-    Gitlab::Json.parse(fixture_file('packages/npm/deprecate_payload.json')
+    Gitlab::Json::SafeParser.parse(fixture_file('packages/npm/deprecate_payload.json')
       .gsub('@root/npm-test', package_name))
   end
 
@@ -54,18 +54,46 @@ RSpec.describe Packages::Npm::ProcessTemporaryPackageFileWorker, feature_categor
           }.to('This version is deprecated')
           .and change { package.status }.from('default').to('deprecated')
       end
+
+      context 'with null versions' do
+        let(:json_doc) { super().merge('versions' => nil) }
+
+        it 'marks the temporary package with a missing versions error', :aggregate_failures do
+          expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
+
+          worker.perform(*job_args)
+
+          expect(temp_package.reload).to have_attributes(status: 'error', status_message: 'Missing versions')
+          expect(package.reload).to have_attributes(status: 'default')
+        end
+      end
     end
 
     context 'when creating a new package' do
       let(:version) { '1.0.0' }
 
       let(:json_doc) do
-        Gitlab::Json.parse(fixture_file('packages/npm/payload.json')
+        Gitlab::Json::SafeParser.parse(fixture_file('packages/npm/payload.json')
           .gsub('@root/npm-test', package_name).gsub('1.0.1', version))
       end
 
       let(:data) { Base64.decode64(json_doc['_attachments']["#{package_name}-#{version}.tgz"]['data']) }
       let(:deprecate) { false }
+
+      context 'without versions' do
+        let(:json_doc) { super().except('versions') }
+
+        it 'marks the package with a version validation error', :aggregate_failures do
+          expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
+
+          worker.perform(*job_args)
+
+          expect(temp_package.reload).to have_attributes(
+            status: 'error',
+            status_message: 'Version is empty.'
+          )
+        end
+      end
 
       shared_examples 'creating a new npm package from temporary package' do
         it 'creates a new npm package from temporary package', :aggregate_failures do

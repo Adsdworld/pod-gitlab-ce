@@ -12,6 +12,9 @@ stages:
   - production
   - cleanup
 
+# By default, the job waits for ECS rollout completion, logs the final state, and does not fail on rollout failure.
+# Any non-empty CI_AWS_ECS_WAIT_FOR_ROLLOUT_COMPLETE_DISABLED value (including "false" or "0") disables waiting.
+# Set it in project/group CI/CD settings or the top-level .gitlab-ci.yml variables: block.
 variables:
   AUTO_DEVOPS_PLATFORM_TARGET: ECS
 

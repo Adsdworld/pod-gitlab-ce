@@ -50,6 +50,7 @@ module Files
         start_project: @start_project,
         start_branch_name: @start_branch,
         start_sha: @start_sha,
+        target_sha: params[:target_sha],
         force: force?
       )
     rescue ArgumentError => e

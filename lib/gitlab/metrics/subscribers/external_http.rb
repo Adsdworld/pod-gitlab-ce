@@ -87,16 +87,16 @@ module Gitlab
           Gitlab::SafeRequestStore[COUNTER] = Gitlab::SafeRequestStore[COUNTER].to_i + 1
           Gitlab::SafeRequestStore[DURATION] = Gitlab::SafeRequestStore[DURATION].to_f + payload[:duration].to_f
 
-          if payload[:duration].to_f > THRESHOLD_SLOW_REQUEST_S
-            Gitlab::SafeRequestStore[SLOW_REQUESTS] ||= []
-            Gitlab::SafeRequestStore[SLOW_REQUESTS] << {
-              method: payload[:method],
-              host: payload[:host],
-              port: payload[:port],
-              path: payload[:path],
-              duration_s: payload[:duration].to_f.round(3)
-            }
-          end
+          return unless payload[:duration].to_f > THRESHOLD_SLOW_REQUEST_S
+
+          Gitlab::SafeRequestStore[SLOW_REQUESTS] ||= []
+          Gitlab::SafeRequestStore[SLOW_REQUESTS] << {
+            method: payload[:method],
+            host: payload[:host],
+            port: payload[:port],
+            path: payload[:path],
+            duration_s: payload[:duration].to_f.round(3)
+          }
         end
 
         def expose_metrics(payload)
@@ -114,10 +114,10 @@ module Gitlab
             buckets [0.001, 0.01, 0.1, 1.0, 2.0, 5.0]
           end
 
-          if payload[:exception_object].present?
-            current_transaction.increment(:gitlab_external_http_exception_total, 1) do
-              docstring 'External HTTP exceptions'
-            end
+          return unless payload[:exception_object].present?
+
+          current_transaction.increment(:gitlab_external_http_exception_total, 1) do
+            docstring 'External HTTP exceptions'
           end
         end
       end

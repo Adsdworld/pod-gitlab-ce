@@ -93,20 +93,20 @@ METHOD /api/v4/endpoint
 
 Supported attributes:
 
-| Attribute                | Type     | Required | Description           |
-|--------------------------|----------|----------|-----------------------|
-| `attribute`              | datatype | Yes      | Detailed description. |
-| `attribute`              | datatype | No       | Detailed description. |
-| `attribute`              | datatype | No       | Detailed description. |
-| `attribute`              | datatype | No       | Detailed description. |
+| Attribute   | Type     | Required | Description |
+|:------------|:---------|:---------|:------------|
+| `attribute` | datatype | Yes      | Detailed description. |
+| `attribute` | datatype | No       | Detailed description. |
+| `attribute` | datatype | No       | Detailed description. |
+| `attribute` | datatype | No       | Detailed description. |
 
 If successful, returns [`<status_code>`](rest/troubleshooting.md#status-codes) and the following
 response attributes:
 
-| Attribute                | Type     | Description           |
-|--------------------------|----------|-----------------------|
-| `attribute`              | datatype | Detailed description. |
-| `attribute`              | datatype | Detailed description. |
+| Attribute   | Type     | Description |
+|:------------|:---------|:------------|
+| `attribute` | datatype | Detailed description. |
+| `attribute` | datatype | Detailed description. |
 
 Example request:
 
@@ -136,7 +136,7 @@ For example:
 
 ```markdown
 | Attribute        | Type   | Required | Description |
-|------------------|--------|----------|-------------|
+|:-----------------|:-------|:---------|:------------|
 | `widget_message` | string | No       | Message to display on the widget. [Introduced](https://work-item-link) in GitLab 14.3. |
 ```
 
@@ -169,7 +169,7 @@ To deprecate an attribute:
 
    ```markdown
    | Attribute     | Type   | Required | Description |
-   |---------------|--------|----------|-------------|
+   |:--------------|:-------|:---------|:------------|
    | `widget_name` | string | No       | [Deprecated](https://work-item-link) in GitLab 14.7. Use `widget_id` instead. The name of the widget. |
    ```
 
@@ -228,20 +228,20 @@ You must document the request attributes in an operation. When creating the tabl
   - Combine this tier and offering information when possible. For example: `GitLab Self-Managed, Premium and Ultimate only.`
 
 ```markdown
-| Attribute                    | Type          | Required | Description                                         |
-|------------------------------|---------------|----------|-----------------------------------------------------|
-| `title`                      | string        | Yes      | Title of the issue. GitLab Self-Managed only.       |
-| `assignee_ids`               | integer array | No       | IDs of the users to assign the issue to. Ultimate only. |
-| `confidential`               | boolean       | No       | Sets the issue to confidential. Default is `false`. |
+| Attribute      | Type          | Required | Description |
+|:---------------|:--------------|:---------|:------------|
+| `title`        | string        | Yes      | Title of the issue. GitLab Self-Managed only. |
+| `assignee_ids` | integer array | No       | IDs of the users to assign the issue to. Ultimate only. |
+| `confidential` | boolean       | No       | Sets the issue to confidential. Default is `false`. |
 ```
 
 Rendered example:
 
-| Attribute                    | Type          | Required | Description                                         |
-|------------------------------|---------------|----------|-----------------------------------------------------|
-| `title`                      | string        | Yes      | Title of the issue. GitLab Self-Managed only.       |
-| `assignee_ids`               | integer array | No       | IDs of the users to assign the issue to. Ultimate only. |
-| `confidential`               | boolean       | No       | Sets the issue to confidential. Default is `false`. |
+| Attribute      | Type          | Required | Description |
+|:---------------|:--------------|:---------|:------------|
+| `title`        | string        | Yes      | Title of the issue. GitLab Self-Managed only. |
+| `assignee_ids` | integer array | No       | IDs of the users to assign the issue to. Ultimate only. |
+| `confidential` | boolean       | No       | Sets the issue to confidential. Default is `false`. |
 
 For information about writing attribute descriptions, see the [GraphQL API description style guide](../api_graphql_styleguide.md#description-style-guide).
 

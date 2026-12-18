@@ -70,7 +70,7 @@ module Tooling
 
         files_array.select { |file_path| file_path.end_with?('.rb') }
                    .each do |file_path|
-          file_content = File.read(file_path)
+          file_content = helper.file_content(file_path)
 
           name = ast_parser(file_content).extract_class_or_module_name
 

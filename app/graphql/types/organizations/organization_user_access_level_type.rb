@@ -7,6 +7,8 @@ module Types
       graphql_name 'OrganizationUserAccess'
       description 'Represents the access level of a relationship between a User and Organization that it is related to'
 
+      authorize_granular_token parent_authorizes: :read_organization_user
+
       field :integer_value, GraphQL::Types::Int,
         description: 'Integer representation of access level.',
         experiment: { milestone: '16.11' },

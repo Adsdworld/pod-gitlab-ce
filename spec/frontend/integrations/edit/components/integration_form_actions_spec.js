@@ -23,7 +23,7 @@ describe('IntegrationFormActions', () => {
     });
 
     wrapper = shallowMountExtended(IntegrationFormActions, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 
@@ -210,6 +210,32 @@ describe('IntegrationFormActions', () => {
       });
     });
 
+    describe('when the integration is not propagated', () => {
+      beforeEach(() => {
+        createComponent({
+          customStateProps: {
+            integrationLevel: integrationLevels.GROUP,
+            resetPath: 'resetPath',
+            propagatable: false,
+          },
+        });
+      });
+
+      it('does not render the ConfirmationModal', () => {
+        expect(findConfirmationModal().exists()).toBe(false);
+      });
+
+      it('emits the "save" event right away', () => {
+        findSaveButton().vm.$emit('click', new Event('click'));
+
+        expect(wrapper.emitted('save')).toHaveLength(1);
+      });
+
+      it('tells the ResetConfirmationModal that the integration is not propagated', () => {
+        expect(findResetConfirmationModal().props('propagatable')).toBe(false);
+      });
+    });
+
     describe('Reset button clicked', () => {
       describe.each([
         integrationLevels.INSTANCE,
@@ -229,6 +255,17 @@ describe('IntegrationFormActions', () => {
 
           findResetConfirmationModal().vm.$emit('reset');
           expect(wrapper.emitted('reset')).toHaveLength(1);
+        });
+
+        it('tells the ResetConfirmationModal that the integration is propagated', () => {
+          createComponent({
+            customStateProps: {
+              integrationLevel,
+              resetPath: 'resetPath',
+            },
+          });
+
+          expect(findResetConfirmationModal().props('propagatable')).toBe(true);
         });
       });
     });

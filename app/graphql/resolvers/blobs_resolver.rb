@@ -6,6 +6,7 @@ module Resolvers
     include LooksAhead
     include ActiveSupport::NumberHelper
     include Gitlab::Utils::StrongMemoize
+    include ::Repositories::ReadRateLimitable
 
     DATA_FIELDS = %i[raw_blob base64_encoded_blob raw_text_blob plain_data].freeze
     TOTAL_BLOB_DATA_SIZE_LIMIT = 20.megabytes
@@ -41,6 +42,8 @@ module Resolvers
 
     def resolve_with_lookahead(paths:, ref:, ref_type:)
       authorize!(repository.container)
+
+      check_repository_read_rate_limit!(repository.project)
 
       return [] if paths.empty? || repository.empty?
 

@@ -34,7 +34,7 @@ describe('Manifests List', () => {
   it('has the correct title', () => {
     createComponent();
 
-    expect(wrapper.text()).toContain(Component.i18n.listTitle);
+    expect(wrapper.text()).toContain('Image list');
   });
 
   it('shows a row for every manifest', () => {

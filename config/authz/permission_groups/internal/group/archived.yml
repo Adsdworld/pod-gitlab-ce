@@ -7,35 +7,30 @@ permissions:
   - admin_cicd_variables
   - admin_cluster
   - admin_compliance_framework
-  - admin_custom_field
   - admin_epic
   - admin_epic_board
   - admin_epic_board_list
   - admin_group_member
-  - admin_integrations
   - admin_issue
   - admin_issue_board
   - admin_issue_board_list
-  - admin_iteration
   - admin_iteration_cadence
   - admin_label
   - admin_member_access_request
   - admin_member_role
   - admin_merge_request
-  - admin_milestone
   - admin_namespace
   - admin_note
   - admin_package
-  - admin_parent_link
   - admin_pipeline
   - admin_protected_environments
-  - admin_push_rules
   - admin_software_license_policy
   - admin_timelog
   - admin_vulnerability
   - admin_wiki
   - admin_work_item
   - admin_work_item_link
+  - archive_custom_field
   - assign_runner
   - award_achievement
   - award_emoji
@@ -51,9 +46,11 @@ permissions:
   - create_anthropic_compliance_integration
   - create_cluster
   - create_custom_emoji
+  - create_custom_field
   - create_deploy_token
   - create_epic
   - create_group_link
+  - create_group_member
   - create_incident
   - create_iteration
   - create_iteration_cadence
@@ -61,12 +58,14 @@ permissions:
   - create_label
   - create_merge_request_from
   - create_merge_request_in
+  - create_milestone
   - create_note
   - create_observability_access_request
   - create_package
   - create_projects
+  - create_push_rule
   - create_repository_tag
-  - create_resource_access_tokens
+  - create_resource_access_token
   - create_runners
   - create_saved_reply
   - create_security_policy
@@ -74,36 +73,45 @@ permissions:
   - create_subgroup
   - create_test_case
   - create_value_stream
+  - create_timelog_category
   - create_vulnerability_export
   - create_webhook
   - create_wiki
+  - create_work_item_decision
+  - create_workforce_sync
   - delete_achievement
   - delete_anthropic_compliance_integration
   - delete_custom_emoji
+  - delete_deploy_token
+  - delete_epic
+  - delete_issue
+  - delete_iteration
   - delete_label
+  - delete_milestone
   - delete_note
+  - delete_package
+  - delete_push_rule
   - delete_repository_tag
   - delete_saved_reply
   - delete_timelog
+  - delete_upload
+  - delete_user_achievement
   - delete_value_stream
   - delete_webhook_custom_header
   - delete_webhook_url_variable
-  - destroy_deploy_token
-  - destroy_epic
-  - destroy_issue
-  - destroy_package
-  - destroy_upload
-  - destroy_user_achievement
-  - destroy_wiki
+  - delete_wiki
+  - delete_work_item_decision
   - dismiss_vulnerability
+  - generate_work_item_agent_plan
   - import_projects
   - invite_group_members
-  - manage_merge_request_settings
   - modify_security_policy
   - promote_label
   - promote_milestone
   - push_code
   - push_to_delete_protected_branch
+  - read_group_member_invite
+  - read_member_approval
   - register_group_runners
   - reopen_issue
   - request_access
@@ -123,21 +131,29 @@ permissions:
   - set_show_diff_preview_in_email
   - test_webhook
   - transfer_projects
+  - unarchive_custom_field
   - update_achievement
   - update_anthropic_compliance_integration
   - update_approval_rule
   - update_cluster
   - update_compliance_pipeline_configuration
+  - update_custom_field
   - update_default_branch_protection
   - update_duo_in_slack
   - update_epic
   - update_git_access_protocol
   - update_group
+  - update_group_member
+  - update_integration
   - update_issue
+  - update_iteration
   - update_label
   - update_max_artifacts_size
   - update_merge_request_approval_setting
+  - update_merge_request_setting
+  - update_milestone
   - update_note
+  - update_push_rule
   - update_repository_tag
   - update_runner
   - update_runners_registration_token
@@ -150,4 +166,6 @@ permissions:
   - update_webhook_custom_header
   - update_webhook_url_variable
   - update_wiki
+  - update_work_item_decision
+  - update_work_item_hierarchy
   - upload_file

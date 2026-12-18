@@ -20,9 +20,7 @@ module Ci
     end
 
     def execute
-      unless accept_available?
-        return update_build_state!
-      end
+      return update_build_state! unless accept_available?
 
       ensure_pending_state!
 
@@ -139,8 +137,7 @@ module Ci
       build.job_messages.create!(
         content: params[:failure_message],
         severity: :error,
-        project_id: build.project_id,
-        partition_id: build.partition_id
+        project_id: build.project_id
       )
     end
 
@@ -206,9 +203,7 @@ module Ci
         failure_reason: failure_reason
       )
 
-      unless build_state.present?
-        metrics.increment_trace_operation(operation: :conflict)
-      end
+      metrics.increment_trace_operation(operation: :conflict) unless build_state.present?
 
       build_state || build.pending_state
     end

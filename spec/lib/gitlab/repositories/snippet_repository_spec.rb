@@ -9,7 +9,7 @@ RSpec.describe Gitlab::Repositories::SnippetRepository, feature_category: :sourc
 
   let(:project_path) { project.repository.full_path }
   let(:wiki_path) { project.wiki.repository.full_path }
-  let(:design_path) { project.design_repository.full_path }
+  let(:design_path) { DesignManagement.repository_for(project).full_path }
   let(:personal_snippet_path) { "snippets/#{personal_snippet.id}" }
   let(:project_snippet_path) { "#{project.full_path}/snippets/#{project_snippet.id}" }
 

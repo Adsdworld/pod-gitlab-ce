@@ -29,6 +29,10 @@ RSpec.describe Mcp::Tools::WorkItems::BaseTool, feature_category: :mcp_server do
         resolve_parent
       end
 
+      def test_ensure_single_parent_identifier!
+        ensure_single_parent_identifier!
+      end
+
       def test_resolve_work_item_id
         resolve_work_item_id
       end
@@ -55,8 +59,8 @@ RSpec.describe Mcp::Tools::WorkItems::BaseTool, feature_category: :mcp_server do
       expect(described_class.superclass).to eq(Mcp::Tools::Base::GraphqlTool)
     end
 
-    it 'includes Constants concern' do
-      expect(described_class.included_modules).to include(Mcp::Tools::Concerns::Constants)
+    it 'resolves VERSIONS through Versionable' do
+      expect(described_class::VERSIONS).to be(Mcp::Tools::Concerns::Versionable::VERSIONS)
     end
 
     it 'includes ResourceFinder concern' do
@@ -65,6 +69,32 @@ RSpec.describe Mcp::Tools::WorkItems::BaseTool, feature_category: :mcp_server do
 
     it 'includes UrlParser concern' do
       expect(described_class.included_modules).to include(Mcp::Tools::Concerns::UrlParser)
+    end
+  end
+
+  describe '#ensure_single_parent_identifier!' do
+    context 'when one of url, project_id, and group_id is given' do
+      let(:params) { { project_id: project.id.to_s } }
+
+      it 'does not raise' do
+        expect { tool.test_ensure_single_parent_identifier! }.not_to raise_error
+      end
+    end
+
+    context 'when none of them is given' do
+      it 'does not raise' do
+        expect { tool.test_ensure_single_parent_identifier! }.not_to raise_error
+      end
+    end
+
+    context 'when more than one is given' do
+      let(:params) { { url: 'https://gitlab.example.com/groups/a', project_id: project.id.to_s, group_id: '' } }
+
+      it 'raises an error naming the given identifiers' do
+        expect { tool.test_ensure_single_parent_identifier! }.to raise_error(
+          ArgumentError, 'Provide exactly one of url, project_id, or group_id (got url, project_id)'
+        )
+      end
     end
   end
 
@@ -297,16 +327,6 @@ RSpec.describe Mcp::Tools::WorkItems::BaseTool, feature_category: :mcp_server do
           expect { tool.send(:resolve_parent_from_id) }
             .to raise_error(StandardError, /not found or inaccessible/)
         end
-      end
-    end
-
-    describe '#find_work_item_from_params' do
-      let(:params) { { project_id: project.id.to_s, work_item_iid: work_item.iid } }
-
-      it 'finds work item and returns the record' do
-        result = tool.send(:find_work_item_from_params)
-
-        expect(result).to eq(work_item)
       end
     end
   end

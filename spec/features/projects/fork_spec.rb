@@ -168,7 +168,6 @@ RSpec.describe 'Project fork', feature_category: :source_code_management do
 
   context 'fork form', :js do
     let(:group) { create(:group) }
-    let(:group2) { create(:group) }
     let(:user) { create(:group_member, :maintainer, user: create(:user), group: group).user }
 
     def submit_form(group_obj = group)
@@ -176,16 +175,6 @@ RSpec.describe 'Project fork', feature_category: :source_code_management do
       send_keys group_obj.name
       select_listbox_item(group_obj.name)
       click_button 'Fork project'
-    end
-
-    # Forking a public project creates an object pool, which is not yet
-    # supported with the MVCC reference backend.
-    it 'forks the project', :sidekiq_might_not_need_inline, :skip_gitaly_mvcc,
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/work_items/44443' do
-      visit new_project_fork_path(project)
-      submit_form
-
-      expect(page).to have_content 'Forked from'
     end
 
     it 'redirects to the source project when cancel is clicked' do
@@ -221,37 +210,5 @@ RSpec.describe 'Project fork', feature_category: :source_code_management do
         expect(page).to have_content("#{group.name} / #{fork_name}")
       end
     end
-
-    context 'when user is a maintainer in multiple groups',
-      quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/444482' do
-      before do
-        create(:group_member, :maintainer, user: user, group: group2)
-      end
-
-      it "increments the fork counter on the source project's page", :sidekiq_might_not_need_inline do
-        create_forks
-
-        visit project_path(project)
-
-        forks_count_button = find_by_testid('forks-count')
-        expect(forks_count_button).to have_content("2")
-      end
-    end
   end
-end
-
-private
-
-def create_fork(group_obj = group)
-  visit project_path(project)
-
-  click_link 'Fork'
-
-  submit_form(group_obj)
-  wait_for_requests
-end
-
-def create_forks
-  create_fork
-  create_fork(group2)
 end

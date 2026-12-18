@@ -74,13 +74,9 @@ module QA
         state = node_state(name)
         return if state == "running"
 
-        if state == "paused"
-          shell "docker unpause #{name}"
-        end
+        shell "docker unpause #{name}" if state == "paused"
 
-        if state == "stopped"
-          shell "docker start #{name}"
-        end
+        shell "docker start #{name}" if state == "stopped"
 
         wait_until_shell_command_matches(
           "docker inspect -f {{.State.Running}} #{name}",
@@ -100,11 +96,10 @@ module QA
       end
 
       def node_state(name)
-        state = "stopped"
         wait_until_shell_command("docker inspect -f {{.State.Status}} #{name}", stream_progress: false) do |line|
           QA::Runtime::Logger.debug(line)
-          break state = "running" if line.include?("running")
-          break state = "paused" if line.include?("paused")
+          break "running" if line.include?("running")
+          break "paused" if line.include?("paused")
         end
       end
 

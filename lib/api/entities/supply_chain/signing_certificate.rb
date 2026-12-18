@@ -15,7 +15,8 @@ module API
         expose :active, documentation: {
           type: 'Boolean',
           example: true,
-          desc: 'If true, GitLab uses this CA to issue certificates for new attestations'
+          desc: 'If true, GitLab uses this CA to issue certificates for new attestations. A project has at ' \
+            'most one active certificate.'
         }
         expose :expires_at, documentation: {
           type: 'DateTime', example: '2036-10-22T07:08:25.000Z', desc: 'Date and time the certificate expires'

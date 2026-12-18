@@ -101,6 +101,42 @@ RSpec.describe MergeRequests::CreatePipelineWorker, feature_category: :pipeline_
         end
       end
 
+      context 'when pipeline params are passed to the worker' do
+        let(:extra_params) do
+          {
+            'pipeline_creation_request' => { 'key' => '123', 'id' => '456' },
+            'checkout_sha' => merge_request.diff_head_sha,
+            'variables_attributes' => [{ 'key' => 'DEPLOY_ENV', 'value' => 'staging' }],
+            'inputs' => { 'job_name' => 'my-input-job' },
+            'ignore_skip_ci' => true
+          }
+        end
+
+        subject { worker.perform(project.id, user.id, merge_request.id, extra_params) }
+
+        it 'passes them to the merge request create pipeline service' do
+          expect_next_instance_of(MergeRequests::CreatePipelineService,
+            project: project,
+            current_user: user,
+            params: {
+              allow_duplicate: nil,
+              push_options: nil,
+              gitaly_context: nil,
+              pipeline_creation_request: { 'key' => '123', 'id' => '456' },
+              defer_request_completion: nil,
+              checkout_sha: merge_request.diff_head_sha,
+              variables_attributes: [{ 'key' => 'DEPLOY_ENV', 'value' => 'staging' }],
+              inputs: { 'job_name' => 'my-input-job' },
+              ignore_skip_ci: true
+            }) do |service|
+            expect(service).to receive(:execute).with(merge_request)
+              .and_return(ServiceResponse.success(payload: nil))
+          end
+
+          subject
+        end
+      end
+
       describe 'PipelineCreationCompletedEvent' do
         let(:pipeline) { nil }
 

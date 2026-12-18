@@ -19,7 +19,9 @@ module API
       resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
         desc 'List all signing certificates for a project' do
           detail 'Lists the unexpired certificate authority (CA) certificates of a project. GitLab uses these CAs to ' \
-            'issue the certificates that sign attestations with the LOCAL_CA attestation method. This feature ' \
+            'issue the certificates that sign attestations with the LOCAL_CA attestation method. GitLab never ' \
+            'returns the CA private key. To verify LOCAL_CA attestations, trust all returned certificates, ' \
+            'including inactive ones. This feature ' \
             'was introduced in GitLab 19.6.'
           success ::API::Entities::SupplyChain::SigningCertificate
           failure [
@@ -41,8 +43,8 @@ module API
         end
 
         desc 'List all attestations for a project' do
-          detail 'Lists all attestations for a specified project and artifact hash. This feature was introduced in ' \
-            'GitLab 18.7.'
+          detail 'Lists all attestations for a specified project and artifact SHA-256 hash. This feature was ' \
+            'introduced in GitLab 18.7.'
           success ::API::Entities::SupplyChain::Attestation
           is_array true
           failure [
@@ -64,12 +66,12 @@ module API
         end
 
         desc 'Retrieve an attestation bundle' do
-          detail 'Retrieves a specified attestation provenance bundle. This feature was introduced in GitLab 18.7.'
+          detail 'Retrieves a specified attestation provenance bundle. The Sigstore bundle is returned in the ' \
+            'response body. This feature was introduced in GitLab 18.7.'
           success code: 200
           failure [
             { code: 404, message: 'Artifact SHA-256 not found' }
           ]
-          detail 'This feature was introduced in GitLab 18.7' # TODO: update when FF is removed
           tags ['attestations']
         end
         params do

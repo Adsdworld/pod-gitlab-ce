@@ -6,6 +6,7 @@ import { helpPagePath } from '~/helpers/help_page_helper';
 
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
+import { createAlert } from '~/alert';
 import axios from '~/lib/utils/axios_utils';
 import DeleteImage from '~/packages_and_registries/container_registry/explorer/components/delete_image.vue';
 import DeleteAlert from '~/packages_and_registries/container_registry/explorer/components/details_page/delete_alert.vue';
@@ -20,6 +21,7 @@ import {
   ALERT_DANGER_IMAGE,
   MISSING_OR_DELETED_IMAGE_TITLE,
   MISSING_OR_DELETED_IMAGE_MESSAGE,
+  FETCH_IMAGES_LIST_ERROR_MESSAGE,
 } from '~/packages_and_registries/container_registry/explorer/constants';
 import getContainerRepositoryDetailsQuery from '~/packages_and_registries/container_registry/explorer/graphql/queries/get_container_repository_details.query.graphql';
 
@@ -32,6 +34,8 @@ import {
   graphQLEmptyImageDetailsMock,
 } from '../mock_data';
 import { DeleteModal } from '../stubs';
+
+jest.mock('~/alert');
 
 describe('Details Page', () => {
   let wrapper;
@@ -111,6 +115,16 @@ describe('Details Page', () => {
       mountComponent();
 
       expect(findTagsList().props('isImageLoading')).toBe(true);
+    });
+  });
+
+  describe('when the image details query fails', () => {
+    it('shows an alert', async () => {
+      mountComponent({ resolver: jest.fn().mockRejectedValue(new Error('error')) });
+
+      await waitForApolloRequestRender();
+
+      expect(createAlert).toHaveBeenCalledWith({ message: FETCH_IMAGES_LIST_ERROR_MESSAGE });
     });
   });
 

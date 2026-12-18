@@ -81,8 +81,9 @@ export default {
       update(data) {
         return data.namespace?.issuable;
       },
-      result() {
+      result({ data }) {
         this.initialLoading = false;
+        this.duoCodeReviewDefaultLevel = data?.namespace?.duoCodeReviewDefaultLevel ?? null;
       },
       error() {
         createAlert({ message: __('An error occurred while fetching reviewers.') });
@@ -124,6 +125,7 @@ export default {
   data() {
     return {
       issuable: undefined,
+      duoCodeReviewDefaultLevel: null,
       loading: false,
       initialLoading: true,
       drawerOpen: false,
@@ -170,7 +172,7 @@ export default {
     eventHub.$on('sidebar.toggleReviewerDrawer', this.toggleDrawerOpen);
     diffsEventHub.$on(EVT_REVIEW_DRAWER_APPROVED, this.reportReviewApprovedEvent);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     diffsEventHub.$off(EVT_REVIEW_DRAWER_APPROVED, this.reportReviewApprovedEvent);
     eventHub.$off('sidebar.removeReviewer', this.removeReviewer);
     eventHub.$off('sidebar.addReviewer', this.addReviewer);
@@ -274,6 +276,7 @@ export default {
       :editable="canUpdate"
       :can-rerequest="canRerequest"
       :issuable-type="issuableType"
+      :duo-code-review-default-level="duoCodeReviewDefaultLevel"
       class="gl-pt-2"
       @request-review="requestReview"
       @assign-self="reviewBySelf"

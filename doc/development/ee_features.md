@@ -338,7 +338,7 @@ version of the product:
 
 1. Ensure the group you want to test the EE feature for is actually using an EE plan:
    1. In the upper-right corner, select **Admin**.
-   1. In the left sidebar, select **Overview** > **Groups**.
+   1. In the left sidebar, select **Instance overview** > **Groups**.
    1. Identify the group you want to modify, and select **Edit**.
    1. Scroll to **Permissions and group features**. For **Plan**, select `Ultimate`.
    1. Select **Save changes**.
@@ -1078,7 +1078,7 @@ The disadvantage of this:
 The `render_if_exists` view path argument must be relative to `app/views/` and `ee/app/views`.
 Resolving an EE template path that is relative to the CE view path doesn't work.
 
-```ruby
+```haml
 - # app/views/projects/index.html.haml
 
 = render_if_exists 'button' # Will not render `ee/app/views/projects/_button` and will quietly fail
@@ -1106,7 +1106,7 @@ In this case, we could as well just use `render_ce` which would ignore any EE
 partials. One example would be
 `ee/app/views/projects/settings/_archive.html.haml`:
 
-```ruby
+```haml
 - return if @project.self_deletion_scheduled?
 = render_ce 'projects/settings/archive'
 ```

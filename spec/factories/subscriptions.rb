@@ -4,7 +4,7 @@ FactoryBot.define do
   factory :subscription do
     project
     user { project.creator }
-    subscribable factory: :issue
+    subscribable { association(:issue, project: project) }
 
     trait :group_label do
       project { nil }

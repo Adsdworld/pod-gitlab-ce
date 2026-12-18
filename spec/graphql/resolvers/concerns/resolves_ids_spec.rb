@@ -25,7 +25,7 @@ RSpec.describe ResolvesIds do
   end
 
   context 'with multiple users' do
-    let(:ids) { [7, 13, 21].map { global_id_of(model_name: 'User', id: _1) } }
+    let(:ids) { [7, 13, 21].map { |id| global_id_of(model_name: 'User', id: id) } }
 
     it 'returns the correct array' do
       expect(resolve_ids).to eq %w[7 13 21]

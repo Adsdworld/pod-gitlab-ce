@@ -72,21 +72,25 @@ describe('PersistentUserCallout', () => {
       sessionStorage.clear();
     });
 
-    it.each`
+    describe.each`
       button
       ${'primary'}
       ${'secondary'}
-    `('POSTs endpoint and removes container when clicking $button close', async ({ button }) => {
-      mockAxios.onPost(dismissEndpoint).replyOnce(HTTP_STATUS_OK);
+    `('when clicking the $button close button', ({ button }) => {
+      beforeEach(async () => {
+        mockAxios.onPost(dismissEndpoint).replyOnce(HTTP_STATUS_OK);
 
-      buttons[button].click();
+        buttons[button].click();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(persistentUserCallout.container.remove).toHaveBeenCalled();
-      expect(mockAxios.history.post[0].data).toBe(
-        JSON.stringify({ feature_name: featureName, group_id: groupId }),
-      );
+      it('POSTs endpoint and removes container', () => {
+        expect(persistentUserCallout.container.remove).toHaveBeenCalled();
+        expect(mockAxios.history.post[0].data).toBe(
+          JSON.stringify({ feature_name: featureName, group_id: groupId }),
+        );
+      });
     });
 
     it('removes parent container if hasWrapper data attribute present', async () => {
@@ -107,16 +111,20 @@ describe('PersistentUserCallout', () => {
       expect(callout.container.parentElement.remove).toHaveBeenCalled();
     });
 
-    it('invokes Flash when the dismiss request fails', async () => {
-      mockAxios.onPost(dismissEndpoint).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR);
+    describe('when the dismiss request fails', () => {
+      beforeEach(async () => {
+        mockAxios.onPost(dismissEndpoint).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
-      buttons.primary.click();
+        buttons.primary.click();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(persistentUserCallout.container.remove).not.toHaveBeenCalled();
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'An error occurred while dismissing the alert. Refresh the page and try again.',
+      it('keeps the container and shows an alert', () => {
+        expect(persistentUserCallout.container.remove).not.toHaveBeenCalled();
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'An error occurred while dismissing the alert. Refresh the page and try again.',
+        });
       });
     });
 
@@ -208,15 +216,19 @@ describe('PersistentUserCallout', () => {
       expect(persistentUserCallout.container.remove).not.toHaveBeenCalled();
     });
 
-    it('does not follow link when notification is closed', async () => {
-      mockAxios.onPost(dismissEndpoint).replyOnce(HTTP_STATUS_OK);
+    describe('when the callout is dismissed with the close button', () => {
+      beforeEach(async () => {
+        mockAxios.onPost(dismissEndpoint).replyOnce(HTTP_STATUS_OK);
 
-      button.click();
+        button.click();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(visitUrl).not.toHaveBeenCalled();
-      expect(persistentUserCallout.container.remove).toHaveBeenCalled();
+      it('does not follow the link', () => {
+        expect(visitUrl).not.toHaveBeenCalled();
+        expect(persistentUserCallout.container.remove).toHaveBeenCalled();
+      });
     });
   });
 

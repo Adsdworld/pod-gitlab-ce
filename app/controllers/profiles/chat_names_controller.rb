@@ -69,7 +69,15 @@ class Profiles::ChatNamesController < Profiles::ApplicationController
   end
 
   def chat_name_params
-    @chat_name_params ||= chat_name_token.get || render_404
+    @chat_name_params ||= chat_name_token.get || render_expired_token
+  end
+
+  # @note Token missing from Redis means it either expired (10-minute TTL) or was already used.
+  def render_expired_token
+    respond_to do |format|
+      format.html { render 'expired', status: :gone, layout: 'errors' }
+      format.any { head :gone }
+    end
   end
 
   def chat_name_token

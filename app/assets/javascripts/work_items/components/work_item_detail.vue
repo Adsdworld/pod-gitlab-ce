@@ -18,8 +18,8 @@ import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { s__, __ } from '~/locale';
 import { InternalEvents } from '~/tracking';
 import { getParameterByName, updateHistory, removeParams } from '~/lib/utils/url_utility';
-import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
+import { getStorageValue } from '~/lib/utils/local_storage';
 import toast from '~/vue_shared/plugins/global_toast';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import { isLoggedIn } from '~/lib/utils/common_utils';
@@ -29,17 +29,17 @@ import { keyboardShortcutsDisabled } from '~/behaviors/shortcuts/shortcuts_disab
 import { keysFor, ISSUABLE_EDIT_DESCRIPTION } from '~/behaviors/shortcuts/keybindings';
 import ShortcutsWorkItems from '~/behaviors/shortcuts/shortcuts_work_items';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
+import glFeatureFlagMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import {
   i18n,
-  WIDGET_TYPE_WORKPLAN,
   WORK_ITEM_TYPE_NAME_OBJECTIVE,
   WORK_ITEM_REFERENCE_CHAR,
   WORK_ITEM_TYPE_NAME_EPIC,
   STATE_OPEN,
   WORK_ITEM_TYPE_NAME_INCIDENT,
+  WORK_ITEM_TYPE_NAME_TEST_CASE,
   VIEW_CONTEXT,
   WORK_ITEM_DETAIL_PANEL,
-  WORK_ITEM_TYPE_NAME_TICKET,
 } from '../constants';
 
 import workItemUpdatedSubscription from '../graphql/work_item_updated.subscription.graphql';
@@ -101,7 +101,7 @@ import DesignUploadButton from './design_management/upload_button.vue';
 import WorkItemDevelopment from './work_item_development/work_item_development.vue';
 import WorkItemCreateBranchMergeRequestSplitButton from './work_item_development/work_item_create_branch_merge_request_split_button.vue';
 import WorkItemMetadataProvider from './work_item_metadata_provider.vue';
-import WorkItemTicketModal from './work_item_ticket_modal.vue';
+import WorkItemTestCaseModal from './work_item_test_case_modal.vue';
 
 const defaultWorkspacePermissions = {
   createDesign: false,
@@ -135,7 +135,7 @@ export default {
       () => import('~/work_items/components/service_desk_enabled_alert.vue'),
     ),
     UserCalloutDismisser,
-    WorkItemTicketModal,
+    WorkItemTestCaseModal,
     WorkItemActions,
     WorkItemTodosWidget,
     WorkItemNotificationsWidget,
@@ -166,7 +166,7 @@ export default {
     WorkItemMetadataProvider,
     DuoWorkItemToMrAction,
   },
-  mixins: [glFeatureFlagsMixin(), trackingMixin, glSlotsMixin],
+  mixins: [trackingMixin, glSlotsMixin, glFeatureFlagMixin()],
   inject: {
     groupPath: {
       from: 'groupPath',
@@ -247,7 +247,8 @@ export default {
       isDragDataValid: false,
       isAddingNotes: false,
       info: getParameterByName('resolves_discussion'),
-      showSidebar: true,
+      // Read before the first render, so a hidden sidebar doesn't render and then animate out.
+      showSidebar: getStorageValue(this.$options.SHOW_SIDEBAR_STORAGE_KEY).value ?? true,
       truncationEnabled: true,
       lastRealtimeUpdatedAt: new Date(),
       refetchError: null,
@@ -262,14 +263,12 @@ export default {
         if (this.workItemId) {
           return {
             id: this.workItemId,
-            useWorkItemFeatures: true,
           };
         }
 
         return {
           fullPath: this.workItemFullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -322,7 +321,6 @@ export default {
         variables() {
           return {
             id: this.workItem.id,
-            useWorkItemFeatures: true,
           };
         },
         skip() {
@@ -359,7 +357,7 @@ export default {
       return !this.agentPlanWidget;
     },
     agentPlanWidget() {
-      return this.workItem?.features?.agentPlan || this.findWidget(WIDGET_TYPE_WORKPLAN);
+      return this.workItem?.features?.agentPlan;
     },
     workItemProjectId() {
       return this.workItem?.project?.id;
@@ -427,9 +425,10 @@ export default {
 
       return Boolean(parentWorkItem);
     },
-    showTicketModal() {
+    showTestCaseModal() {
       return (
-        this.glFeatures.workItemTicketMigration && this.workItemType === WORK_ITEM_TYPE_NAME_TICKET
+        this.glFeatures.workItemTestCaseMigration &&
+        this.workItemType === WORK_ITEM_TYPE_NAME_TEST_CASE
       );
     },
     shouldShowAncestors() {
@@ -460,6 +459,9 @@ export default {
     },
     workItemAssignees() {
       return findAssigneesWidget(this.workItem);
+    },
+    workItemAssigneeNodes() {
+      return this.workItemAssignees?.assignees?.nodes || [];
     },
     workItemAwardEmoji() {
       return findAwardEmojiWidget(this.workItem);
@@ -544,15 +546,11 @@ export default {
         variables: {
           id: this.workItem.id,
           atVersion: null,
-          useWorkItemFeatures: true,
         },
       };
     },
     iid() {
       return this.workItemIid || this.workItem.iid;
-    },
-    widgets() {
-      return this.workItem.widgets;
     },
     isItemSelected() {
       return !isEmpty(this.activeChildItem) && this.activePanel === WORK_ITEM_DETAIL_PANEL;
@@ -603,11 +601,9 @@ export default {
         workItemAuthorId: this.workItemAuthorId,
         canCreateRelatedItem: this.workItemLinkedItems !== undefined,
         isGroup: this.isGroup,
-        widgets: this.widgets,
         features: this.workItem.features,
         allowedChildTypes: this.allowedChildTypes,
         namespaceFullName: this.namespaceFullName,
-        showSidebar: this.showSidebar,
         truncationEnabled: this.truncationEnabled,
       };
     },
@@ -654,7 +650,7 @@ export default {
       },
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('actioncable:reconnected', this.refetchIfStale);
     activeWorkItemIds.value = activeWorkItemIds.value.filter((id) => id !== this.workItem.id);
   },
@@ -685,9 +681,6 @@ export default {
     enableEditMode() {
       this.editMode = true;
     },
-    findWidget(type) {
-      return this.workItem?.widgets?.find((widget) => widget.type === type);
-    },
     toggleConfidentiality(confidentialStatus) {
       this.updateInProgress = true;
 
@@ -699,7 +692,6 @@ export default {
               id: this.workItem.id,
               confidential: confidentialStatus,
             },
-            useWorkItemFeatures: true,
           },
         })
         .then(
@@ -764,7 +756,8 @@ export default {
     toggleReportAbuseModal(isOpen, workItem = this.workItem) {
       this.isReportModalOpen = isOpen;
       this.reportedUrl = workItem.webUrl || workItem.url || {};
-      this.reportedUserId = workItem.author ? getIdFromGraphQLId(workItem.author.id) : 0;
+      const reportedUser = workItem.postingUser || workItem.author;
+      this.reportedUserId = reportedUser ? getIdFromGraphQLId(reportedUser.id) : 0;
     },
     updateDraft(type, value) {
       this.draftData[type] = value;
@@ -780,11 +773,11 @@ export default {
             input: {
               id: this.workItem.id,
               title: this.draftData.title,
-              descriptionWidget: {
-                description: this.draftData.description,
-              },
+              // The API rejects an empty `descriptionWidget`, so a title-only edit must omit it.
+              ...(this.draftData.description !== undefined && {
+                descriptionWidget: { description: this.draftData.description },
+              }),
             },
-            useWorkItemFeatures: true,
           },
         });
 
@@ -824,7 +817,6 @@ export default {
                 taskListToggle: { checked, lineSource, lineSourcepos },
               },
             },
-            useWorkItemFeatures: true,
           },
         });
 
@@ -978,8 +970,8 @@ export default {
       this.info = undefined;
       updateHistory({ url: removeParams(['resolves_discussion']) });
     },
-    handleToggleSidebar() {
-      this.showSidebar = !this.showSidebar;
+    handleToggleSidebar(showSidebar) {
+      this.showSidebar = showSidebar;
       this.trackEvent('change_work_item_sidebar_visibility', {
         label: this.showSidebar.toString(), // New sidebar visibility
       });
@@ -1023,17 +1015,25 @@ export default {
       @dragleave.prevent.stop="onDragLeaveMain"
       @drop.prevent.stop="onDrop"
     >
-      <user-callout-dismisser v-if="showTicketModal" feature-name="work_item_ticket_migration">
+      <user-callout-dismisser v-if="showTestCaseModal" feature-name="work_item_test_case_migration">
         <template #default="{ dismiss, shouldShowCallout }">
-          <work-item-ticket-modal v-if="shouldShowCallout" @hide="dismiss" />
+          <work-item-test-case-modal v-if="shouldShowCallout" @hide="dismiss" />
         </template>
       </user-callout-dismisser>
 
       <!-- Do not remove the element below, it allows for scrolling to top on click of sticky header -->
       <div id="top"></div>
-      <detail-layout :loading="workItemLoading" :show-sidebar="showSidebar">
+      <detail-layout
+        :loading="workItemLoading"
+        :hide-page-heading="workItemLoading"
+        :show-sidebar="showSidebar"
+        sidebar-toggle
+        keep-sidebar-when-stacked
+        @toggle-sidebar="handleToggleSidebar"
+      >
         <template #loading>
-          <work-item-loading />
+          <!-- gl-mt-2 matches the top margin of PageHeading, which is hidden while loading -->
+          <work-item-loading class="gl-mt-2" :sidebar="showSidebar" />
         </template>
         <template #sticky-header>
           <work-item-sticky-header
@@ -1083,28 +1083,8 @@ export default {
           </div>
         </template>
 
-        <template v-if="(!editMode || !showSidebar) && !error" #description>
-          <div class="gl-flex gl-items-center gl-gap-3">
-            <work-item-created-updated
-              v-if="!editMode"
-              :full-path="workItemFullPath"
-              :work-item-iid="iid"
-              class="gl-grow"
-            />
-            <div
-              v-if="!showSidebar"
-              class="work-item-container-xs-hidden gl-hidden @md/panel:gl-block"
-            >
-              <gl-button
-                size="small"
-                data-testid="work-item-show-sidebar-button"
-                icon="sidebar-right"
-                @click="handleToggleSidebar"
-              >
-                {{ s__('WorkItem|Show sidebar') }}
-              </gl-button>
-            </div>
-          </div>
+        <template v-if="!editMode && !error" #description>
+          <work-item-created-updated :full-path="workItemFullPath" :work-item-iid="iid" />
         </template>
 
         <template #actions>
@@ -1162,7 +1142,6 @@ export default {
               @work-item-type-changed="workItemTypeChanged"
               @toggle-report-abuse-modal="toggleReportAbuseModal"
               @work-item-created="handleWorkItemCreated"
-              @toggle-sidebar="handleToggleSidebar"
               @toggle-truncation-enabled="handleTruncationEnabled"
             />
           </panel-actions-portal>
@@ -1203,11 +1182,10 @@ export default {
           </section>
         </template>
 
-        <template #sidebar>
+        <template v-if="!error" #sidebar>
           <section
             data-testid="work-item-overview-right-sidebar"
             class="work-item-overview-right-sidebar"
-            :class="{ '@md/panel:gl-hidden': !showSidebar }"
           >
             <h2 class="gl-sr-only">{{ s__('WorkItem|Attributes') }}</h2>
             <work-item-attributes-wrapper
@@ -1327,7 +1305,7 @@ export default {
             :work-item-type="workItemType"
             :work-item-type-id="workItemTypeId"
             :is-drawer="isDetailPanel"
-            :assignees="workItemAssignees && workItemAssignees.assignees.nodes"
+            :assignees="workItemAssigneeNodes"
             :can-set-work-item-metadata="canAssignUnassignUser"
             :can-summarize-comments="canSummarizeComments"
             :can-create-note="canCreateNote"

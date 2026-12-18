@@ -27,25 +27,6 @@ const formatNumberNormalized = (value, { maxLength, valueFactor = 1, ...options 
 };
 
 /**
- * This function converts the old positional arguments into an options
- * object.
- *
- * This is done so we can support legacy fractionDigits and maxLength as positional
- * arguments, as well as the better options object.
- *
- * @param {Object|Number} options
- * @returns {Object} options given to the formatter
- */
-const getFormatterArguments = (options) => {
-  if (typeof options === 'object' && options !== null) {
-    return options;
-  }
-  return {
-    maxLength: options,
-  };
-};
-
-/**
  * Formats a number as a string scaling it up according to units.
  *
  * While the number is scaled down, the units are scaled up.
@@ -59,9 +40,7 @@ const scaledFormatter = (units, unitFactor = 1000) => {
     return new RangeError(`unitFactor cannot have the value 0.`);
   }
 
-  return (value, fractionDigits, options) => {
-    const { maxLength, unitSeparator = '' } = getFormatterArguments(options);
-
+  return (value, fractionDigits, { maxLength, unitSeparator = '' } = {}) => {
     if (value === null) {
       return '';
     }
@@ -101,9 +80,7 @@ const scaledFormatter = (units, unitFactor = 1000) => {
  * Returns a function that formats a number as a string.
  */
 export const numberFormatter = (style = 'decimal', valueFactor = 1) => {
-  return (value, fractionDigits, options) => {
-    const { maxLength } = getFormatterArguments(options);
-
+  return (value, fractionDigits, { maxLength } = {}) => {
     return formatNumberNormalized(value, {
       maxLength,
       valueFactor,
@@ -118,9 +95,7 @@ export const numberFormatter = (style = 'decimal', valueFactor = 1) => {
  * Returns a function that formats a number as a string with a suffix.
  */
 export const suffixFormatter = (unit = '', valueFactor = 1) => {
-  return (value, fractionDigits, options) => {
-    const { maxLength, unitSeparator = '' } = getFormatterArguments(options);
-
+  return (value, fractionDigits, { maxLength, unitSeparator = '' } = {}) => {
     const length = maxLength !== undefined ? maxLength - unit.length : undefined;
     return `${formatNumberNormalized(value, {
       maxLength: length,

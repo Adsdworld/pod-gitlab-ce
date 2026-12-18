@@ -25,6 +25,10 @@ module Resolvers
           required: false,
           description: 'Filter catalog resources by verification level.'
 
+        argument :exclude_verification_level, ::Types::Namespaces::VerificationLevelEnum,
+          required: false,
+          description: 'Exclude catalog resources with the given verification level.'
+
         argument :topics, [GraphQL::Types::String],
           required: false,
           description: 'Filter catalog resources by project topic names.'
@@ -44,8 +48,8 @@ module Resolvers
         end
 
         def resolve_with_lookahead(
-          scope:, search: nil, sort: nil, verification_level: nil, topics: nil, min_access_level: nil,
-          group_ids: nil
+          scope:, search: nil, sort: nil, verification_level: nil, exclude_verification_level: nil, topics: nil,
+          min_access_level: nil, group_ids: nil
         )
           apply_lookahead(
             ::Ci::Catalog::Listing
@@ -55,6 +59,7 @@ module Resolvers
                 search: search,
                 scope: scope,
                 verification_level: verification_level,
+                exclude_verification_level: exclude_verification_level,
                 topics: topics,
                 min_access_level: min_access_level,
                 group_ids: group_ids&.map(&:model_id)

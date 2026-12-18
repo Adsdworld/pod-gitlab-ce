@@ -18,6 +18,16 @@ RSpec.describe DesignManagement::DesignAtVersion do
     end
   end
 
+  describe '#project' do
+    it 'is the project of the design' do
+      expect(described_class.new(design: design, version: version).project).to eq(design.project)
+    end
+
+    it 'is nil without a design' do
+      expect(described_class.new(design: nil, version: version).project).to be_nil
+    end
+  end
+
   describe '#==' do
     it 'identifies objects created with the same parameters as equal' do
       design = build_stubbed(:design, issue: issue)

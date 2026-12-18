@@ -15,7 +15,7 @@ module Projects
     )
 
     def execute
-      return NotAuthorizedError unless can?(current_user, :archive_project, project)
+      return NotAuthorizedError unless Ability.allowed?(current_user, :archive_project, project)
       return AncestorArchivedError if project.ancestors_archived?
 
       if unarchive_project

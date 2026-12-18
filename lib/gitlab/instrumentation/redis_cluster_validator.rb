@@ -190,6 +190,18 @@ module Gitlab
           command_name = commands.size > 1 ? "PIPELINE/MULTI" : commands.first.first.to_s.upcase
           return if commands.size == 1 && REDIS_COMMANDS.dig(command_name, :single_key)
 
+          # A single non-array argument is at most one key, which cannot hash to two slots.
+          if commands.size == 1 && commands.first.size == 2 && !commands.first[1].is_a?(Array)
+            positions = REDIS_COMMANDS[command_name]
+
+            return {
+              valid: true,
+              command_name: command_name,
+              key_count: positions && positions[:first] == 1 && positions[:last] >= -1 ? 1 : 0,
+              allowed: allow_cross_slot_commands?
+            }
+          end
+
           keys = commands.flat_map { |command| extract_keys(command) }
 
           {
@@ -245,7 +257,7 @@ module Gitlab
 
           return key unless e
 
-          key[s + 1..e - 1]
+          key[(s + 1)..(e - 1)]
         end
       end
     end

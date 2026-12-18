@@ -33,9 +33,7 @@ module Sidebars
         private
 
         def configuration_menu_item
-          unless render_configuration_menu_item?
-            return ::Sidebars::NilMenuItem.new(item_id: :configuration)
-          end
+          return ::Sidebars::NilMenuItem.new(item_id: :configuration) unless render_configuration_menu_item?
 
           ::Sidebars::MenuItem.new(
             title: _('Security configuration'),

@@ -4,18 +4,7 @@ import { GlChart } from '@gitlab/ui/src/charts';
 import { colorFromBackground } from '@gitlab/ui/src/utils/utils';
 import { labelColorOptions } from '@gitlab/ui/src/utils/constants';
 import { defaultHeight as DEFAULT_CHART_HEIGHT_PX } from '@gitlab/ui/src/utils/charts/config';
-import {
-  GL_COLOR_DATA_BLUE_50,
-  GL_COLOR_DATA_BLUE_100,
-  GL_COLOR_DATA_BLUE_200,
-  GL_COLOR_DATA_BLUE_400,
-  GL_COLOR_DATA_BLUE_600,
-  GL_COLOR_DATA_BLUE_800,
-  GL_COLOR_NEUTRAL_0,
-  GL_COLOR_NEUTRAL_50,
-  GL_COLOR_NEUTRAL_800,
-  GL_COLOR_NEUTRAL_950,
-} from '@gitlab/ui/src/tokens/build/js/tokens';
+import { GL_COLOR_NEUTRAL_0, GL_COLOR_NEUTRAL_950 } from '@gitlab/ui/src/tokens/build/js/tokens';
 import { clamp, merge, uniqueId } from 'lodash-es';
 import {
   getSystemColorScheme,
@@ -23,6 +12,7 @@ import {
   removeListenerSystemColorSchemeChange,
 } from '~/lib/utils/css_utils';
 import { GL_DARK } from '~/constants';
+import { CHART_STYLER_INJECT } from './chart_styles';
 
 const AVG_CHAR_WIDTH_PX = 7; // ~glyph width of the 12px axis-label font
 const MIN_ROW_LABEL_WIDTH_PX = 8 * AVG_CHAR_WIDTH_PX;
@@ -40,27 +30,6 @@ const MAX_COLUMN_LABEL_WIDTH_PX = 160;
 // Restricts the hover handlers to this chart's own series, so anything a
 // caller merges in through `options` cannot drive the tooltip.
 const CELL_QUERY = { seriesIndex: 0 };
-
-// The pale 50/100 steps stay in: without them small counts are too dark to tell apart.
-// Dark mode reverses the ramp and darkens the empty cell, as the contribution calendar does,
-// so a busier cell is the more prominent one in either color scheme.
-const LIGHT_HUES = [
-  GL_COLOR_DATA_BLUE_50,
-  GL_COLOR_DATA_BLUE_100,
-  GL_COLOR_DATA_BLUE_200,
-  GL_COLOR_DATA_BLUE_400,
-  GL_COLOR_DATA_BLUE_600,
-  GL_COLOR_DATA_BLUE_800,
-];
-
-const RAMPS = {
-  light: { empty: GL_COLOR_NEUTRAL_50, gap: GL_COLOR_NEUTRAL_0, values: LIGHT_HUES },
-  dark: {
-    empty: GL_COLOR_NEUTRAL_800,
-    gap: GL_COLOR_NEUTRAL_950,
-    values: [...LIGHT_HUES].reverse(),
-  },
-};
 
 const WCAG_AA_CONTRAST = 4.5;
 
@@ -85,6 +54,9 @@ export const labelColorOn = (backgroundHex) =>
 export default {
   name: 'HeatMapChart',
   components: { GlChart, GlPopover },
+  inject: {
+    styler: CHART_STYLER_INJECT,
+  },
   props: {
     /**
      * Cells to render:
@@ -121,8 +93,11 @@ export default {
     };
   },
   computed: {
+    fadesIn() {
+      return this.styler.heatMap.fadeIn;
+    },
     ramp() {
-      return this.colorScheme === GL_DARK ? RAMPS.dark : RAMPS.light;
+      return this.styler.heatMap.ramp(this.colorScheme === GL_DARK);
     },
     columns() {
       return orderedUnique(this.data.map(({ column }) => column));
@@ -207,7 +182,7 @@ export default {
 
           return {
             value: [x, y, value],
-            label: { color: labelColorOn(this.colorFor(value)) },
+            label: { color: this.labelColorFor(this.colorFor(value)) },
           };
         }),
       );
@@ -252,21 +227,26 @@ export default {
     },
     fullOptions() {
       const { formatValue, bands, ...echartsOptions } = this.options;
+      const { tiles, gap, radius } = this.styler.heatMap;
       const categoryAxis = {
         type: 'category',
         z: 3,
         axisTick: { show: false },
         axisLine: { show: false },
         // A heatmap series has no per-cell margin, so the gaps between cells
-        // are split lines drawn in the colour behind the grid.
-        splitLine: {
-          show: true,
-          interval: 0,
-          lineStyle: { color: this.ramp.gap, width: CELL_BORDER_PX },
-        },
+        // are split lines drawn in the colour behind the grid. Tiles draw
+        // their own gap as a border instead.
+        splitLine: tiles
+          ? { show: false }
+          : {
+              show: true,
+              interval: 0,
+              lineStyle: { color: this.ramp.gap, width: CELL_BORDER_PX },
+            },
       };
 
       const base = {
+        ...this.styler.animation(),
         // A heatmap series throws without a visual map.
         visualMap: { show: false, type: 'piecewise', pieces: this.visualMapPieces },
         series: {
@@ -275,6 +255,12 @@ export default {
           // Above the grid background, which would otherwise paint over the
           // cells, and below the axes so the gaps stay visible.
           z: 2,
+          itemStyle: {
+            borderColor: this.ramp.gap,
+            borderWidth: tiles ? gap : 0,
+            borderRadius: radius,
+          },
+          emphasis: this.styler.emphasis,
           label: { show: true, formatter: ({ value }) => this.formatValue(value[2]) },
         },
         grid: {
@@ -282,7 +268,7 @@ export default {
           right: GRID_PADDING_PX * 2,
           top: GRID_PADDING_PX,
           bottom: COLUMN_LABEL_HEIGHT_PX,
-          show: true,
+          show: !tiles,
           borderWidth: 0,
           backgroundColor: this.ramp.empty,
         },
@@ -331,7 +317,7 @@ export default {
   created() {
     listenSystemColorSchemeChange(this.setColorScheme);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     removeListenerSystemColorSchemeChange(this.setColorScheme);
     this.chart?.off('mouseover', this.onCellOver);
     this.chart?.off('mouseout', this.onCellOut);
@@ -339,6 +325,10 @@ export default {
   methods: {
     setColorScheme(scheme) {
       this.colorScheme = scheme;
+    },
+    // A ramp of CSS colour strings carries its own label colours; hex colours are checked.
+    labelColorFor(color) {
+      return this.ramp.labels?.get(color) ?? labelColorOn(color);
     },
     formatValue(value) {
       return this.options.formatValue?.(value) ?? String(value);
@@ -392,6 +382,7 @@ export default {
       height="auto"
       responsive
       class="gl-grow gl-overflow-hidden"
+      :class="{ 'explore-heat-map-fade-in': fadesIn }"
       data-testid="heat-map-chart"
       @created="onCreated"
     />

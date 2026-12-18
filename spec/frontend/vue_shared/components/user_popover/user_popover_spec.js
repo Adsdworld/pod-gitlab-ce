@@ -56,6 +56,7 @@ describe('User Popover Component', () => {
     resetHTMLFixture();
   });
 
+  const findLabeledAvatar = () => wrapper.findComponent(GlAvatarLabeled);
   const findUserStatus = () => wrapper.findByTestId('user-popover-status');
   const findTarget = () => document.querySelector('.js-user-link');
   const findSecurityBotDocsLink = () => wrapper.findByTestId('user-popover-bot-docs-link');
@@ -85,7 +86,7 @@ describe('User Popover Component', () => {
   };
 
   describe('when user is loading', () => {
-    it('displays skeleton loader', () => {
+    beforeEach(() => {
       createWrapper({
         user: {
           name: null,
@@ -97,7 +98,9 @@ describe('User Popover Component', () => {
           loaded: false,
         },
       });
+    });
 
+    it('displays skeleton loader', () => {
       expect(wrapper.findComponent(GlSkeletonLoader).exists()).toBe(true);
     });
   });
@@ -148,15 +151,19 @@ describe('User Popover Component', () => {
       expect(findWorkInformation().exists()).toBe(false);
     });
 
-    it('should show work information when it is available', () => {
-      const user = {
-        ...DEFAULT_PROPS.user,
-        workInformation: 'Frontend Engineer at GitLab',
-      };
+    describe('when work information is available', () => {
+      beforeEach(() => {
+        const user = {
+          ...DEFAULT_PROPS.user,
+          workInformation: 'Frontend Engineer at GitLab',
+        };
 
-      createWrapper({ user });
+        createWrapper({ user });
+      });
 
-      expect(findWorkInformation().text()).toBe('Frontend Engineer at GitLab');
+      it('should show work information', () => {
+        expect(findWorkInformation().text()).toBe('Frontend Engineer at GitLab');
+      });
     });
 
     it('should display bio and work information in separate lines', () => {
@@ -224,21 +231,29 @@ describe('User Popover Component', () => {
   });
 
   describe('local time', () => {
-    it('should show local time when it is available', () => {
-      createWrapper();
+    describe('when the local time is available', () => {
+      beforeEach(() => {
+        createWrapper();
+      });
 
-      expect(findUserLocalTime().exists()).toBe(true);
+      it('should show local time', () => {
+        expect(findUserLocalTime().exists()).toBe(true);
+      });
     });
 
-    it('should not show local time when it is not available', () => {
-      const user = {
-        ...DEFAULT_PROPS.user,
-        localTime: null,
-      };
+    describe('when the local time is not available', () => {
+      beforeEach(() => {
+        const user = {
+          ...DEFAULT_PROPS.user,
+          localTime: null,
+        };
 
-      createWrapper({ user });
+        createWrapper({ user });
+      });
 
-      expect(findUserLocalTime().exists()).toBe(false);
+      it('should not show local time', () => {
+        expect(findUserLocalTime().exists()).toBe(false);
+      });
     });
   });
 
@@ -259,6 +274,41 @@ describe('User Popover Component', () => {
       createWrapper({ user });
 
       expect(wrapper.findComponent(UserStatusBubble).element).toBe(findUserStatus().element);
+    });
+
+    it('renders a short status next to the avatar', () => {
+      const user = { ...DEFAULT_PROPS.user, status: { message_html: 'Back at 2' } };
+
+      createWrapper({ user });
+
+      expect(findLabeledAvatar().findComponent(UserStatusBubble).exists()).toBe(true);
+    });
+
+    it('renders a long status below the avatar', () => {
+      const message = 'Travelling to the team offsite until Thursday, replies will be slow';
+      const user = { ...DEFAULT_PROPS.user, status: { message_html: `<p>${message}</p>` } };
+
+      createWrapper({ user });
+
+      expect(findUserStatus().text()).toBe(message);
+      expect(findLabeledAvatar().findComponent(UserStatusBubble).exists()).toBe(false);
+    });
+
+    describe.each`
+      language      | message
+      ${'Japanese'} | ${'木曜日までオフサイトで出張中です。返信が遅れます'}
+      ${'Chinese'}  | ${'周四前在外地参加团队活动，回复会比较慢。如有急事请在团队频道联系我'}
+      ${'Korean'}   | ${'오늘은 외부 워크숍에 참석 중이라 답장이 늦을 수 있습니다'}
+    `('when the status is in $language', ({ message }) => {
+      beforeEach(() => {
+        const user = { ...DEFAULT_PROPS.user, status: { message_html: message } };
+
+        createWrapper({ user });
+      });
+
+      it('renders the status below the avatar, counting wide characters twice', () => {
+        expect(findLabeledAvatar().findComponent(UserStatusBubble).exists()).toBe(false);
+      });
     });
 
     it('should show message and emoji', () => {
@@ -286,20 +336,28 @@ describe('User Popover Component', () => {
       expect(findUserStatus().html()).toContain('<gl-emoji data-name="basketball_player"');
     });
 
-    it('hides the div when status is null', () => {
-      const user = { ...DEFAULT_PROPS.user, status: null };
+    describe('when status is null', () => {
+      beforeEach(() => {
+        const user = { ...DEFAULT_PROPS.user, status: null };
 
-      createWrapper({ user });
+        createWrapper({ user });
+      });
 
-      expect(findUserStatus().exists()).toBe(false);
+      it('hides the div', () => {
+        expect(findUserStatus().exists()).toBe(false);
+      });
     });
 
-    it('hides the div when status is empty', () => {
-      const user = { ...DEFAULT_PROPS.user, status: { emoji: '', message_html: '' } };
+    describe('when status is empty', () => {
+      beforeEach(() => {
+        const user = { ...DEFAULT_PROPS.user, status: { emoji: '', message_html: '' } };
 
-      createWrapper({ user });
+        createWrapper({ user });
+      });
 
-      expect(findUserStatus().exists()).toBe(false);
+      it('hides the div', () => {
+        expect(findUserStatus().exists()).toBe(false);
+      });
     });
 
     it('should show the busy status if user set to busy', () => {
@@ -327,7 +385,7 @@ describe('User Popover Component', () => {
       expect(wrapper.findByTestId('user-popover-busy-badge').exists()).toBe(true);
       // The badge overlays the avatar as a sibling of the avatar block; it no
       // longer renders inside the name row (matches the profile page header).
-      expect(wrapper.findComponent(GlAvatarLabeled).findComponent(GlBadge).exists()).toBe(false);
+      expect(findLabeledAvatar().findComponent(GlBadge).exists()).toBe(false);
     });
 
     it('should hide the busy status for any other status', () => {
@@ -341,10 +399,14 @@ describe('User Popover Component', () => {
       expect(wrapper.findByText('Busy').exists()).toBe(false);
     });
 
-    it('shows pronouns when user has them set', () => {
-      createWrapper();
+    describe('when the user has pronouns', () => {
+      beforeEach(() => {
+        createWrapper();
+      });
 
-      expect(wrapper.findByText('(they/them)').exists()).toBe(true);
+      it('shows pronouns', () => {
+        expect(wrapper.findByText('(they/them)').exists()).toBe(true);
+      });
     });
 
     describe.each`
@@ -354,14 +416,16 @@ describe('User Popover Component', () => {
       ${''}
       ${'   '}
     `('when pronouns are set to $pronouns', ({ pronouns }) => {
-      it('does not render pronouns', () => {
+      beforeEach(() => {
         const user = {
           ...DEFAULT_PROPS.user,
           pronouns,
         };
 
         createWrapper({ user });
+      });
 
+      it('does not render pronouns', () => {
         expect(wrapper.findByTestId('user-popover-pronouns').exists()).toBe(false);
       });
     });
@@ -414,7 +478,7 @@ describe('User Popover Component', () => {
       expect(findToggleFollowButton().props('variant')).toBe('confirm');
     });
 
-    describe('when clicking', () => {
+    describe('clicking the follow button', () => {
       it('follows the user', async () => {
         followUser.mockResolvedValue({});
 
@@ -430,7 +494,7 @@ describe('User Popover Component', () => {
 
       itTracksToggleFollowButtonClick('follow_from_user_popover');
 
-      describe('when an error occurs', () => {
+      describe('on a failed request', () => {
         describe('api send error message', () => {
           const mockedMessage = sprintf(I18N_ERROR_UNFOLLOW, { limit: 300 });
           const apiResponse = { response: { data: { message: mockedMessage } } };
@@ -487,7 +551,7 @@ describe('User Popover Component', () => {
       expect(findToggleFollowButton().props('variant')).toBe('default');
     });
 
-    describe('when clicking', () => {
+    describe('clicking the unfollow button', () => {
       it('unfollows the user', async () => {
         unfollowUser.mockResolvedValue({});
 
@@ -559,6 +623,16 @@ describe('User Popover Component', () => {
       expect(wrapper.text()).not.toContain('My super interesting bio');
       expect(wrapper.text()).not.toContain(status);
     });
+
+    it("doesn't show a long status", () => {
+      const longStatus = 'Travelling to the team offsite until Thursday, replies will be slow';
+
+      createWrapper({
+        user: { ...DEFAULT_PROPS.user, state: 'blocked', status: { message_html: longStatus } },
+      });
+
+      expect(findUserStatus().exists()).toBe(false);
+    });
   });
 
   describe('when API does not support `isFollowed`', () => {
@@ -578,38 +652,53 @@ describe('User Popover Component', () => {
 
   describe('when current user is assignee/reviewer in a Merge Request', () => {
     const { id, username, webUrl } = DEFAULT_PROPS.user;
-    const target = document.createElement('a');
-    target.setAttribute('href', webUrl);
-    target.classList.add('js-user-link');
-    target.dataset.currentUserId = id;
-    target.dataset.currentUsername = username;
+    let target;
 
-    it('renders popover with warning when user unable to merge', () => {
-      target.dataset.cannotMerge = 'true';
-
-      createWrapper({}, target);
-
-      const cannotMergeWarning = wrapper.findByTestId('cannot-merge');
-
-      expect(cannotMergeWarning.exists()).toBe(true);
-      expect(cannotMergeWarning.text()).toContain('Cannot merge');
-      expect(cannotMergeWarning.findComponent(GlIcon).props('name')).toBe('warning-solid');
+    beforeEach(() => {
+      target = document.createElement('a');
+      target.setAttribute('href', webUrl);
+      target.classList.add('js-user-link');
+      target.dataset.currentUserId = id;
+      target.dataset.currentUsername = username;
     });
 
-    it('renders popover without any warning when user is able to merge', () => {
-      delete target.dataset.cannotMerge;
+    describe('when user unable to merge', () => {
+      beforeEach(() => {
+        target.dataset.cannotMerge = 'true';
 
-      createWrapper({}, target);
+        createWrapper({}, target);
+      });
 
-      const cannotMergeWarning = wrapper.findByTestId('cannot-merge');
+      it('renders popover with warning', () => {
+        const cannotMergeWarning = wrapper.findByTestId('cannot-merge');
 
-      expect(cannotMergeWarning.exists()).toBe(false);
+        expect(cannotMergeWarning.exists()).toBe(true);
+        expect(cannotMergeWarning.text()).toContain('Cannot merge');
+        expect(cannotMergeWarning.findComponent(GlIcon).props('name')).toBe('warning-solid');
+      });
+    });
+
+    describe('when user is able to merge', () => {
+      beforeEach(() => {
+        createWrapper({}, target);
+      });
+
+      it('renders popover without any warning', () => {
+        const cannotMergeWarning = wrapper.findByTestId('cannot-merge');
+
+        expect(cannotMergeWarning.exists()).toBe(false);
+      });
     });
   });
 
   describe('when the target has a recommendation reason', () => {
-    const target = document.createElement('a');
-    target.classList.add('js-user-link');
+    let target;
+
+    beforeEach(() => {
+      target = document.createElement('a');
+      target.classList.add('js-user-link');
+      target.dataset.recommendationReason = 'Owns the changed files.';
+    });
 
     const findRecommendationReason = () =>
       wrapper.findByTestId('user-popover-recommendation-reason');
@@ -617,8 +706,6 @@ describe('User Popover Component', () => {
     const findReasonIcon = () => findRecommendationReason().findComponent(GlIcon);
 
     it('renders the reason with the status-active icon', () => {
-      target.dataset.recommendationReason = 'Owns the changed files.';
-
       createWrapper({}, target);
 
       expect(findRecommendationReason().exists()).toBe(true);
@@ -626,35 +713,39 @@ describe('User Popover Component', () => {
       expect(findReasonIcon().props('name')).toBe('status-active');
     });
 
-    it('applies the info accent class when the user is available', () => {
-      target.dataset.recommendationReason = 'Owns the changed files.';
+    describe('when the user is available', () => {
+      beforeEach(() => {
+        createWrapper(
+          {
+            user: { ...DEFAULT_PROPS.user, status: { availability: AVAILABILITY_STATUS.NOT_SET } },
+          },
+          target,
+        );
+      });
 
-      createWrapper(
-        { user: { ...DEFAULT_PROPS.user, status: { availability: AVAILABILITY_STATUS.NOT_SET } } },
-        target,
-      );
-
-      expect(wrapper.findComponent(GlPopover).props('cssClasses')).toContain(
-        'user-popover-recommendation',
-      );
+      it('applies the info accent class', () => {
+        expect(wrapper.findComponent(GlPopover).props('cssClasses')).toContain(
+          'user-popover-recommendation',
+        );
+      });
     });
 
-    it('applies the subtle accent class when the user is busy', () => {
-      target.dataset.recommendationReason = 'Owns the changed files.';
+    describe('when the user is busy', () => {
+      beforeEach(() => {
+        createWrapper(
+          { user: { ...DEFAULT_PROPS.user, status: { availability: AVAILABILITY_STATUS.BUSY } } },
+          target,
+        );
+      });
 
-      createWrapper(
-        { user: { ...DEFAULT_PROPS.user, status: { availability: AVAILABILITY_STATUS.BUSY } } },
-        target,
-      );
-
-      expect(wrapper.findComponent(GlPopover).props('cssClasses')).toContain(
-        'user-popover-recommendation-busy',
-      );
+      it('applies the subtle accent class', () => {
+        expect(wrapper.findComponent(GlPopover).props('cssClasses')).toContain(
+          'user-popover-recommendation-busy',
+        );
+      });
     });
 
-    it('uses the status-active icon in info variant when the user is available', () => {
-      target.dataset.recommendationReason = 'Owns the changed files.';
-
+    it('uses the status-active icon in info variant for an available user', () => {
       createWrapper(
         { user: { ...DEFAULT_PROPS.user, status: { availability: AVAILABILITY_STATUS.NOT_SET } } },
         target,
@@ -664,9 +755,7 @@ describe('User Popover Component', () => {
       expect(findReasonIcon().props('variant')).toBe('info');
     });
 
-    it('uses the status-waiting icon in subtle variant when the user is busy', () => {
-      target.dataset.recommendationReason = 'Owns the changed files.';
-
+    it('uses the status-waiting icon in subtle variant for a busy user', () => {
       createWrapper(
         { user: { ...DEFAULT_PROPS.user, status: { availability: AVAILABILITY_STATUS.BUSY } } },
         target,
@@ -676,26 +765,32 @@ describe('User Popover Component', () => {
       expect(findReasonIcon().props('variant')).toBe('subtle');
     });
 
-    it('does not apply the recommendation accent when the user cannot merge', () => {
-      target.dataset.recommendationReason = 'Owns the changed files.';
-      target.dataset.cannotMerge = 'true';
+    describe('when the user cannot merge', () => {
+      beforeEach(() => {
+        target.dataset.cannotMerge = 'true';
+
+        createWrapper({}, target);
+      });
+
+      it('does not apply the recommendation accent', () => {
+        const cssClasses = wrapper.findComponent(GlPopover).props('cssClasses');
+        expect(cssClasses).toContain('user-popover-cannot-merge');
+        expect(cssClasses).not.toContain('user-popover-recommendation');
+        expect(cssClasses).not.toContain('user-popover-recommendation-busy');
+      });
+    });
+  });
+
+  describe('when the target has no recommendation reason', () => {
+    beforeEach(() => {
+      const target = document.createElement('a');
+      target.classList.add('js-user-link');
 
       createWrapper({}, target);
-
-      const cssClasses = wrapper.findComponent(GlPopover).props('cssClasses');
-      expect(cssClasses).toContain('user-popover-cannot-merge');
-      expect(cssClasses).not.toContain('user-popover-recommendation');
-      expect(cssClasses).not.toContain('user-popover-recommendation-busy');
-
-      delete target.dataset.cannotMerge;
     });
 
-    it('does not render the reason when the target has none', () => {
-      delete target.dataset.recommendationReason;
-
-      createWrapper({}, target);
-
-      expect(findRecommendationReason().exists()).toBe(false);
+    it('does not render the reason', () => {
+      expect(wrapper.findByTestId('user-popover-recommendation-reason').exists()).toBe(false);
     });
   });
 });

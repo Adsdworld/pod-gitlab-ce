@@ -131,10 +131,10 @@ class Projects::JobsController < Projects::ApplicationController
       redirect_to destination
     elsif service_response.reason == :rate_limited
       respond_rate_limited(service_response, :job_cancel)
-    elsif service_response.http_status == :forbidden
+    elsif service_response.reason == :forbidden
       access_denied!
     else
-      head service_response.http_status
+      head service_response.reason
     end
   end
 

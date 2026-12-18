@@ -18,7 +18,9 @@ module Tasks
 
         INTRO
 
-        def self.render = new.render
+        def self.render
+          new.render
+        end
 
         def initialize(tag_content = nil)
           @tag_content = tag_content

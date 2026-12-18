@@ -66,14 +66,13 @@ RSpec.describe ProtectedBranches::UpdateService, feature_category: :compliance_m
     let!(:protected_branch) { create(:protected_branch, group: entity, project: nil) }
 
     before do
-      allow(Ability).to receive(:allowed?).with(user, :update_protected_branch, protected_branch).and_return(true)
+      stub_ability(user, protected_branch, update_protected_branch: true)
     end
 
     it_behaves_like 'execute with entity'
   end
 
   def disallow(ability, protected_branch)
-    allow(Ability).to receive(:allowed?).and_call_original
-    allow(Ability).to receive(:allowed?).with(user, ability, protected_branch).and_return(false)
+    stub_ability(user, protected_branch, ability => false)
   end
 end

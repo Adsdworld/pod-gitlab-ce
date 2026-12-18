@@ -17,26 +17,6 @@ RSpec.describe Organizations::OrganizationIsolation, feature_category: :organiza
     it { is_expected.to validate_presence_of(:organization) }
   end
 
-  describe '.isolated_organization?' do
-    let_it_be(:isolated_organization) { create(:organization, :isolated) }
-    let_it_be(:organization) { create(:organization) }
-    let_it_be(:no_longer_isolated_organization) do
-      create(:organization, :isolated).tap(&:mark_as_not_isolated!)
-    end
-
-    it 'is true for an isolated organization' do
-      expect(described_class.isolated_organization?(isolated_organization.id)).to be true
-    end
-
-    it 'is false for an organization without an isolation record' do
-      expect(described_class.isolated_organization?(organization.id)).to be false
-    end
-
-    it 'is false for an organization whose isolation record is not isolated' do
-      expect(described_class.isolated_organization?(no_longer_isolated_organization.id)).to be false
-    end
-  end
-
   describe 'database constraints' do
     let_it_be(:organization) { create(:organization) }
 

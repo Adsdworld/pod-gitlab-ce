@@ -15,7 +15,7 @@ RSpec.shared_examples 'an endpoint with mcp route setting' do |expected_tool, ex
     expect(actual_value[:params]).to eq(expected_params) if expected_params
   end
 
-  it 'accepts an mcp-scoped token', :aggregate_failures do
+  it 'accepts an mcp-scoped token when the MCP server dispatches the call', :aggregate_failures do
     subject
 
     mcp_token = create(:oauth_access_token, user: user, scopes: [:mcp])
@@ -24,7 +24,7 @@ RSpec.shared_examples 'an endpoint with mcp route setting' do |expected_tool, ex
     query_params['access_token'] = mcp_token.plaintext_token
     mcp_path = "#{request.path}?#{query_params.to_query}"
 
-    send(http_method, mcp_path, params: request.request_parameters)
+    send(http_method, mcp_path, params: request.request_parameters, env: mcp_tool_dispatch_env)
 
     expect(response).not_to have_gitlab_http_status(:forbidden)
     expect(response.body).not_to include('insufficient_scope')

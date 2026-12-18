@@ -12,6 +12,7 @@ class SystemNoteMetadata < ApplicationRecord
     commit cross_reference
     closed duplicate
     moved merge
+    auto_merge_aborted_target_branch_updated auto_merge_aborted_target_branch_merged
     label milestone
     relate unrelate
     unrelate_from_parent
@@ -46,6 +47,9 @@ class SystemNoteMetadata < ApplicationRecord
     duo_agent_completed
     duo_agent_failed
     duo_agent_stopped
+    auto_merge_aborted_source_branch_updated
+    auto_merge_aborted_target_branch_updated auto_merge_aborted_target_branch_merged
+    merge_schedule
   ].freeze
 
   validates :note, presence: true, unless: :importing?

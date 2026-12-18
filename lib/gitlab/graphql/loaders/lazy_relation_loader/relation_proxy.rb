@@ -26,7 +26,8 @@ module Gitlab
 
             return result.first if limit == 1 # This is the Active Record behavior
 
-            result
+            # Active Record's `last(n)` reverses the records back to the original order
+            result.reverse
           end
 
           private

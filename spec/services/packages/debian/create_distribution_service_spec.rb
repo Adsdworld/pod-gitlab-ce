@@ -4,11 +4,12 @@ require 'spec_helper'
 
 RSpec.describe Packages::Debian::CreateDistributionService, feature_category: :package_registry do
   RSpec.shared_examples 'Create Debian Distribution' do |expected_message, expected_components, expected_architectures|
-    let_it_be(:container) { create(container_type) } # rubocop:disable Rails/SaveBang
+    let_it_be(:container) { create(container_type) } # rubocop:disable Rails/SaveBang -- FactoryBot create, not ActiveRecord
 
     it 'returns ServiceResponse', :aggregate_failures do
       if expected_message.nil?
-        expect(::Packages::Debian::GenerateDistributionWorker).to receive(:perform_async).with(container_type, an_instance_of(Integer))
+        expect(::Packages::Debian::GenerateDistributionWorker)
+          .to receive(:perform_async).with(container_type, an_instance_of(Integer))
 
         expect { response }
           .to change { container.debian_distributions.klass.all.count }
@@ -103,7 +104,8 @@ RSpec.describe Packages::Debian::CreateDistributionService, feature_category: :p
         }
       end
 
-      it_behaves_like 'Create Debian Distribution', 'Architecture Name is invalid', %w[contrib non-free], %w[before erroné]
+      it_behaves_like 'Create Debian Distribution', 'Architecture Name is invalid',
+        %w[contrib non-free], %w[before erroné]
     end
   end
 
@@ -113,13 +115,13 @@ RSpec.describe Packages::Debian::CreateDistributionService, feature_category: :p
 
   subject { described_class.new(container, user, params) }
 
-  context 'within a projet' do
+  context 'in a project' do
     let_it_be(:container_type) { :project }
 
     it_behaves_like 'Debian Create Distribution Service'
   end
 
-  context 'within a group' do
+  context 'in a group' do
     let_it_be(:container_type) { :group }
 
     it_behaves_like 'Debian Create Distribution Service'

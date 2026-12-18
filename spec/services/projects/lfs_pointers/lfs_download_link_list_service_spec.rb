@@ -17,8 +17,10 @@ RSpec.describe Projects::LfsPointers::LfsDownloadLinkListService, feature_catego
 
   let(:invalid_object_response) do
     [
-      'oid' => 'whatever',
-      'size' => 123
+      {
+        'oid' => 'whatever',
+        'size' => 123
+      }
     ]
   end
 

@@ -16,8 +16,7 @@ module Gitlab
     # `doc/development/gitlab_flavored_markdown/banzai_pipeline_and_parsing.md`.
     #
     # See https://gitlab.com/gitlab-org/gitlab/-/work_items/597379.
-    CACHE_COMMONMARK_VERSION       = 34
-    CACHE_COMMONMARK_VERSION_START = 10
+    CACHE_COMMONMARK_VERSION = 34
 
     # Set to the previous `CACHE_COMMONMARK_VERSION` only during a rollout
     # window. `nil` in steady state means "no rollout active": calls to

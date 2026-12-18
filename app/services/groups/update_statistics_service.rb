@@ -10,9 +10,7 @@ module Groups
     end
 
     def execute
-      unless group
-        return ServiceResponse.error(message: 'Invalid group', http_status: 400)
-      end
+      return ServiceResponse.error(message: 'Invalid group', http_status: 400) unless group
 
       namespace_statistics.refresh!(only: statistics.map(&:to_sym))
 

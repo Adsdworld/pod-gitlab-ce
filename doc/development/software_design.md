@@ -219,7 +219,9 @@ the business logic.
 This means that generic code should be separate from the domain code.
 
 Today a lot of the generic code lives in `lib/` but it's mixed with domain code.
-We should extract gems into `gems/` directory instead, as described in our [Gems development guidelines](gems.md).
+Do not add new generic code to `lib/`.
+Put new generic code in a gem in the `gems/` directory instead, and extract existing generic code into gems,
+as described in our [Gems development guidelines](gems.md).
 
 ## Taming Omniscient classes
 
@@ -256,7 +258,7 @@ For each class, the cop reads the methods it can define from two files in [`rubo
   Brand new methods added to this list should be considered rare exceptions. Changes to this file need approval from its code owners.
 - `legacy_methods.yml`: methods that existed when the cop was added. These should move to the bounded context where they belong.
 
-In these files, class methods have a `self.` prefix (for example `self.cached_count`), and instance methods have no prefix.
+In these files, class methods have a `self.` prefix (for example `self.find_by_url`), and instance methods have no prefix.
 
 What makes a method intrinsic depends on the class.
 `Project`, `Group` and `User` are generic concepts that every domain uses, so keep them as identity objects as much as possible.
@@ -452,6 +454,32 @@ Renderer.render(data, names)
 
 # good - Renderer owns the decision for one format
 Renderer.new(format).render(data)
+```
+
+## Keep logic in the class that owns its constants
+
+Code sometimes maps or compares another class's constants, such as a hash keyed by `OtherClass::CONSTANT`
+or a check like `type == OtherClass::CONSTANT`.
+When `OtherClass` or another caller already makes the same decision, keep a single copy in `OtherClass`
+and have every caller use it.
+A second copy drifts from the first, and gives the caller a responsibility that is not its own.
+
+```ruby
+# bad - Report repeats the mapping from formats to renderers that Export uses internally
+class Report
+  RENDERERS = { Export::CSV => CsvRenderer, Export::JSON => JsonRenderer }.freeze
+
+  def build(export)
+    [header, RENDERERS.fetch(export.format).new(export.rows).render].join("\n")
+  end
+end
+
+# good - Export owns its formats, and Report asks it
+class Report
+  def build(export)
+    [header, export.render].join("\n")
+  end
+end
 ```
 
 ## Design software around use-cases, not entities

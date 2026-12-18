@@ -29,6 +29,35 @@ RSpec.describe Types::PermissionTypes::Project do
     end
   end
 
+  describe '#destroy_wiki' do
+    let_it_be(:project) { create(:project) }
+    let_it_be(:owner) { create(:user, owner_of: project) }
+
+    it 'is false even for an owner' do
+      expect(resolve_field(:destroy_wiki, project, current_user: owner)).to be(false)
+    end
+  end
+
+  describe '#destroy_design' do
+    include DesignManagementTestHelpers
+
+    let_it_be(:project) { create(:project) }
+    let_it_be(:reporter) { create(:user, reporter_of: project) }
+    let_it_be(:guest) { create(:user, guest_of: project) }
+
+    before do
+      enable_design_management
+    end
+
+    it 'resolves from delete_design' do
+      expect(resolve_field(:destroy_design, project, current_user: reporter)).to be(true)
+    end
+
+    it 'is false for a user without delete_design' do
+      expect(resolve_field(:destroy_design, project, current_user: guest)).to be(false)
+    end
+  end
+
   describe '#admin_all_resources' do
     let_it_be(:project) { create(:project) }
 
@@ -53,6 +82,15 @@ RSpec.describe Types::PermissionTypes::Project do
 
       it { is_expected.to be(false) }
     end
+  end
+
+  describe '#destroy_pages' do
+    let_it_be(:owner) { create(:user) }
+    let_it_be(:project) { create(:project, owners: owner) }
+
+    subject { resolve_field(:destroy_pages, project, current_user: owner) }
+
+    it { is_expected.to be(false) }
   end
 
   describe '#can_leave' do

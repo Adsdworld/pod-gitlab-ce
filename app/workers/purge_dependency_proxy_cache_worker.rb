@@ -7,7 +7,7 @@ class PurgeDependencyProxyCacheWorker
   data_consistency :delayed
 
   sidekiq_options retry: 3
-  include Gitlab::Allowable
+
   idempotent!
 
   queue_namespace :dependency_proxy
@@ -28,6 +28,6 @@ class PurgeDependencyProxyCacheWorker
   def valid?
     return unless @group
 
-    can?(@current_user, :admin_group, @group)
+    Ability.allowed?(@current_user, :admin_group, @group)
   end
 end

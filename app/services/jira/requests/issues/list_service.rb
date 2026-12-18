@@ -12,7 +12,7 @@ module Jira
           status statuscategorychangeddate summary updated description].join(',').freeze
 
         def initialize(jira_integration, params = {})
-          super(jira_integration, params)
+          super
 
           @jql = params[:jql].to_s
           @per_page = (params[:per_page] || PER_PAGE).to_i

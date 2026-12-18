@@ -27,6 +27,8 @@ import animateMixin from '../mixins/animate';
 import {
   convertDescriptionWithNewSort,
   deleteTaskListItem,
+  disableTaskListItem,
+  enableTaskListItem,
   extractTaskTitleAndDescription,
   insertNextToTaskListItemText,
   listSortableOptions,
@@ -153,13 +155,17 @@ export default {
   mounted() {
     eventHub.$on('convert-task-list-item', this.convertTaskListItem);
     eventHub.$on('delete-task-list-item', this.deleteTaskListItem);
+    eventHub.$on('disable-task-list-item', this.disableTaskListItem);
+    eventHub.$on('enable-task-list-item', this.enableTaskListItem);
 
     installRevertOnEscapePlugin();
     this.renderGFM();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('convert-task-list-item', this.convertTaskListItem);
     eventHub.$off('delete-task-list-item', this.deleteTaskListItem);
+    eventHub.$off('disable-task-list-item', this.disableTaskListItem);
+    eventHub.$off('enable-task-list-item', this.enableTaskListItem);
 
     this.destroySortableLists();
     this.removeAllPointerEventListeners();
@@ -195,12 +201,13 @@ export default {
     },
     renderSortableLists() {
       // We exclude GLFM table of contents which have a `section-nav` class on the root `ul`.
-      // We also exclude footnotes, which are in an `ol` inside a `section.footnotes`.
+      // We also exclude footnotes, which are in an `ol` inside a `section.footnotes`,
+      // and lists inside tables: there is no guarantee they're cleanly reorderable in the source text.
       const lists = this.$el.querySelectorAll?.(
         '.description .md > ul:not(.section-nav), .description .md > ul:not(.section-nav) ul, .description :not(section.footnotes) > ol',
       );
       lists?.forEach((list) => {
-        if (list.children.length <= 1) {
+        if (list.closest('table') || list.children.length <= 1) {
           return;
         }
 
@@ -281,11 +288,11 @@ export default {
 
       this.$emit('task-list-update-failed');
     },
-    createTaskListItemActions() {
+    createTaskListItemActions(enabled) {
       const app = new Vue({
         el: document.createElement('div'),
         name: 'TaskListItemActionsRoot',
-        provide: { id: this.issueId, issuableType: this.issuableType },
+        provide: { id: this.issueId, issuableType: this.issuableType, enabled },
         render: (createElement) => createElement(TaskListItemActions),
       });
       return app.$el;
@@ -309,13 +316,28 @@ export default {
       const { newDescription } = deleteTaskListItem(this.descriptionText, sourcepos);
       this.$emit('save-description', newDescription);
     },
+    disableTaskListItem({ id, sourcepos }) {
+      if (this.issueId !== id) {
+        return;
+      }
+      const { newDescription } = disableTaskListItem(this.descriptionText, sourcepos);
+      this.$emit('save-description', newDescription);
+    },
+    enableTaskListItem({ id, sourcepos }) {
+      if (this.issueId !== id) {
+        return;
+      }
+      const { newDescription } = enableTaskListItem(this.descriptionText, sourcepos);
+      this.$emit('save-description', newDescription);
+    },
     renderTaskListItemActions() {
       const taskListItems = this.$el.querySelectorAll?.(
-        '.task-list-item:not(.inapplicable, table .task-list-item)',
+        '.task-list-item:not(table .task-list-item)',
       );
 
       taskListItems?.forEach((item) => {
-        const dropdown = this.createTaskListItemActions();
+        // Checkbox state is managed by TaskList and is disabled while updating, so use the class.
+        const dropdown = this.createTaskListItemActions(!item.classList.contains('inapplicable'));
         insertNextToTaskListItemText(dropdown, item);
         this.addPointerEventListeners(item, '.task-list-item-actions');
         this.hasTaskListItemActions = true;

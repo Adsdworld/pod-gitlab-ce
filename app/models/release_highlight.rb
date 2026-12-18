@@ -8,16 +8,16 @@ class ReleaseHighlight
   ULTIMATE_PACKAGE = 'Ultimate'
 
   def self.paginated(page: 1)
-    result = self.paginated_query(page: page)
-    result = self.paginated_query(page: result.next_page) while next_page?(result)
+    result = paginated_query(page: page)
+    result = paginated_query(page: result.next_page) while next_page?(result)
     result
   end
 
   def self.paginated_query(page:)
-    key = self.cache_key("items:page-#{page}")
+    key = cache_key("items:page-#{page}")
 
     Rails.cache.fetch(key, expires_in: CACHE_DURATION) do
-      items = self.load_items(page: page)
+      items = load_items(page: page)
 
       next if items.nil?
 
@@ -58,11 +58,11 @@ class ReleaseHighlight
   end
 
   def self.file_paths
-    @file_paths ||= self.relative_file_paths.map { |path| path.prepend(Rails.root.to_s) }
+    @file_paths ||= relative_file_paths.map { |path| path.prepend(Rails.root.to_s) }
   end
 
   def self.relative_file_paths
-    Rails.cache.fetch(self.cache_key('file_paths'), expires_in: CACHE_DURATION) do
+    Rails.cache.fetch(cache_key('file_paths'), expires_in: CACHE_DURATION) do
       Dir.glob(whats_new_path)
         .select { |path| release_date_reached?(path) }
         .reverse
@@ -90,22 +90,22 @@ class ReleaseHighlight
     next_page = current_page + 1
     next_index = next_page - 1
 
-    next_page if self.file_paths[next_index]
+    next_page if file_paths[next_index]
   end
 
   def self.most_recent_item_count
-    key = self.cache_key('recent_item_count')
+    key = cache_key('recent_item_count')
 
     Gitlab::ProcessMemoryCache.cache_backend.fetch(key, expires_in: CACHE_DURATION) do
-      self.paginated&.items&.count
+      paginated&.items&.count
     end
   end
 
   def self.most_recent_version_digest
-    key = self.cache_key('most_recent_version_digest')
+    key = cache_key('most_recent_version_digest')
 
     Gitlab::ProcessMemoryCache.cache_backend.fetch(key, expires_in: CACHE_DURATION) do
-      version = self.paginated&.items&.first&.[]('release')&.to_s
+      version = paginated&.items&.first&.[]('release')&.to_s
 
       next if version.nil?
 

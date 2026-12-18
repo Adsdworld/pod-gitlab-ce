@@ -8,7 +8,7 @@ class PrepareIndexNotesWithAuthorId < Gitlab::Database::Migration[2.3]
 
   def up
     # Follow-up issue to create index https://gitlab.com/gitlab-org/gitlab/-/work_items/595599
-    prepare_async_index :notes, COLUMNS, name: INDEX_NAME, include: [:author_id] # rubocop:disable Migration/PreventIndexCreation -- exception granted in https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/606
+    prepare_async_index :notes, COLUMNS, name: INDEX_NAME, include: [:author_id]
   end
 
   def down

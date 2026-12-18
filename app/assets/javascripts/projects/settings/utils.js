@@ -69,5 +69,5 @@ export const getAccessLevelsDeployKeysText = (accessLevels) => {
     return [];
   }
 
-  return [n__('1 deploy key', '%d deploy keys', accessLevels.deployKeys.length)];
+  return [n__('%d deploy key', '%d deploy keys', accessLevels.deployKeys.length)];
 };

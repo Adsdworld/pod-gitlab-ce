@@ -55,9 +55,13 @@ describe('RunnerTypeBadge', () => {
     }).toThrow();
   });
 
-  it('does not render content when type is missing', () => {
-    createComponent({ props: { type: undefined } });
+  describe('when type is missing', () => {
+    beforeEach(() => {
+      createComponent({ props: { type: undefined } });
+    });
 
-    expect(findBadge().exists()).toBe(false);
+    it('does not render content', () => {
+      expect(findBadge().exists()).toBe(false);
+    });
   });
 });

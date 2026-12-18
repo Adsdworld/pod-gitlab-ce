@@ -51,7 +51,7 @@ export default {
       required: true,
     },
   },
-  emits: ['on-validate-project-fields'],
+  emits: ['on-validate-project-fields', 'on-project-fields-loading'],
   data() {
     const form = initForm({
       fields: {
@@ -75,8 +75,8 @@ export default {
     this.setVisibilityLevelsOptions();
   },
   methods: {
-    updateSlug() {
-      this.form.fields['project[path]'].value = kebabCase(this.form.fields['project[name]'].value);
+    updateSlug(projectName) {
+      this.form.fields['project[path]'].value = kebabCase(projectName);
     },
     onSelectNamespace(newNamespace) {
       this.selectedNamespace = newNamespace;
@@ -197,6 +197,7 @@ export default {
       :project-path="form.fields['project[path]'].value"
       :project-name="form.fields['project[name]'].value"
       @on-validation="updateProjectNameValidationStatus"
+      @on-loading="$emit('on-project-fields-loading', $event)"
     />
 
     <gl-form-group

@@ -58,7 +58,7 @@ module API
           tags ['boards']
         end
         params do
-          requires :name, type: String, desc: 'The board name'
+          requires :name, type: String, desc: 'The board name. Maximum 255 characters.'
         end
         route_setting :authorization, permissions: :create_issue_board, boundary_type: :project
         post '/' do
@@ -133,7 +133,7 @@ module API
         end
 
         desc 'Create an issue board list' do
-          detail 'Creates an issue board list.'
+          detail 'Creates an issue board list. For status lists, the response includes a `status` object.'
           success Entities::List
           tags ['boards']
         end
@@ -166,7 +166,8 @@ module API
         end
 
         desc 'Delete a list from an issue board' do
-          detail 'Deletes a specified list from an issue board.'
+          detail 'Deletes a specified list from an issue board. Only for administrators and users with the Planner, ' \
+            'Reporter, Security Manager, Developer, Maintainer, or Owner role for the project.'
           success Entities::List
           tags ['boards']
         end

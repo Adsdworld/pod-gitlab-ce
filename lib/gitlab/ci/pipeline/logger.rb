@@ -7,6 +7,8 @@ module Gitlab
         include ::Gitlab::Utils::StrongMemoize
 
         DURATION_SUFFIX = '_duration_s'
+        # Running maximum across the request, not a per-operation delta.
+        TXN_MAX_DURATION_SUFFIX = '_txn_max_duration_s'
 
         def self.current_monotonic_time
           ::Gitlab::Metrics::System.monotonic_time
@@ -143,9 +145,10 @@ module Gitlab
         # long as the paired count key recorded activity (> 0). A count delta of
         # 0 is omitted because it means nothing happened for that key.
         def emit_sql_counter?(key, result, start_db_counters, end_db_counters)
+          string_key = key.to_s
+          return false if string_key.end_with?(TXN_MAX_DURATION_SUFFIX)
           return true unless result == 0
 
-          string_key = key.to_s
           return false unless string_key.end_with?(DURATION_SUFFIX)
 
           count_key = :"#{string_key.delete_suffix(DURATION_SUFFIX)}_count"

@@ -38,7 +38,7 @@ describe('AreaChart Visualization', () => {
           data: ['Dec 2025', 2000],
           type: 'line',
           areaStyle: {
-            opacity: 0.2,
+            opacity: 0.5,
           },
         },
       ]),

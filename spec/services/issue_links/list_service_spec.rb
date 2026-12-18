@@ -44,7 +44,7 @@ RSpec.describe IssueLinks::ListService, feature_category: :team_planning do
         create :issue_link, source: issue_x, target: issue_z
         create :issue_link, source: issue_y, target: issue_z
 
-        expect { subject }.not_to exceed_query_limit(control)
+        expect { described_class.new(issue, user).execute }.not_to exceed_query_limit(control)
       end
 
       it 'returns related issues JSON' do
@@ -136,7 +136,7 @@ RSpec.describe IssueLinks::ListService, feature_category: :team_planning do
     context 'user cannot see relations' do
       context 'when user cannot see the referenced issue' do
         let!(:issue_link) do
-          create(:issue_link, source: issue)
+          create(:issue_link, source: issue, target: create(:issue))
         end
 
         it 'returns an empty list' do

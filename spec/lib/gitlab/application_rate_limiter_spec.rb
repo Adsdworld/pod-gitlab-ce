@@ -420,14 +420,6 @@ RSpec.describe Gitlab::ApplicationRateLimiter, :clean_gitlab_redis_rate_limiting
         expect(subject.throttled?(:user_only_action, scope: { user: nil })).to be(false)
       end
 
-      it 'does not report when rate_limiter_report_shared_or_skipped_limits is disabled' do
-        stub_feature_flags(rate_limiter_report_shared_or_skipped_limits: false)
-
-        expect(Gitlab::ErrorTracking).not_to receive(:track_and_raise_for_dev_exception)
-
-        expect(subject.throttled?(:user_only_action, scope: { user: nil })).to be(false)
-      end
-
       context 'when the key shares one anonymous counter by design' do
         before do
           stub_const("#{described_class}::SHARED_ANONYMOUS_COUNTER_KEYS", %i[user_only_action])
@@ -890,6 +882,132 @@ RSpec.describe Gitlab::ApplicationRateLimiter, :clean_gitlab_redis_rate_limiting
     end
   end
 
+  describe '.charge_and_count' do
+    let(:scope) { { user: user } }
+
+    it 'returns the count after each charge, past the threshold' do
+      expect(subject.charge_and_count(:test_action, scope: scope, threshold: 5, cost: 3)).to eq(3)
+      expect(subject.charge_and_count(:test_action, scope: scope, threshold: 5, cost: 4)).to eq(7)
+    end
+
+    it 'shares the counter that .throttled? reads' do
+      subject.charge_and_count(:test_action, scope: scope, threshold: 5, cost: 5)
+
+      expect(subject.peek(:test_action, scope: scope, threshold: 5)).to be(false)
+      expect(subject.peek(:test_action, scope: scope, threshold: 4)).to be(true)
+    end
+
+    it 'tracks the rate limiting gate', :request_store do
+      subject.charge_and_count(:test_action, scope: scope, threshold: 5, cost: 1)
+
+      expect(::Gitlab::Instrumentation::RateLimitingGates.payload)
+        .to eq(::Gitlab::Instrumentation::RateLimitingGates::GATES => [:test_action])
+    end
+
+    it 'raises an InvalidKeyError for an unknown key' do
+      expect { subject.charge_and_count(:unknown_key, scope: scope, threshold: 5, cost: 1) }
+        .to raise_error(described_class::InvalidKeyError)
+    end
+
+    it 'raises an InvalidScopeError for an empty scope' do
+      expect { subject.charge_and_count(:test_action, scope: {}, threshold: 5, cost: 1) }
+        .to raise_error(described_class::InvalidScopeError)
+    end
+
+    shared_examples 'returns nil without charging' do
+      it 'returns nil and does not charge labkit' do
+        expect(described_class::LabkitAdapter).not_to receive(:run_count!)
+
+        expect(subject.charge_and_count(:test_action, scope: scope, threshold: threshold, cost: 1)).to be_nil
+      end
+    end
+
+    context 'when the threshold is 0' do
+      let(:threshold) { 0 }
+
+      it_behaves_like 'returns nil without charging'
+    end
+
+    context 'when the period is 0' do
+      let(:threshold) { 5 }
+      let(:labkit_rules) do
+        super().merge(test_action: labkit_rule(name: 'limit_test_action', characteristics: %i[user project], period: 0))
+      end
+
+      it_behaves_like 'returns nil without charging'
+    end
+
+    context 'when the scoped user is allowlisted' do
+      let(:threshold) { 5 }
+
+      before do
+        allow(::Gitlab::RackAttack).to receive(:user_allowlist).and_return([user.id])
+        described_class.clear_memoization(:gitlab_throttle_user_allowlist)
+      end
+
+      after do
+        described_class.clear_memoization(:gitlab_throttle_user_allowlist)
+      end
+
+      it_behaves_like 'returns nil without charging'
+    end
+
+    context 'with a count_distinct (set-mode) key' do
+      let(:threshold) { 5 }
+      let(:labkit_rules) do
+        super().merge(
+          test_action: ::Labkit::RateLimit::Rule.new(
+            name: 'limit_distinct_by_user',
+            characteristics: %i[user],
+            count_distinct: :project_id,
+            limit: ->(ctx) { ctx&.dig(:threshold) || 1 },
+            period: 1.minute,
+            action: :limit
+          )
+        )
+      end
+
+      it_behaves_like 'returns nil without charging'
+    end
+
+    context 'when labkit returns no count' do
+      before do
+        allow(described_class::LabkitAdapter).to receive(:run_count!).and_return(nil)
+      end
+
+      it 'returns nil' do
+        expect(subject.charge_and_count(:test_action, scope: scope, threshold: 5, cost: 1)).to be_nil
+      end
+    end
+  end
+
+  describe '.peek_count' do
+    let(:scope) { { user: user } }
+
+    it 'returns the count charged by .charge_and_count' do
+      subject.charge_and_count(:test_action, scope: scope, threshold: 5, cost: 3)
+
+      expect(subject.peek_count(:test_action, scope: scope, threshold: 5)).to eq(3)
+    end
+
+    it 'does not charge the counter' do
+      2.times { subject.peek_count(:test_action, scope: scope, threshold: 5) }
+
+      expect(subject.charge_and_count(:test_action, scope: scope, threshold: 5, cost: 1)).to eq(1)
+    end
+
+    it 'returns nil without reading labkit when the threshold is 0' do
+      expect(described_class::LabkitAdapter).not_to receive(:peek_count!)
+
+      expect(subject.peek_count(:test_action, scope: scope, threshold: 0)).to be_nil
+    end
+
+    it 'raises an InvalidKeyError for an unknown key' do
+      expect { subject.peek_count(:unknown_key, scope: scope, threshold: 5) }
+        .to raise_error(described_class::InvalidKeyError)
+    end
+  end
+
   describe '.period_for' do
     it 'delegates to LabkitAdapter.period_for' do
       expect(described_class::LabkitAdapter).to receive(:period_for).with(:test_action).and_call_original
@@ -917,7 +1035,7 @@ RSpec.describe Gitlab::ApplicationRateLimiter, :clean_gitlab_redis_rate_limiting
     end
 
     it 'returns 0 when the adapter does not handle the key' do
-      allow(Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits).to receive(:all).and_return({})
+      allow(Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits).to receive(:rules).and_return({})
 
       expect(described_class.enforced_limit_for(:test_action, scope: scope)).to eq(0)
     end
@@ -1086,6 +1204,7 @@ RSpec.describe Gitlab::ApplicationRateLimiter, :clean_gitlab_redis_rate_limiting
         [[:req, :key],
           [:keyreq, :scope],
           [:key, :resource],
+          [:key, :distinct_value],
           [:key, :threshold],
           [:key, :interval],
           [:key, :users_allowlist],
@@ -1134,14 +1253,6 @@ RSpec.describe Gitlab::ApplicationRateLimiter, :clean_gitlab_redis_rate_limiting
 
         expect(described_class.throttled?(:users_get_by_id, scope: { user: user }, resource: user)).to be(false)
       end
-
-      it 'does not report when rate_limiter_report_shared_or_skipped_limits is disabled' do
-        stub_feature_flags(rate_limiter_report_shared_or_skipped_limits: false)
-
-        expect(Gitlab::ErrorTracking).not_to receive(:track_and_raise_for_dev_exception)
-
-        expect(described_class.throttled?(:users_get_by_id, scope: { user: user }, resource: user)).to be(false)
-      end
     end
 
     context 'with a resource on a count_distinct key' do
@@ -1173,6 +1284,29 @@ RSpec.describe Gitlab::ApplicationRateLimiter, :clean_gitlab_redis_rate_limiting
 
         described_class.throttled?(:users_get_by_id, scope: { user: user }, resource: project,
           threshold: 5, interval: 60)
+      end
+
+      it 'forwards a distinct_value as the counted member' do
+        expect(Gitlab::ApplicationRateLimiter::LabkitAdapter).to receive(:run!)
+          .with(:users_get_by_id, scope: { user: user },
+            context: { resource_id: 'digest', threshold: nil, interval: nil, bypass_header: nil },
+            cost: nil).and_return(false)
+
+        described_class.throttled?(:users_get_by_id, scope: { user: user }, distinct_value: 'digest')
+      end
+
+      it 'counts distinct values against the limit' do
+        2.times do
+          expect(described_class.throttled?(:users_get_by_id, scope: { user: user }, distinct_value: 'a')).to be(false)
+        end
+
+        expect(described_class.throttled?(:users_get_by_id, scope: { user: user }, distinct_value: 'b')).to be(true)
+      end
+
+      it 'rejects a resource and a distinct_value together' do
+        expect do
+          described_class.throttled?(:users_get_by_id, scope: { user: user }, resource: project, distinct_value: 'a')
+        end.to raise_error(ArgumentError, 'pass either resource or distinct_value, not both')
       end
     end
 

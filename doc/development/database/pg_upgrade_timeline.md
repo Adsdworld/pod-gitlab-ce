@@ -113,7 +113,7 @@ Proceed with updating the tooling based on the stable production version of [Git
 
 This upgrade migrates customers to the new PostgreSQL version, thereby discontinuing support for the current version they are using.
 
-#### Auto upgrade self-managed single node Omnibus instances
+#### Auto upgrade GitLab Self-Managed single node Omnibus instances
 
 **Owner: Build Team**
 

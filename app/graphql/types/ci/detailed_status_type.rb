@@ -7,6 +7,8 @@ module Types
     class DetailedStatusType < BaseObject
       graphql_name 'DetailedStatus'
 
+      authorize_granular_token parent_authorizes: :read_pipeline
+
       field :action,
         Types::Ci::StatusActionType,
         null: true,
@@ -53,7 +55,11 @@ module Types
         method: :status_tooltip
 
       def id(parent:)
-        "#{object.id}-#{parent.id}"
+        # A parent can have no ID, like the related branch of a work item.
+        # The status then takes the ID of its subject.
+        parent_id = parent.respond_to?(:id) ? parent.id : object.subject.id
+
+        "#{object.id}-#{parent_id}"
       end
 
       def favicon

@@ -22,7 +22,7 @@ describe('Diff no changes empty state', () => {
       propsData: {
         changesEmptyStateIllustration: '',
       },
-      pinia,
+      global: { plugins: [pinia] },
     });
 
   beforeEach(() => {

@@ -60,3 +60,17 @@ func TestForwardedFor(t *testing.T) {
 		})
 	}
 }
+
+func TestNewSessionWithClientIP(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = testRemoteAddr
+	r.Header.Set("X-Forwarded-For", "10.0.0.1")
+
+	t.Run("uses the client IP instead of the incoming chain", func(t *testing.T) {
+		require.Equal(t, "203.0.113.7", newSessionWithClientIP(r, "203.0.113.7").forwardedFor)
+	})
+
+	t.Run("falls back to the incoming chain without a client IP", func(t *testing.T) {
+		require.Equal(t, "10.0.0.1, 192.0.2.1", newSessionWithClientIP(r, "").forwardedFor)
+	})
+}

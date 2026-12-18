@@ -10,7 +10,7 @@ import {
 import { __, s__, sprintf } from '~/locale';
 import api from '~/api';
 import { setCookie } from '~/lib/utils/common_utils';
-import { AI_OVERVIEW_COOKIE_NAME } from '~/merge_requests/constants';
+import { AI_OVERVIEW_COOKIE_NAME, EVENT_MR_TITLE_UPDATED } from '~/merge_requests/constants';
 import axios from '~/lib/utils/axios_utils';
 import { createAlert } from '~/alert';
 import MergeRequest from '~/merge_request';
@@ -19,20 +19,9 @@ import AbuseCategorySelector from '~/abuse_reports/components/abuse_category_sel
 export default {
   name: 'MrMoreDropdown',
   i18n: {
-    copyReferenceText: __('Copy reference'),
     errorMessage: __('Something went wrong. Please try again.'),
     issuableName: __('merge request'),
-    reportAbuse: __('Report abuse'),
-    markAsReady: __('Mark as ready'),
-    markAsDraft: __('Mark as draft'),
-    close: __('Close %{issuableType}'),
-    closing: __('Closing %{issuableType}…'),
-    reopen: __('Reopen %{issuableType}'),
-    reopening: __('Reopening %{issuableType}…'),
-    lock: __('Lock %{issuableType}'),
     moreActions: __('More actions'),
-    tryAiOverview: s__('AiOverview|Try the new overview'),
-    switchToClassicOverview: s__('AiOverview|Switch to the classic overview'),
   },
   components: {
     GlLoadingIcon,
@@ -118,7 +107,7 @@ export default {
   },
   computed: {
     draftLabel() {
-      return this.draft ? this.$options.i18n.markAsReady : this.$options.i18n.markAsDraft;
+      return this.draft ? __('Mark as ready') : __('Mark as draft');
     },
     draftIcon() {
       return this.draft ? 'check-circle' : 'review-list';
@@ -127,20 +116,24 @@ export default {
       return this.draft ? 'ready' : 'draft';
     },
     copyReferenceItem() {
-      return { text: this.$options.i18n.copyReferenceText, icon: 'copy-to-clipboard' };
+      return { text: __('Copy reference'), icon: 'copy-to-clipboard' };
     },
     reportAbuseItem() {
-      return { text: this.$options.i18n.reportAbuse, icon: 'abuse' };
+      return { text: __('Report abuse'), icon: 'abuse' };
     },
     mergeRequestOpenItem() {
       return {
-        text: sprintf(this.$options.i18n.reopen, { issuableType: this.$options.i18n.issuableName }),
+        text: sprintf(__('Reopen %{issuableType}'), {
+          issuableType: this.$options.i18n.issuableName,
+        }),
         icon: 'merge-request-open',
       };
     },
     mergeRequestLockItem() {
       return {
-        text: sprintf(this.$options.i18n.lock, { issuableType: this.$options.i18n.issuableName }),
+        text: sprintf(__('Lock %{issuableType}'), {
+          issuableType: this.$options.i18n.issuableName,
+        }),
         icon: 'lock',
       };
     },
@@ -149,7 +142,9 @@ export default {
     },
     mergeRequestCloseItem() {
       return {
-        text: sprintf(this.$options.i18n.close, { issuableType: this.$options.i18n.issuableName }),
+        text: sprintf(__('Close %{issuableType}'), {
+          issuableType: this.$options.i18n.issuableName,
+        }),
         icon: 'merge-request-close',
       };
     },
@@ -158,15 +153,27 @@ export default {
     },
     aiOverviewLabel() {
       return this.aiOverviewEnabled
-        ? this.$options.i18n.switchToClassicOverview
-        : this.$options.i18n.tryAiOverview;
+        ? s__('AiOverview|Switch to the classic overview')
+        : s__('AiOverview|Try the new overview');
     },
     aiOverviewItem() {
       return { text: this.aiOverviewLabel, icon: 'tanuki-ai' };
     },
   },
+  mounted() {
+    // Draft status can also change through quick actions, the merge widget, or other tabs.
+    document.addEventListener(EVENT_MR_TITLE_UPDATED, this.handleTitleUpdated);
+  },
+  beforeUnmount() {
+    document.removeEventListener(EVENT_MR_TITLE_UPDATED, this.handleTitleUpdated);
+  },
   methods: {
+    handleTitleUpdated({ detail: { isDraft } }) {
+      this.draft = isDraft;
+    },
     draftAction() {
+      // Read before the request: the server push for this change can update `draft` first.
+      const isReady = this.draft;
       this.isLoadingDraft = true;
 
       axios
@@ -174,7 +181,7 @@ export default {
           params: { format: 'json' },
         })
         .then(({ data }) => {
-          MergeRequest.toggleDraftStatus(data.title, this.draft, data.title_html);
+          MergeRequest.toggleDraftStatus(data.title, isReady, data.title_html);
         })
         .catch(() => {
           createAlert({
@@ -182,7 +189,6 @@ export default {
           });
         })
         .finally(() => {
-          this.draft = !this.draft;
           this.isLoadingDraft = false;
           this.closeActionsDropdown();
         });
@@ -281,7 +287,7 @@ export default {
           <template v-if="isLoading" #list-item>
             <gl-loading-icon inline size="sm" class="gl-mr-2" />
             {{
-              sprintf($options.i18n.closing, {
+              sprintf(__('Closing %{issuableType}…'), {
                 issuableType: $options.i18n.issuableName,
               })
             }}
@@ -297,7 +303,7 @@ export default {
           <template v-if="isLoading" #list-item>
             <gl-loading-icon inline size="sm" class="gl-mr-2" />
             {{
-              sprintf($options.i18n.reopening, {
+              sprintf(__('Reopening %{issuableType}…'), {
                 issuableType: $options.i18n.issuableName,
               })
             }}

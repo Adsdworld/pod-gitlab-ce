@@ -40,6 +40,15 @@ RSpec.describe 'PipelineTriggerDelete', feature_category: :continuous_integratio
       project.add_owner(current_user)
     end
 
+    context 'when only delete_trigger is denied' do
+      before do
+        allow(Ability).to receive(:allowed?).and_call_original
+        allow(Ability).to receive(:allowed?).with(current_user, :delete_trigger, anything).and_return(false)
+      end
+
+      it_behaves_like 'a mutation on an unauthorized resource'
+    end
+
     it_behaves_like 'authorizing granular token permissions for GraphQL', :delete_trigger do
       let(:user) { current_user }
       let(:boundary_object) { project }

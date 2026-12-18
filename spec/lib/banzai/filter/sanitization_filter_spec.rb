@@ -79,6 +79,73 @@ RSpec.describe Banzai::Filter::SanitizationFilter, feature_category: :markdown d
       expect(doc.at_css('div')['style']).to be_nil
     end
 
+    describe 'table column widths' do
+      it 'allows `ch` `width` in `style` attribute on `col` elements' do
+        html = <<~HTML
+          <table>
+            <colgroup><col style="width:30ch"><col style="width: 4ch;"></colgroup>
+            <tr><td>a</td><td>b</td></tr>
+          </table>
+        HTML
+
+        doc = filter(html)
+
+        expect(doc.css('table > colgroup > col').pluck('style')).to eq(['width: 30ch', 'width: 4ch'])
+      end
+
+      it 'allows `col` elements without a `style` attribute' do
+        html = <<~HTML
+          <table>
+            <colgroup><col><col></colgroup>
+            <tr><td>a</td><td>b</td></tr>
+          </table>
+        HTML
+
+        doc = filter(html)
+
+        expect(doc.css('table > colgroup > col').map { |col| col.key?('style') }).to eq([false, false])
+      end
+
+      where(:style) do
+        [
+          'width: 30px',
+          'width: 30%',
+          'width: 1.5ch',
+          'width: 10000ch',
+          'width: 30ch; color: red',
+          'color: red; width: 30ch',
+          'width: calc(30ch)',
+          'text-align: center'
+        ]
+      end
+
+      with_them do
+        it 'disallows other `style` values on `col` elements' do
+          input = Nokogiri::HTML5.fragment('<table><colgroup><col></colgroup><tr><td>a</td></tr></table>')
+          input.at_css('col')['style'] = style
+
+          doc = filter(input)
+
+          expect(doc.at_css('col')).to be_present
+          expect(doc.at_css('col')['style']).to be_nil
+        end
+      end
+
+      it 'disallows `width` property in `style` attribute on table cells' do
+        html = <<~HTML
+          <table>
+            <tr><th style="width: 30ch">Head</th></tr>
+            <tr><td style="width: 30ch">Body</td></tr>
+          </table>
+        HTML
+
+        doc = filter(html)
+
+        expect(doc.at_css('th')['style']).to be_nil
+        expect(doc.at_css('td')['style']).to be_nil
+      end
+    end
+
     it 'allows `span` elements' do
       exp = act = %q(<span>Hello</span>)
       expect(filter(act).to_html).to eq exp
@@ -232,6 +299,24 @@ RSpec.describe Banzai::Filter::SanitizationFilter, feature_category: :markdown d
       end
     end
 
+    describe 'description term anchors' do
+      def filtered_dt(id)
+        fragment = Nokogiri::HTML::DocumentFragment.new(Nokogiri::HTML::Document.new)
+        dl = fragment.document.create_element('dl')
+        dl.add_child(fragment.document.create_element('dt', 'Term', id: id))
+        fragment.add_child(dl)
+        filter(fragment).at_css('dt')
+      end
+
+      it 'keeps user-content ids' do
+        expect(filtered_dt('user-content-term')['id']).to eq('user-content-term')
+      end
+
+      it 'removes other ids' do
+        expect(filtered_dt('term').key?('id')).to be(false)
+      end
+    end
+
     describe 'remove_unsafe_classes' do
       # rubocop:disable Layout/LineLength -- keep table rows on one line
       where(:html, :sanitized) do
@@ -271,12 +356,6 @@ RSpec.describe Banzai::Filter::SanitizationFilter, feature_category: :markdown d
 
         %(<table><tr><th class="task-table-item"><input type="checkbox" class="task-list-item-checkbox"></th></tr></table>) | %(<table><tbody><tr><th class="task-table-item"><input type="checkbox" class="task-list-item-checkbox"></th></tr></tbody></table>)
         %(<table><tr><th class="other-class"><input type="checkbox" class="other-checkbox"></th></tr></table>) | %(<table><tbody><tr><th></th></tr></tbody></table>)
-
-        %q(<img src="example.jpg" class="glfm-float-right">) | %q(<img src="example.jpg" class="glfm-float-right">)
-        %q(<img src="example.jpg" class="glfm-float-left">)  | %q(<img src="example.jpg" class="glfm-float-left">)
-        %q(<img src="example.jpg" class="glfm-float-none">)  | %q(<img src="example.jpg" class="glfm-float-none">)
-        %q(<img src="example.jpg" class="other-class">)      | %q(<img src="example.jpg">)
-        %q(<img src="example.jpg" class="glfm-float-right other-class">) | %q(<img src="example.jpg">)
       end
       # rubocop:enable Layout/LineLength
 
@@ -285,6 +364,80 @@ RSpec.describe Banzai::Filter::SanitizationFilter, feature_category: :markdown d
           act = filter(html)
 
           expect(act.to_html).to eq_html sanitized
+        end
+      end
+    end
+
+    describe 'image attributes' do
+      def filtered(name, **html_attributes)
+        fragment = Nokogiri::HTML::DocumentFragment.new(Nokogiri::HTML::Document.new)
+        fragment.add_child(fragment.document.create_element(name, **html_attributes))
+        filter(fragment).at_css(name)
+      end
+
+      def filtered_img(**html_attributes)
+        filtered('img', src: 'example.jpg', **html_attributes)
+      end
+
+      describe 'classes' do
+        context 'when a float class is given' do
+          where(:classes, :normalized) do
+            'float-right'                  | %w[glfm-float-right]
+            'float-left'                   | %w[glfm-float-left]
+            'float-none'                   | %w[glfm-float-none]
+            'glfm-float-right'             | %w[glfm-float-right]
+            'glfm-float-left'              | %w[glfm-float-left]
+            'glfm-float-none'              | %w[glfm-float-none]
+            'other-class float-right'      | %w[glfm-float-right]
+            'float-right glfm-float-right' | %w[glfm-float-right]
+            'float-left float-right'       | %w[glfm-float-left glfm-float-right]
+          end
+
+          with_them do
+            it 'keeps only the normalized float classes' do
+              expect(filtered_img(class: classes).classes).to eq(normalized)
+            end
+          end
+        end
+
+        context 'when no float class is given' do
+          where(classes: ['other-class', 'gl-float-right lazy', ''])
+
+          with_them do
+            it 'removes the attribute' do
+              expect(filtered_img(class: classes).key?('class')).to be(false)
+            end
+          end
+        end
+      end
+
+      describe 'controlslist' do
+        it 'keeps nodownload' do
+          expect(filtered_img(controlslist: 'nodownload')['controlslist']).to eq('nodownload')
+        end
+
+        context 'when the value is not nodownload' do
+          where(value: %w[nofullscreen nodownloadextra NODOWNLOAD])
+
+          with_them do
+            it 'removes it' do
+              expect(filtered_img(controlslist: value).key?('controlslist')).to be(false)
+            end
+          end
+        end
+
+        it 'removes it from other elements' do
+          link = filtered('a', href: 'https://example.com', controlslist: 'nodownload')
+
+          expect(link.key?('controlslist')).to be(false)
+        end
+      end
+
+      describe 'width and height' do
+        it 'keeps them as given' do
+          img = filtered_img(width: '9999em', height: 'auto')
+
+          expect(img.attributes.transform_values(&:value)).to include('width' => '9999em', 'height' => 'auto')
         end
       end
     end

@@ -3,6 +3,8 @@
 module Gitlab
   module Sanitizers
     class Exif
+      include Gitlab::Utils::StrongMemoize
+
       # these tags are not removed from the image
       ALLOWLISTED_TAGS = %w[
         ResolutionUnit
@@ -24,6 +26,9 @@ module Gitlab
       # OtherImageStart offset pointing outside the file (e.g.
       # "Error reading OtherImageStart data in IFD0").
       OFFSET_READ_ERROR_SIGNATURE = 'OtherImageStart'
+
+      # Built from workhorse/cmd/gitlab-exif-strip and shipped with Workhorse.
+      GITLAB_EXIF_STRIP = 'gitlab-exif-strip'
 
       attr_reader :logger
 
@@ -89,6 +94,9 @@ module Gitlab
       end
 
       def exec_remove_exif!(path)
+        exif_strip_path = gitlab_exif_strip_path
+        return exec_gitlab_exif_strip!(exif_strip_path, path) if exif_strip_path
+
         # First strip IPTC and XMP, which may contain unboundedly many tags, so the following
         # tag-preserving copy cannot be forced into a CPU-overload DoS.
         output, status = Gitlab::Popen.popen(["exiftool", "-IPTC=", "-XMP=", path])
@@ -97,9 +105,7 @@ module Gitlab
           # If the prestrip fails on a malformed offset it falls back to a plain full strip of the original bytes to
           # avoid reading the IPTC/XMP data in which there can be unboundedly many tags
           # Orientation is not preserved in the fallback case.
-          unless output.include?(OFFSET_READ_ERROR_SIGNATURE)
-            raise "exiftool return code is #{status}: #{output}"
-          end
+          raise "exiftool return code is #{status}: #{output}" unless output.include?(OFFSET_READ_ERROR_SIGNATURE)
 
           logger.warn(
             Labkit::Fields::ERROR_MESSAGE => output,
@@ -111,15 +117,39 @@ module Gitlab
           run_exiftool!(["exiftool", "-api", "struct=0", "-all=", "-tagsFromFile", "@", *EXCLUDE_PARAMS, path])
         end
 
-        if File.size(path) == 0
-          raise "size of file is 0"
-        end
+        raise "size of file is 0" if File.size(path) == 0
 
         # exiftool creates backup of the original file in filename_original
         old_path = "#{path}_original"
-        if File.size(path) == File.size(old_path)
-          raise "size of sanitized file is same as original size"
+        raise "size of sanitized file is same as original size" if File.size(path) == File.size(old_path)
+      end
+
+      def gitlab_exif_strip_path
+        return unless Feature.enabled?(:sanitize_exif_with_gitlab_exif_strip, :instance, type: :ops)
+
+        exif_strip_path = Gitlab::Utils.which(GITLAB_EXIF_STRIP)
+        return exif_strip_path if exif_strip_path
+
+        logger.warn(Labkit::Fields::LOG_MESSAGE => "#{GITLAB_EXIF_STRIP} not found in PATH, falling back to exiftool")
+        nil
+      end
+      strong_memoize_attr :gitlab_exif_strip_path
+
+      def exec_gitlab_exif_strip!(exif_strip_path, path)
+        stripped_path = "#{path}.stripped"
+        error_path = "#{path}.stderr"
+
+        # The [command, argv0] form stops Ruby from splitting the path on spaces or passing it to a shell.
+        unless system([exif_strip_path, GITLAB_EXIF_STRIP], in: path, out: stripped_path, err: error_path)
+          raise "#{GITLAB_EXIF_STRIP} failed with #{Process.last_status}: #{File.read(error_path)}"
         end
+
+        raise "size of file is 0" if File.zero?(stripped_path)
+
+        # Overwrite in place so open handles to path, such as the email attachment Tempfile, see the stripped image.
+        IO.copy_stream(stripped_path, path)
+      ensure
+        FileUtils.rm_f([stripped_path, error_path])
       end
 
       def run_exiftool!(cmd)

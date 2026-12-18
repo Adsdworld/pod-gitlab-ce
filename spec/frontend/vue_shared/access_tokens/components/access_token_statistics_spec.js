@@ -18,7 +18,7 @@ describe('AccessTokenStatistics', () => {
   const createComponent = ({ query = {} } = {}) => {
     $router = { currentRoute: { query }, push: jest.fn() };
     wrapper = mountExtended(AccessTokenStatistics, {
-      pinia,
+      global: { plugins: [pinia] },
       mocks: {
         $router,
       },

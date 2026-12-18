@@ -3,8 +3,9 @@ import { defineAsyncComponent } from 'vue';
 import { reportToSentry } from '~/ci/utils';
 import { sanitize } from '~/lib/dompurify';
 import { convertToGraphQLId } from '~/graphql_shared/utils';
-import { setFaviconOverlay } from '~/lib/utils/favicon';
 import { TYPENAME_CI_PIPELINE } from '~/graphql_shared/constants';
+import { EVENT_PIPELINE_STATUS_UPDATED } from '../constants';
+import eventHub from '../event_hub';
 import MrPipelineUpdated from '../subscriptions/mr_pipeline_updated.subscription.graphql';
 import ArtifactsApp from './artifacts_list_app.vue';
 import DeploymentList from './deployment/deployment_list.vue';
@@ -62,10 +63,10 @@ export default {
           // https://gitlab.com/gitlab-org/gitlab/-/work_items/629373
           if (!data.ciPipelineStatusUpdated) return;
 
-          this.mr.setPipelineStatusData(data.ciPipelineStatusUpdated, this.isPostMerge);
-
-          const favicon = data.ciPipelineStatusUpdated.detailedStatus?.favicon;
-          if (favicon && !this.isPostMerge && !this.mr.isMergedState) setFaviconOverlay(favicon);
+          eventHub.$emit(EVENT_PIPELINE_STATUS_UPDATED, {
+            pipeline: data.ciPipelineStatusUpdated,
+            isPostMerge: this.isPostMerge,
+          });
         },
         error(err) {
           reportToSentry(this.$options.name, err);
@@ -103,7 +104,6 @@ export default {
     <mr-widget-pipeline
       :pipeline="pipeline"
       :pipeline-coverage-delta="mr.pipelineCoverageDelta"
-      :pipeline-etag="mr.pipelineEtag"
       :builds-with-coverage="mr.buildsWithCoverage"
       :ci-status="ciStatus"
       :source-branch="branch"
@@ -112,6 +112,7 @@ export default {
       :mr-troubleshooting-docs-path="mr.mrTroubleshootingDocsPath"
       :ci-troubleshooting-docs-path="mr.ciTroubleshootingDocsPath"
       :retargeted="mr.retargeted"
+      :pipeline-unavailable-reason="isPostMerge ? null : mr.pipelineUnavailableReason"
       :target-project-id="mr.targetProjectId"
       :iid="mr.iid"
       :target-project-full-path="mr.targetProjectFullPath"

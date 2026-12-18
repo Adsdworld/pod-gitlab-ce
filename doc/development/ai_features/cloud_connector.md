@@ -93,7 +93,7 @@ Implementation approaches:
 
 ```ruby
 # For provided user, it will check if user is entitled to use the feature.
-current_user.allowed_to_use?(:new_feature)
+::Ai::UserAuthorizer.for(current_user).allowed_to_use?(:new_feature)
 ```
 
 #### Example
@@ -109,7 +109,7 @@ Add a new policy rule in [ee/global_policy.rb](https://gitlab.com/gitlab-org/git
   end
 
   condition(:user_allowed_to_use_new_feature) do
-    @user.allowed_to_use?(:new_feature)
+    ::Ai::UserAuthorizer.for(@user).allowed_to_use?(:new_feature)
   end
 
   rule { new_feature_licensed & user_allowed_to_use_new_feature }.enable :access_new_feature

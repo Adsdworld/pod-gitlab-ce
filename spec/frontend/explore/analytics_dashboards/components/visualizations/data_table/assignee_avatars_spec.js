@@ -3,17 +3,17 @@ import { mount } from '@vue/test-utils';
 import AssigneeAvatars from '~/explore/analytics_dashboards/components/visualizations/data_table/assignee_avatars.vue';
 
 describe('AssigneeAvatars', () => {
-  it('renders an avatar link for each assignee', () => {
+  it('links each assignee avatar to the assignee `webPath`', () => {
     const wrapper = mount(AssigneeAvatars, {
       propsData: {
         nodes: [
           {
             name: 'GitLab',
-            webUrl: 'https://gitlab.com/gitlab-org/gitlab',
+            webPath: '/gitlab-org/gitlab',
           },
           {
             name: 'GitLab UI',
-            webUrl: 'https://gitlab.com/gitlab-org/gitlab-ui',
+            webPath: '/gitlab-org/gitlab-ui',
           },
         ],
       },
@@ -23,11 +23,11 @@ describe('AssigneeAvatars', () => {
     expect(links).toHaveLength(2);
     expect(links.at(0).attributes()).toMatchObject({
       title: 'GitLab',
-      href: 'https://gitlab.com/gitlab-org/gitlab',
+      href: '/gitlab-org/gitlab',
     });
     expect(links.at(1).attributes()).toMatchObject({
       title: 'GitLab UI',
-      href: 'https://gitlab.com/gitlab-org/gitlab-ui',
+      href: '/gitlab-org/gitlab-ui',
     });
   });
 });

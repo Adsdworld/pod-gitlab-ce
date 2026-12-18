@@ -6,6 +6,7 @@ module Types
     description 'Represents total number of issues for the represented statuses'
 
     authorize :read_issue
+    authorize_granular_token parent_authorizes: :read_issue
 
     def self.available_issue_states
       @available_issue_states ||= Issue.available_states.keys.push('all')

@@ -4,6 +4,7 @@ module Mcp
   module Tools
     module Pipelines
       class GetPipelineTool < Mcp::Tools::Base::GraphqlTool
+        extend ::Gitlab::Utils::Override
         include Mcp::Tools::Concerns::ResourceFinder
         include Mcp::Tools::Concerns::CursorPagination
         include Gitlab::Utils::StrongMemoize
@@ -15,11 +16,18 @@ module Mcp
           includeArtifacts: 'artifacts'
         }.freeze
 
+        POLL_AFTER_SECONDS = 30
+        ACTIVE_STATUSES = (::Ci::HasStatus::ALIVE_STATUSES + %w[scheduled]).freeze
+
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'project',
           graphql_operation: load_graphql('pipelines/get_pipeline.query.graphql')
         }
 
+        def governed_containers
+          [project]
+        end
+
+        override :execute
         def execute
           return missing_resource_error('Project') unless project
 
@@ -52,6 +60,7 @@ module Mcp
           return processed_result if processed_result[:isError]
 
           data = pipeline_data(processed_result[:structuredContent]['pipeline'])
+          data[:poll_after_seconds] = POLL_AFTER_SECONDS if ACTIVE_STATUSES.include?(data[:status])
           formatted_content = [{ type: 'text', text: Gitlab::Json.dump(data) }]
           ::Mcp::Tools::Base::Response.success(formatted_content, data)
         end
@@ -160,7 +169,7 @@ module Mcp
         def web_url(path)
           return unless path
 
-          ::Gitlab::Utils.append_path(::Gitlab.config.gitlab.url, path)
+          ::Gitlab::Utils.append_path(::Gitlab.config.gitlab.base_url, path)
         end
       end
     end

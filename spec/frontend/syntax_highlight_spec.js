@@ -46,11 +46,13 @@ describe('Syntax Highlighter', () => {
         expect(document.querySelectorAll('.code-syntax-highlight-theme')).toHaveLength(2);
       });
 
-      it('prevents an infinite loop when no matches exist', () => {
-        setHTMLFixture('<div></div>');
-        const highlight = () => syntaxHighlight(fn('div'));
+      describe('when no matches exist', () => {
+        it('prevents an infinite loop', () => {
+          setHTMLFixture('<div></div>');
+          const highlight = () => syntaxHighlight(fn('div'));
 
-        expect(highlight).not.toThrow();
+          expect(highlight).not.toThrow();
+        });
       });
     });
   });

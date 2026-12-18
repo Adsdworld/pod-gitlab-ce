@@ -139,6 +139,36 @@ RSpec.describe Gitlab::Ssh::Signature, feature_category: :source_code_management
       it_behaves_like 'verified signature'
     end
 
+    # Made with OpenSSH 10.6: ssh-keygen -Y sign -n git -f id_test message.txt
+    context 'when using an MLDSA44_ED25519 key', fips_mode: false do
+      let(:public_key_text) { fixture_file('ssh_signatures/mldsa44_ed25519.pub').strip }
+      let(:signature_text) { fixture_file('ssh_signatures/mldsa44_ed25519.sig') }
+
+      before do
+        key.update!(key: public_key_text)
+      end
+
+      it_behaves_like 'verified signature'
+    end
+
+    # Made with OpenSSH 10.6:
+    # ssh-keygen -s ca -I ssh-commit-test@example.com id_test.pub
+    # ssh-keygen -Y sign -n git -f id_test-cert.pub message.txt
+    context 'when using an MLDSA44_ED25519 certificate signed by an MLDSA44_ED25519 CA', fips_mode: false do
+      let(:public_key_text) { fixture_file('ssh_signatures/mldsa44_ed25519_cert_key.pub').strip }
+      let(:signature_text) { fixture_file('ssh_signatures/mldsa44_ed25519_cert.sig') }
+
+      before do
+        key.update!(key: public_key_text)
+      end
+
+      it_behaves_like 'verified signature'
+
+      it 'returns the fingerprint of the certified key' do
+        expect(signature.key_fingerprint).to eq('zznpiHxbb5AvhlOXZ2EZCvQwrJlTa8K3b4jxYefZRJM')
+      end
+    end
+
     context 'when using an -sk key' do
       let(:public_key_text) do
         <<~KEY.delete("\n")
@@ -356,6 +386,52 @@ RSpec.describe Gitlab::Ssh::Signature, feature_category: :source_code_management
       end
 
       it_behaves_like 'unverified signature'
+    end
+
+    context 'when the signature was made with a public key algorithm ssh_data does not support' do
+      let(:signature_text) do
+        # SSHSIG blob whose embedded public key is ssh-mldsa44-ed25519 (OpenSSH 10 post-quantum hybrid)
+        <<~SIG
+          -----BEGIN SSH SIGNATURE-----
+          U1NIU0lHAAAAAQAAADsAAAATc3NoLW1sZHNhNDQtZWQyNTUxOQAAACB4eHh4eHh4eHh4eH
+          h4eHh4eHh4eHh4eHh4eHh4eHh4eAAAAANnaXQAAAAAAAAABnNoYTUxMgAAAFsAAAATc3No
+          LW1sZHNhNDQtZWQyNTUxOQAAAEB5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eX
+          l5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5
+          -----END SSH SIGNATURE-----
+        SIG
+      end
+
+      it 'does not raise and reports unverified status', :aggregate_failures do
+        expect { signature.verification_status }.not_to raise_error
+        expect(signature.verification_status).to eq(:unverified)
+        expect(signature.key_fingerprint).to be_nil
+        expect(signature.signed_by_key).to be_nil
+      end
+    end
+
+    context 'when verification raises an SSHData error' do
+      where(:error_class, :message) do
+        [
+          [SSHData::UnsupportedError, 'RSA signature ssh-rsa is not supported.'],
+          [SSHData::DecodeError, 'bad signature algorithm: "ssh-rsa"'],
+          [SSHData::AlgorithmError, 'OpenSSL cannot load ML-DSA-44']
+        ]
+      end
+
+      with_them do
+        before do
+          allow(signature).to receive(:signature).and_wrap_original do |m, *args|
+            sig = m.call(*args)
+            allow(sig).to receive(:verify).and_raise(error_class, message)
+            sig
+          end
+        end
+
+        it 'does not raise and reports unverified status', :aggregate_failures do
+          expect { signature.verification_status }.not_to raise_error
+          expect(signature.verification_status).to eq(:unverified)
+        end
+      end
     end
 
     context 'when the signature blob has a malformed (truncated) ed25519 signature' do

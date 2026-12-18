@@ -1,5 +1,6 @@
 <script>
 import { GlDropdownItem, GlLoadingIcon } from '@gitlab/ui';
+import { escape } from 'lodash-es';
 import { createAlert } from '~/alert';
 import { TYPE_ALERT, TYPE_ISSUE, TYPE_MERGE_REQUEST } from '~/issues/constants';
 import { __, n__ } from '~/locale';
@@ -12,6 +13,7 @@ import { observable } from '~/lib/utils/observable';
 import { assigneesQueries } from '../../queries/constants';
 import SidebarEditableItem from '../sidebar_editable_item.vue';
 import SidebarAssigneesRealtime from './assignees_realtime.vue';
+import CollapsedAssigneeList from './collapsed_assignee_list.vue';
 import IssuableAssignees from './issuable_assignees.vue';
 import SidebarInviteMembers from './sidebar_invite_members.vue';
 import { userTypes } from './constants';
@@ -26,15 +28,10 @@ const hideDropdownEvent = new CustomEvent('hiddenGlDropdown', {
 
 export default {
   name: 'SidebarAssigneesWidget',
-  i18n: {
-    unassigned: __('Unassigned'),
-    assignee: __('Assignee'),
-    assignees: __('Assignees'),
-    assignTo: __('Select assignees'),
-  },
   components: {
     SidebarEditableItem,
     IssuableAssignees,
+    CollapsedAssigneeList,
     GlDropdownItem,
     GlLoadingIcon,
     SidebarInviteMembers,
@@ -210,7 +207,7 @@ export default {
   created() {
     assigneesWidget.updateAssignees = this.updateAssignees;
   },
-  destroyed() {
+  unmounted() {
     assigneesWidget.updateAssignees = null;
   },
   methods: {
@@ -227,8 +224,16 @@ export default {
         })
         .then(({ data }) => {
           const mutationErrors = data.issuableSetAssignees?.errors ?? [];
-          if (mutationErrors.length > 0) {
-            createAlert({ message: mutationErrors.join('. ') });
+          if (mutationErrors.length > 1) {
+            const listItems = mutationErrors.map((error) => `<li>${escape(error)}</li>`).join('');
+            createAlert({
+              message: `<ul class="gl-m-0">${listItems}</ul>`,
+              renderMessageHTML: true,
+            });
+            return data;
+          }
+          if (mutationErrors.length === 1) {
+            createAlert({ message: mutationErrors[0] });
             return data;
           }
           this.$emit('assignees-updated', {
@@ -316,7 +321,7 @@ export default {
         />
       </div>
       <template v-if="!isAssigneesLoading">
-        <slot name="collapsed" :users="assignees"></slot>
+        <collapsed-assignee-list :users="assignees" :issuable-type="issuableType" />
         <issuable-assignees
           :users="assignees"
           :issuable-type="issuableType"
@@ -340,7 +345,7 @@ export default {
       @close="saveAssignees"
     >
       <template #collapsed>
-        <slot name="collapsed" :users="assignees"></slot>
+        <collapsed-assignee-list :users="assignees" :issuable-type="issuableType" />
         <issuable-assignees
           :users="assignees"
           :issuable-type="issuableType"
@@ -354,8 +359,8 @@ export default {
         <user-select
           ref="userSelect"
           :value="selected"
-          :text="$options.i18n.assignees"
-          :header-text="$options.i18n.assignTo"
+          :text="__('Assignees')"
+          :header-text="__('Select assignees')"
           :iid="iid"
           :issuable-id="issuableId"
           :full-path="fullPath"

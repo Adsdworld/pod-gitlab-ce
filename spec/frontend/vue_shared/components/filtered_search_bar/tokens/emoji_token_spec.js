@@ -125,7 +125,7 @@ describe('EmojiToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -148,7 +148,7 @@ describe('EmojiToken', () => {
       expect(wrapper.findComponent(GlFilteredSearchToken).exists()).toBe(true);
     });
 
-    it('renders token item when value is selected', () => {
+    it('renders the selected value as a token item', () => {
       const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
 
       expect(tokenSegments).toHaveLength(3); // My reaction, =, "thumbsup"
@@ -174,7 +174,7 @@ describe('EmojiToken', () => {
       });
     });
 
-    it('does not render divider when no defaultEmojis', async () => {
+    it('does not render divider without defaultEmojis', async () => {
       wrapper = createComponent({
         active: true,
         config: { ...mockReactionEmojiToken, defaultEmojis: [] },

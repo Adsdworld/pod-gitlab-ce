@@ -49,6 +49,8 @@ module Organizations
     has_many :organization_users, inverse_of: :organization
     has_many :organization_user_details, inverse_of: :organization
     has_many :teams, class_name: 'Organizations::Team', inverse_of: :organization
+    has_one :organization_linked_group, class_name: 'Organizations::LinkedGroup', inverse_of: :organization,
+      autosave: true
     # if considering disable_joins on the below see:
     # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/140343#note_1705047949
     has_many :users, through: :organization_users, inverse_of: :organizations
@@ -161,29 +163,6 @@ module Organizations
 
     def to_param
       path
-    end
-
-    def owner_user_ids
-      # rubocop:disable Database/AvoidUsingPluckWithoutLimit -- few owners, and not used with IN clause
-      organization_users.owners.pluck(:user_id)
-      # rubocop:enable Database/AvoidUsingPluckWithoutLimit
-    end
-    strong_memoize_attr :owner_user_ids
-
-    def user?(user)
-      organization_users.exists?(user: user)
-    end
-
-    def membership_for(user)
-      organization_users.by_user(user).first
-    end
-
-    def owner?(user)
-      organization_users.owners.exists?(user: user)
-    end
-
-    def add_owner(user)
-      organization_users.owners.create(user: user)
     end
 
     def web_url(only_path: nil)

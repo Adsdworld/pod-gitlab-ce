@@ -190,7 +190,7 @@ describe('mock_apollo_helper', () => {
         expect(controls.client.cache.config.addTypename).toBe(true);
       });
 
-      it('throws when registering duplicate handlers for the same query', () => {
+      it('throws for duplicate handlers registered for the same query', () => {
         const handler1 = jest.fn().mockResolvedValue(mockProjectResponse);
         const handler2 = jest.fn().mockResolvedValue(mockProjectResponse);
 
@@ -520,7 +520,7 @@ describe('mock_apollo_helper', () => {
         expect(secondQueryResolved).toBe(true);
       });
 
-      it('resolveAll() throws when called with no pending operations', () => {
+      it('resolveAll() throws with no pending operations', () => {
         const handler = jest.fn().mockResolvedValue(mockProjectResponse);
         const { resolveAll } = createMockClient([[TEST_QUERY, handler]], {}, { legacyMode: false });
 
@@ -599,7 +599,7 @@ describe('mock_apollo_helper', () => {
         expect(result.data).toEqual(mockProjectResponse.data);
       });
 
-      it('resolveQuery throws when passed a mutation document', () => {
+      it('resolveQuery throws for a mutation document', () => {
         const handler = jest.fn().mockResolvedValue(mockMutationResponse);
         const { resolveQuery } = createMockClient(
           [[TEST_MUTATION, handler]],
@@ -612,7 +612,7 @@ describe('mock_apollo_helper', () => {
         );
       });
 
-      it('resolveMutation throws when passed a query document', () => {
+      it('resolveMutation throws for a query document', () => {
         const handler = jest.fn().mockResolvedValue(mockProjectResponse);
         const { resolveMutation } = createMockClient(
           [[TEST_QUERY, handler]],
@@ -625,7 +625,7 @@ describe('mock_apollo_helper', () => {
         );
       });
 
-      it('rejectQuery throws when passed a mutation document', () => {
+      it('rejectQuery throws for a mutation document', () => {
         const handler = jest.fn().mockResolvedValue(mockMutationResponse);
         const { rejectQuery } = createMockClient(
           [[TEST_MUTATION, handler]],
@@ -638,7 +638,7 @@ describe('mock_apollo_helper', () => {
         );
       });
 
-      it('rejectMutation throws when passed a query document', () => {
+      it('rejectMutation throws for a query document', () => {
         const handler = jest.fn().mockResolvedValue(mockProjectResponse);
         const { rejectMutation } = createMockClient(
           [[TEST_QUERY, handler]],

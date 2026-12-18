@@ -6,6 +6,6 @@ fragment ResolvedStatus on Discussion {
   resolvedBy {
     id
     name
-    webUrl
+    webPath
   }
 }

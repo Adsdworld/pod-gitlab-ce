@@ -65,7 +65,7 @@ export default {
 
 <template>
   <button
-    v-gl-tooltip.viewport
+    v-gl-tooltip
     type="button"
     :title="title"
     class="divergence-graph gl-hidden gl-rounded-base gl-border-0 gl-bg-transparent !gl-px-3 gl-py-0 gl-text-inherit focus-visible:gl-focus @md/panel:gl-block"

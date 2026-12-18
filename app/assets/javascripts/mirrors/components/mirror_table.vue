@@ -121,10 +121,6 @@ export default {
   ],
   i18n: {
     never: s__('Mirror|Never'),
-    disabledTooltip: s__('Mirror|This mirror is disabled and will not sync.'),
-    error: s__('Mirror|Error'),
-    disabled: s__('Mirror|Disabled'),
-    emptyState: __('There are currently no mirrored repositories.'),
   },
 };
 </script>
@@ -171,9 +167,9 @@ export default {
           v-if="!item.enabled"
           v-gl-tooltip
           variant="warning"
-          :title="$options.i18n.disabledTooltip"
+          :title="s__('Mirror|This mirror is disabled and will not sync.')"
         >
-          {{ $options.i18n.disabled }}
+          {{ s__('Mirror|Disabled') }}
         </gl-badge>
         <gl-badge
           v-if="item.lastError"
@@ -182,7 +178,7 @@ export default {
           :title="item.lastError"
           data-testid="mirror-error-badge-content"
         >
-          {{ $options.i18n.error }}
+          {{ s__('Mirror|Error') }}
         </gl-badge>
       </template>
       <template #cell(actions)="{ item }">
@@ -196,7 +192,7 @@ export default {
       </template>
       <template #empty>
         <p data-testid="mirror-table-empty-state" class="gl-mb-0 gl-text-center gl-text-subtle">
-          {{ $options.i18n.emptyState }}
+          {{ __('There are currently no mirrored repositories.') }}
         </p>
       </template>
     </gl-table>

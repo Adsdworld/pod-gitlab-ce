@@ -4,8 +4,9 @@ module Mcp
   module Tools
     module Commits
       class ListCommitsService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :repository,
+          human_description: 'List commits in a GitLab project repository.',
           description: 'List commits in a GitLab project, filtered by ref, author, path, or date. ' \
             'Identify the project with exactly one of url or project_id. Returns compact commit ' \
             'metadata; use get_commit for a single commit\'s diff or notes.',
@@ -87,11 +88,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

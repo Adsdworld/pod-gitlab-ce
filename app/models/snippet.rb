@@ -35,9 +35,14 @@ class Snippet < ApplicationRecord
   # The snippets check constraint allows exactly one of organization_id/project_id: personal
   # snippets set organization_id directly, while project snippets keep it NULL and resolve the
   # owning org via their project. A plain :organization_id key would yield a nil subject for
-  # project snippets, so resolve it through the project as a fallback.
+  # project snippets, so resolve it through the project as a fallback. The subject already IS
+  # the organization here, so organization_key reuses the same resolution.
+  CELLS_CLAIMS_ORGANIZATION_RESOLVER = -> { organization_id || project&.organization_id }
+  private_constant :CELLS_CLAIMS_ORGANIZATION_RESOLVER
+
   cells_claims_metadata subject_type: CLAIMS_SUBJECT_TYPE::ORGANIZATION,
-    subject_key: -> { organization_id || project&.organization_id }
+    subject_key: CELLS_CLAIMS_ORGANIZATION_RESOLVER,
+    organization_key: CELLS_CLAIMS_ORGANIZATION_RESOLVER
 
   cache_markdown_field :title, pipeline: :issuable_title
   cache_markdown_field :description
@@ -137,7 +142,7 @@ class Snippet < ApplicationRecord
     end
 
     def sanitized_file_name(file_name)
-      file_name.gsub(/[^a-zA-Z0-9_\-\.]+/, '')
+      file_name.gsub(/[^a-zA-Z0-9_\-.]+/, '')
     end
 
     def with_optional_visibility(value = nil)
@@ -352,7 +357,7 @@ class Snippet < ApplicationRecord
       components = []
       components << project.full_path if project_id?
       components << 'snippets'
-      components << self.id
+      components << id
       components.join('/')
     end
   end
@@ -399,7 +404,7 @@ class Snippet < ApplicationRecord
   end
 
   def hidden_due_to_author_ban?
-    author.banned?
+    !!author&.banned?
   end
 end
 

@@ -36,13 +36,13 @@ RSpec.describe Gitlab::Auth::Atlassian::AuthHash do
     end
   end
 
-  describe '#token' do
+  describe '#expires?' do
     it 'returns the correct expires boolean' do
       expect(auth_hash.expires?).to eq(credentials[:expires])
     end
   end
 
-  describe '#token' do
+  describe '#expires_at' do
     it 'returns the correct expiration' do
       expect(auth_hash.expires_at).to eq(credentials[:expires_at])
     end

@@ -21,9 +21,7 @@ class SyntheticNote < Note
       imported_from: event.respond_to?(:imported_from) ? event.imported_from : 'none'
     }
 
-    if resource_parent.is_a?(Project)
-      attrs[:project_id] = resource_parent.id
-    end
+    attrs[:project_id] = resource_parent.id if resource_parent.is_a?(Project)
 
     attrs
   end

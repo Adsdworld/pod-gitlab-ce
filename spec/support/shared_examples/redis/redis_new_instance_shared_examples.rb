@@ -35,13 +35,16 @@ RSpec.shared_examples "redis_new_instance_shared_examples" do |name, fallback_cl
       end
     end
 
-    context 'when using fallback config' do
+    context 'when params match the fallback except for the store name' do
       before do
-        allow(described_class).to receive(:params).and_return({})
+        allow(fallback_class).to receive(:params).and_call_original
+        real = fallback_class.params
+        allow(described_class).to receive(:params)
+          .and_return(real.merge(custom: real[:custom].merge(instrumentation_class: described_class.store_name)))
       end
 
-      it 'uses the fallback class connection pool' do
-        expect(fallback_class.pool == described_class.pool).to be(true)
+      it 'creates its own connection pool so commands are instrumented under its own store' do
+        expect(fallback_class.pool == described_class.pool).to be(false)
       end
     end
   end

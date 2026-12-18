@@ -27,15 +27,15 @@ module WorkItems
     private
 
     def filter_items(items)
-      items = super(items)
+      filtered_items = super
 
-      items = by_ids(items)
-      items = by_widgets(items)
-      items = by_timeframe(items, with_namespace_cte: with_namespace_cte)
-      items = by_work_item_parent_ids(items)
-      items = by_negated_work_item_parent_ids(items)
+      filtered_items = by_ids(filtered_items)
+      filtered_items = by_widgets(filtered_items)
+      filtered_items = by_timeframe(filtered_items, with_namespace_cte: with_namespace_cte)
+      filtered_items = by_work_item_parent_ids(filtered_items)
+      filtered_items = by_negated_work_item_parent_ids(filtered_items)
 
-      by_parent_wildcard_id(items)
+      by_parent_wildcard_id(filtered_items)
     end
 
     override :by_parent

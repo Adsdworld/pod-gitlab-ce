@@ -14,6 +14,10 @@ module Mcp
           graphql_operation: load_graphql('projects/list_projects.query.graphql')
         }
 
+        def governed_containers
+          [group]
+        end
+
         def build_variables
           archived_state = params[:archived] || ARCHIVED_DEFAULT
           group_path = group_full_path
@@ -33,23 +37,18 @@ module Mcp
           }.compact
         end
 
-        # Query.projects has no subgroup traversal (namespace_path is exact-match
-        # only), so group_id alone routes through Group.projects(includeSubgroups:
-        # true) instead. That resolver has no access-level or visibility argument,
-        # so min_access_level/visibility fall back to the non-recursive Query.projects
-        # branch (namespace_path), trading subgroup coverage for those filters.
-        def operation_name
-          use_group_branch? ? 'group' : 'projects'
-        end
-
         private
 
         def group_full_path
-          return unless params[:group_id].present?
-
-          find_parent_by_id_or_path!(:group, params[:group_id]).full_path
+          group&.full_path
         end
 
+        def group
+          find_parent_by_id_or_path!(:group, params[:group_id]) if params[:group_id].present?
+        end
+
+        # @note Query.projects can't traverse subgroups, so group_id alone uses Group.projects.
+        #   That resolver has no access-level or visibility argument, so those filters use Query.projects.
         def use_group_branch?
           params[:group_id].present? && params[:min_access_level].blank? && params[:visibility].blank?
         end
@@ -86,7 +85,7 @@ module Mcp
         end
 
         def extract_projects(structured_content)
-          return structured_content if operation_name == 'projects'
+          return structured_content unless use_group_branch?
 
           structured_content&.dig('projects')
         end

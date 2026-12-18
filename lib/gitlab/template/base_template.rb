@@ -63,7 +63,7 @@ module Gitlab
         end
 
         def find(key, project = nil)
-          path = self.finder(project).find(key)
+          path = finder(project).find(key)
           path.present? ? new(path, project) : nil
         end
 
@@ -113,7 +113,7 @@ module Gitlab
         # from `repository.issue_template_names_hash` and `repository.merge_request_template_names_hash`
         # methods.
         def repository_template_names(project)
-          template_names_by_category(self.all(project))
+          template_names_by_category(all(project))
         end
         alias_method :template_names, :repository_template_names
 
@@ -133,11 +133,11 @@ module Gitlab
 
           if categories.any?
             categories.keys.to_h do |category|
-              files = self.by_category(category, project)
+              files = by_category(category, project)
               [category, files.map { |t| { key: t.key, name: t.name, content: t.content } }]
             end
           else
-            files = self.all(project)
+            files = all(project)
             files.map { |t| { key: t.key, name: t.name, content: t.content } }
           end
         end

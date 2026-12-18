@@ -29,9 +29,7 @@ module Gitlab
         ].freeze
 
         def increment_trace_operation(operation: :unknown)
-          unless OPERATIONS.include?(operation)
-            raise ArgumentError, "unknown trace operation: #{operation}"
-          end
+          raise ArgumentError, "unknown trace operation: #{operation}" unless OPERATIONS.include?(operation)
 
           self.class.trace_operations.increment(operation: operation)
         end
@@ -41,9 +39,7 @@ module Gitlab
         end
 
         def increment_error_counter(error_reason: :unknown)
-          unless TRACE_ERROR_REASONS.include?(error_reason)
-            raise ArgumentError, "unknown error reason: #{error_reason}"
-          end
+          raise ArgumentError, "unknown error reason: #{error_reason}" unless TRACE_ERROR_REASONS.include?(error_reason)
 
           self.class.trace_errors_counter.increment(error_reason: error_reason)
         end

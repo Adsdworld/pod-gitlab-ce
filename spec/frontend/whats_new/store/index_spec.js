@@ -141,5 +141,10 @@ describe('whats new store', () => {
       store.setReadArticles([1]);
       expect(store.readArticles).toEqual([1]);
     });
+
+    it('removes duplicate articles', () => {
+      store.setReadArticles([2, 1, 2]);
+      expect(store.readArticles).toEqual([2, 1]);
+    });
   });
 });

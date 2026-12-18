@@ -4,10 +4,21 @@ require "spec_helper"
 
 RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   let_it_be(:user) { create(:user) }
+  let_it_be(:unauthorized_user) { create(:user) }
+  let_it_be(:project_creator) { create(:user) }
+  let_it_be(:oauth_application) { create(:oauth_application, owner: user) }
   let_it_be(:group) { create(:group, maintainers: [user]) }
-  let_it_be(:project) { create(:project, :repository, group: group, maintainers: [user]) }
+  let_it_be(:target_group) { create(:group, maintainers: [user]) }
+  let_it_be(:other_group) { create(:group, guests: [user]) }
+  let_it_be(:project) { create(:project, :repository, group: group, maintainers: [user], creator: project_creator) }
+  let_it_be(:other_project) { create(:project, group: group, creator: project_creator) }
+  let_it_be(:inaccessible_project) { create(:project, :private) }
   let_it_be(:issue) { create(:issue, project: project) }
-  let_it_be(:access_token) { create(:oauth_access_token, user: user, scopes: [:mcp]) }
+  let_it_be(:access_token) { create(:oauth_access_token, user: user, scopes: [:mcp], application: oauth_application) }
+
+  let_it_be(:unauthorized_access_token) do
+    create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp], application: oauth_application)
+  end
 
   let(:params) do
     {
@@ -120,7 +131,9 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       end
 
       context 'with insufficient scopes' do
-        let(:insufficient_access_token) { create(:oauth_access_token, user: user, scopes: [:api]) }
+        let(:insufficient_access_token) do
+          create(:oauth_access_token, user: user, scopes: [:api], application: oauth_application)
+        end
 
         it 'returns insufficient scopes error' do
           post api('/mcp', user, oauth_access_token: insufficient_access_token), params: params
@@ -130,8 +143,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       end
 
       context 'when a user does not have access to the project' do
-        let_it_be(:issue) { create(:issue) }
-        let_it_be(:project) { issue.project }
+        let(:issue) { build_stubbed(:issue, project: inaccessible_project) }
+        let_it_be(:project) { inaccessible_project }
 
         it 'returns not found' do
           post api('/mcp', user, oauth_access_token: access_token), params: params
@@ -230,9 +243,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['result']['isError']).to be(true)
-        expect(json_response['result']['content'].first['text']).to eq(
-          "scope does not have a valid value. Accepted values are: " \
-            "#{API::Helpers::SearchHelpers.project_search_scopes.join(', ')}"
+        expect(json_response['result']['content'].first['text']).to include(
+          "scope 'projects' is not available for project search. Valid scopes: "
         )
       end
     end
@@ -324,6 +336,46 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       end
     end
 
+    context 'with read-only mode' do
+      let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+      let(:tool_params) do
+        {
+          name: 'save_note',
+          arguments: { project_id: project.full_path, merge_request_iid: merge_request.iid, body: 'LGTM' }
+        }
+      end
+
+      it 'refuses a write tool without executing it' do
+        expect do
+          post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json,
+            headers: { 'X-Gitlab-Mcp-Server-Read-Only' => 'true' }
+        end.not_to change { merge_request.notes.count }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response.dig('error', 'code')).to eq(-32602)
+        expect(json_response.dig('error', 'data', 'params')).to include("Tool 'save_note' not found")
+      end
+
+      it 'allows the same write tool without the header' do
+        expect do
+          post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json
+        end.to change { merge_request.notes.count }.by(1)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.dig('result', 'isError')).to be_falsey
+      end
+
+      it 'allows a read tool with the header' do
+        params[:params] = { name: 'get_issue', arguments: { id: project.full_path, issue_iid: issue.iid } }
+
+        post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json,
+          headers: { 'X-Gitlab-Mcp-Server-Read-Only' => 'true' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.dig('result', 'structuredContent', 'title')).to eq(issue.title)
+      end
+    end
+
     context 'with unknown tool name' do
       let(:params) do
         {
@@ -386,6 +438,55 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           expect(json_response.dig('result', 'isError')).to be(false)
           expect(merge_request.reload.description).to eq(description)
           expect(merge_request).to be_opened
+        end
+      end
+
+      context 'when route params are smuggled in the query string of an aggregated call' do
+        let(:tool_params) do
+          {
+            name: 'save_merge_request',
+            arguments: {
+              project_id: project.full_path, title: 'title', source_branch: 'feature', target_branch: 'master'
+            }
+          }
+        end
+
+        it 'ignores them', :aggregate_failures do
+          expect do
+            post "#{api('/mcp', user, oauth_access_token: access_token)}&squash=true&labels=smuggled",
+              params: params, as: :json
+          end.to change { project.merge_requests.count }.by(1)
+
+          expect(json_response.dig('result', 'isError')).to be(false)
+          expect(project.merge_requests.last).to have_attributes(squash: false, labels: [])
+        end
+      end
+
+      context 'when a legacy client calls create_merge_request with id as the project' do
+        let(:logger) { instance_double(Gitlab::Mcp::Logger, conditional_info: nil) }
+        let(:tool_params) do
+          {
+            name: 'create_merge_request',
+            arguments: {
+              id: project.full_path, title: 'Legacy create', source_branch: 'feature', target_branch: 'master'
+            }
+          }
+        end
+
+        before do
+          allow(Gitlab::Mcp::Logger).to receive(:build).and_return(logger)
+        end
+
+        it 'creates the merge request in that project and logs the id rewrite', :aggregate_failures do
+          expect do
+            post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json
+          end.to change { project.merge_requests.count }.by(1)
+
+          expect(json_response.dig('result', 'isError')).to be(false)
+          expect(project.merge_requests.last).to have_attributes(title: 'Legacy create', source_branch: 'feature')
+          expect(logger).to have_received(:conditional_info).with(
+            user, hash_including(event_name: 'tools_call', normalized_arguments: ['id->project_id'])
+          )
         end
       end
     end
@@ -460,12 +561,12 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       end
 
       it 'continues a cut line through system_instruction until the file is rebuilt' do
-        continuation_project = create(:project, :repository, group: group)
+        continuation_project = create(:project, :small_repo, group: group, creator: project_creator)
         content = "#{'a' * 7}€#{'b' * 10}\nend\n"
         continuation_project.repository.create_file(
           user, 'long.txt', content, message: 'Add long line', branch_name: 'master'
         )
-        stub_const('Mcp::Tools::Repositories::GetRepositoryFileTool::MAX_WINDOW_BYTES', 8)
+        stub_const('Mcp::Tools::Concerns::LineWindow::MAX_WINDOW_BYTES', 8)
         arguments = { project_id: continuation_project.full_path, file_path: 'long.txt', ref: 'master' }
         accumulated = +''
 
@@ -631,6 +732,56 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         expect(issue.milestone).to eq(milestone)
       end
 
+      context 'when route params outside the tool schema are smuggled in' do
+        let(:tool_params) { { name: 'create_issue', arguments: { id: project.full_path, title: 'title' } } }
+
+        it 'ignores them in the query string', :aggregate_failures do
+          expect do
+            post "#{api('/mcp', user, oauth_access_token: access_token)}&issue_type=incident&due_date=2029-01-01",
+              params: params
+          end.to change { project.issues.count }.by(1)
+
+          expect(json_response.dig('result', 'isError')).to be(false)
+          expect(project.issues.last).to have_attributes(issue_type: 'issue', due_date: nil)
+        end
+
+        it 'ignores them at the top level of the JSON body', :aggregate_failures do
+          expect do
+            post api('/mcp', user, oauth_access_token: access_token),
+              params: params.merge(issue_type: 'incident', due_date: '2029-01-01'), as: :json
+          end.to change { project.issues.count }.by(1)
+
+          expect(project.issues.last).to have_attributes(issue_type: 'issue', due_date: nil)
+        end
+
+        context 'when an admin impersonates a user with sudo in the query string', :enable_admin_mode do
+          let_it_be(:admin) { create(:admin) }
+          let_it_be(:admin_token) do
+            create(:personal_access_token, :admin_mode, user: admin, scopes: [:mcp, :sudo])
+          end
+
+          it 'runs the tool as that user' do
+            expect do
+              post "/api/v4/mcp?private_token=#{admin_token.token}&sudo=#{user.id}", params: params, as: :json
+            end.to change { project.issues.count }.by(1)
+
+            expect(project.issues.last.author).to eq(user)
+          end
+        end
+
+        it 'rejects them inside the tool arguments', :aggregate_failures do
+          tool_params[:arguments][:issue_type] = 'incident'
+
+          expect do
+            post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json
+          end.not_to change { project.issues.count }
+
+          expect(json_response.dig('result', 'isError')).to be(true)
+          expect(json_response.dig('result', 'content', 0, 'text'))
+            .to start_with('Validation error: issue_type is invalid: unknown parameter; Accepted parameters: ')
+        end
+      end
+
       context 'when the description has quick actions' do
         let(:tool_params) do
           {
@@ -649,7 +800,9 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         end
 
         context 'when the token also has the api scope' do
-          let_it_be(:access_token) { create(:oauth_access_token, user: user, scopes: [:api, :mcp]) }
+          let_it_be(:access_token) do
+            create(:oauth_access_token, user: user, scopes: [:api, :mcp], application: oauth_application)
+          end
 
           it 'refuses the quick actions and creates no issue', :aggregate_failures do
             expect do
@@ -665,8 +818,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   end
 
   describe '#fork_repository' do
-    let_it_be(:target_group) { create(:group, maintainers: [user]) }
-
     let(:tool_params) do
       { name: 'fork_repository', arguments: { id: project.full_path, namespace_id: target_group.id } }
     end
@@ -727,8 +878,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when the user does not have create-project rights in the target namespace' do
-      let_it_be(:other_group) { create(:group, guests: [user]) }
-
       let(:tool_params) do
         { name: 'fork_repository', arguments: { id: project.full_path, namespace_id: other_group.id } }
       end
@@ -744,8 +893,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   end
 
   describe '#save_project' do
-    let_it_be(:target_group) { create(:group, maintainers: [user]) }
-
     context 'when the namespace is given as an ID' do
       let(:tool_params) do
         {
@@ -799,8 +946,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when the user can read the namespace but cannot create projects' do
-      let_it_be(:other_group) { create(:group, guests: [user]) }
-
       let(:tool_params) do
         {
           name: 'save_project',
@@ -857,9 +1002,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   end
 
   describe '#accept_merge_request' do
-    let_it_be(:merge_project) { create(:project, :repository, group: group, maintainers: [user]) }
-
-    let(:merge_request) { create(:merge_request, source_project: merge_project) }
+    let_it_be(:merge_project) { create(:project, :repository, group: group, creator: project_creator) }
+    let_it_be_with_reload(:merge_request) { create(:merge_request, source_project: merge_project) }
 
     context 'when merging immediately', :sidekiq_inline do
       let(:tool_params) do
@@ -906,10 +1050,16 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   end
 
   describe '#save_pipeline_job' do
-    let_it_be_with_reload(:project) { create(:project, :small_repo, group: group, maintainers: [user]) }
+    let_it_be_with_reload(:project) do
+      create(:project, :small_repo, group: group, creator: project_creator)
+    end
+
     let_it_be(:pipeline) { create(:ci_pipeline, project: project, user: user, sha: project.commit.sha) }
-    let(:deploy_stage) { create(:ci_stage, pipeline: pipeline, name: 'deploy') }
-    let(:job) { create(:ci_build, :playable, pipeline: pipeline, name: 'deploy_staging', ci_stage: deploy_stage) }
+    let_it_be(:deploy_stage) { create(:ci_stage, pipeline: pipeline, name: 'deploy') }
+    let_it_be_with_reload(:job) do
+      create(:ci_build, :playable, pipeline: pipeline, name: 'deploy_staging', ci_stage: deploy_stage)
+    end
+
     let(:tool_params) do
       {
         name: 'save_pipeline_job',
@@ -969,10 +1119,11 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when the user cannot access the project' do
-      let_it_be_with_reload(:project) { create(:project, :private, :small_repo) }
-
-      let(:pipeline) do
-        create(:ci_pipeline, project: project, user: user, sha: project.commit.sha)
+      let_it_be(:project) { inaccessible_project }
+      let_it_be(:pipeline) { create(:ci_pipeline, project: project, user: user) }
+      let_it_be(:deploy_stage) { create(:ci_stage, pipeline: pipeline, name: 'deploy') }
+      let_it_be_with_reload(:job) do
+        create(:ci_build, :playable, pipeline: pipeline, name: 'deploy_staging', ci_stage: deploy_stage)
       end
 
       it 'rejects an inaccessible project without playing its job #security', :aggregate_failures do
@@ -999,6 +1150,94 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         expect(json_response['result']['isError']).to be(true)
         expect(json_response['result']['content'].first['text']).to include('Job must be a playable manual job')
         expect(job.reload).to be_success
+      end
+    end
+  end
+
+  describe '#validate_ci_file' do
+    subject(:tool_call) { post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json }
+
+    let_it_be(:private_project) do
+      create(:project, :private, :custom_repo,
+        files: { 'private.yml' => YAML.dump('hidden_job' => { 'script' => 1 }) })
+    end
+
+    let_it_be(:ci_project) do
+      create(:project, :custom_repo, maintainers: [user], files: { 'README.md' => 'readme' }).tap do |ci_project|
+        ci_project.repository.create_file(
+          user, 'branch-only.yml', YAML.dump('from_branch' => { 'script' => 'echo' }),
+          message: 'Add branch-only include', branch_name: 'ci-branch', start_branch_name: 'master'
+        )
+      end
+    end
+
+    let(:content) { YAML.dump('test' => { 'script' => 'echo test' }) }
+    let(:arguments) { { project_id: ci_project.full_path, content: content } }
+    let(:tool_params) { { name: 'validate_ci_file', arguments: arguments } }
+    let(:result) { json_response['result'] }
+
+    it 'reports a valid configuration', :aggregate_failures do
+      tool_call
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(result['structuredContent']).to eq('valid' => true, 'errors' => [], 'warnings' => [])
+    end
+
+    context 'with an invalid configuration' do
+      let(:content) { YAML.dump('test' => { 'script' => 1 }) }
+
+      it 'returns valid: false with the lint errors', :aggregate_failures do
+        tool_call
+
+        expect(result['isError']).to be(false)
+        expect(result['structuredContent']['valid']).to be(false)
+        expect(result['structuredContent']['errors'].join).to include('jobs:test:script config should be')
+      end
+    end
+
+    context 'when an include points at a private project the user cannot read' do
+      let(:content) do
+        YAML.dump('include' => [{ 'project' => private_project.full_path, 'ref' => 'master', 'file' => 'private.yml' }],
+          'test' => { 'script' => 'echo' })
+      end
+
+      it 'refuses the include without returning the file', :aggregate_failures do
+        tool_call
+
+        expect(result['structuredContent']['errors'].join).to include('not found or access denied')
+        expect(response.body).not_to include('hidden_job')
+      end
+    end
+
+    context 'when the user is not a member of the project' do
+      let(:arguments) { { project_id: private_project.full_path, content: content } }
+
+      it 'returns the not-found error', :aggregate_failures do
+        tool_call
+
+        expect(result['isError']).to be(true)
+        expect(result['content'].first['text']).to include('not found or inaccessible')
+      end
+    end
+
+    context 'with ref' do
+      let(:content) { YAML.dump('include' => [{ 'local' => 'branch-only.yml' }]) }
+      let(:arguments) { { project_id: ci_project.full_path, content: content, ref: 'ci-branch' } }
+
+      it 'resolves include: entries on that ref' do
+        tool_call
+
+        expect(result['structuredContent']).to eq('valid' => true, 'errors' => [], 'warnings' => [])
+      end
+
+      context 'when the ref does not exist' do
+        let(:arguments) { { project_id: ci_project.full_path, content: content, ref: 'missing-ref' } }
+
+        it 'returns valid: false' do
+          tool_call
+
+          expect(result['structuredContent']['errors']).to include(a_string_including('Reference not found'))
+        end
       end
     end
   end
@@ -1155,10 +1394,79 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
   end
 
+  describe '#delete_pipeline' do
+    let_it_be(:owner) { create(:user, owner_of: project) }
+    let_it_be(:owner_access_token) do
+      create(:oauth_access_token, user: owner, scopes: [:mcp], application: oauth_application)
+    end
+
+    let_it_be(:deletable_pipeline) { create(:ci_pipeline, project: project, ref: 'master', status: :success) }
+
+    let(:tool_params) do
+      {
+        name: 'delete_pipeline',
+        arguments: {
+          id: project.full_path,
+          pipeline_id: deletable_pipeline.id
+        }
+      }
+    end
+
+    it 'deletes the pipeline', :aggregate_failures do
+      expect do
+        post api('/mcp', owner, oauth_access_token: owner_access_token), params: params, as: :json
+      end.to change { project.ci_pipelines.count }.by(-1)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['result']['isError']).to be(false)
+      expect(json_response.dig('result', 'content', 0, 'text')).to eq('')
+    end
+
+    context 'when user does not have permission to delete' do
+      let_it_be(:developer) { create(:user, developer_of: project) }
+      let_it_be(:developer_access_token) do
+        create(:oauth_access_token, user: developer, scopes: [:mcp], application: oauth_application)
+      end
+
+      it 'returns an error without deleting the pipeline', :aggregate_failures do
+        expect do
+          post api('/mcp', developer, oauth_access_token: developer_access_token), params: params, as: :json
+        end.not_to change { project.ci_pipelines.count }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['result']['isError']).to be_truthy
+        expect(json_response['result']['content'].first['text']).to include('403')
+      end
+    end
+
+    context 'with a non-existent pipeline_id' do
+      let(:tool_params) do
+        {
+          name: 'delete_pipeline',
+          arguments: {
+            id: project.full_path,
+            pipeline_id: non_existing_record_id
+          }
+        }
+      end
+
+      it 'returns a not found error', :aggregate_failures do
+        post api('/mcp', owner, oauth_access_token: owner_access_token), params: params, as: :json
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['result']['isError']).to be_truthy
+        expect(json_response['result']['content'].first['text']).to include('Pipeline Not Found')
+      end
+    end
+  end
+
   describe '#manage_pipeline' do
+    let_it_be(:owner) { create(:user, owner_of: project) }
+    let_it_be(:owner_access_token) do
+      create(:oauth_access_token, user: owner, scopes: [:mcp], application: oauth_application)
+    end
+
     context 'when deleting a pipeline' do
-      let_it_be(:owner) { create(:user) }
-      let_it_be(:owner_access_token) { create(:oauth_access_token, user: owner, scopes: [:mcp]) }
       let_it_be(:deletable_pipeline) { create(:ci_pipeline, project: project, ref: 'master', status: :success) }
 
       let(:tool_params) do
@@ -1171,21 +1479,21 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         }
       end
 
-      before_all do
-        project.add_owner(owner)
-      end
-
-      it 'deletes the pipeline' do
+      it 'directs the caller to the standalone delete_pipeline tool', :aggregate_failures do
         expect do
           post api('/mcp', owner, oauth_access_token: owner_access_token), params: params, as: :json
-        end.to change { project.ci_pipelines.count }.by(-1)
+        end.not_to change { project.ci_pipelines.count }
 
         expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['result']['isError']).to be_truthy
+        expect(json_response['result']['content'].first['text']).to include('delete_pipeline')
       end
 
       context 'when user does not have permission to delete' do
-        let_it_be(:developer) { create(:user) }
-        let_it_be(:developer_access_token) { create(:oauth_access_token, user: developer, scopes: [:mcp]) }
+        let_it_be(:developer) { create(:user, developer_of: project) }
+        let_it_be(:developer_access_token) do
+          create(:oauth_access_token, user: developer, scopes: [:mcp], application: oauth_application)
+        end
 
         let(:tool_params) do
           {
@@ -1197,18 +1505,14 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           }
         end
 
-        before_all do
-          project.add_developer(developer)
-        end
-
-        it 'returns an error' do
+        it 'returns an error directing the caller to delete_pipeline', :aggregate_failures do
           expect do
             post api('/mcp', developer, oauth_access_token: developer_access_token), params: params, as: :json
           end.not_to change { project.ci_pipelines.count }
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['result']['isError']).to be_truthy
-          expect(json_response['result']['content'].first['text']).to include('403')
+          expect(json_response['result']['content'].first['text']).to include('delete_pipeline')
         end
       end
     end
@@ -1229,9 +1533,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       end
 
       context 'with non-existent pipeline_id' do
-        let_it_be(:owner) { create(:user) }
-        let_it_be(:owner_access_token) { create(:oauth_access_token, user: owner, scopes: [:mcp]) }
-
         let(:tool_params) do
           {
             name: 'manage_pipeline',
@@ -1242,16 +1543,12 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           }
         end
 
-        before_all do
-          project.add_owner(owner)
-        end
-
-        it 'returns a not found error' do
+        it 'directs the caller to the standalone delete_pipeline tool', :aggregate_failures do
           post api('/mcp', owner, oauth_access_token: owner_access_token), params: params, as: :json
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['result']['isError']).to be_truthy
-          expect(json_response['result']['content'].first['text']).to include('Pipeline Not Found')
+          expect(json_response['result']['content'].first['text']).to include('delete_pipeline')
         end
       end
     end
@@ -1331,7 +1628,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'with a global ID for a work item the user cannot read' do
-      let_it_be(:hidden_issue) { create(:issue, project: create(:project, :private)) }
+      let_it_be(:hidden_issue) { create(:issue, project: inaccessible_project) }
 
       def error_for(id, container = { project_id: hidden_issue.project.full_path })
         arguments = { id: id, **container }
@@ -1352,7 +1649,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'with a global ID and a project that is not the work item project' do
-      let_it_be(:other_project) { create(:project, group: group, maintainers: [user]) }
       let_it_be(:other_issue) { create(:issue, project: other_project, iid: issue.iid) }
 
       let(:tool_params) do
@@ -1498,9 +1794,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller does not have permission to read the repository' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-
       it 'returns a non-leaky not found error', :aggregate_failures do
         post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params
 
@@ -1512,7 +1805,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   end
 
   describe '#list_pipeline_schedules' do
-    let_it_be(:other_project) { create(:project, maintainers: [user]) }
     let_it_be(:active_schedule) do
       create(:ci_pipeline_schedule, project: project, owner: user, active: true, description: 'Active schedule')
     end
@@ -1602,7 +1894,9 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
     context 'when caller is a developer who does not own a schedule' do
       let_it_be(:developer) { create(:user, developer_of: project) }
-      let_it_be(:developer_access_token) { create(:oauth_access_token, user: developer, scopes: [:mcp]) }
+      let_it_be(:developer_access_token) do
+        create(:oauth_access_token, user: developer, scopes: [:mcp], application: oauth_application)
+      end
 
       it 'omits the inputs key from returned schedules', :aggregate_failures do
         post api('/mcp', developer, oauth_access_token: developer_access_token), params: params
@@ -1617,9 +1911,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller does not have permission to read pipeline schedules' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-
       it 'returns a non-leaky not found error' do
         post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params
 
@@ -1631,8 +1922,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   end
 
   describe '#list_pipelines' do
-    let_it_be(:other_project) { create(:project, maintainers: [user]) }
-
     let_it_be(:success_pipeline) do
       create(:ci_pipeline, project: project, ref: 'master', status: :success, source: :push)
     end
@@ -1840,9 +2129,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller does not have permission to read pipelines' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-
       it 'returns a non-leaky not found error' do
         post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params
 
@@ -1870,10 +2156,9 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
   describe '#list_user_events' do
     let_it_be(:target_user) { create(:user) }
-    let_it_be(:target_project) { create(:project, :public) }
+    let_it_be(:target_project) { create(:project, group: group, creator: project_creator) }
     let_it_be(:event) { create(:event, :created, project: target_project, author: target_user) }
-    let_it_be(:other_user) { create(:user) }
-    let_it_be(:other_event) { create(:event, :created, project: target_project, author: other_user) }
+    let_it_be(:other_event) { create(:event, :created, project: target_project, author: user) }
 
     let(:tool_params) do
       { name: 'list_user_events', arguments: { id: target_user.id } }
@@ -1923,6 +2208,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       expect(items.first).to include(
         'id' => user.id,
         'name' => user.name,
+        'state' => 'active',
         'access_level' => Gitlab::Access::MAINTAINER,
         'access_level_name' => 'Maintainer',
         'expires_at' => nil
@@ -1944,14 +2230,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when the caller cannot see the project' do
-      let_it_be(:other_project) { create(:project, :private) }
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) do
-        create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp])
-      end
-
       let(:tool_params) do
-        { name: 'list_project_members', arguments: { project_id: other_project.full_path } }
+        { name: 'list_project_members', arguments: { project_id: inaccessible_project.full_path } }
       end
 
       it 'returns a non-leaky not found error', :aggregate_failures do
@@ -1968,10 +2248,10 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     # `Release belongs_to :project, touch: true`, so creating one writes to the project.
     # These projects cannot be frozen by `let_it_be`.
     let_it_be(:releases_project, freeze: false) do
-      create(:project, :repository, group: group, maintainers: [user])
+      create(:project, group: group, creator: project_creator)
     end
 
-    let_it_be(:other_project, freeze: false) { create(:project, :repository, maintainers: [user]) }
+    let_it_be_with_reload(:other_project) { create(:project, group: group, creator: project_creator) }
 
     let_it_be(:release_v1) do
       create(:release, project: releases_project, tag: 'v1.0', author: user, released_at: 3.days.ago)
@@ -1981,7 +2261,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       create(:release, project: releases_project, tag: 'v2.0', author: user, released_at: 2.days.ago)
     end
 
-    let_it_be(:release_v3, freeze: false) do
+    let_it_be_with_reload(:release_v3) do
       create(:release, project: releases_project, tag: 'v3.0', author: user, released_at: 1.day.ago)
     end
 
@@ -2117,10 +2397,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when the project has no releases' do
-      let_it_be(:empty_project) { create(:project, maintainers: [user]) }
-
       let(:tool_params) do
-        { name: 'list_releases', arguments: { project_id: empty_project.full_path } }
+        { name: 'list_releases', arguments: { project_id: project.full_path } }
       end
 
       it 'returns an empty list', :aggregate_failures do
@@ -2145,10 +2423,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller cannot read the project' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
       let_it_be(:private_project, freeze: false) { create(:project, :private) }
-      let_it_be(:private_release) { create(:release, project: private_project, tag: 'v1.0') }
+      let_it_be(:private_release) { create(:release, project: private_project, tag: 'v1.0', author: user) }
 
       let(:tool_params) do
         { name: 'list_releases', arguments: { project_id: private_project.full_path } }
@@ -2288,12 +2564,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller cannot read the project' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-      let_it_be(:private_project) { create(:project, :repository, :private) }
-
       let(:tool_params) do
-        { name: 'list_tags', arguments: { project_id: private_project.full_path } }
+        { name: 'list_tags', arguments: { project_id: inaccessible_project.full_path } }
       end
 
       it 'answers a private project exactly as it answers a missing one', :aggregate_failures do
@@ -2304,7 +2576,9 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           params: params.deep_merge(params: { arguments: { project_id: 'no/such-project' } })
         missing = json_response['result']['content'].first['text']
 
-        expect(denied).to eq("Tool execution failed: Project '#{private_project.full_path}' not found or inaccessible")
+        expect(denied).to eq(
+          "Tool execution failed: Project '#{inaccessible_project.full_path}' not found or inaccessible"
+        )
         expect(missing).to eq("Tool execution failed: Project 'no/such-project' not found or inaccessible")
       end
     end
@@ -2377,11 +2651,15 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
   describe '#get_job' do
     let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
-    # `let` rather than `let_it_be`, because a live trace does not survive between examples.
-    let(:job) { create(:ci_build, :trace_live, :failed, pipeline: pipeline, name: 'rspec') }
+    let_it_be(:job) { create(:ci_build, :failed, pipeline: pipeline, name: 'rspec') }
 
     let(:arguments) { { id: project.full_path, job_id: job.id } }
     let(:tool_params) { { name: 'get_job', arguments: arguments } }
+
+    shared_context 'with a live job trace' do
+      # `let` rather than `let_it_be`, because a live trace does not survive between examples.
+      let(:job) { create(:ci_build, :trace_live, :failed, pipeline: pipeline, name: 'rspec') }
+    end
 
     it 'returns success response' do
       post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json
@@ -2393,6 +2671,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'with the log facet' do
+      include_context 'with a live job trace'
+
       let(:arguments) { super().merge(include: ['log']) }
 
       it 'returns the job log' do
@@ -2462,6 +2742,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when called as the get_job_log alias' do
+      include_context 'with a live job trace'
+
       let(:tool_params) { { name: 'get_job_log', arguments: arguments } }
 
       it 'resolves to get_job and returns the log without an explicit include' do
@@ -2483,9 +2765,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller does not have permission to read the job' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-
       it 'returns a non-leaky not-found error' do
         post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params, as: :json
 
@@ -2498,7 +2777,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
   describe '#save_note' do
     let_it_be(:merge_request) { create(:merge_request, source_project: project) }
-    let_it_be(:work_item) { create(:work_item, :issue, project: project) }
 
     context 'with a merge request target' do
       let(:tool_params) do
@@ -2538,7 +2816,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       let(:tool_params) do
         {
           name: 'save_note',
-          arguments: { project_id: project.full_path, work_item_iid: work_item.iid, body: 'Needs a rebase' }
+          arguments: { project_id: project.full_path, work_item_iid: issue.iid, body: 'Needs a rebase' }
         }
       end
 
@@ -2554,7 +2832,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         let(:tool_params) do
           {
             name: 'create_workitem_note',
-            arguments: { project_id: project.full_path, work_item_iid: work_item.iid, body: 'Needs a rebase' }
+            arguments: { project_id: project.full_path, work_item_iid: issue.iid, body: 'Needs a rebase' }
           }
         end
 
@@ -2614,9 +2892,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller does not have permission to read the pipeline' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-
       it 'returns a non-leaky not-found error' do
         post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params, as: :json
 
@@ -2682,15 +2957,44 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller does not have access to the project' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-
       it 'returns a non-leaky not found error', :aggregate_failures do
         post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params, as: :json
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['result']['isError']).to be_truthy
         expect(json_response['result']['content'].first['text']).to include('not found or inaccessible')
+      end
+    end
+  end
+
+  describe '#get_wiki_page' do
+    # A dedicated, unfrozen project: creating the wiki page below touches the project's
+    # activity timestamp, which would raise FrozenError against the shared `let_it_be(:project)`.
+    let_it_be_with_reload(:wiki_project) { create(:project, group: group, creator: project_creator) }
+    let_it_be(:wiki_page_meta) { create(:wiki_page_meta, :for_wiki_page, container: wiki_project) }
+
+    let(:arguments) { { slug: wiki_page_meta.canonical_slug, project_id: wiki_project.full_path } }
+    let(:tool_params) { { name: 'get_wiki_page', arguments: arguments } }
+
+    it 'returns the wiki page content', :aggregate_failures do
+      post api('/mcp', user, oauth_access_token: access_token), params: params, as: :json
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['result']['isError']).to be_falsey
+      expect(json_response['result']['structuredContent']).to include(
+        'title' => wiki_page_meta.title,
+        'content' => wiki_page_meta.wiki_page.content
+      )
+    end
+
+    context 'when caller does not have access to the project' do
+      it 'returns an error without exposing page content', :aggregate_failures do
+        post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params, as: :json
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['result']['isError']).to be(true)
+        expect(json_response['result']['content'].first['text']).to include('not found or inaccessible')
+        expect(json_response['result']['structuredContent']).to be_empty
       end
     end
   end
@@ -2711,9 +3015,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when caller does not have access to the project' do
-      let_it_be(:unauthorized_user) { create(:user) }
-      let_it_be(:unauthorized_access_token) { create(:oauth_access_token, user: unauthorized_user, scopes: [:mcp]) }
-
       it 'returns an error without listing the tree' do
         post api('/mcp', unauthorized_user, oauth_access_token: unauthorized_access_token), params: params, as: :json
 
@@ -2725,8 +3026,10 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
   end
 
   describe '#add_commit' do
-    let_it_be(:guest) { create(:user) }
-    let_it_be(:guest_access_token) { create(:oauth_access_token, user: guest, scopes: [:mcp]) }
+    let_it_be(:guest) { create(:user, guest_of: project) }
+    let_it_be(:guest_access_token) do
+      create(:oauth_access_token, user: guest, scopes: [:mcp], application: oauth_application)
+    end
 
     let(:tool_params) do
       {
@@ -2738,10 +3041,6 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           actions: [{ action: 'create', file_path: 'mcp-test.txt', content: 'Test content' }]
         }
       }
-    end
-
-    before_all do
-      project.add_guest(guest)
     end
 
     it 'returns an error when the user cannot push code' do
@@ -2809,8 +3108,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when the route returns an error' do
-      let_it_be(:other_project) { create(:project) }
-      let(:tool_params) { { name: 'list_branches', arguments: { id: other_project.full_path } } }
+      let(:tool_params) { { name: 'list_branches', arguments: { id: inaccessible_project.full_path } } }
 
       it 'logs the route error status without leaking internal metadata', :aggregate_failures do
         tool_call
@@ -2830,6 +3128,202 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         expect(json_response['result'].keys).not_to include(
           Mcp::Tools::Base::ApiTool::ROUTE_STATUS_KEY.to_s, 'reason'
         )
+      end
+    end
+  end
+
+  describe 'classifying 404 Project Not Found from route-backed tools' do
+    let(:missing_project_path) { 'non-existent-namespace/non-existent-project' }
+    let(:mcp_logger) { instance_double(Gitlab::Mcp::Logger) }
+    let(:log_entries) { [] }
+
+    subject(:tool_call) do
+      post api('/mcp', user, oauth_access_token: access_token), params: params.to_json,
+        headers: { 'Content-Type' => 'application/json' }
+    end
+
+    before do
+      allow(Gitlab::Mcp::Logger).to receive(:build).and_return(mcp_logger)
+      allow(mcp_logger).to receive(:conditional_info) { |_user, entry| log_entries << entry }
+      allow(Gitlab::InternalEvents).to receive(:track_event).and_call_original
+    end
+
+    def expect_failure_reason(reason)
+      expect(log_entries).to contain_exactly(
+        hash_including(tool_status: reason, ::Labkit::Fields::HTTP_STATUS_CODE => 404)
+      )
+      expect(Gitlab::InternalEvents).to have_received(:track_event).with(
+        'finish_mcp_tool_call', hash_including(additional_properties: hash_including(failure_reason: reason))
+      )
+    end
+
+    def expect_unchanged_project_not_found_response
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['result']).to eq(
+        'content' => [{ 'type' => 'text', 'text' => '404 Project Not Found' }],
+        'structuredContent' => { 'error' => { 'message' => '404 Project Not Found' } },
+        'isError' => true
+      )
+    end
+
+    shared_examples 'a classified Project Not Found' do
+      context 'when the project does not exist' do
+        let(:project_argument) { missing_project_path }
+
+        it 'records not_found and returns the unchanged response', :aggregate_failures do
+          tool_call
+
+          expect_unchanged_project_not_found_response
+          expect_failure_reason('not_found')
+        end
+      end
+
+      context 'when the caller cannot read the project' do
+        let(:project_argument) { inaccessible_project.full_path }
+
+        it 'records unauthorized and returns the unchanged response', :aggregate_failures do
+          tool_call
+
+          expect_unchanged_project_not_found_response
+          expect_failure_reason('unauthorized')
+        end
+
+        it 'does not log the project path outside the filtered arguments' do
+          tool_call
+
+          expect(log_entries.sole.except(:expanded).to_s).not_to include(inaccessible_project.full_path)
+        end
+      end
+    end
+
+    describe 'list_pipelines' do
+      let(:tool_params) { { name: 'list_pipelines', arguments: { id: project_argument } } }
+
+      it_behaves_like 'a classified Project Not Found'
+
+      context 'when called with project_id instead of the declared id' do
+        let(:tool_params) { { name: 'list_pipelines', arguments: { project_id: inaccessible_project.full_path } } }
+
+        it 'records unauthorized', :aggregate_failures do
+          tool_call
+
+          expect_unchanged_project_not_found_response
+          expect_failure_reason('unauthorized')
+        end
+      end
+    end
+
+    describe 'list_branches' do
+      let(:tool_params) { { name: 'list_branches', arguments: { id: project_argument } } }
+
+      it_behaves_like 'a classified Project Not Found'
+    end
+
+    describe 'fork_repository' do
+      let(:tool_params) do
+        { name: 'fork_repository', arguments: { id: project_argument, namespace_id: target_group.id } }
+      end
+
+      it_behaves_like 'a classified Project Not Found'
+
+      context 'when the source project is readable but the target namespace is not usable' do
+        let(:tool_params) do
+          { name: 'fork_repository', arguments: { id: project.full_path, namespace_id: other_group.id } }
+        end
+
+        it 'records not_found without looking up the project', :aggregate_failures do
+          expect_next_instance_of(described_class) do |handler|
+            expect(handler).not_to receive(:project_not_found_containers)
+          end
+
+          tool_call
+
+          expect(json_response['result']['content'].first['text']).to include('404 Target Namespace Not Found')
+          expect_failure_reason('not_found')
+        end
+      end
+    end
+
+    describe 'search' do
+      let(:tool_params) do
+        { name: 'search', arguments: { scope: 'merge_requests', project_id: project_argument, search: 'test' } }
+      end
+
+      it_behaves_like 'a classified Project Not Found'
+    end
+
+    context 'when a readable project returns a different 404' do
+      let(:tool_params) do
+        { name: 'get_pipeline_jobs', arguments: { id: project.full_path, pipeline_id: non_existing_record_id } }
+      end
+
+      it 'records not_found without looking up the project', :aggregate_failures do
+        expect_next_instance_of(described_class) do |handler|
+          expect(handler).not_to receive(:project_not_found_containers)
+        end
+
+        tool_call
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['result']['content']).to eq([{ 'type' => 'text', 'text' => '404 Pipeline Not Found' }])
+        expect_failure_reason('not_found')
+      end
+    end
+  end
+
+  describe '#save_merge_request to-do actions' do
+    let_it_be(:reader) { create(:user) }
+    let_it_be(:public_project) { create(:project, :public) }
+    let_it_be(:merge_request) { create(:merge_request, source_project: public_project) }
+
+    let(:todo_arguments) { { project_id: public_project.full_path, merge_request_iid: merge_request.iid } }
+
+    def call_save_merge_request(arguments, **auth)
+      post api('/mcp', **auth),
+        params: { jsonrpc: '2.0', method: 'tools/call', id: '1',
+                  params: { name: 'save_merge_request', arguments: arguments } },
+        as: :json
+    end
+
+    def reader_todos
+      Todo.for_user(reader).for_type('MergeRequest').for_target(merge_request.id)
+    end
+
+    context 'when the caller can read but not update the merge request' do
+      let_it_be(:reader_token) { create(:oauth_access_token, user: reader, scopes: [:mcp]) }
+
+      it 'marks their own to-do done', :aggregate_failures do
+        create(:todo, :pending, user: reader, project: public_project, target: merge_request)
+
+        call_save_merge_request(todo_arguments.merge(todo_action: 'mark_as_done'), oauth_access_token: reader_token)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.dig('result', 'isError')).to be(false)
+        expect(json_response.dig('result', 'structuredContent', 'todos_updated')).to eq(1)
+        expect(reader_todos.pending.count).to eq(0)
+        expect(reader_todos.done.count).to eq(1)
+      end
+    end
+
+    context 'with a fine-grained token' do
+      let_it_be(:todo) { create(:todo, :pending, user: reader, project: public_project, target: merge_request) }
+      let_it_be(:granular_token) do
+        names = %i[execute_mcp_tool update_todo].map do |permission|
+          ::Authz::PermissionGroups::Assignable.for_permission(permission).first.name
+        end
+        create(:granular_pat, user: reader, boundary: ::Authz::Boundary.for(:user), permissions: names)
+      end
+
+      # The check denies a missing token, so success proves CallTool passes it through.
+      # Denials are covered in save_merge_request_service_spec.rb.
+      it 'can mark its own to-do done when it grants update_todo', :aggregate_failures do
+        call_save_merge_request(todo_arguments.merge(todo_action: 'mark_as_done'),
+          personal_access_token: granular_token)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.dig('result', 'isError')).to be(false)
+        expect(json_response.dig('result', 'structuredContent', 'todos_updated')).to eq(1)
+        expect(todo.reload).to be_done
       end
     end
   end

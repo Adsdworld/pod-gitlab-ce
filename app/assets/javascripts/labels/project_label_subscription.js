@@ -1,4 +1,3 @@
-import $ from 'jquery';
 import { fixTitle } from '~/tooltips';
 import { createAlert } from '~/alert';
 import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/issues/constants';
@@ -18,20 +17,21 @@ const tooltipTitles = {
 
 export default class ProjectLabelSubscription {
   constructor(container) {
-    this.$container = $(container);
-    this.$buttons = this.$container.find('.js-subscribe-button');
+    this.buttons = container.querySelectorAll('.js-subscribe-button');
 
-    this.$buttons.on('click', this.toggleSubscription.bind(this));
+    this.buttons.forEach((button) =>
+      button.addEventListener('click', this.toggleSubscription.bind(this)),
+    );
   }
 
   toggleSubscription(event) {
     event.preventDefault();
 
-    const $btn = $(event.currentTarget);
-    const url = $btn.attr('data-url');
-    const oldStatus = $btn.attr('data-status');
+    const btn = event.currentTarget;
+    const url = btn.getAttribute('data-url');
+    const oldStatus = btn.getAttribute('data-status');
 
-    $btn.addClass('disabled');
+    btn.classList.add('disabled');
 
     axios
       .post(url)
@@ -45,20 +45,22 @@ export default class ProjectLabelSubscription {
           [newStatus, newAction] = ['unsubscribed', __('Subscribe')];
         }
 
-        $btn.removeClass('disabled');
+        btn.classList.remove('disabled');
 
-        this.$buttons.attr('data-status', newStatus);
-        this.$buttons.find('> span').text(newAction);
+        this.buttons.forEach((button) => {
+          button.setAttribute('data-status', newStatus);
+          button.querySelectorAll(':scope > span').forEach((span) => {
+            // eslint-disable-next-line no-param-reassign
+            span.textContent = newAction;
+          });
+        });
 
-        this.$buttons.map((i, button) => {
-          const $button = $(button);
-          const originalTitle = $button.attr('data-original-title');
+        this.buttons.forEach((button) => {
+          const originalTitle = button.getAttribute('data-original-title');
 
           if (originalTitle) {
-            ProjectLabelSubscription.setNewTitle($button, originalTitle, newStatus, newAction);
+            ProjectLabelSubscription.setNewTitle(button, originalTitle, newStatus);
           }
-
-          return button;
         });
       })
       .catch(() =>
@@ -68,11 +70,11 @@ export default class ProjectLabelSubscription {
       );
   }
 
-  static setNewTitle($button, originalTitle, newStatus) {
+  static setNewTitle(button, originalTitle, newStatus) {
     const type = /group/.test(originalTitle) ? NAMESPACE_GROUP : NAMESPACE_PROJECT;
     const newTitle = tooltipTitles[type][newStatus];
 
-    $button.attr('title', newTitle);
-    fixTitle($button);
+    button.setAttribute('title', newTitle);
+    fixTitle(button);
   }
 }

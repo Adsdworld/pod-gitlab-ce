@@ -419,7 +419,7 @@ RSpec.describe 'Navigation menu item pinning', :js, feature_category: :navigatio
           expect(page).to have_link 'Work items'
         end
 
-        expect(page).to have_button 'Settings'
+        expect(page).to have_button 'Project settings'
         expect(page).not_to have_button 'Manage'
         expect(page).not_to have_button 'Plan'
         expect(page).not_to have_button 'Code'

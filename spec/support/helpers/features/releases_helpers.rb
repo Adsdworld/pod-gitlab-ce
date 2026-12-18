@@ -15,7 +15,7 @@ module Features
     include ListboxHelpers
 
     def select_new_tag_name(tag_name)
-      open_tag_popover
+      open_tag_dropdown
 
       page.within '[data-testid="tag-name-search"]' do
         find('input[type="search"]').set(tag_name, clear: nil)
@@ -26,7 +26,7 @@ module Features
     end
 
     def select_create_from(branch_name)
-      open_tag_popover
+      open_tag_dropdown
 
       page.within '[data-testid="create-from-field"]' do
         find('.ref-selector button').click
@@ -78,8 +78,8 @@ module Features
       click_button('Add another link')
     end
 
-    def open_tag_popover(name = s_('Release|Search or create tag name'))
-      return if page.has_css? '.release-tag-selector'
+    def open_tag_dropdown(name = s_('Release|Search or create tag name'))
+      return if page.has_css?('[data-testid="tag-name-search"] [data-testid="base-dropdown-menu"]', wait: 0)
 
       click_button name
       wait_for_all_requests

@@ -232,7 +232,8 @@ module Tooling
         'FLAKY_RSPEC_GENERATE_REPORT' => 'false',
         'RSPEC_SKIPPED_TESTS_REPORT_PATH' => nil,
         'SIMPLECOV' => '0',
-        'CRYSTALBALL' => nil
+        'CRYSTALBALL' => nil,
+        'GLCI_PER_TEST_COVERAGE' => nil
       }
     end
 

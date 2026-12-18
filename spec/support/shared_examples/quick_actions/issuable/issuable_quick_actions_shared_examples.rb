@@ -20,7 +20,7 @@ RSpec.shared_examples 'issuable quick actions' do
     end)
   end
 
-  let(:unlabel_expectation) do
+  def unlabel_expectation
     ->(noteable, can_use_quick_action) {
       if can_use_quick_action
         expect(noteable.labels).to be_empty
@@ -32,6 +32,16 @@ RSpec.shared_examples 'issuable quick actions' do
 
   # Quick actions shared by issues and merge requests
   let(:issuable_quick_actions) do
+    issuable_quick_actions_part_1 +
+      issuable_quick_actions_part_2 +
+      issuable_quick_actions_part_3 +
+      issuable_quick_actions_part_4 +
+      issuable_quick_actions_part_5 +
+      issuable_quick_actions_part_6 +
+      issuable_quick_actions_part_7
+  end
+
+  def issuable_quick_actions_part_1
     [
       QuickAction.new(
         action_text: "/subscribe",
@@ -60,7 +70,12 @@ RSpec.shared_examples 'issuable quick actions' do
         expectation: ->(noteable, can_use_quick_action) {
           expect(noteable.todos.last.done?).to eq(can_use_quick_action)
         }
-      ),
+      )
+    ]
+  end
+
+  def issuable_quick_actions_part_2
+    [
       QuickAction.new(
         action_text: "/close",
         expectation: ->(noteable, can_use_quick_action) {
@@ -95,7 +110,12 @@ RSpec.shared_examples 'issuable quick actions' do
             expect(noteable.assignees).not_to be_empty
           end
         }
-      ),
+      )
+    ]
+  end
+
+  def issuable_quick_actions_part_3
+    [
       QuickAction.new(
         action_text: "/title new title",
         expectation: ->(noteable, can_use_quick_action) {
@@ -126,7 +146,12 @@ RSpec.shared_examples 'issuable quick actions' do
         expectation: ->(noteable, can_use_quick_action) {
           expect(noteable.milestone == milestone).to eq(can_use_quick_action)
         }
-      ),
+      )
+    ]
+  end
+
+  def issuable_quick_actions_part_4
+    [
       QuickAction.new(
         action_text: "/remove_milestone",
         before_action: -> {
@@ -155,7 +180,12 @@ RSpec.shared_examples 'issuable quick actions' do
       QuickAction.new(
         action_text: "/unlabel",
         expectation: unlabel_expectation
-      ),
+      )
+    ]
+  end
+
+  def issuable_quick_actions_part_5
+    [
       QuickAction.new(
         action_text: "/remove_label",
         expectation: unlabel_expectation
@@ -185,7 +215,12 @@ RSpec.shared_examples 'issuable quick actions' do
         expectation: ->(noteable, can_use_quick_action) {
           expect(noteable.time_estimate == 36180).to eq(can_use_quick_action)
         }
-      ),
+      )
+    ]
+  end
+
+  def issuable_quick_actions_part_6
+    [
       QuickAction.new(
         action_text: "/remove_estimate",
         before_action: -> {
@@ -220,7 +255,12 @@ RSpec.shared_examples 'issuable quick actions' do
         expectation: ->(noteable, can_use_quick_action) {
           expect(noteable.notes&.last&.note == "HELLO\n¯\\＿(ツ)＿/¯\nWORLD").to eq(can_use_quick_action)
         }
-      ),
+      )
+    ]
+  end
+
+  def issuable_quick_actions_part_7
+    [
       QuickAction.new(
         action_text: "/tableflip oops",
         expectation: ->(noteable, can_use_quick_action) {

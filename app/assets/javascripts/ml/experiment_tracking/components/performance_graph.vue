@@ -28,15 +28,6 @@ export default {
       tooltipValue: null,
     };
   },
-  i18n: {
-    xAxisLabel: s__('ExperimentTracking|Run'),
-    yAxisLabel: s__('ExperimentTracking|Metric value'),
-    createNewCandidateLabel: s__('ExperimentTracking|Create run using MLflow'),
-    emptyStateLabel: s__('ExperimentTracking|No runs with logged metrics'),
-    emptyStateDescriptionLabel: s__(
-      'ExperimentTracking|Performance graph will be shown when runs with logged metrics are available',
-    ),
-  },
   computed: {
     graphData() {
       return this.metricNames.map((metric) => {
@@ -55,8 +46,8 @@ export default {
     graphOptions() {
       return {
         animation: true,
-        xAxis: { name: this.$options.i18n.xAxisLabel, type: 'category' },
-        yAxis: { name: this.$options.i18n.yAxisLabel, type: 'value' },
+        xAxis: { name: s__('ExperimentTracking|Run'), type: 'category' },
+        yAxis: { name: s__('ExperimentTracking|Metric value'), type: 'value' },
         dataZoom: [
           {
             type: 'slider',
@@ -109,12 +100,16 @@ export default {
   </gl-line-chart>
   <gl-empty-state
     v-else
-    :title="$options.i18n.emptyStateLabel"
-    :secondary-button-text="$options.i18n.createNewCandidateLabel"
+    :title="s__('ExperimentTracking|No runs with logged metrics')"
+    :secondary-button-text="s__('ExperimentTracking|Create run using MLflow')"
     :secondary-button-link="$options.constants.CREATE_EXPERIMENT_HELP_PATH"
     :svg-path="emptyStateSvgPath"
     :svg-height="null"
-    :description="$options.i18n.emptyStateDescriptionLabel"
+    :description="
+      s__(
+        'ExperimentTracking|Performance graph will be shown when runs with logged metrics are available',
+      )
+    "
     class="gl-py-8"
   />
 </template>

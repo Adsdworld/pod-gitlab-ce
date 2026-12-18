@@ -1,8 +1,8 @@
 import { nextTick } from 'vue';
-import { shallowMount } from '@vue/test-utils';
 import { GlButton, GlSearchBoxByType, GlDisclosureDropdown } from '@gitlab/ui';
 import { stubComponent } from 'helpers/stub_component';
 import waitForPromises from 'helpers/wait_for_promises';
+import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import VirtualList from '~/emoji/components/virtual_list.vue';
 import EmojiList from '~/emoji/components/emoji_list.vue';
 import EmojiPicker from '~/emoji/components/picker.vue';
@@ -21,7 +21,7 @@ describe('Emoji Picker component', () => {
     { newCustomEmojiPath = '', customEmojiPath = '', ...rest } = {},
     stubs = {},
   ) => {
-    wrapper = shallowMount(EmojiPicker, {
+    wrapper = shallowMountExtended(EmojiPicker, {
       stubs: {
         GlDisclosureDropdown,
         EmojiList: {
@@ -41,14 +41,13 @@ describe('Emoji Picker component', () => {
 
   const findDropdown = () => wrapper.findComponent(GlDisclosureDropdown);
   const findSearchBox = () => wrapper.findComponent(GlSearchBoxByType);
-  const findCategoryButtons = () => wrapper.find('[data-testid="category-buttons"]');
-  const findCategoryButtonComponents = () =>
-    wrapper.find('[data-testid="category-buttons"]').findAllComponents(GlButton);
+  const findCategoryButtons = () => wrapper.findByTestId('category-buttons');
+  const findCategoryButtonComponents = () => findCategoryButtons().findAllComponents(GlButton);
   const findVirtualList = () => wrapper.findComponent(VirtualList);
-  const findCreateNewEmojiLink = () => wrapper.find('[data-testid="create-new-emoji"]');
+  const findCreateNewEmojiLink = () => wrapper.findByTestId('create-new-emoji');
   const findSkinToneSelector = () => wrapper.findComponent(SkinToneSelector);
   const findEmojiList = () => wrapper.findComponent(EmojiList);
-  const findReactionToggle = () => wrapper.findComponent('[data-testid="add-reaction-button"]');
+  const findReactionToggle = () => wrapper.findComponentByTestId('add-reaction-button');
 
   const showDropdown = async () => {
     await findDropdown().vm.$emit('shown');
@@ -241,7 +240,7 @@ describe('Emoji Picker component', () => {
   describe('skin tone selector', () => {
     const mockCustomEmojiPath = '/groups/gitlab-org/-/custom_emoji/new';
 
-    it('is not rendered without the preference', async () => {
+    it('is not rendered for a signed-out viewer', async () => {
       createComponent({ customEmojiPath: mockCustomEmojiPath });
       await showDropdown();
 
@@ -249,9 +248,9 @@ describe('Emoji Picker component', () => {
       expect(findCreateNewEmojiLink().exists()).toBe(true);
     });
 
-    describe('with the preference', () => {
+    describe('for a signed-in user', () => {
       beforeEach(() => {
-        window.gon = { emoji_skin_tone: 'medium' };
+        window.gon = { current_user_id: 1, emoji_skin_tone: 'medium' };
       });
 
       it('renders the footer with the selector even without a create link', async () => {

@@ -159,7 +159,7 @@ module Gitlab
         whitesmoke: '#F5F5F5',
         yellowgreen: '#9ACD32',
         rebeccapurple: '#663399'
-      }.stringify_keys.transform_values { Color.new(_1) }.freeze
+      }.stringify_keys.transform_values { |hex| Color.new(hex) }.freeze
     end
 
     def self.of(color)

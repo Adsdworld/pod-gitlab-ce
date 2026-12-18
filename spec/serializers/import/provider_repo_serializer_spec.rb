@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Import::ProviderRepoSerializer do
+RSpec.describe Import::ProviderRepoSerializer, feature_category: :importers do
   using RSpec::Parameterized::TableSyntax
 
   describe '#represent' do

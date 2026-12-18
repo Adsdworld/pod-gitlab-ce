@@ -22,14 +22,14 @@ module Gitlab
         def web_transaction_completed(_event)
           return unless Gitlab::SafeRequestStore.active?
 
-          LOG_COUNTERS.keys.each { |result| increment_prometheus_for_result_label(result) }
+          LOG_COUNTERS.each_key { |result| increment_prometheus_for_result_label(result) }
         end
 
         def self.load_balancing_payload
           return {} unless Gitlab::SafeRequestStore.active?
 
           {}.tap do |payload|
-            LOG_COUNTERS.values.each do |counter|
+            LOG_COUNTERS.each_value do |counter|
               value = Gitlab::SafeRequestStore[counter]
 
               payload[counter] = value.to_i if value

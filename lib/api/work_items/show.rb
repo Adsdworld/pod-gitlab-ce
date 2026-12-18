@@ -21,14 +21,13 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
           desc 'Get a work item.' do
             detail 'This feature was introduced in GitLab 18.10. ' \
               'Get a single work item in a namespace. Project and group namespaces are supported.'
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -37,7 +36,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_show_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -59,7 +58,6 @@ module API
           desc 'Get a work item in a project.' do
             detail 'This feature was introduced in GitLab 18.10. ' \
               'Get a single work item in a project.'
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -68,7 +66,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_show_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authentication, job_token_allowed: true
           route_setting :authorization,
             permissions: :read_work_item,
@@ -93,7 +91,6 @@ module API
           desc 'Get a work item in a group.' do
             detail 'This feature was introduced in GitLab 18.10. ' \
               'Get a single work item in a group.'
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -102,7 +99,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_show_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,

@@ -29,7 +29,7 @@ module Gitlab
       end
 
       def authenticated_runner_id
-        request_authenticator.runner&.id
+        request_authenticator.runner&.id || job_scoped_runner_id
       end
 
       def should_be_skipped?
@@ -204,7 +204,8 @@ module Gitlab
 
       def runner_jobs_request?
         runner_jobs_api_path? &&
-          (request_authenticator.runner.present? || request_authenticator.job_from_token.present?)
+          (request_authenticator.runner.present? || job_scoped_runner_id.present? ||
+            request_authenticator.job_from_token.present?)
       end
     end
   end

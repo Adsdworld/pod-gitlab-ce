@@ -8,14 +8,12 @@ import {
   GlTruncate,
   GlTooltipDirective,
 } from '@gitlab/ui';
-import { createAlert } from '~/alert';
 import { __, s__, sprintf } from '~/locale';
 import { scrollToElement } from '~/lib/utils/scroll_utils';
 import HelpIcon from '~/vue_shared/components/help_icon/help_icon.vue';
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
 import Markdown from '~/vue_shared/components/markdown/non_gfm_markdown.vue';
 import PageNavigationMenu from '~/vue_shared/components/page_navigation_menu.vue';
-import getCiCatalogResourceComponents from '../../graphql/queries/get_ci_catalog_resource_components.query.graphql';
 
 export default {
   name: 'CiResourceComponents',
@@ -35,38 +33,34 @@ export default {
     GlTooltip: GlTooltipDirective,
   },
   props: {
-    resourcePath: {
-      type: String,
-      required: true,
-    },
-    version: {
-      type: String,
-      required: true,
-    },
-  },
-  data() {
-    return {
-      components: [],
-    };
-  },
-  apollo: {
     components: {
-      query: getCiCatalogResourceComponents,
-      variables() {
-        return {
-          fullPath: this.resourcePath,
-          version: this.version,
-        };
-      },
-      update(data) {
-        return data?.ciCatalogResource?.versions?.nodes[0]?.components?.nodes || [];
-      },
-      error() {
-        createAlert({
-          message: s__("CiCatalogComponent|There was an error fetching this resource's components"),
-        });
-      },
-      result() {
+      type: Array,
+      required: false,
+      default: () => [],
+    },
+    isLoading: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+  },
+  computed: {
+    isMetadataMissing() {
+      return !this.components || this.components?.length === 0;
+    },
+    navigationItems() {
+      return this.components.map((component) => ({
+        id: encodeURIComponent(component.name),
+        label: component.name,
+      }));
+    },
+  },
+  watch: {
+    components: {
+      immediate: true,
+      handler(components) {
+        if (!components.length) return;
+
         this.$nextTick(() => {
           if (window.location.hash) {
             const componentName = decodeURIComponent(window.location.hash.substring(1));
@@ -74,20 +68,6 @@ export default {
           }
         });
       },
-    },
-  },
-  computed: {
-    isMetadataMissing() {
-      return !this.components || this.components?.length === 0;
-    },
-    isLoading() {
-      return this.$apollo.queries.components.loading;
-    },
-    navigationItems() {
-      return this.components.map((component) => ({
-        id: encodeURIComponent(component.name),
-        label: component.name,
-      }));
     },
   },
   methods: {

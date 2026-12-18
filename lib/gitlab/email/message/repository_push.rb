@@ -109,9 +109,7 @@ module Gitlab
               project_commit_url(project, commits.first)
             end
           else
-            unless @action == :delete
-              project_tree_url(project, ref_name)
-            end
+            project_tree_url(project, ref_name) unless @action == :delete
           end
         end
 

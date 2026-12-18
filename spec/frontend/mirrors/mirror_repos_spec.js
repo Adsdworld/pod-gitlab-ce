@@ -57,19 +57,27 @@ describe('MirrorRepos', () => {
   });
 
   describe('legacy table listeners', () => {
-    it('binds delete mirror clicks when the legacy table is present', () => {
-      createSubject({ hasLegacyTable: true });
+    describe('when the legacy table is present', () => {
+      beforeEach(() => {
+        createSubject({ hasLegacyTable: true });
+      });
 
-      $(findDeleteMirrorButton()).trigger('click');
+      it('binds delete mirror clicks', () => {
+        $(findDeleteMirrorButton()).trigger('click');
 
-      expect(mirrorRepos.registerTableListeners).toHaveBeenCalledTimes(1);
-      expect(mirrorRepos.deleteMirror).toHaveBeenCalledTimes(1);
+        expect(mirrorRepos.registerTableListeners).toHaveBeenCalledTimes(1);
+        expect(mirrorRepos.deleteMirror).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('does not register table listeners when the legacy table is absent at init', () => {
-      createSubject();
+    describe('when the legacy table is absent at init', () => {
+      beforeEach(() => {
+        createSubject();
+      });
 
-      expect(mirrorRepos.registerTableListeners).not.toHaveBeenCalled();
+      it('does not register table listeners', () => {
+        expect(mirrorRepos.registerTableListeners).not.toHaveBeenCalled();
+      });
     });
   });
 });

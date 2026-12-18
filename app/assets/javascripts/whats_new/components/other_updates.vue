@@ -4,6 +4,7 @@ import { mapActions } from 'pinia';
 import axios from '~/lib/utils/axios_utils';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { isLoggedIn } from '~/lib/utils/common_utils';
+import { HTTP_STATUS_BAD_REQUEST } from '~/lib/utils/http_status';
 import { useWhatsNew } from '../store';
 import Feature from './feature.vue';
 import SkeletonLoader from './skeleton_loader.vue';
@@ -47,7 +48,18 @@ export default {
   data() {
     return {
       previousButtonCount: 0,
+      markingAllAsRead: false,
     };
+  },
+  computed: {
+    unreadArticleIds() {
+      return Array.from({ length: this.totalArticlesToRead }, (_, i) => i + 1).filter(
+        (id) => !this.readArticles.includes(id),
+      );
+    },
+    canMarkAllAsRead() {
+      return isLoggedIn() && Boolean(this.markAsReadPath) && this.unreadArticleIds.length > 0;
+    },
   },
   watch: {
     fetching(newVal, oldVal) {
@@ -89,6 +101,35 @@ export default {
           .catch((error) => Sentry.captureException(error));
       }
     },
+    async markAllAsRead() {
+      const ids = this.unreadArticleIds;
+      this.markingAllAsRead = true;
+
+      // There is no bulk endpoint, so mark each unread article and record all successes at once.
+      const results = await Promise.allSettled(
+        ids.map((id) => axios.post(this.markAsReadPath, { article_id: id })),
+      );
+
+      // A 400 means the article was already read, for example in another tab.
+      const isRead = ({ status, reason }) =>
+        status === 'fulfilled' || reason?.response?.status === HTTP_STATUS_BAD_REQUEST;
+
+      const readIds = ids.filter((_, i) => isRead(results[i]));
+      results
+        .filter((result) => !isRead(result))
+        .forEach(({ reason }) => Sentry.captureException(reason));
+
+      if (readIds.length) {
+        this.setReadArticles([...this.readArticles, ...readIds]);
+      }
+      this.markingAllAsRead = false;
+
+      if (readIds.length === ids.length) {
+        // The button disappears once everything is read, so keep keyboard focus inside the list.
+        await this.$nextTick();
+        this.getArticleToggleButtons()[0]?.focus();
+      }
+    },
     closeDrawer() {
       this.$emit('close-drawer');
     },
@@ -105,7 +146,10 @@ export default {
           :key="feature.name"
           :feature="feature"
           :show-unread="showUnread(index)"
+          :show-mark-all-as-read="index === 0 && canMarkAllAsRead"
+          :marking-all-as-read="markingAllAsRead"
           @mark-article-as-read="markAsRead(index)"
+          @mark-all-as-read="markAllAsRead"
           @close-drawer="closeDrawer"
         />
       </div>

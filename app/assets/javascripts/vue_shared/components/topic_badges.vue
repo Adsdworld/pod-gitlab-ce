@@ -13,11 +13,6 @@ const MAX_TOPIC_TITLE_LENGTH = 15;
 
 export default {
   name: 'TopicBadges',
-  i18n: {
-    topics: s__('Topics|Topics'),
-    topicsPopoverTargetText: s__('Topics|+%{count} more'),
-    moreTopics: s__('Topics|More topics'),
-  },
   components: {
     GlBadge,
     GlPopover,
@@ -79,7 +74,7 @@ export default {
     v-if="topics.length"
     class="gl-inline-flex gl-flex-wrap gl-items-center gl-gap-3 gl-text-sm gl-text-subtle"
   >
-    <span v-if="showLabel">{{ $options.i18n.topics }}:</span>
+    <span v-if="showLabel">{{ s__('Topics|Topics') }}:</span>
     <div v-for="topic in visibleTopics" :key="topic">
       <gl-badge
         v-gl-tooltip="topicTooltipTitle(topic)"
@@ -93,7 +88,7 @@ export default {
       <div :id="topicsPopoverTarget" role="button" tabindex="0" data-testid="more-topics-label">
         {{ popoverText }}
       </div>
-      <gl-popover :target="topicsPopoverTarget" :title="$options.i18n.moreTopics">
+      <gl-popover :target="topicsPopoverTarget" :title="s__('Topics|More topics')">
         <div class="gl-flex gl-flex-wrap gl-gap-3">
           <gl-badge
             v-for="topic in collapsedTopics"

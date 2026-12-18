@@ -47,6 +47,28 @@ describe('Shortcuts', () => {
     resetHTMLFixture();
   });
 
+  describe('toggleDetailLayoutSidebar', () => {
+    afterEach(() => {
+      delete Element.prototype.checkVisibility;
+    });
+
+    it('clicks the DetailLayout sidebar toggle and prevents the default action', () => {
+      Element.prototype.checkVisibility = () => true;
+      setHTMLFixture(`
+        <div class="js-paneled-view">
+          <button class="js-detail-layout-sidebar-toggle"></button>
+          <div class="js-static-panel-inner"></div>
+        </div>`);
+
+      expect(Shortcuts.toggleDetailLayoutSidebar()).toBe(false);
+      expect(HTMLElement.prototype.click).toHaveBeenCalled();
+    });
+
+    it('keeps the default action on pages without the toggle', () => {
+      expect(Shortcuts.toggleDetailLayoutSidebar()).toBe(true);
+    });
+  });
+
   it('does not allow subclassing', () => {
     const createSubclass = () => {
       class Subclass extends Shortcuts {}
@@ -105,7 +127,7 @@ describe('Shortcuts', () => {
     });
 
     describe('removeMarkdownEditorShortcuts', () => {
-      it('does nothing if initMarkdownEditorShortcuts was not previous called', () => {
+      it('does not unbind any shortcut if initMarkdownEditorShortcuts was not called before', () => {
         Shortcuts.removeMarkdownEditorShortcuts($('.edit-note textarea'));
 
         expect(Mousetrap.prototype.unbind.mock.calls).toEqual([]);
@@ -279,14 +301,18 @@ describe('Shortcuts', () => {
       );
     });
 
-    it('does not add the same name twice when an extension is added more than once', () => {
-      const MockExtension = jest.fn();
-      Object.defineProperty(MockExtension, 'name', { value: 'MockExtension' });
+    describe('when an extension is added more than once', () => {
+      beforeEach(() => {
+        const MockExtension = jest.fn();
+        Object.defineProperty(MockExtension, 'name', { value: 'MockExtension' });
 
-      shortcuts.addExtension(MockExtension);
-      shortcuts.addExtension(MockExtension);
+        shortcuts.addExtension(MockExtension);
+        shortcuts.addExtension(MockExtension);
+      });
 
-      expect(document.body.dataset.shortcutsReady).toBe('MockExtension');
+      it('does not add the same name twice', () => {
+        expect(document.body.dataset.shortcutsReady).toBe('MockExtension');
+      });
     });
 
     it('instantiates the given extension', () => {

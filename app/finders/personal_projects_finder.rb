@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class PersonalProjectsFinder < UnionFinder
-  include Gitlab::Allowable
-
   def initialize(user, params = {})
     @user = find_user(user)
     @params = params
@@ -19,7 +17,7 @@ class PersonalProjectsFinder < UnionFinder
   # Returns an ActiveRecord::Relation.
   def execute(current_user = nil)
     return Project.none if @user.nil?
-    return Project.none unless can?(current_user, :read_user_profile, @user)
+    return Project.none unless Ability.allowed?(current_user, :read_user_profile, @user)
 
     segments = all_projects(current_user)
 

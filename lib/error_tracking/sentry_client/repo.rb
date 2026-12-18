@@ -23,7 +23,7 @@ module ErrorTracking
       end
 
       def map_to_repos(repos)
-        repos.map { map_to_repo(_1) }
+        repos.map { |repo| map_to_repo(repo) }
       end
 
       def map_to_repo(repo)

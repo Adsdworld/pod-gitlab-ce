@@ -42,7 +42,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -60,13 +59,12 @@ export default {
       },
       // `/todo` and `/done` change the to-do state server-side, so the widget listens for the
       // update rather than refetching: a refetch fans out across every query sharing the
-      // `widgets` and `features` cache fields.
+      // `features` cache field.
       subscribeToMore: {
         document: workItemCurrentUserTodosUpdatedSubscription,
         variables() {
           return {
             id: this.workItemId,
-            useWorkItemFeatures: true,
           };
         },
         skip() {
@@ -98,7 +96,6 @@ export default {
               id: this.workItemId,
               currentUserTodosWidget: { action: isMarkingDone ? 'MARK_AS_DONE' : 'ADD' },
             },
-            useWorkItemFeatures: true,
           },
         })
         .then(({ data }) => {

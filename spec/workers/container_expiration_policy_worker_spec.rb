@@ -8,13 +8,13 @@ RSpec.describe ContainerExpirationPolicyWorker, feature_category: :container_reg
   let(:worker) { described_class.new }
 
   describe '#perform' do
-    subject { worker.perform }
+    subject(:result) { worker.perform }
 
     context 'when processing cleanups' do
       it 'calls the limited capacity worker' do
         expect(ContainerExpirationPolicies::CleanupContainerRepositoryWorker).to receive(:perform_with_capacity)
 
-        subject
+        result
       end
 
       context 'with exclusive lease taken' do
@@ -26,19 +26,25 @@ RSpec.describe ContainerExpirationPolicyWorker, feature_category: :container_reg
           expect(ContainerExpirationPolicies::CleanupContainerRepositoryWorker).not_to receive(:perform_with_capacity)
           expect(worker).not_to receive(:runnable_policies)
 
-          expect { subject }.not_to change { ContainerRepository.cleanup_scheduled.count }
+          expect { result }.not_to change { ContainerRepository.cleanup_scheduled.count }
         end
       end
     end
 
     context 'when processing stale ongoing cleanups' do
-      let_it_be(:stuck_cleanup1) { create(:container_repository, :cleanup_ongoing, expiration_policy_started_at: 1.day.ago) }
-      let_it_be(:stuck_cleanup2) { create(:container_repository, :cleanup_ongoing, expiration_policy_started_at: nil) }
+      let_it_be(:stuck_cleanup1) do
+        create(:container_repository, :cleanup_ongoing, expiration_policy_started_at: 1.day.ago)
+      end
+
+      let_it_be(:stuck_cleanup2) do
+        create(:container_repository, :cleanup_ongoing, expiration_policy_started_at: nil)
+      end
+
       let_it_be_with_reload(:container_repository1) { create(:container_repository, :cleanup_scheduled) }
       let_it_be(:container_repository2) { create(:container_repository, :cleanup_unfinished) }
 
       it 'set them as unfinished' do
-        expect { subject }
+        expect { result }
           .to change { ContainerRepository.cleanup_ongoing.count }.from(2).to(0)
           .and change { ContainerRepository.cleanup_unfinished.count }.from(1).to(3)
         expect(stuck_cleanup1.reload).to be_cleanup_unfinished
@@ -48,13 +54,19 @@ RSpec.describe ContainerExpirationPolicyWorker, feature_category: :container_reg
 
     context 'with policies without container repositories' do
       let_it_be(:container_expiration_policy1) { create(:container_expiration_policy, enabled: true) }
-      let_it_be_with_reload(:container_repository1) { create(:container_repository, project_id: container_expiration_policy1.project_id) }
+      let_it_be_with_reload(:container_repository1) do
+        create(:container_repository, project_id: container_expiration_policy1.project_id)
+      end
+
       let_it_be(:container_expiration_policy2) { create(:container_expiration_policy, enabled: true) }
-      let_it_be(:container_repository2) { create(:container_repository, project_id: container_expiration_policy2.project_id) }
+      let_it_be(:container_repository2) do
+        create(:container_repository, project_id: container_expiration_policy2.project_id)
+      end
+
       let_it_be(:container_expiration_policy3) { create(:container_expiration_policy, enabled: true) }
 
       it 'disables them' do
-        expect { subject }
+        expect { result }
           .to change { ::ContainerExpirationPolicy.active.count }.from(3).to(2)
         expect(container_expiration_policy3.reload.enabled).to be false
       end
@@ -75,7 +87,7 @@ RSpec.describe ContainerExpirationPolicyWorker, feature_category: :container_reg
         expect(worker).to receive(:log_extra_metadata_on_done).with(:cleanup_unfinished_count, 2)
         expect(worker).to receive(:log_extra_metadata_on_done).with(:cleanup_total_count, 3)
 
-        subject
+        result
       end
 
       context 'with load balancing enabled' do
@@ -83,7 +95,7 @@ RSpec.describe ContainerExpirationPolicyWorker, feature_category: :container_reg
           expect(Gitlab::Database::LoadBalancing::SessionMap.current(ContainerRepository.load_balancer))
             .to receive(:use_replicas_for_read_queries).and_call_original
 
-          subject
+          result
         end
       end
     end

@@ -251,7 +251,7 @@ RSpec.shared_examples 'cloneable and moveable widget data' do
 
   let_it_be(:child_items, freeze: false) do
     namespace_params = if original_work_item.project
-                         [project: original_work_item.project]
+                         [{ project: original_work_item.project }]
                        else
                          [:group_level, { namespace: original_work_item.namespace }]
                        end
@@ -286,7 +286,7 @@ RSpec.shared_examples 'cloneable and moveable widget data' do
   end
 
   let_it_be(:related_items, freeze: false) do
-    namespace_params = [project: original_work_item.project] if original_work_item.project
+    namespace_params = [{ project: original_work_item.project }] if original_work_item.project
     namespace_params = [:group_level, { namespace: original_work_item.namespace }] unless original_work_item.project
 
     create(:work_item, :issue, *namespace_params).tap do |related_work_item|
@@ -386,7 +386,7 @@ RSpec.shared_examples 'for clone and move services' do
         # trick to compare single values and arrays with a single statement
         expect([widget_value].flatten).to match_array([widget[:expected]].flatten)
       else
-        expect([widget_value].flatten).to be_blank
+        expect([widget_value].flatten.compact).to be_blank
       end
 
       non_cleanupable_widgets = [:sent_notifications, :work_item_children]

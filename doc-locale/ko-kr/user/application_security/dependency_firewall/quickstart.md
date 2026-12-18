@@ -51,8 +51,9 @@ GitLab Self-Managed에서:
 1. **안전함** > **정책**을 선택합니다.
 1. **새 정책**을 선택합니다.
 1. **의존성 방화벽 정책**에서 **정책 선택**을 선택합니다.
-   <!-- markdownlint-disable-next-line MD044 -->
+   <!-- vale gitlab_docs.Capitalization = NO -->
 1. 편집기는 규칙 모드(양식)로 열립니다. 대신 정책을 붙여 넣으려면 **.yaml 모드**를 선택합니다.
+   <!-- vale gitlab_docs.Capitalization = YES -->
 1. 편집기의 내용을 다음 정책으로 바꿉니다:
 
    ```yaml
@@ -125,8 +126,9 @@ GitLab에서 동일한 결과를 보려면 그룹 또는 프로젝트에서 **�
 
 1. **안전함** > **정책**을 선택합니다.
 1. 정책 행에서 **편집**을 선택합니다.
-   <!-- markdownlint-disable-next-line MD044 -->
+   <!-- vale gitlab_docs.Capitalization = NO -->
 1. **강제적용 모드**에 대해 **강제적용**을 선택합니다. **.yaml 모드**에서 `enforcement_type`를 `enforced`로 설정합니다.
+   <!-- vale gitlab_docs.Capitalization = YES -->
 1. **머지 리퀘스트로 설정**을 선택한 다음 검토하고 병합합니다.
 
 일치하는 패키지는 이제 거부됩니다. 패키지 관리자는 `403 Forbidden` 응답을 받으며 설치가 실패하여 패키지가 시스템 또는 파이프라인에 도달하지 못하게 됩니다.

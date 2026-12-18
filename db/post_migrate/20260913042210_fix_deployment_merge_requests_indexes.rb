@@ -8,7 +8,6 @@ class FixDeploymentMergeRequestsIndexes < Gitlab::Database::Migration[2.3]
   COLUMN_NAME = :deployment_id
   INDEX_NAME = :tmp_idx_deployment_merge_requests_on_deployment_id
 
-  # rubocop:disable Migration/PreventIndexCreation -- temporary index required by bigint migration
   def up
     return unless column_exists?(TABLE_NAME, convert_to_bigint_column(COLUMN_NAME))
 
@@ -18,7 +17,6 @@ class FixDeploymentMergeRequestsIndexes < Gitlab::Database::Migration[2.3]
       add_concurrent_index(TABLE_NAME, COLUMN_NAME, name: INDEX_NAME)
     end
   end
-  # rubocop:enable Migration/PreventIndexCreation
 
   def down
     return unless column_exists?(TABLE_NAME, convert_to_bigint_column(COLUMN_NAME))

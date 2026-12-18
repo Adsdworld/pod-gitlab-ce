@@ -25,11 +25,11 @@ export default {
     return {
       fields: {
         date: {
-          label: this.$options.i18n.snoozeUntil,
+          label: s__('Todos|Snooze until'),
           groupAttrs: { 'data-testid': 'date-input', class: FORM_GROUPS_CLASSES },
           validators: [
-            formValidators.required(this.$options.i18n.dateRequired),
-            formValidators.factory(this.$options.i18n.dateInPast, (val) => {
+            formValidators.required(s__('Todos|The date is required.')),
+            formValidators.factory(s__("Todos|Snooze date can't be in the past."), (val) => {
               const [year, month, day] = val.split('-').map(Number);
 
               const date = new Date();
@@ -42,10 +42,10 @@ export default {
           ],
         },
         time: {
-          label: this.$options.i18n.at,
+          label: s__('Todos|At'),
           groupAttrs: { 'data-testid': 'time-input', class: FORM_GROUPS_CLASSES },
           inputAttrs: { type: 'time' },
-          validators: [formValidators.required(this.$options.i18n.timeRequired)],
+          validators: [formValidators.required(s__('Todos|The time is required.'))],
         },
       },
       formValues: {
@@ -109,16 +109,6 @@ export default {
     },
   },
   FORM_ID,
-  i18n: {
-    snooze: s__('Todos|Snooze'),
-    snoozeUntil: s__('Todos|Snooze until'),
-    at: s__('Todos|At'),
-    dateRequired: s__('Todos|The date is required.'),
-    dateInPast: s__("Todos|Snooze date can't be in the past."),
-    timeRequired: s__('Todos|The time is required.'),
-    datetimeInPastError: s__('Todos|The selected date and time cannot be in the past.'),
-    snoozeError: s__('Todos|Failed to snooze todo. Try again later.'),
-  },
   actionSecondary: {
     text: __('Cancel'),
     attributes: {
@@ -133,7 +123,7 @@ export default {
   <gl-modal
     v-model="isModalVisible"
     modal-id="custom-snooze-todo-modal"
-    :title="$options.i18n.snooze"
+    :title="s__('Todos|Snooze')"
     :action-primary="actionPrimary"
     :action-secondary="$options.actionSecondary"
     @primary.prevent="$emit('primary')"
@@ -151,7 +141,7 @@ export default {
       </gl-form-fields>
     </gl-form>
     <div v-if="datetimeIsInPast" class="gl-text-danger" data-testid="datetime-in-past-error">
-      {{ $options.i18n.datetimeInPastError }}
+      {{ s__('Todos|The selected date and time cannot be in the past.') }}
     </div>
   </gl-modal>
 </template>

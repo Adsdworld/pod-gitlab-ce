@@ -37,13 +37,9 @@ class ProtectedBranch < ApplicationRecord
 
   protected_ref_access_levels :merge, :push
 
-  def self.get_ids_by_name(name)
-    where(name: name).pluck(:id)
-  end
-
   def self.protected_ref_accessible_to?(ref, user, project:, action:, protected_refs: nil)
     if project.empty_repo?
-      return true if Ability.allowed?(user, :admin_project, project)
+      return true if Ability.allowed?(user, :push_code_to_protected_branches, project)
 
       member_access = project.team.max_member_access(user.id)
       branch_protection = Gitlab::Access::DefaultBranchProtection.new(

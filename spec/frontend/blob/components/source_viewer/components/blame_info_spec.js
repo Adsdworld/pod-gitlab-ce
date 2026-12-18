@@ -13,6 +13,7 @@ describe('BlameInfo component', () => {
     wrapper = shallowMountExtended(BlameInfo, {
       propsData: {
         blameInfo: BLAME_DATA_MOCK,
+        projectPath: 'group/project',
         ...props,
       },
     });
@@ -44,6 +45,7 @@ describe('BlameInfo component', () => {
       expect(blameCommitInfo.props('previousBlamePath')).toBe(
         commitData?.previousBlamePath ?? null,
       );
+      expect(blameCommitInfo.props('projectPath')).toBe('group/project');
       expect(blameCommitInfo.element.style.top).toBe(blameOffset);
     },
   );

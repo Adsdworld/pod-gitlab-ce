@@ -2,6 +2,10 @@ import { GlSingleStat } from '@gitlab/ui/src/charts';
 import { GlSkeletonLoader } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import StatPresenter from '~/glql/components/presenters/stat.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 
 const TOTAL_COUNT = {
   key: 'totalCount',
@@ -686,6 +690,58 @@ describe('StatPresenter', () => {
 
       expect(wrapper.emitted('error')).toBeUndefined();
       expect(findSingleStat().exists()).toBe(false);
+    });
+  });
+
+  describe('chart style', () => {
+    const createStyled = (style, props = {}) => {
+      wrapper = shallowMountExtended(StatPresenter, {
+        propsData: { data: DATA, fields: [TOTAL_COUNT], ...props },
+        provide: { [CHART_STYLER_INJECTION_KEY]: createStyler(style) },
+      });
+    };
+
+    it('counts up to a plain number in the modern style', () => {
+      createStyled('modern');
+
+      expect(findSingleStat().props()).toMatchObject({
+        value: 1234,
+        shouldAnimate: true,
+        useDelimiters: true,
+        animationDecimalPlaces: 0,
+      });
+    });
+
+    it('shows the formatted value without counting up in the classic style', () => {
+      createStyled('classic');
+
+      expect(findSingleStat().props()).toMatchObject({ value: '1,234', shouldAnimate: false });
+    });
+
+    it.each`
+      case                      | props
+      ${'a duration'}           | ${{ fields: [DURATION_QUANTILE] }}
+      ${'a rate'}               | ${{ fields: [ACCEPTANCE_RATE] }}
+      ${'a compact value'}      | ${{ fields: [USERS_COUNT], displayConfig: { compact: true } }}
+      ${'an unformatted value'} | ${{ fields: [{ key: 'custom', name: 'custom', type: 'metric' }], data: { nodes: [{ custom: 1234 }] } }}
+    `('shows $case as formatted, without counting up', ({ props }) => {
+      createStyled('modern', props);
+
+      expect(findSingleStat().props('shouldAnimate')).toBe(false);
+      expect(typeof findSingleStat().props('value')).toBe('string');
+    });
+
+    it('shows a decimal count rounded, without counting up to its unrounded value', () => {
+      createStyled('modern', { data: { nodes: [{ totalCount: 3.4567891 }] } });
+
+      expect(findSingleStat().props()).toMatchObject({ value: '3.457', shouldAnimate: false });
+    });
+
+    it('does not count up for people who ask for reduced motion', () => {
+      jest.spyOn(window, 'matchMedia').mockReturnValue({ matches: true });
+      createStyled('modern');
+
+      expect(findSingleStat().props()).toMatchObject({ value: '1,234', shouldAnimate: false });
     });
   });
 });

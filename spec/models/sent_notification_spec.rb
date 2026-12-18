@@ -523,6 +523,25 @@ RSpec.describe SentNotification, :request_store, feature_category: :notification
       end
     end
 
+    context 'for issue discussion that has reached the notes limit' do
+      let(:note) { create(:discussion_note_on_issue) }
+
+      subject { described_class.record_note(note, note.author.id) }
+
+      before do
+        stub_const('Discussion::MAX_NOTES_LIMIT', 1)
+      end
+
+      it 'records the notification but rejects the reply', :aggregate_failures do
+        expect(subject).to be_persisted
+
+        new_note = subject.create_reply('Test')
+
+        expect(new_note).not_to be_persisted
+        expect(new_note.errors[:base]).to include(_('Maximum number of comments in this thread exceeded'))
+      end
+    end
+
     context 'for merge request' do
       let(:merge_request) { create(:merge_request) }
 

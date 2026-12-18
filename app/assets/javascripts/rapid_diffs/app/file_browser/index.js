@@ -1,4 +1,3 @@
-import axios from '~/lib/utils/axios_utils';
 import { compatH } from '~/lib/utils/vue3compat/compat_h';
 import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { normalizeRender } from '~/lib/utils/vue3compat/normalize_render';
@@ -29,11 +28,6 @@ function addFileLinks(diffFiles) {
     });
   });
 }
-
-const loadFileBrowserData = async (diffFilesEndpoint, shouldSort) => {
-  const { data } = await axios.get(diffFilesEndpoint);
-  useFileBrowser().setTreeData(addFileLinks(data.diff_files), shouldSort);
-};
 
 const bindFocusShortcut = () => {
   const focusFileBrowser = () => {
@@ -107,18 +101,13 @@ const initBrowserComponent = async (el, shouldSort, provide) => {
           },
           on: {
             'click-file': (file) => {
-              const diffsView = useDiffsView(pinia);
-
-              if (diffsView.singleFileMode) {
-                const index = useFileBrowser(pinia).flatBlobsList.findIndex(
-                  (entry) => entry.fileHash === file.fileHash,
-                );
-
-                if (index >= 0) diffsView.goToFile(index);
+              const paths = { oldPath: file.filePaths.old, newPath: file.filePaths.new };
+              const diffFile = DiffFile.findByPaths(paths);
+              if (diffFile) {
+                diffFile.selectFile();
                 return;
               }
-
-              DiffFile.findByFileHash(file.fileHash).selectFile();
+              useDiffsView(pinia).goToFile(paths);
             },
           },
         });
@@ -127,11 +116,17 @@ const initBrowserComponent = async (el, shouldSort, provide) => {
   });
 };
 
-export async function initFileBrowser({ toggleTarget, browserTarget, appData, provide = {} }) {
+export async function initFileBrowser({
+  toggleTarget,
+  browserTarget,
+  appData,
+  diffFiles,
+  provide = {},
+}) {
   initToggle(toggleTarget);
   if (!keyboardShortcutsDisabled()) bindFocusShortcut();
   useFileBrowser().initTreeList();
-  await loadFileBrowserData(appData.diffFilesEndpoint, appData.shouldSortMetadataFiles);
+  useFileBrowser().setTreeData(addFileLinks(await diffFiles), appData.shouldSortMetadataFiles);
   useFileBrowser().initFileBrowserVisibility({ autoHide: true });
   initBrowserComponent(browserTarget, appData.shouldSortMetadataFiles, provide);
 }

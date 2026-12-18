@@ -25,13 +25,16 @@ RSpec.describe Gitlab::RequestForgeryProtection, :allow_forgery_protection do
   end
 
   describe '.call' do
-    context 'when the request method is GET' do
-      before do
-        env['REQUEST_METHOD'] = 'GET'
-      end
+    # These two run the real Rails check, so they fail if an upgrade stops exempting either method.
+    %w[GET HEAD].each do |request_method|
+      context "when the request method is #{request_method}" do
+        before do
+          env['REQUEST_METHOD'] = request_method
+        end
 
-      it 'does not raise an exception' do
-        expect { described_class.call(env) }.not_to raise_exception
+        it 'does not raise an exception' do
+          expect { described_class.call(env) }.not_to raise_exception
+        end
       end
     end
 
@@ -68,13 +71,27 @@ RSpec.describe Gitlab::RequestForgeryProtection, :allow_forgery_protection do
       expect { described_class.verified?(env) }.not_to change { env }
     end
 
-    context 'when the request method is GET' do
-      before do
-        env['REQUEST_METHOD'] = 'GET'
-      end
+    %w[GET HEAD].each do |request_method|
+      context "when the request method is #{request_method}" do
+        before do
+          env['REQUEST_METHOD'] = request_method
+        end
 
-      it 'returns true' do
-        expect(described_class.verified?(env)).to be_truthy
+        it 'returns true without dispatching the controller' do
+          expect(described_class).not_to receive(:call)
+
+          expect(described_class.verified?(env)).to be_truthy
+        end
+
+        context 'when the CSRF token is invalid' do
+          before do
+            env['HTTP_X_CSRF_TOKEN'] = 'foo'
+          end
+
+          it 'still returns true' do
+            expect(described_class.verified?(env)).to be_truthy
+          end
+        end
       end
     end
 
@@ -108,6 +125,12 @@ RSpec.describe Gitlab::RequestForgeryProtection, :allow_forgery_protection do
           env['HTTP_X_CSRF_TOKEN'] = 'foo'
         end
 
+        it 'returns false' do
+          expect(described_class.verified?(env)).to be_falsey
+        end
+      end
+
+      context 'when there is no CSRF token' do
         it 'returns false' do
           expect(described_class.verified?(env)).to be_falsey
         end

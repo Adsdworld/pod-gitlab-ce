@@ -101,6 +101,35 @@ RSpec.describe Ci::ExecuteBuildHooksWorker, feature_category: :continuous_integr
         perform
       end
 
+      it 'uses the timestamp of the pinned status when the build has moved on' do
+        queued_at = 2.minutes.ago
+        running_build = create(:ci_build, :running, pipeline: pipeline, queued_at: queued_at, started_at: 1.minute.ago)
+
+        allow(project).to receive(:has_active_hooks?).and_return(true)
+
+        expect(project).to receive(:execute_hooks) do |data, _hook_type|
+          expect(data[:build_status]).to eq('pending')
+          expect(data[:build_status_changed_at]).to eq(running_build.reload.queued_at)
+          expect(data[:build_status_changed_at_iso]).to eq(queued_at.utc.iso8601)
+        end
+
+        described_class.new.perform(project.id, running_build.id, { 'build_status' => 'pending' })
+      end
+
+      it 'sends no status time for a pinned status without a timestamp column' do
+        canceled_build = create(:ci_build, :canceled, pipeline: pipeline)
+
+        allow(project).to receive(:has_active_hooks?).and_return(true)
+
+        expect(project).to receive(:execute_hooks) do |data, _hook_type|
+          expect(data[:build_status]).to eq('canceling')
+          expect(data[:build_status_changed_at]).to be_nil
+          expect(data[:build_status_changed_at_iso]).to be_nil
+        end
+
+        described_class.new.perform(project.id, canceled_build.id, { 'build_status' => 'canceling' })
+      end
+
       it 'derives the ISO timestamps when the values arrive as strings' do
         serialized = build_state.merge('build_started_at' => '2026-09-10T15:04:05Z')
 
@@ -208,8 +237,25 @@ RSpec.describe Ci::ExecuteBuildHooksWorker, feature_category: :continuous_integr
       end
     end
 
+    context 'when the build belongs to a different project than the one passed' do
+      let_it_be(:other_project) { create(:project) }
+      let_it_be(:other_hook) { create(:project_hook, project: other_project, job_events: true) }
+
+      before do
+        allow(Project).to receive(:find_by_id).with(other_project.id).and_return(other_project)
+      end
+
+      it 'bypasses the commit cache and still builds the payload', :aggregate_failures do
+        expect(Gitlab::Ci::BuildHookCommitCache).not_to receive(:new)
+        expect(other_project).to receive(:execute_hooks)
+          .with(hash_including('object_kind' => 'build', 'build_id' => build.id), :job_hooks)
+
+        described_class.new.perform(other_project.id, build.id, build_state)
+      end
+    end
+
     context 'when different pipelines use the same commit', :request_store, :clean_gitlab_redis_repository_cache do
-      let_it_be(:project) { create(:project, :small_repo) }
+      let_it_be(:project) { create(:project, :small_repo, commit_as_creator: true) }
       let_it_be(:hook) { create(:project_hook, project: project, job_events: true) }
       let_it_be(:sha) { project.repository.commit.id }
       let_it_be(:first_pipeline) { create(:ci_pipeline, :running, project: project, sha: sha, name: 'first') }
@@ -262,20 +308,8 @@ RSpec.describe Ci::ExecuteBuildHooksWorker, feature_category: :continuous_integr
         end
       end
 
-      context 'without the commit cache' do
-        before do
-          stub_feature_flags(ci_build_hook_commit_cache: false)
-        end
-
-        it_behaves_like 'build hooks from separate worker contexts', 2
-      end
-
       context 'with the commit cache' do
         let(:commit_author) { User.find(project.creator_id) }
-
-        before do
-          stub_feature_flags(ci_build_hook_commit_cache: true)
-        end
 
         it_behaves_like 'build hooks from separate worker contexts', 1
 

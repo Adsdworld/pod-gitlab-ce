@@ -14,6 +14,10 @@ RSpec.describe Sidebars::UserSettings::Menus::AccessMenu, feature_category: :nav
       let(:item_id) { :password_and_authentication }
 
       it { is_expected.to be_present }
+
+      it 'is active on the password, two-factor authentication, and passkey pages' do
+        expect(items.active_routes).to eq(controller: [:passwords, :two_factor_auths, :passkeys])
+      end
     end
 
     describe 'Personal access tokens menu', feature_category: :system_access do

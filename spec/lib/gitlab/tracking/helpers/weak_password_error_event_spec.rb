@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Tracking::Helpers::WeakPasswordErrorEvent do
+RSpec.describe Gitlab::Tracking::Helpers::WeakPasswordErrorEvent, feature_category: :system_access do
   let(:user) { build(:user) }
 
   subject(:helper) { Class.new.include(described_class).new }

@@ -20,10 +20,10 @@ GitLabは、特定の機能をオンまたはオフにする機能フラグを�
 
 <!-- markdownlint-disable MD044 -->
 <!-- MD044/proper-names test disabled after this line to make page compatible with markdownlint-cli 0.29.0. -->
-<!-- See https://docs.gitlab.com/ee/development/documentation/testing/markdownlint.html#disable-markdownlint-tests -->
+<!-- See https://docs.gitlab.com/development/documentation/testing/markdownlint/#disable-markdownlint-tests -->
 
 <div class="d-none">
-  <strong>機能フラグの表が以下に表示されない場合は、<a href="https://docs.gitlab.com/ee/user/feature_flags.html">docs.gitlab.com</a>で表示してください。</strong>
+  <strong>機能フラグの表が以下に表示されない場合は、<a href="https://docs.gitlab.com/ja-jp/administration/feature_flags/list/">docs.gitlab.com</a>で表示してください。</strong>
 </div>
 <!-- the div tag will not display on the docs site but will display on /help -->
 

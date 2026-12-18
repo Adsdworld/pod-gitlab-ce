@@ -187,6 +187,62 @@ RSpec.describe Explore::ProjectsController, feature_category: :groups_and_projec
     include_examples 'explore projects'
     include_examples 'avoids N+1 queries'
 
+    describe 'rate limiting' do
+      before do
+        create(:topic, name: 'topic1', organization: current_organization)
+      end
+
+      context 'when listing topics' do
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :explore_listing_web do
+          let(:current_user) { user }
+
+          def request
+            get :topics
+          end
+
+          def request_with_second_scope
+            sign_in(create(:user))
+            get :topics
+          end
+        end
+      end
+
+      context 'when viewing a topic' do
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :explore_listing_web do
+          let(:current_user) { user }
+
+          def request
+            get :topic, params: { topic_name: 'topic1' }
+          end
+
+          def request_with_second_scope
+            sign_in(create(:user))
+            get :topic, params: { topic_name: 'topic1' }
+          end
+        end
+      end
+
+      context 'when listing projects' do
+        it_behaves_like 'unthrottled endpoint', rate_limit_key: :explore_listing_web do
+          def request
+            get :index
+          end
+        end
+      end
+
+      context 'when the explore_listing_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(explore_listing_rate_limit: false)
+        end
+
+        it_behaves_like 'unthrottled endpoint', rate_limit_key: :explore_listing_web do
+          def request
+            get :topics
+          end
+        end
+      end
+    end
+
     context 'user preference sorting' do
       let(:project) { create(:project) }
 
@@ -219,6 +275,25 @@ RSpec.describe Explore::ProjectsController, feature_category: :groups_and_projec
 
     include_examples 'explore projects'
     include_examples 'avoids N+1 queries'
+
+    describe 'rate limiting' do
+      let(:current_user) { nil }
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :explore_listing_web, use_second_scope: false do
+        def request
+          get :topics
+        end
+      end
+
+      it 'limits by IP address' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get :topics
+
+        expect(Gitlab::ApplicationRateLimiter).to have_received(:throttled_request?)
+          .with(anything, nil, :explore_listing_web, scope: { ip: request.ip })
+      end
+    end
 
     context 'user preference sorting' do
       let(:project) { create(:project) }

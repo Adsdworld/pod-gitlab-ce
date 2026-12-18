@@ -268,7 +268,7 @@ Then the Gemnasium scanner generates the following CycloneDX SBOMs:
 
 After you are confident in the dependency scanning results for a single project, you can extend its implementation to additional projects:
 
-- Use [enforced scan execution](../../detect/security_configuration.md#create-a-shared-configuration) to apply dependency scanning settings across groups.
+- Use a [shared configuration](../../detect/security_configuration.md#create-a-shared-configuration) to apply dependency scanning settings across groups.
 - If you have unique requirements, dependency scanning with SBOM can be run in [offline environments](../../offline_deployments/_index.md).
 
 ## Supported languages and package managers
@@ -912,13 +912,13 @@ variables:
   PIPENV_PYPI_MIRROR: https://pypi.example.com/simple
 ```
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 Alternatively, if it's not possible to use a private registry, you can load the required packages
 into the Pipenv virtual environment cache. For this option, the project must check in the
 `Pipfile.lock` into the repository, and load both default and development packages into the cache.
 See the example [python-pipenv](https://gitlab.com/gitlab-org/security-products/tests/python-pipenv/-/blob/41cc017bd1ed302f6edebcfa3bc2922f428e07b6/.gitlab-ci.yml#L20-42)
 project for an example of how this can be done.
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->
 
 ## Dependency detection
 

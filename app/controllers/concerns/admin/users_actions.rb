@@ -21,7 +21,7 @@ module Admin
     end
 
     def index
-      return redirect_to admin_cohorts_path if safe_params[:tab] == 'cohorts'
+      return redirect_to admin_cohorts_path if cohorts_tab_available? && safe_params[:tab] == 'cohorts'
 
       @sort = safe_params[:sort].presence || sort_value_name
 

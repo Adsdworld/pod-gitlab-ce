@@ -1,14 +1,5 @@
 <script>
-import {
-  GlAvatar,
-  GlDropdown,
-  GlDropdownDivider,
-  GlDropdownSectionHeader,
-  GlDropdownItem,
-  GlSearchBoxByType,
-  GlLoadingIcon,
-  GlButton,
-} from '@gitlab/ui';
+import { GlAvatar, GlCollapsibleListbox, GlLoadingIcon, GlButton } from '@gitlab/ui';
 import { debounce } from 'lodash-es';
 import axios from '~/lib/utils/axios_utils';
 import { s__, __ } from '~/locale';
@@ -17,27 +8,13 @@ import alertSetAssignees from '../../graphql/mutations/alert_set_assignees.mutat
 import SidebarAssignee from './sidebar_assignee.vue';
 
 const DATA_REFETCH_DELAY = 250;
+const UNASSIGNED_VALUE = '';
 
 export default {
   name: 'SidebarAssignees',
-  i18n: {
-    FETCH_USERS_ERROR: s__(
-      'AlertManagement|There was an error while updating the assignees list. Please try again.',
-    ),
-    UPDATE_ALERT_ASSIGNEES_ERROR: s__(
-      'AlertManagement|There was an error while updating the assignees of the alert. Please try again.',
-    ),
-    UPDATE_ALERT_ASSIGNEES_GRAPHQL_ERROR: s__(
-      'AlertManagement|This assignee cannot be assigned to this alert.',
-    ),
-  },
   components: {
     GlAvatar,
-    GlDropdown,
-    GlDropdownItem,
-    GlDropdownDivider,
-    GlDropdownSectionHeader,
-    GlSearchBoxByType,
+    GlCollapsibleListbox,
     GlLoadingIcon,
     GlButton,
     SidebarAssignee,
@@ -90,16 +67,34 @@ export default {
         .sort((a, b) => (a.active === b.active ? 0 : a.active ? -1 : 1)); // eslint-disable-line no-nested-ternary
     },
     dropdownClass() {
-      return this.isDropdownShowing ? 'dropdown-menu-selectable show' : 'gl-hidden';
+      return this.isDropdownShowing ? '' : 'gl-hidden';
     },
     dropDownTitle() {
       return this.userName ?? __('Select assignee');
     },
-    userListValid() {
-      return !this.isDropdownSearching && this.users.length > 0;
+    items() {
+      if (!this.users.length) {
+        return [];
+      }
+
+      return [
+        {
+          text: __('Unassigned'),
+          textSrOnly: true,
+          options: [{ value: UNASSIGNED_VALUE, text: __('Unassigned') }],
+        },
+        {
+          text: __('Assignee'),
+          options: this.sortedUsers.map((user) => ({
+            value: user.username,
+            text: user.name,
+            user,
+          })),
+        },
+      ];
     },
-    userListEmpty() {
-      return !this.isDropdownSearching && this.users.length === 0;
+    selected() {
+      return this.userName ?? UNASSIGNED_VALUE;
     },
   },
   watch: {
@@ -116,10 +111,13 @@ export default {
     },
     toggleFormDropdown() {
       this.isDropdownShowing = !this.isDropdownShowing;
-      const { dropdown } = this.$refs.dropdown.$refs;
-      if (dropdown && this.isDropdownShowing) {
-        dropdown.show();
+
+      if (this.isDropdownShowing) {
+        this.$refs.dropdown.open();
       }
+    },
+    onSearch(search) {
+      this.search = search.trim();
     },
     isActive(name) {
       return this.alert.assignees.nodes.some(({ username }) => username === name);
@@ -140,7 +138,12 @@ export default {
           this.users = data;
         })
         .catch(() => {
-          this.$emit('alert-error', this.$options.i18n.FETCH_USERS_ERROR);
+          this.$emit(
+            'alert-error',
+            s__(
+              'AlertManagement|There was an error while updating the assignees list. Please try again.',
+            ),
+          );
         })
         .finally(() => {
           this.isDropdownSearching = false;
@@ -153,7 +156,7 @@ export default {
           mutation: alertSetAssignees,
           variables: {
             iid: this.alert.iid,
-            assigneeUsernames: [this.isActive(assignees) ? '' : assignees],
+            assigneeUsernames: [assignees],
             fullPath: this.projectPath,
           },
         })
@@ -163,12 +166,19 @@ export default {
           if (errors[0]) {
             this.$emit(
               'alert-error',
-              `${this.$options.i18n.UPDATE_ALERT_ASSIGNEES_GRAPHQL_ERROR} ${errors[0]}.`,
+              `${s__(
+                'AlertManagement|This assignee cannot be assigned to this alert.',
+              )} ${errors[0]}.`,
             );
           }
         })
         .catch(() => {
-          this.$emit('alert-error', this.$options.i18n.UPDATE_ALERT_ASSIGNEES_ERROR);
+          this.$emit(
+            'alert-error',
+            s__(
+              'AlertManagement|There was an error while updating the assignees of the alert. Please try again.',
+            ),
+          );
         })
         .finally(() => {
           this.isUpdating = false;
@@ -185,6 +195,7 @@ export default {
       <gl-button
         v-if="isEditable"
         ref="editButton"
+        data-testid="edit-button"
         category="tertiary"
         size="small"
         class="!gl-text-default"
@@ -195,47 +206,28 @@ export default {
       </gl-button>
     </p>
 
-    <gl-dropdown
+    <gl-collapsible-listbox
       ref="dropdown"
-      :text="dropDownTitle"
-      class="gl-w-full"
       :class="dropdownClass"
-      toggle-class="dropdown-menu-toggle"
-      @keydown.esc="hideDropdown"
-      @hide="hideDropdown"
+      :toggle-text="dropDownTitle"
+      :header-text="__('Select assignees')"
+      :items="items"
+      :selected="selected"
+      :searching="isDropdownSearching"
+      :search-placeholder="__('Search users')"
+      :no-results-text="__('No Matching Results')"
+      positioning-strategy="fixed"
+      searchable
+      block
+      @search="onSearch"
+      @select="updateAlertAssignees"
+      @hidden="hideDropdown"
     >
-      <p class="gl-dropdown-header-top">
-        {{ __('Select assignees') }}
-      </p>
-      <gl-search-box-by-type v-model.trim="search" :placeholder="__('Search users')" />
-      <div class="dropdown-content dropdown-body">
-        <template v-if="userListValid">
-          <gl-dropdown-item
-            :active="!userName"
-            active-class="is-active"
-            @click="updateAlertAssignees('')"
-          >
-            {{ __('Unassigned') }}
-          </gl-dropdown-item>
-          <gl-dropdown-divider />
-
-          <gl-dropdown-section-header>
-            {{ __('Assignee') }}
-          </gl-dropdown-section-header>
-          <sidebar-assignee
-            v-for="user in sortedUsers"
-            :key="user.username"
-            :user="user"
-            :active="user.active"
-            @update-alert-assignees="updateAlertAssignees"
-          />
-        </template>
-        <p v-else-if="userListEmpty" class="gl-mx-5 gl-my-4">
-          {{ __('No Matching Results') }}
-        </p>
-        <gl-loading-icon v-else size="sm" />
-      </div>
-    </gl-dropdown>
+      <template #list-item="{ item }">
+        <sidebar-assignee v-if="item.user" :user="item.user" />
+        <template v-else>{{ item.text }}</template>
+      </template>
+    </gl-collapsible-listbox>
 
     <gl-loading-icon v-if="isUpdating" size="sm" :inline="true" />
     <div

@@ -35,9 +35,17 @@ RSpec.describe 'shared/doorkeeper/applications/_granular_scopes.html.haml', feat
     ])
   end
 
-  it 'lists each permission with its description when one is known', :aggregate_failures do
-    expect(rendered).to have_css('li',
-      text: 'execute_mcp_tool (Grants the ability to execute tools through the MCP server)')
-    expect(rendered).to have_css('li', exact_text: 'unknown_permission')
+  it 'lists the permissions by category and resource, with their actions', :aggregate_failures do
+    expect(rendered).to have_css('[data-testid="granular-scope-category"]', exact_text: 'Duo')
+    expect(rendered).to have_css('li', exact_text: 'MCP tool: Execute')
+    expect(rendered).to have_css('[data-testid="granular-scope-category"]', exact_text: 'Groups', count: 3)
+    expect(rendered).to have_css('li', exact_text: 'Member Role: Read', count: 3)
+    expect(rendered).to have_no_text('execute_mcp_tool')
+    expect(rendered).to have_no_text('read_member_role')
+  end
+
+  it 'lists a permission without a definition by its name' do
+    expect(rendered).to have_css('[data-testid="granular-scope-undefined-permissions"] li',
+      exact_text: 'unknown_permission', count: 1)
   end
 end

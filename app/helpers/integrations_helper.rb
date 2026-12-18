@@ -128,6 +128,7 @@ module IntegrationsHelper
       project_id: integration.project_id,
       group_id: integration.group_id,
       manual_activation: integration.manual_activation?.to_s,
+      propagatable: integration.propagatable?.to_s,
       activated: (integration.active || (integration.new_record? && integration.activate_disabled_reason.nil?)).to_s,
       activate_disabled: integration.activate_disabled_reason.present?.to_s,
       type: integration.to_param,

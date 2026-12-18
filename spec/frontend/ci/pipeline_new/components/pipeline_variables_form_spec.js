@@ -64,14 +64,16 @@ describe('PipelineVariablesForm', () => {
     { key: 'ALSO_NO_DESC', value: 'val3' },
   ];
 
-  const createComponent = async ({ props = {}, configVariables = [] } = {}) => {
-    mockCiConfigVariables = jest.fn().mockResolvedValue({
-      data: {
-        project: {
-          ciConfigVariables: configVariables,
+  const createComponent = async ({ props = {}, configVariables = [], queryHandler } = {}) => {
+    mockCiConfigVariables =
+      queryHandler ||
+      jest.fn().mockResolvedValue({
+        data: {
+          project: {
+            ciConfigVariables: configVariables,
+          },
         },
-      },
-    });
+      });
 
     const handlers = [[ciConfigVariablesQuery, mockCiConfigVariables]];
     mockApollo = createMockApollo(handlers);
@@ -167,9 +169,51 @@ describe('PipelineVariablesForm', () => {
       expect(keys).not.toContain('ALSO_NO_DESC');
     });
 
-    it('emits variables-updated when form updates', async () => {
-      await createComponent();
+    it('clears the previous ref variables on ref change', async () => {
+      await createComponent({ configVariables: configVariablesWithOptions });
 
+      expect(findVariablesForm().props('initialVariables')).toHaveLength(2);
+
+      mockCiConfigVariables.mockReturnValue(new Promise(() => {}));
+      await wrapper.setProps({ refParam: 'refs/heads/new-feature' });
+
+      expect(findVariablesForm().props('isLoading')).toBe(true);
+      expect(findVariablesForm().props('initialVariables')).toEqual([]);
+    });
+
+    it('ignores a late response for the previous ref', async () => {
+      let resolvePreviousRef;
+
+      await createComponent({ configVariables: null });
+
+      mockCiConfigVariables.mockImplementation(({ ref }) =>
+        ref === defaultProps.refParam
+          ? new Promise((resolve) => {
+              resolvePreviousRef = resolve;
+            })
+          : new Promise(() => {}),
+      );
+
+      jest.advanceTimersByTime(CI_FORM_POLLING_INTERVAL);
+      await waitForPromises();
+
+      await wrapper.setProps({ refParam: 'refs/heads/new-feature' });
+
+      resolvePreviousRef({
+        data: { project: { ciConfigVariables: configVariablesWithOptions } },
+      });
+      await waitForPromises();
+
+      expect(findVariablesForm().props('isLoading')).toBe(true);
+      expect(findVariablesForm().props('initialVariables')).toEqual([]);
+
+      jest.advanceTimersByTime(CI_FORM_MAX_POLLING_TIME);
+      await waitForPromises();
+
+      expect(findVariablesForm().props('isLoading')).toBe(false);
+    });
+
+    describe('when form updates', () => {
       const updatedVariables = [
         {
           key: 'TEST_KEY',
@@ -179,13 +223,21 @@ describe('PipelineVariablesForm', () => {
         },
       ];
 
-      findVariablesForm().vm.$emit('update-variables', updatedVariables);
-      await nextTick();
+      beforeEach(async () => {
+        await createComponent();
 
-      expect(wrapper.emitted('variables-updated')).toHaveLength(1);
-      expect(wrapper.emitted('variables-updated')[0][0]).toEqual(
-        expect.arrayContaining([expect.objectContaining({ key: 'TEST_KEY', value: 'test_value' })]),
-      );
+        findVariablesForm().vm.$emit('update-variables', updatedVariables);
+        await nextTick();
+      });
+
+      it('emits variables-updated', () => {
+        expect(wrapper.emitted('variables-updated')).toHaveLength(1);
+        expect(wrapper.emitted('variables-updated')[0][0]).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ key: 'TEST_KEY', value: 'test_value' }),
+          ]),
+        );
+      });
     });
 
     it('emits validity-change event correctly', async () => {
@@ -211,19 +263,18 @@ describe('PipelineVariablesForm', () => {
       expect(findVariablesForm().props('isLoading')).toBe(false);
     });
 
-    it('hides loading when polling reaches max time', async () => {
-      mockCiConfigVariables = jest.fn().mockResolvedValue({
-        data: { project: { ciConfigVariables: null } },
+    describe('when polling reaches max time', () => {
+      beforeEach(async () => {
+        await createComponent({ queryHandler: jest.fn().mockReturnValue(new Promise(() => {})) });
+
+        jest.advanceTimersByTime(CI_FORM_MAX_POLLING_TIME);
+        await nextTick();
       });
 
-      await createComponent();
-
-      // Simulate max polling timeout
-      jest.advanceTimersByTime(10000);
-      await nextTick();
-
-      expect(findVariablesForm().props('isLoading')).toBe(false);
-      expect(findVariablesForm().props('initialVariables')).toEqual([]);
+      it('hides loading', () => {
+        expect(findVariablesForm().props('isLoading')).toBe(false);
+        expect(findVariablesForm().props('initialVariables')).toEqual([]);
+      });
     });
   });
 
@@ -267,30 +318,42 @@ describe('PipelineVariablesForm', () => {
       expect(reportToSentry).toHaveBeenCalledWith('PipelineVariablesForm', error);
     });
 
-    it('returns false when no ciConfigVariables received', async () => {
-      const mockQuery = jest.fn().mockResolvedValue({
-        data: { project: { ciConfigVariables: null } },
+    describe('when no ciConfigVariables received', () => {
+      let result;
+
+      beforeEach(async () => {
+        const mockQuery = jest.fn().mockResolvedValue({
+          data: { project: { ciConfigVariables: null } },
+        });
+
+        await createComponent();
+        wrapper.vm.$apollo.query = mockQuery;
+
+        result = await wrapper.vm.executeQuery(false);
       });
 
-      await createComponent();
-      wrapper.vm.$apollo.query = mockQuery;
-
-      const result = await wrapper.vm.executeQuery(false);
-
-      expect(result).toBe(false);
+      it('returns false', () => {
+        expect(result).toBe(false);
+      });
     });
 
-    it('returns true when ciConfigVariables received', async () => {
-      const mockQuery = jest.fn().mockResolvedValue({
-        data: { project: { ciConfigVariables: configVariablesWithOptions } },
+    describe('when ciConfigVariables received', () => {
+      let result;
+
+      beforeEach(async () => {
+        const mockQuery = jest.fn().mockResolvedValue({
+          data: { project: { ciConfigVariables: configVariablesWithOptions } },
+        });
+
+        await createComponent();
+        wrapper.vm.$apollo.query = mockQuery;
+
+        result = await wrapper.vm.executeQuery(false);
       });
 
-      await createComponent();
-      wrapper.vm.$apollo.query = mockQuery;
-
-      const result = await wrapper.vm.executeQuery(false);
-
-      expect(result).toBe(true);
+      it('returns true', () => {
+        expect(result).toBe(true);
+      });
     });
   });
 
@@ -307,12 +370,18 @@ describe('PipelineVariablesForm', () => {
       expect(setTimeout).toHaveBeenCalledWith(expect.any(Function), CI_FORM_MAX_POLLING_TIME);
     });
 
-    it('executes query immediately when starting manual polling', async () => {
-      const executeQuerySpy = jest.spyOn(PipelineVariablesForm.methods, 'executeQuery');
+    describe('when starting manual polling', () => {
+      let executeQuerySpy;
 
-      await createComponent();
+      beforeEach(async () => {
+        executeQuerySpy = jest.spyOn(PipelineVariablesForm.methods, 'executeQuery');
 
-      expect(executeQuerySpy).toHaveBeenCalledWith(false);
+        await createComponent();
+      });
+
+      it('executes query immediately', () => {
+        expect(executeQuerySpy).toHaveBeenCalledWith(false);
+      });
     });
 
     it('refetches and updates on ref change', async () => {
@@ -329,51 +398,63 @@ describe('PipelineVariablesForm', () => {
       expect(startManualPollingSpy).toHaveBeenCalledTimes(2);
     });
 
-    it('stops polling when data is received', async () => {
-      jest.spyOn(global, 'clearInterval');
-      jest.spyOn(global, 'clearTimeout');
+    describe('when data is received', () => {
+      beforeEach(async () => {
+        jest.spyOn(global, 'clearInterval');
+        jest.spyOn(global, 'clearTimeout');
 
-      mockCiConfigVariables = jest
-        .fn()
-        .mockResolvedValueOnce({
-          data: { project: { ciConfigVariables: null } },
-        })
-        .mockResolvedValueOnce({
-          data: { project: { ciConfigVariables: configVariablesWithOptions } },
+        await createComponent({
+          queryHandler: jest
+            .fn()
+            .mockResolvedValueOnce({
+              data: { project: { ciConfigVariables: null } },
+            })
+            .mockResolvedValueOnce({
+              data: { project: { ciConfigVariables: configVariablesWithOptions } },
+            }),
         });
 
-      await createComponent();
+        jest.advanceTimersByTime(CI_FORM_POLLING_INTERVAL);
+        await waitForPromises();
+      });
 
-      jest.advanceTimersByTime(CI_FORM_POLLING_INTERVAL);
-      await waitForPromises();
-
-      expect(clearInterval).toHaveBeenCalled();
-      expect(clearTimeout).toHaveBeenCalled();
+      it('stops polling', () => {
+        expect(clearInterval).toHaveBeenCalled();
+        expect(clearTimeout).toHaveBeenCalled();
+      });
     });
 
-    it('clears all timeouts when polling stops due to successful query', async () => {
-      jest.spyOn(global, 'clearInterval');
-      jest.spyOn(global, 'clearTimeout');
+    describe('when polling stops due to successful query', () => {
+      beforeEach(async () => {
+        jest.spyOn(global, 'clearInterval');
+        jest.spyOn(global, 'clearTimeout');
 
-      await createComponent();
-      jest.spyOn(wrapper.vm, 'executeQuery').mockResolvedValue(true);
+        await createComponent();
+        jest.spyOn(wrapper.vm, 'executeQuery').mockResolvedValue(true);
 
-      jest.advanceTimersByTime(CI_FORM_POLLING_INTERVAL);
-      await waitForPromises();
+        jest.advanceTimersByTime(CI_FORM_POLLING_INTERVAL);
+        await waitForPromises();
+      });
 
-      expect(clearInterval).toHaveBeenCalled();
-      expect(clearTimeout).toHaveBeenCalled();
-      expect(wrapper.vm.manualPollInterval).toBe(null);
-      expect(wrapper.vm.pollingStartTime).toBe(null);
+      it('clears all timeouts', () => {
+        expect(clearInterval).toHaveBeenCalled();
+        expect(clearTimeout).toHaveBeenCalled();
+        expect(wrapper.vm.manualPollInterval).toBe(null);
+        expect(wrapper.vm.pollingStartTime).toBe(null);
+      });
     });
 
-    it('sets empty array when max poll timeout reached', async () => {
-      await createComponent();
+    describe('when max poll timeout reached', () => {
+      beforeEach(async () => {
+        await createComponent({ queryHandler: jest.fn().mockReturnValue(new Promise(() => {})) });
 
-      jest.advanceTimersByTime(10000);
-      await waitForPromises();
+        jest.advanceTimersByTime(CI_FORM_MAX_POLLING_TIME);
+        await nextTick();
+      });
 
-      expect(wrapper.vm.ciConfigVariables).toEqual([]);
+      it('sets empty array', () => {
+        expect(wrapper.vm.ciConfigVariables).toEqual([]);
+      });
     });
   });
 

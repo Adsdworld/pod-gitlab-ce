@@ -95,16 +95,6 @@ RSpec.describe ::Gitlab::Ci::Pipeline::Chain::Limit::RateLimit, :freeze_time, :c
       exceed_rate_limit
     end
 
-    context 'with child pipelines when ci_rate_limit_child_pipelines_per_user is disabled' do
-      let(:source) { 'parent_pipeline' }
-
-      before do
-        stub_feature_flags(ci_rate_limit_child_pipelines_per_user: false)
-      end
-
-      it_behaves_like 'excluded from rate limits'
-    end
-
     context 'with creating_policy_pipeline? is true', feature_category: :security_policy_management do
       before do
         allow(command).to receive_message_chain(:pipeline_policy_context, :pipeline_execution_context,
@@ -289,10 +279,7 @@ RSpec.describe ::Gitlab::Ci::Pipeline::Chain::Limit::RateLimit, :freeze_time, :c
     let(:source) { 'parent_pipeline' }
 
     before do
-      stub_feature_flags(
-        ci_rate_limit_child_pipelines_per_user: true,
-        ci_enforce_throttle_pipelines_creation_override: false
-      )
+      stub_feature_flags(ci_enforce_throttle_pipelines_creation_override: false)
     end
 
     context 'when pipelines_created_per_user is exceeded' do
@@ -355,21 +342,6 @@ RSpec.describe ::Gitlab::Ci::Pipeline::Chain::Limit::RateLimit, :freeze_time, :c
       end
 
       it_behaves_like 'excluded from rate limits'
-    end
-
-    context 'when ci_rate_limit_child_pipelines_per_user is disabled' do
-      before do
-        stub_feature_flags(ci_rate_limit_child_pipelines_per_user: false)
-        stub_application_setting(pipeline_limit_per_user: 1)
-      end
-
-      it_behaves_like 'excluded from rate limits'
-
-      it 'does not count toward the per-user limit' do
-        exceed_rate_limit
-
-        expect(::Gitlab::ApplicationRateLimiter.peek(:pipelines_created_per_user, scope: { user: user })).to be(false)
-      end
     end
   end
 

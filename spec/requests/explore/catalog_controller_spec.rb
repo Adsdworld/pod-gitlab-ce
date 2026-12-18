@@ -7,11 +7,7 @@ RSpec.describe Explore::CatalogController, feature_category: :pipeline_compositi
   let_it_be(:project) { create(:project, namespace: namespace) }
   let_it_be(:catalog_resource) { create(:ci_catalog_resource, :published, project: project) }
 
-  let_it_be(:user) { create(:user) }
-
-  before_all do
-    catalog_resource.project.add_reporter(user)
-  end
+  let_it_be(:user) { create(:user, reporter_of: project) }
 
   shared_examples 'basic get requests' do |action|
     let(:path) do
@@ -79,6 +75,18 @@ RSpec.describe Explore::CatalogController, feature_category: :pipeline_compositi
     end
   end
 
+  describe 'GET /explore/catalog/cells' do
+    before do
+      sign_in(user)
+    end
+
+    it 'is no longer a separate catalog page' do
+      get '/explore/catalog/cells'
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+  end
+
   describe 'GET #index' do
     let_it_be(:event) { 'unique_users_visiting_ci_catalog' }
 
@@ -95,6 +103,8 @@ RSpec.describe Explore::CatalogController, feature_category: :pipeline_compositi
         let(:namespace) { user.namespace }
         let(:project) { nil }
       end
+
+      it_behaves_like 'pushed feature flag', :ci_catalog_bundled_components
     end
 
     context 'with an anonymous user' do

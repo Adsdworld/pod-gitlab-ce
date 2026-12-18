@@ -2,7 +2,6 @@
 import { scrollPastCoveringElements } from '~/lib/utils/sticky';
 import { getNoteIdFromHash } from '~/notes/utils/note_hash';
 import { hasScrolled, markAsScrolled } from '~/rapid_diffs/utils/scroll_to_linked_fragment';
-import { useDiffsView } from '~/rapid_diffs/stores/diffs_view';
 import DesignNotePin from '~/vue_shared/components/design_management/design_note_pin.vue';
 import NoteableDiscussion from './noteable_discussion.vue';
 
@@ -54,8 +53,6 @@ export default {
       noteElement.querySelector(`a[href$="#note_${noteId}"]`)?.click();
       noteElement.scrollIntoView({ block: 'start' });
       scrollPastCoveringElements(noteElement);
-      const diffFile = noteElement.closest('diff-file');
-      if (diffFile) useDiffsView().setCurrentFile(diffFile.id);
       markAsScrolled();
     },
   },

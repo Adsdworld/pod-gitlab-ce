@@ -29,6 +29,8 @@ const hideActivity = (filters, discussion) => {
   if (filters.length === 0) return true;
 
   const firstNote = discussion.notes[0];
+  // Only comments go to the bot filter. System notes follow their category, whoever is credited.
+  const isBotComment = !firstNote.system && firstNote.author?.bot;
   const hidingFilters = constants.MR_FILTER_OPTIONS.filter(({ value }) => !filters.includes(value));
 
   for (let i = 0, len = hidingFilters.length; i < len; i += 1) {
@@ -40,16 +42,16 @@ const hideActivity = (filters, discussion) => {
       // If the filter option filters based on icon check against the first notes system note icon
       filter.systemNoteIcons?.includes(firstNote.system_note_icon_name) ||
       // If the filter option filters based on note type use the first notes type
-      (filter.noteType?.includes(firstNote.type) && !firstNote.author?.bot) ||
+      (filter.noteType?.includes(firstNote.type) && !isBotComment) ||
       // If the filter option filters based on the note text then check if it is sytem
       // and filter based on the text of the system note
       (firstNote.system && filter.noteText?.some((t) => firstNote.note.includes(t))) ||
       // For individual notes we filter if the discussion is a single note and is not a sytem
       (filter.individualNote === discussion.individual_note &&
         !firstNote.system &&
-        !firstNote.author?.bot) ||
+        !isBotComment) ||
       // For bot comments we filter on the authors `bot` boolean attribute
-      (filter.bot && firstNote.author?.bot)
+      (filter.bot && isBotComment)
     ) {
       return true;
     }

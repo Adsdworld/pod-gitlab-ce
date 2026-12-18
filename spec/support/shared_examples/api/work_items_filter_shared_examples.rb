@@ -402,6 +402,89 @@ RSpec.shared_examples 'work item listing filters' do
       it_behaves_like 'contains only matching work items'
     end
 
+    context 'with relative date filters' do
+      let(:now) { Time.zone.parse('2020-03-15T12:00:00Z') }
+
+      around do |example|
+        travel_to(now) { example.run }
+      end
+
+      # work_item_2 falls outside every relative window below, so each context matches only work_item_1.
+      before do
+        work_item_1.update_columns(created_at: now - 5.days, due_date: now.to_date - 3.days)
+        work_item_2.update_columns(created_at: now - 10.days, due_date: now.to_date + 5.days)
+      end
+
+      context 'with a relative created_after' do
+        # The upper bound excludes the other work items, which are created at real time.
+        let(:params) do
+          {
+            relative_date_filters: {
+              created_after: { amount: -7, unit: 'day' },
+              created_before: { amount: 0, unit: 'DAY' }
+            }
+          }
+        end
+
+        it_behaves_like 'contains only matching work items'
+      end
+
+      context 'with a relative due_before' do
+        let(:params) { { relative_date_filters: { due_before: { amount: 0, unit: 'DAY' } } } }
+
+        it_behaves_like 'contains only matching work items'
+      end
+
+      context 'when combined with an absolute filter for a different key' do
+        # The relative due_before matches both work items, so only the absolute created_after excludes work_item_2.
+        let(:params) do
+          {
+            created_after: (now - 7.days).iso8601,
+            relative_date_filters: { due_before: { amount: 10, unit: 'DAY' } }
+          }
+        end
+
+        it_behaves_like 'contains only matching work items'
+      end
+
+      context 'when combined with an absolute filter for the same key' do
+        let(:params) do
+          {
+            created_after: (now - 10.days).iso8601,
+            relative_date_filters: { created_after: { amount: -7, unit: 'DAY' } }
+          }
+        end
+
+        it 'returns a bad request error' do
+          get api(api_request_path, user), params: params
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']).to include('relative_date_filters[created_after]')
+        end
+      end
+
+      context 'with invalid relative values' do
+        where(:invalid_relative_date) do
+          [
+            [{ amount: -7, unit: 'FORTNIGHT' }],
+            [{ amount: 10_000, unit: 'DAY' }],
+            [{ amount: -7 }],
+            [{ unit: 'DAY' }],
+            [{ amount: '', unit: 'DAY' }],
+            [{ amount: -9999, unit: 'YEAR' }]
+          ]
+        end
+
+        with_them do
+          it 'returns a bad request error' do
+            get api(api_request_path, user), params: { relative_date_filters: { created_after: invalid_relative_date } }
+
+            expect(response).to have_gitlab_http_status(:bad_request)
+          end
+        end
+      end
+    end
+
     context 'with search filter' do
       before do
         work_item_1.update!(title: 'unique special keyword')
@@ -487,6 +570,46 @@ RSpec.shared_examples 'work item listing filters' do
       end
 
       it_behaves_like 'contains only matching work items'
+    end
+
+    context 'with an array filter above the size limit' do
+      let(:limit) { ::API::Helpers::WorkItems::ListParams::ARRAY_FILTER_LIMIT }
+
+      where(filter_path: [
+        %w[ids], %w[iids], %w[work_item_type_ids], %w[work_item_type_names], %w[assignee_usernames],
+        %w[label_name], %w[milestone_title], %w[parent_ids], %w[release_tag],
+        %w[not assignee_usernames], %w[not label_name], %w[not milestone_title],
+        %w[not parent_ids], %w[not release_tag], %w[not work_item_type_ids], %w[not work_item_type_names],
+        %w[or assignee_usernames], %w[or author_usernames], %w[or label_names]
+      ])
+
+      with_them do
+        it 'returns a bad request error', :aggregate_failures do
+          values = Array.new(limit + 1) { |i| (i + 1).to_s }
+          params = filter_path.reverse.inject(values) { |value, key| { key => value } }
+
+          get api(api_request_path, user), params: params
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['error'])
+            .to include("#{filter_path.first}#{filter_path.drop(1).map { |key| "[#{key}]" }.join} " \
+              "must contain at most #{limit} items")
+        end
+      end
+
+      it 'returns a bad request error for not[author_username]', :aggregate_failures do
+        get api(api_request_path, user), params: { not: { author_username: Array.new(limit + 1) { |i| "user#{i}" } } }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response['error'])
+          .to include("not[author_username] is expected to have length less than or equal to #{limit}")
+      end
+
+      it 'accepts an array filter at the size limit' do
+        get api(api_request_path, user), params: { ids: Array.new(limit) { |i| i + 1 } }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
     end
 
     context 'with negated filters' do

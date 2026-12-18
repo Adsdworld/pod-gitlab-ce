@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Rails YAML safe load' do
+RSpec.describe 'Rails YAML safe load', feature_category: :database do
   let_it_be(:project_namespace) { create(:project_namespace) }
 
   let(:klass) do

@@ -55,7 +55,17 @@ RSpec.describe MergeRequests::UpdateService, :mailer, :request_store, feature_ca
 
     it_behaves_like 'issuable update service updating last_edited_at values' do
       let(:issuable) { merge_request }
+
       subject(:update_issuable) { update_merge_request(update_params) }
+    end
+
+    it_behaves_like 'issuable update service checking lock_version' do
+      let(:issuable) { merge_request }
+      let(:assignable_label) { label }
+
+      def update_issuable_with(params)
+        update_merge_request(params)
+      end
     end
 
     context 'valid params' do
@@ -1567,6 +1577,21 @@ RSpec.describe MergeRequests::UpdateService, :mailer, :request_store, feature_ca
         expect(merge_request.merge_schedule.merge_after).to eq(merge_after)
       end
 
+      it 'creates a merge schedule system note' do
+        update_merge_request(merge_after: merge_after)
+
+        expect(merge_request.notes.system.pluck(:note))
+          .to include('set the merge schedule to merge after January 9, 2025 19:47 UTC')
+      end
+
+      it 'creates a system note when the merge schedule is removed' do
+        merge_request.create_merge_schedule!(merge_after: merge_after)
+
+        update_merge_request(merge_after: nil)
+
+        expect(merge_request.notes.system.pluck(:note)).to include('removed the merge schedule')
+      end
+
       context 'when the user cannot set merge request metadata' do
         let_it_be(:planner) { create(:user, planner_of: project) }
         let(:current_user) { planner }
@@ -1800,6 +1825,61 @@ RSpec.describe MergeRequests::UpdateService, :mailer, :request_store, feature_ca
 
       def update_issuable(update_params)
         update_merge_request(update_params)
+      end
+    end
+  end
+
+  describe 'rate limiting', :clean_gitlab_redis_rate_limiting, :freeze_time do
+    let(:service) { described_class.new(project: project, current_user: user, params: { title: 'New title' }) }
+
+    before do
+      stub_application_setting(merge_requests_update_limit: 1)
+    end
+
+    it 'raises a rate limited error after the configured number of updates' do
+      service.execute(merge_request)
+
+      expect { service.execute(merge_request) }.to raise_error(RateLimitedService::RateLimitedError)
+    end
+
+    it 'does not count updates by other users' do
+      service.execute(merge_request)
+
+      expect { described_class.new(project: project, current_user: user2, params: { title: 'Other' }).execute(merge_request) }
+        .not_to raise_error
+    end
+
+    it 'counts updates across merge requests against the same limit' do
+      other_merge_request = create(:merge_request, :unique_branches, source_project: project, target_project: project)
+
+      service.execute(merge_request)
+
+      expect { service.execute(other_merge_request) }.to raise_error(RateLimitedService::RateLimitedError)
+    end
+
+    it 'counts an assignee-only update once' do
+      described_class.new(project: project, current_user: user, params: { assignee_ids: [user2.id], use_specialized_service: true }).execute(merge_request)
+
+      expect { service.execute(merge_request) }.to raise_error(RateLimitedService::RateLimitedError)
+    end
+
+    it 'does not throttle internal callers that bypass the limit' do
+      service.execute(merge_request)
+
+      expect { service.execute_without_rate_limiting(merge_request) }.not_to raise_error
+    end
+
+    context 'when the merge_requests_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(merge_requests_update_rate_limit: false)
+      end
+
+      it 'counts the updates in log mode without throttling' do
+        service.execute(merge_request)
+
+        expect { service.execute(merge_request) }.not_to raise_error
+        expect(Gitlab::Instrumentation::RateLimitState.payload[:rate_limit_state])
+          .to include('applimiter_merge_requests_update:limit_merge_request_updates_by_user_log:log')
       end
     end
   end

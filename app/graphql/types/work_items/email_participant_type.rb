@@ -7,6 +7,7 @@ module Types
 
       # Don't use read_external_emails here, because we obfuscate emails instead.
       authorize :read_work_item
+      authorize_granular_token parent_authorizes: :read_work_item
 
       present_using IssueEmailParticipantPresenter
 

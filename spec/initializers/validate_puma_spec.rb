@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe 'validate puma' do
+RSpec.describe 'validate puma', feature_category: :durability_metrics do
   subject do
     load Rails.root.join('config/initializers/validate_puma.rb')
   end

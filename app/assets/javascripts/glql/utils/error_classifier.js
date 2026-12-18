@@ -11,14 +11,17 @@ export const GLQL_ERROR_TIMEOUT = 'timeout';
 export const GLQL_ERROR_RATE_LIMITED = 'rate_limited';
 export const GLQL_ERROR_QUERY_PAUSED = 'query_paused';
 export const GLQL_ERROR_INVALID_QUERY = 'invalid_query';
+export const GLQL_ERROR_LIMIT_EXCEEDED = 'limit_exceeded';
 export const GLQL_ERROR_GENERIC = 'generic';
 
 // Stable codes the backend attaches via GraphQL error extensions:
-// Analytics::RequiresSiphonReplication and BaseAggregationFieldResolver.
+// Analytics::RequiresSiphonReplication, BaseAggregationFieldResolver and the workforce unit
+// filter.
 const CATEGORY_BY_CODE = {
   AGGREGATION_NOT_AUTHORIZED: GLQL_ERROR_NO_ACCESS,
   SIPHON_REPLICATION_DISABLED: GLQL_ERROR_UNAVAILABLE,
   CLICKHOUSE_NOT_CONFIGURED: GLQL_ERROR_NOT_CONFIGURED,
+  WORKFORCE_UNIT_USER_LIMIT_EXCEEDED: GLQL_ERROR_LIMIT_EXCEEDED,
 };
 
 // Backends predating the extension codes emit only the message.

@@ -1,5 +1,6 @@
 <script>
 import { GlIcon, GlPopover, GlLink, GlSprintf } from '@gitlab/ui';
+import { uniqueId } from 'lodash-es';
 import {
   SCAN_PROFILE_CATEGORIES,
   SCAN_PROFILE_SCANNER_HEALTH_ACTIVE,
@@ -30,11 +31,12 @@ export default {
       default: '',
     },
   },
+  data() {
+    return {
+      popoverTargetId: uniqueId(`scanner-info-${this.scanType}-`),
+    };
+  },
   computed: {
-    popoverTargetId() {
-      // eslint-disable-next-line no-underscore-dangle
-      return `scanner-info-${this.scanType}-${this._uid}`;
-    },
     scannerMetadata() {
       return SCAN_PROFILE_CATEGORIES[this.scanType] || {};
     },

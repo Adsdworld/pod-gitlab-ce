@@ -2,8 +2,8 @@
 stage: Solutions Architecture
 group: Solutions Architecture
 info: This page is owned by the Solutions Architecture team.
-description: Step-by-step guide for deploying GitLab Duo Self-Hosted with AWS Bedrock as a BYOM provider, covering AI Gateway setup, TLS configuration, model assignment, and DAP flow verification.
-title: 'GitLab Duo Self-Hosted: AWS Bedrock BYOM Deployment Guide'
+description: Step-by-step guide for deploying GitLab Duo Self-Hosted with AWS Bedrock as a BYOM provider, covering AI Gateway setup, TLS configuration, model assignment, and GitLab Duo Agent Platform flow verification.
+title: 'GitLab Duo Self-Hosted: AWS Bedrock BYOM deployment guide'
 ---
 
 {{< details >}}
@@ -13,15 +13,20 @@ title: 'GitLab Duo Self-Hosted: AWS Bedrock BYOM Deployment Guide'
 
 {{< /details >}}
 
-This guide walks you through deploying GitLab with self-hosted AI models
-using AWS Bedrock, from a blank EC2 instance to a working Duo Agent
-Platform (DAP) flow. Every command is copy-pastable. Every common
-mistake is documented.
+In a regulated environment, your security policy might prohibit public certificates,
+broad AWS Identity and Access Management (IAM) policies, or long-lived cloud access keys.
+These restrictions break the default setup, and some failures are silent: health checks pass, but requests fail later.
 
-This guide uses a single EC2 instance running GitLab (Docker) and the
-AI Gateway (Docker Compose) side by side, with AWS Bedrock as the LLM
-provider. This architecture is suitable for proof-of-concept and
-evaluation deployments.
+You can connect GitLab Duo Agent Platform to AWS Bedrock as a bring your own model (BYOM) provider, and keep those controls:
+
+- Use a certificate from your organization's certificate authority (CA).
+- Limit Bedrock access to the actions the AI Gateway requires.
+- Check each connection before developers depend on it.
+
+The deployment uses one EC2 instance that runs GitLab (Docker) and the AI Gateway (Docker Compose) side by side.
+AWS Bedrock is the large language model (LLM) provider.
+You start with a blank EC2 instance and finish with a working Agent Platform flow.
+This setup is suitable for proof-of-concept and evaluation deployments.
 
 For production deployments, see the
 [reference architectures](../../administration/reference_architectures/_index.md).
@@ -34,12 +39,14 @@ Before you start, you need:
 |-------------|---------|
 | **AWS account** | With Bedrock access in your target region (`us-east-1` recommended). |
 | **EC2 instance** | `t3.xlarge` minimum (4 vCPU, 16 GB RAM). `t3.2xlarge` recommended for production (8 vCPU, 32 GB). |
-| **Domain name** | Two DNS records pointing to your EC2 instance: `gitlab.example.com` and `aigw.example.com`. |
-| **GitLab license** | Premium or Ultimate. Classic Duo features (Chat, Code Suggestions) require [Duo seat assignment](../../subscriptions/subscription-add-ons.md). DAP with an online license (GitLab 18.9 and later) uses [usage-based billing through GitLab Credits](../../subscriptions/gitlab_credits.md) and does not require Duo Enterprise seats. For DAP with an offline license, contact your GitLab account team about ELA options. |
+| **Domain name** | Two DNS records that resolve to your EC2 instance: `gitlab.example.com` and `aigw.example.com`. The records can be public or internal only. |
+| **TLS certificate** | A Let's Encrypt certificate, which requires public DNS and inbound port 80, or a certificate from your organization's private CA that covers both hostnames. For a private CA, see [Install a certificate from a private CA](#install-a-certificate-from-a-private-ca). |
+| **IAM permissions** | Permission to create an IAM policy and role, to attach the role to the EC2 instance, and to modify the instance metadata options. You create the role in Step 5. |
+| **GitLab license** | Premium or Ultimate. Code Suggestions and GitLab Duo Non-Agentic Chat require [GitLab Duo seat assignment](../../subscriptions/subscription-add-ons.md). Agent Platform with an online license (GitLab 18.9 and later) uses [usage-based billing through GitLab Credits](../../subscriptions/gitlab_credits.md) and does not require GitLab Duo Enterprise seats. For Agent Platform with an offline license, contact your GitLab account team about Enterprise License Agreement (ELA) options. |
 | **SSH access** | To your EC2 instance. |
-| **Security group** | Ports 80, 443, and 8443 open inbound. |
+| **Security group** | Ports 80, 443, and 8443 open inbound. Port 80 is required only for Let's Encrypt validation. If you use a private CA, you can close port 80. |
 
-## Architecture overview
+## Architecture
 
 ```mermaid
 %%{init: { "fontFamily": "GitLab Sans" }}%%
@@ -56,8 +63,8 @@ The AI Gateway runs as a sidecar container alongside GitLab.
 The built-in GitLab NGINX proxies HTTPS and gRPC traffic to the AI Gateway.
 The AI Gateway then forwards LLM requests to AWS Bedrock.
 
-Port 8443 is required for DAP flows. DAP uses gRPC to communicate
-with the AI Gateway Duo Workflow Service (DWS). The GitLab NGINX
+Port 8443 is required for Agent Platform flows. Agent Platform uses gRPC to communicate
+with the GitLab Duo Workflow Service (DWS) in the AI Gateway. The GitLab NGINX
 must proxy gRPC TLS on port 8443 to the AI Gateway's gRPC port (50052).
 
 ## Step 1: Provision AWS infrastructure
@@ -77,12 +84,13 @@ Open these inbound ports:
 | Port | Protocol | Source | Purpose |
 |------|----------|--------|---------|
 | 22 | TCP | Your IP | SSH |
-| 80 | TCP | `0.0.0.0/0` | HTTP (Let's Encrypt validation) |
+| 80 | TCP | `0.0.0.0/0` | HTTP (Let's Encrypt validation only, not required with a private CA) |
 | 443 | TCP | `0.0.0.0/0` | HTTPS (GitLab and AI Gateway proxy) |
-| 8443 | TCP | `0.0.0.0/0` | gRPC TLS (DAP flows) |
+| 8443 | TCP | `0.0.0.0/0` | gRPC TLS (Agent Platform flows) |
 
-IDE clients (VS Code, JetBrains) connect directly to port 8443 for DAP
-flows. If your users are behind a VPN, you can restrict the source IP range.
+IDE clients (VS Code, JetBrains) connect directly to port 8443 for Agent Platform
+flows. If your users connect through a VPN, you can restrict the source of ports 443 and 8443
+to your internal IP ranges instead of `0.0.0.0/0`.
 
 ### Install Docker
 
@@ -104,12 +112,12 @@ sudo docker compose version
 
 ### Set up DNS
 
-Create two A records pointing to your EC2 public IP:
+Create two A records that resolve to your EC2 instance:
 
 | Record | Type | Value |
 |--------|------|-------|
-| `gitlab.example.com` | A | Your EC2 public IP |
-| `aigw.example.com` | A | Your EC2 public IP |
+| `gitlab.example.com` | A | Your EC2 IP address (private for internal-only DNS) |
+| `aigw.example.com` | A | Your EC2 IP address (private for internal-only DNS) |
 
 Both domains point to the same IP. The GitLab NGINX routes traffic
 based on the hostname.
@@ -121,7 +129,7 @@ dig gitlab.example.com +short
 dig aigw.example.com +short
 ```
 
-Both commands should return your EC2 public IP.
+Both commands should return that IP address.
 
 ## Step 2: Install GitLab
 
@@ -131,9 +139,49 @@ Both commands should return your EC2 public IP.
 sudo mkdir -p /srv/gitlab/config /srv/gitlab/logs /srv/gitlab/data
 ```
 
+### Install a certificate from a private CA
+
+If you use Let's Encrypt, skip this section.
+
+Install your certificate before you start GitLab.
+The GitLab NGINX uses the same certificate for GitLab and for the AI Gateway proxy.
+
+Run these commands from the directory that holds your certificate files.
+
+To install a certificate from a private CA:
+
+1. Request a certificate from your CA that lists both `gitlab.example.com` and `aigw.example.com`
+   as subject alternative names (SANs).
+1. Copy the certificate and key to the GitLab configuration directory.
+   Name the files `gitlab.example.com.crt` and `gitlab.example.com.key`.
+   GitLab NGINX requires these filenames.
+
+   ```shell
+   sudo mkdir -p /srv/gitlab/config/ssl /srv/gitlab/config/trusted-certs
+   sudo cp gitlab.example.com.crt gitlab.example.com.key /srv/gitlab/config/ssl/
+   sudo chmod 600 /srv/gitlab/config/ssl/gitlab.example.com.key
+   ```
+
+1. Copy your CA certificate to the trusted certificates directory, so GitLab can connect to the AI Gateway:
+
+   ```shell
+   sudo cp internal-ca.crt /srv/gitlab/config/trusted-certs/internal-ca.crt
+   ```
+
+1. Add your CA certificate to the EC2 host trust store, so the `curl` and `openssl` checks on the host succeed:
+
+   ```shell
+   sudo cp internal-ca.crt /usr/local/share/ca-certificates/internal-ca.crt
+   sudo update-ca-certificates
+   ```
+
 ### Run GitLab
 
-This command installs and starts GitLab EE with Let's Encrypt:
+If you use a private CA, before you run the command, replace the three `letsencrypt` lines with
+`letsencrypt['enable'] = false;`.
+If you only remove the lines, Let's Encrypt stays on, because it is on by default when `external_url` uses `https`.
+
+To install and start GitLab EE with Let's Encrypt:
 
 ```shell
 sudo docker run --detach \
@@ -159,8 +207,8 @@ sudo docker run --detach \
 ```
 
 > [!note]
-> The `--publish 8443:8443` flag is required for DAP (gRPC TLS). If you
-> omit it, DAP flows fail silently. You cannot add ports to a running
+> The `--publish 8443:8443` flag is required for Agent Platform (gRPC TLS). If you
+> omit it, Agent Platform flows fail silently. You cannot add ports to a running
 > container. You would need to recreate it.
 
 ### Wait for GitLab to start
@@ -186,7 +234,8 @@ password from the command output. Change it immediately.
 
 ### Apply your license
 
-1. Go to **Admin > Subscription**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Subscription" >}}.
 1. Upload your GitLab license file.
 
 ## Step 3: Deploy the AI Gateway
@@ -215,18 +264,20 @@ The AI Gateway needs a JWT key to authenticate DWS requests:
 
 ```shell
 sudo mkdir -p /srv/enterprise-sidecar
-openssl genrsa -out /srv/enterprise-sidecar/duo_workflow_jwt.key 2048
+sudo openssl genrsa -out /srv/enterprise-sidecar/duo_workflow_jwt.key 2048
 ```
+
+The AI Gateway requires only this key.
+To make key rotation easier, you can also set the other signing and validation keys.
+For more information, see [self-hosted AI Gateway](../../install/install_ai_gateway.md).
 
 ### Create the environment file
 
-Create `/srv/enterprise-sidecar/.env`:
+Create `/srv/enterprise-sidecar/.env`.
+The file has no AWS access keys, because the AI Gateway uses the IAM role that you attach to the instance in Step 5:
 
 ```shell
 cat << 'EOF' | sudo tee /srv/enterprise-sidecar/.env
-# AWS Bedrock credentials
-AWS_ACCESS_KEY_ID=<your-aws-access-key>
-AWS_SECRET_ACCESS_KEY=<your-aws-secret-key>
 AWS_REGION=us-east-1
 
 # AI Gateway: JWT signing key (for DWS authentication)
@@ -262,8 +313,6 @@ services:
       AIGW_GITLAB_URL: https://gitlab.example.com
       AIGW_GITLAB_API_URL: https://gitlab.example.com/api/v4/
       DUO_WORKFLOW_SELF_SIGNED_JWT__SIGNING_KEY: ${AIGW_JWT_SIGNING_KEY}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       AIGW_LOGGING__LEVEL: INFO
       DUO_WORKFLOW_LOGGING__LEVEL: INFO
@@ -283,6 +332,8 @@ services:
       retries: 3
       start_period: 30s
 ```
+
+If you use a private CA, you add a CA bundle to this file in Step 4.
 
 ### Start the AI Gateway
 
@@ -307,8 +358,12 @@ sudo docker logs ai-gateway --tail 20
 ## Step 4: Configure TLS for the AI Gateway
 
 The AI Gateway needs HTTPS (for Chat and Code Suggestions) and gRPC TLS
-(for DAP flows). Use the built-in GitLab NGINX as a reverse proxy,
-sharing its Let's Encrypt certificate.
+(for Agent Platform flows). Use the built-in GitLab NGINX as a reverse proxy,
+with the same certificate as GitLab.
+
+If you use a private CA, skip [Add the AI Gateway subdomain to Let's Encrypt](#add-the-ai-gateway-subdomain-to-lets-encrypt).
+Complete the NGINX proxy steps, which are the same for both certificate types,
+then configure trust for your CA at the end of this step.
 
 ### Add the AI Gateway subdomain to Let's Encrypt
 
@@ -351,10 +406,11 @@ You should see `DNS:aigw.example.com` in the output.
 Create the proxy configuration file on the host:
 
 ```shell
+sudo mkdir -p /srv/gitlab/config/nginx
 cat << 'NGINX' | sudo tee /srv/gitlab/config/nginx/aigw-proxy.conf
-# AI Gateway reverse proxy: HTTPS for HTTP API, gRPC TLS for DAP
+# AI Gateway reverse proxy: HTTPS for HTTP API, gRPC TLS for Agent Platform
 
-# HTTP API: Duo Chat, Code Suggestions
+# HTTP API: GitLab Duo Chat, Code Suggestions
 server {
     listen 443 ssl;
     server_name aigw.example.com;
@@ -380,7 +436,7 @@ server {
     }
 }
 
-# gRPC TLS: DAP / Duo Agent Platform flows
+# gRPC TLS: GitLab Duo Agent Platform flows
 server {
     listen 8443 ssl http2;
     server_name aigw.example.com;
@@ -399,7 +455,7 @@ server {
 NGINX
 ```
 
-The address `172.17.0.1` is Docker's default bridge gateway IP. From inside the
+The address `172.17.0.1` is the default Docker bridge gateway IP. From inside the
 GitLab container, this IP reaches the host machine and the AI Gateway
 container's published ports.
 
@@ -450,33 +506,184 @@ sudo docker exec gitlab gitlab-ctl reconfigure
 curl --silent "https://aigw.example.com/monitoring/healthz"
 # Expected: {}
 
-# gRPC TLS for DAP
+# gRPC TLS for Agent Platform
 openssl s_client -connect aigw.example.com:8443 < /dev/null 2>/dev/null | \
   grep "Verify return code"
 # Expected: Verify return code: 0 (ok)
 ```
 
+### Configure trust for a private CA
+
+If you use Let's Encrypt, skip this section.
+
+The AI Gateway, the runner, the GitLab Duo CLI in flow jobs, and developer IDEs must also trust your CA.
+If one of them does not, health checks can still pass while authentication fails later.
+You configure the runner and flow jobs when you register the runner in Step 7.
+
+To configure trust for a private CA:
+
+1. Build a CA bundle for the AI Gateway.
+   Copy the bundle from the AI Gateway image, then append your CA certificate.
+   The bundle must keep the public CA certificates, or calls to the AWS Bedrock endpoints fail.
+
+   ```shell
+   sudo mkdir -p /srv/enterprise-sidecar/certs
+   sudo docker run --rm gitlab/model-gateway:self-hosted-v<VERSION>-ee cat /etc/ssl/certs/ca-certificates.crt | \
+     sudo tee /srv/enterprise-sidecar/certs/ca-certificates.crt > /dev/null
+   sudo cat /usr/local/share/ca-certificates/internal-ca.crt | sudo tee -a /srv/enterprise-sidecar/certs/ca-certificates.crt > /dev/null
+   ```
+
+   Replace `<VERSION>` with the version in your `docker-compose.yml` file.
+
+1. In `/srv/enterprise-sidecar/docker-compose.yml`, mount the bundle in the `ai-gateway` service,
+   and point `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` to it:
+
+   ```yaml
+   services:
+     ai-gateway:
+       environment:
+         # ...existing variables...
+         REQUESTS_CA_BUNDLE: /etc/ai-gateway/certs/ca-certificates.crt
+         SSL_CERT_FILE: /etc/ai-gateway/certs/ca-certificates.crt
+       volumes:
+         - ./certs/ca-certificates.crt:/etc/ai-gateway/certs/ca-certificates.crt:ro
+   ```
+
+1. Recreate the AI Gateway container:
+
+   ```shell
+   cd /srv/enterprise-sidecar
+   sudo docker compose up -d --force-recreate ai-gateway
+   ```
+
+1. Check that the AI Gateway can fetch the GitLab signing keys over TLS.
+   The `/monitoring/healthz` endpoint returns `{}` even when this connection fails, so it is not a valid check.
+
+   ```shell
+   sudo docker exec ai-gateway python3 -c \
+     "import urllib.request; print(urllib.request.urlopen('https://gitlab.example.com/oauth/discovery/keys').status)"
+   # Expected: 200
+   ```
+
+1. Give developers your CA certificate to install on their machines.
+   IDE clients connect directly to `aigw.example.com:8443` for Agent Platform flows.
+   For IDE setup, see [certificate errors in JetBrains IDEs](../../editor_extensions/jetbrains_ide/jetbrains_troubleshooting.md#certificate-errors)
+   and [errors with custom certificates in VS Code](../../editor_extensions/visual_studio_code/troubleshooting.md#errors-with-custom-certificates).
+
+The bundle does not receive CA updates from later AI Gateway images.
+After you upgrade the AI Gateway image, repeat steps 1 and 3.
+For FIPS-validated images and Helm chart deployments, see
+[connect to a GitLab instance with a self-signed SSL certificate](../../install/install_ai_gateway.md#connect-to-a-gitlab-instance-or-model-endpoint-with-a-self-signed-ssl-certificate).
+
 ## Step 5: Connect AWS Bedrock
 
-### Create an IAM user for Bedrock
+### Grant Bedrock access to the AI Gateway
 
-In the AWS console, go to **IAM > Users > Create user**:
+Grant the AI Gateway only the Bedrock permissions it requires, through an IAM role that you attach to the EC2 instance.
+With an instance role, you keep long-lived access keys off the disk, and you can audit the scope of the access.
 
-- **Name:** `gitlab-bedrock` (or similar)
-- **Permissions:** Attach the `AmazonBedrockFullAccess` managed policy
+To grant Bedrock access to the AI Gateway:
 
-Create an access key (use case: "Application running outside AWS").
-Save the **Access Key ID** and **Secret Access Key**.
+1. In the AWS console, go to {{< external-ui text="IAM" >}} > {{< external-ui text="Policies" >}} >
+   {{< external-ui text="Create policy" >}}, and select {{< external-ui text="JSON" >}}.
+1. Paste the following policy, and replace `<account-id>` with your AWS account ID:
 
-As an alternative, if your EC2 instance has an IAM role with Bedrock
-permissions, you can skip the access key. The AI Gateway uses the
-instance profile automatically.
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Sid": "InvokeModels",
+         "Effect": "Allow",
+         "Action": [
+           "bedrock:InvokeModel",
+           "bedrock:InvokeModelWithResponseStream"
+         ],
+         "Resource": [
+           "arn:aws:bedrock:*::foundation-model/*",
+           "arn:aws:bedrock:*:<account-id>:inference-profile/*",
+           "arn:aws:bedrock:*:<account-id>:application-inference-profile/*"
+         ]
+       },
+       {
+         "Sid": "DiscoverModels",
+         "Effect": "Allow",
+         "Action": [
+           "bedrock:ListFoundationModels",
+           "bedrock:GetFoundationModel",
+           "bedrock:ListInferenceProfiles",
+           "bedrock:GetInferenceProfile"
+         ],
+         "Resource": "*"
+       },
+       {
+         "Sid": "MarketplaceSubscribe",
+         "Effect": "Allow",
+         "Action": [
+           "aws-marketplace:ViewSubscriptions",
+           "aws-marketplace:Subscribe",
+           "aws-marketplace:Unsubscribe"
+         ],
+         "Resource": "*"
+       }
+     ]
+   }
+   ```
+
+   The `foundation-model` resource uses a wildcard region, because cross-region inference profiles
+   (`us.` and `global.`) can invoke the model in any enabled region.
+   The `application-inference-profile` resource is required only if you use an application inference profile ARN.
+   The `DiscoverModels` statement is optional, because the AI Gateway does not use it.
+   The statement lets you run the `aws bedrock` command in [Find your model's inference profile ID](#find-your-models-inference-profile-id) on the instance.
+   The AWS Marketplace actions are required only the first time a model is used in your AWS account.
+
+1. Name the policy, for example `gitlab-aigw-bedrock`, and create the policy.
+1. Go to {{< external-ui text="IAM" >}} > {{< external-ui text="Roles" >}} > {{< external-ui text="Create role" >}}, select the AWS service {{< external-ui text="EC2" >}},
+   and attach the `gitlab-aigw-bedrock` policy.
+1. Attach the role to your instance.
+   Go to {{< external-ui text="EC2" >}} > {{< external-ui text="Instances" >}},
+   then select {{< external-ui text="Actions" >}} > {{< external-ui text="Security" >}} >
+   {{< external-ui text="Modify IAM role" >}}.
+1. Set the instance metadata hop limit to `2`, so the AI Gateway container can get the role credentials.
+   With a hop limit of `1`, Instance Metadata Service Version 2 (IMDSv2) requests from a container might not receive a response.
+   Run this command from a machine with the AWS CLI and AWS credentials that can modify the instance.
+   If you don't have the AWS CLI, [install the AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) first.
+
+   ```shell
+   aws ec2 modify-instance-metadata-options \
+     --instance-id <instance-id> \
+     --http-put-response-hop-limit 2 \
+     --http-endpoint enabled
+   ```
+
+   Replace `<instance-id>` with the ID shown in {{< external-ui text="EC2" >}} > {{< external-ui text="Instances" >}}.
+
+If the AI Gateway runs outside AWS and cannot use an instance role, create an IAM user with the same policy,
+and create an access key for the user.
+Add the key to `/srv/enterprise-sidecar/.env`:
+
+```shell
+AWS_ACCESS_KEY_ID=<access-key-id>
+AWS_SECRET_ACCESS_KEY=<secret-access-key>
+```
+
+Then add the variables to the `environment` section of the `ai-gateway` service in `docker-compose.yml`:
+
+```yaml
+services:
+  ai-gateway:
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+```
+
+Do not use the `AmazonBedrockFullAccess` managed policy, which also grants permissions to create and delete Bedrock resources.
 
 ### Activate Anthropic models on Bedrock
 
 This step is required and catches most people off guard:
 
-1. Go to **AWS console > Amazon Bedrock > Providers > Anthropic**.
+1. In the AWS console, go to {{< external-ui text="Amazon Bedrock" >}} > {{< external-ui text="Providers" >}} > {{< external-ui text="Anthropic" >}}.
 1. Fill out the **Submit use case details** form.
 1. Wait approximately 15 minutes for activation.
 
@@ -490,6 +697,9 @@ This step is required and catches most people off guard:
 
 Newer Claude models (Claude 4.5 Sonnet and later) require an **inference
 profile ID** instead of the direct model ID.
+
+Run this command on the EC2 instance, where the AWS CLI uses the IAM role, or on any machine with the AWS CLI.
+On the instance, install the AWS CLI first.
 
 ```shell
 aws bedrock list-inference-profiles --region us-east-1 --output json | \
@@ -527,10 +737,9 @@ bedrock/converse/arn:aws:bedrock:<region>:<account-id>:application-inference-pro
 The `converse/` prefix routes the request through the Amazon Bedrock Converse API, which is
 required for ARN-based identifiers.
 
-### Restart the AI Gateway with credentials
+### Restart the AI Gateway
 
-If you haven't already, add your AWS credentials to
-`/srv/enterprise-sidecar/.env`, then restart:
+After you attach the IAM role or add the access key, restart the AI Gateway so it uses the new credentials:
 
 ```shell
 cd /srv/enterprise-sidecar
@@ -542,36 +751,26 @@ sudo docker compose up -d ai-gateway
 
 ### Set AI Gateway URLs
 
-Go to **Admin > GitLab Duo**, then select **Change configuration**.
+In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+In the left sidebar, select {{< ui text="GitLab Duo" >}}, then select {{< ui text="AiPowered|Change configuration" >}}.
 
 | Setting | Value |
 |---------|-------|
 | Connection method | Indirect connections through GitLab Self-Managed |
 | Local AI Gateway URL | `https://aigw.example.com` |
-| Local DAP service URL | `aigw.example.com:8443` |
+| Local URL for the GitLab Duo Agent Platform service | `aigw.example.com:8443` |
 | AI Gateway request timeout | `300` (seconds) |
 
 > [!note]
 > The default timeout of 60 seconds is too short for Bedrock. A single
-> DAP flow can take 5-10 minutes. Set this to at least 300.
+> Agent Platform flow can take 5-10 minutes. Set this to at least 300.
 
 Select **Save changes**.
 
-### Run the health check
-
-On the same page, select **Run health check**. You should see four
-green checks:
-
-| Check | Expected |
-|-------|----------|
-| AI Gateway | Connected |
-| Network | Reachable |
-| Code Suggestions | Available |
-| DAP | Available |
-
 ### Add a self-hosted model
 
-Go to **Admin > GitLab Duo > Configure models for GitLab Duo**.
+In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+In the left sidebar, select {{< ui text="GitLab Duo" >}}, then select {{< ui text="AiPowered|Configure GitLab Duo Self-Hosted" >}}.
 
 Select **Add self-hosted model** and fill in:
 
@@ -603,20 +802,33 @@ self-hosted model from the dropdown list:
 
 | Feature | Recommended assignment |
 |---------|----------------------|
-| **GitLab Duo Agent Platform > Agents & flows** | Bedrock Claude Sonnet 4.6 |
-| **GitLab Duo Agent Platform > Agentic Chat** | Bedrock Claude Sonnet 4.6 |
+| **GitLab Duo Agent Platform** > **Agents & flows** | Bedrock Claude Sonnet 4.6 |
+| **GitLab Duo Agent Platform** > **Agentic Chat** | Bedrock Claude Sonnet 4.6 |
 | Code Suggestions | GitLab-managed (default) or Bedrock |
 | Chat | GitLab-managed (default) or Bedrock |
 | Code Review | GitLab-managed (default) or Bedrock |
 
-Start by assigning only DAP features to Bedrock, leaving Chat and Code
+Assign only Agent Platform features to Bedrock first, and keep Chat and Code
 Suggestions on GitLab-managed defaults. This lets you validate the
 Bedrock connection without risking the everyday developer experience.
 Switch more features over after you confirm everything works.
 
-## Step 7: Register a runner for DAP flows
+### Run the health check
 
-DAP flows create CI/CD pipelines. Without a registered runner, DAP
+After you assign the model, run the health check:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. In the upper-right corner, select {{< ui text="CodeSuggestions|Run health check" >}}.
+
+The {{< ui text="AI Gateway" >}}, {{< ui text="Network" >}}, {{< ui text="Code Suggestions" >}}, and {{< ui text="GitLab Duo Agent Platform" >}} checks should be green.
+Other categories can also appear, depending on which features use GitLab-managed models.
+
+The {{< ui text="Foundational flows" >}} checks fail until you register a runner in Step 7.
+
+## Step 7: Register a runner for Agent Platform flows
+
+Agent Platform flows create CI/CD pipelines. Without a registered runner,
 flows stay in a pending state indefinitely.
 
 ### Install and register a runner
@@ -644,8 +856,29 @@ To register the runner with your GitLab instance:
      --token "<RUNNER_AUTHENTICATION_TOKEN>" \
      --executor docker \
      --docker-image "ruby:3.2" \
-     --description "Docker runner for DAP"
+     --description "Docker runner for Agent Platform flows"
    ```
+
+   If you use a private CA, copy your CA certificate to the runner machine,
+   and add `--tls-ca-file "<path_to_ca_certificate>"` to the command.
+
+1. If you use a private CA, make flow jobs trust it.
+   In the runner's `/etc/gitlab-runner/config.toml` file, in the `[[runners]]` section that registration created,
+   add the CA to the `environment` directive and mount it in the job container:
+
+   ```toml
+   [[runners]]
+     environment = [
+       "GIT_SSL_CAINFO=/etc/gitlab-runner/certs/ca.crt",
+       "NODE_EXTRA_CA_CERTS=/etc/gitlab-runner/certs/ca.crt"
+     ]
+     [runners.docker]
+       volumes = ["<path_to_ca_certificate>:/etc/gitlab-runner/certs/ca.crt:ro"]
+   ```
+
+   Flow jobs ignore the runner's usual CA settings for `git clone`, and the GitLab Duo CLI in the job reads
+   `NODE_EXTRA_CA_CERTS`. For more information, see
+   [the certificate error in flow jobs](../../user/duo_agent_platform/troubleshooting.md#error-ssl-certificate-openssl-verify-result-unable-to-get-local-issuer-certificate-20).
 
 For more details, see
 [Install GitLab Runner](https://docs.gitlab.com/runner/install/) and
@@ -655,36 +888,39 @@ For more information about runners for flows, see
 [Configure runners to execute flows](../../user/duo_agent_platform/flows/execution/_index.md#configure-runners-to-execute-flows).
 
 > [!note]
-> DAP flows use a Docker-in-Docker workflow. The runner must use the
-> `docker` executor.
+> Agent Platform flows run in Docker images. The runner must use an executor that supports
+> Docker images, like `docker`.
+> The `shell` executor is not supported.
 
-## Step 8: Enable Duo features on groups and projects
+## Step 8: Turn on GitLab Duo for groups and projects
 
-Admin-level configuration (Step 6) makes Duo features available
-instance-wide, but you must also enable them at the group and project
-level.
+Admin-level configuration (Step 6) makes GitLab Duo features available
+instance-wide, but you must also turn them on for groups and projects.
 
-### Enable Duo on a group
+### Turn on GitLab Duo for a group
 
-1. Go to your group's **Settings > General**.
-1. Expand **Permissions and group features**.
-1. Under **GitLab Duo features**, select **Enable GitLab Duo features**.
-1. To use DAP, also select **Enable experiment and beta features** and
-   **Allow flow execution** (check the flow types you want to enable).
-1. Select **Save changes**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your group.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="General" >}}.
+1. Expand {{< ui text="GitLab Duo features" >}}.
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, from the {{< ui text="DuoAgentPlatform|GitLab Duo" >}} dropdown list, select {{< ui text="AiPowered|On by default" >}}.
+1. Turn on the {{< ui text="DuoAgentPlatform|Flow execution" >}} toggle.
+1. Under {{< ui text="DuoAgentPlatform|Foundational flows" >}}:
+   - For a top-level group, select or clear the checkbox for each foundational flow.
+     To run the test in Step 9, select {{< ui text="FoundationalFlow|Developer" >}}.
+   - For a subgroup, turn on the {{< ui text="DuoAgentPlatform|Foundational flows" >}} toggle to use the flows
+     turned on for the top-level group.
+     You cannot change which flows a subgroup uses.
+1. Select {{< ui text="Save changes" >}}.
 
-For more details, see
-[Turn GitLab Duo on or off](../../user/gitlab_duo/turn_on_off.md).
+### Turn on GitLab Duo for a project
 
-### Enable Duo on a project
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="General" >}}.
+1. Expand {{< ui text="GitLab Duo" >}}.
+1. Turn on the {{< ui text="ProjectSettings|GitLab Duo" >}}, {{< ui text="DuoAgentPlatform|Flow execution" >}}, and {{< ui text="DuoAgentPlatform|Allow foundational flows" >}} toggles.
+1. Select {{< ui text="Save changes" >}}.
 
-1. Go to your project's **Settings > General**.
-1. Expand **Visibility, project features, permissions**.
-1. Under **GitLab Duo**, turn on **Use GitLab Duo features**.
-1. Select **Save changes**.
-
-For more details, see
-[Turn GitLab Duo on or off](../../user/gitlab_duo/turn_on_off.md).
+For more information, see [turn GitLab Duo on or off](../../user/gitlab_duo/turn_on_off.md).
 
 ## Step 9: Verify end-to-end
 
@@ -701,8 +937,13 @@ openssl s_client -connect aigw.example.com:8443 < /dev/null 2>/dev/null | \
 # Expected: Verify return code: 0 (ok)
 ```
 
-In the browser, go to **Admin > GitLab Duo**, select **Change configuration**, then select **Run health check**.
-All four checks should be green.
+In the browser, run the health check:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. In the upper-right corner, select {{< ui text="CodeSuggestions|Run health check" >}}.
+
+All checks should be green, including {{< ui text="Foundational flows" >}}.
 
 ### Run the Rake verification task
 
@@ -719,18 +960,18 @@ connectivity, and model configuration.
 > your deployment is working correctly. All other checks (license,
 > AI Gateway, feature assignments) are valid.
 
-### Test Duo Chat
+### Test GitLab Duo Chat
 
 > [!note]
-> Duo Chat with Bedrock may return a 400 error
+> GitLab Duo Chat with Bedrock might return a 400 error
 > (`"This model does not support assistant message prefill"`) on some
-> AI Gateway versions. This affects only Duo Chat. DAP flows use a
+> AI Gateway versions. The error affects only GitLab Duo Chat. Agent Platform flows use a
 > different code path and work correctly. If you see this error, keep
-> Chat on GitLab-managed models and use Bedrock for DAP features only.
+> Chat on GitLab-managed models and use Bedrock for Agent Platform features only.
 
 1. Open any project in your GitLab instance.
-1. Select the **Duo Chat** icon.
-1. Ask a simple question, like "What is a merge request?"
+1. On the GitLab Duo sidebar, select {{< ui text="New GitLab Duo Chat" >}} ({{< icon name="pencil-square" >}}).
+1. Ask a question, like `What is a merge request?`
 1. Verify you get a response.
 
 Watch the AI Gateway logs for Bedrock activity:
@@ -739,16 +980,17 @@ Watch the AI Gateway logs for Bedrock activity:
 sudo docker logs -f ai-gateway 2>&1 | grep -i "litellm\|bedrock\|chat"
 ```
 
-### Test a DAP flow
+### Test an Agent Platform flow
 
-This is the real test. Running a Duo Agent Platform flow end-to-end on
-Bedrock:
+To confirm the full deployment works, run an Agent Platform flow end to end on Bedrock:
 
 1. Create or open a project with some code.
 1. Create an issue (for example, "Add input validation to the login form").
-1. On the issue page, select **Duo > Start workflow**.
-1. Wait. A DAP flow using Bedrock typically takes 3-10 minutes.
-1. Check the pipeline: **Build > Pipelines**. Look for `source: duo_workflow`.
+1. On the issue, start the Developer Flow.
+   For example, select {{< ui text="DuoAgentPlatform|Implement" >}}.
+1. Wait for the flow to finish.
+   An Agent Platform flow that uses Bedrock typically takes 3-10 minutes.
+1. In the left sidebar, select {{< ui text="Navigation|Build" >}} > {{< ui text="Pipelines" >}}, and look for a pipeline with `source: duo_workflow`.
 
 Watch the AI Gateway logs during the flow:
 
@@ -756,7 +998,7 @@ Watch the AI Gateway logs during the flow:
 sudo docker logs -f ai-gateway 2>&1 | grep -i "workflow\|bedrock\|litellm"
 ```
 
-Expected log output during a DAP flow:
+Expected log output during an Agent Platform flow:
 
 ```plaintext
 LiteLLM completion() model= us.anthropic.claude-sonnet-4-6; provider = bedrock
@@ -798,6 +1040,15 @@ environment:
   PROMETHEUS_METRICS__PORT: "8083"
 ```
 
+## Related topics
+
+- [Supported models and hardware requirements](../../administration/gitlab_duo_self_hosted/supported_models_and_hardware_requirements.md)
+- [Supported LLM serving platforms](../../administration/gitlab_duo_self_hosted/supported_llm_serving_platforms.md)
+- [Configure GitLab to use self-hosted models](../../administration/gitlab_duo_self_hosted/configure_duo_features.md)
+- [Install the AI Gateway](../../install/install_ai_gateway.md)
+- [GitLab Duo Self-Hosted with Ollama](aws_googlecloud_ollama.md)
+- [Install custom public certificates](https://docs.gitlab.com/omnibus/settings/ssl/#install-custom-public-certificates)
+
 ## Troubleshooting
 
 ### AI Gateway does not start
@@ -820,7 +1071,7 @@ sudo docker logs ai-gateway --tail 50
 |-------|-------------|-----|
 | AI Gateway: Not connected | Wrong URL in admin settings | Use `https://aigw.example.com` (not `http://`, not port 5052). |
 | Network: Unreachable | DNS not resolving inside container | Verify with `docker exec gitlab dig aigw.example.com`. |
-| DAP: Unavailable | Port 8443 not published | Recreate the GitLab container with `--publish 8443:8443`. |
+| GitLab Duo Agent Platform: Unavailable | Port 8443 not published | Recreate the GitLab container with `--publish 8443:8443`. |
 
 ### 400 Bad Request when testing model connection
 
@@ -829,9 +1080,19 @@ You are using a direct model ID instead of an inference profile ID.
 Change `bedrock/anthropic.claude-sonnet-4-6` to
 `bedrock/us.anthropic.claude-sonnet-4-6` (note the `us.` prefix).
 
-### "Model use case details have not been submitted"
+### Error: `Model use case details have not been submitted`
 
-1. Go to **AWS console > Amazon Bedrock > Providers > Anthropic**.
+You might get an error that states:
+
+```plaintext
+Model use case details have not been submitted for this account.
+```
+
+This issue occurs when the Anthropic use case form has not been submitted for your AWS account.
+
+To resolve this issue:
+
+1. In the AWS console, go to {{< external-ui text="Amazon Bedrock" >}} > {{< external-ui text="Providers" >}} > {{< external-ui text="Anthropic" >}}.
 1. Submit the use case details form.
 1. Wait approximately 15 minutes for activation.
 1. Retry.
@@ -846,13 +1107,51 @@ If `curl "https://aigw.example.com/monitoring/healthz"` returns an SSL error:
 1. Verify the NGINX configuration file is at `/var/opt/gitlab/nginx/conf/` (not `/etc/gitlab/nginx/`).
 1. Verify `custom_nginx_config` in `gitlab.rb` references the file.
 
-### DAP flows do not start
+If you use a private CA, steps 1 and 2 do not apply.
+Instead, verify that your certificate lists both hostnames as SANs,
+and that your CA certificate is in `/srv/gitlab/config/trusted-certs/`.
 
-If you select **Start workflow** but no pipeline appears:
+### Error: `401 Unauthorized` from the AI Gateway
 
-1. Verify a runner is registered and online (**Admin > CI/CD > Runners**). See [Step 7](#step-7-register-a-runner-for-dap-flows).
-1. Verify Duo is enabled for the group and project. See [Step 8](#step-8-enable-duo-features-on-groups-and-projects).
-1. Verify the user has GitLab Credits or a Duo seat (**Admin > GitLab Duo > Seat assignment**).
+GitLab Duo requests fail with `401 Unauthorized`, but the AI Gateway health check passes.
+The AI Gateway logs show an empty token issuer:
+
+```plaintext
+token_issuer: ""
+```
+
+This issue occurs when the AI Gateway cannot fetch the GitLab JSON Web Key Set (JWKS),
+usually because it does not trust the certificate that GitLab serves.
+The `/monitoring/healthz` endpoint does not test this connection,
+so the failure appears only when a request requires authentication.
+
+The GitLab Duo Workflow Service in the same container fetches the keys when it starts.
+If the fetch fails, the logs show `Could not prefetch keys`, the service stops,
+and Agent Platform flows fail.
+The container and the health check stay up.
+
+To resolve this issue:
+
+1. Check that the AI Gateway can reach `https://gitlab.example.com/oauth/discovery/keys`.
+   See [Configure trust for a private CA](#configure-trust-for-a-private-ca).
+1. If you get a certificate error, rebuild the CA bundle and mount it in the AI Gateway container.
+   The bundle must contain the public CA certificates and your CA certificate.
+1. Recreate the AI Gateway container.
+   The AI Gateway caches a failed fetch for up to 24 hours, so you must recreate the container to fetch the keys again.
+
+### Agent Platform flows do not start
+
+If you start a flow but no pipeline appears:
+
+1. Verify a runner is registered and online.
+   In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+   In the left sidebar, select {{< ui text="Admin|CI/CD" >}} > {{< ui text="Runners" >}}.
+   See [Step 7](#step-7-register-a-runner-for-agent-platform-flows).
+1. Verify GitLab Duo is turned on for the group and project.
+   See [Step 8](#step-8-turn-on-gitlab-duo-for-groups-and-projects).
+1. Verify the user has GitLab Credits or a GitLab Duo seat.
+   In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+   In the left sidebar, select {{< ui text="GitLab Duo" >}}, then by {{< ui text="UsageQuota|Seat utilization" >}}, select {{< ui text="AiPowered|Assign seats" >}}.
 1. Verify port 8443 is published on the GitLab container.
 
 ### NGINX configuration not taking effect
@@ -878,11 +1177,3 @@ After editing `gitlab.rb` and running reconfigure:
    sudo docker exec gitlab gitlab-ctl reconfigure
    sudo docker exec gitlab gitlab-ctl restart nginx
    ```
-
-## Related topics
-
-- [Supported models and hardware requirements](../../administration/gitlab_duo_self_hosted/supported_models_and_hardware_requirements.md)
-- [Supported LLM serving platforms](../../administration/gitlab_duo_self_hosted/supported_llm_serving_platforms.md)
-- [Configure Duo features](../../administration/gitlab_duo_self_hosted/configure_duo_features.md)
-- [Install the AI Gateway](../../install/install_ai_gateway.md)
-- [GitLab Duo Self-Hosted with Ollama](aws_googlecloud_ollama.md)

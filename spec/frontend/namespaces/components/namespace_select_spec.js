@@ -53,10 +53,10 @@ describe('NamespaceSelect', () => {
           { text: 'user: Administrator', value: '10' },
           { text: 'group: GitLab Org', value: '20' },
         ],
-        headerText: NamespaceSelect.i18n.headerText,
-        resetButtonLabel: NamespaceSelect.i18n.reset,
+        headerText: 'Namespaces',
+        resetButtonLabel: 'Clear',
         toggleText: 'Namespace',
-        searchPlaceholder: NamespaceSelect.i18n.searchPlaceholder,
+        searchPlaceholder: 'Search for Namespace',
         searching: false,
         searchable: true,
       });

@@ -71,7 +71,7 @@ RSpec.shared_examples 'service account CRUD' do |path_helper_method:|
     it 'creates a personal access token' do
       navigate_to_token_management(send(path_helper_method, resource))
 
-      click_button s_('AccessTokens|Add new token')
+      click_button s_('AccessTokens|Generate token')
 
       fill_in s_('AccessTokens|Token name'), with: 'ci-token'
       find_by_testid('api-checkbox').click

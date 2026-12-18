@@ -336,6 +336,28 @@ RSpec.describe Gitlab::ImportExport::Project::RelationTreeRestorer, :clean_gitla
       include_examples 'saving single relation'
     end
 
+    context 'when importing an issue with a due date' do
+      let(:relation_key) { 'issues' }
+      let(:skip_on_duplicate_iid) { false }
+      let(:due_date) { Date.new(2026, 12, 15) }
+
+      before do
+        issue = { 'iid' => 123, 'title' => 'Dated issue', 'author_id' => user.id, 'due_date' => due_date.iso8601 }
+        allow(relation_reader).to receive(:consume_relation).with(importable_name, 'issues').and_return([[issue, 0]])
+      end
+
+      it 'restores the due date in the destination dates source', :aggregate_failures do
+        expect(restore_relations).to be(true)
+
+        issue = importable.issues.find_by!(iid: 123)
+        expect(issue[:due_date]).to eq(due_date)
+        expect(issue.dates_source).to have_attributes(
+          namespace_id: importable.project_namespace.id, due_date: due_date,
+          due_date_fixed: due_date, due_date_is_fixed: true
+        )
+      end
+    end
+
     context 'when importing milestones' do
       let(:relation_key) { 'milestones' }
 

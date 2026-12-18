@@ -1,7 +1,6 @@
 <script>
 import { GlAlert, GlSprintf } from '@gitlab/ui';
 import SecretsCount from 'ee_component/delete_modal/components/delete_modal_secrets_count.vue';
-import { __, s__ } from '~/locale';
 import { numberToMetricPrefix } from '~/lib/utils/number_utils';
 import GroupsProjectsDeleteModal from '~/groups_projects/components/delete_modal.vue';
 import { RESOURCE_TYPES } from '~/groups_projects/constants';
@@ -10,18 +9,6 @@ import { InternalEvents } from '~/tracking';
 export default {
   name: 'DeleteModal',
   RESOURCE_TYPES,
-  i18n: {
-    isForkAlertTitle: __('You are about to delete this forked project containing:'),
-    isNotForkAlertTitle: __('You are about to delete this project containing:'),
-    isForkAlertBody: __('This process deletes the project repository and all related resources.'),
-    isNotForkAlertBody: __(
-      'This project is %{strongStart}NOT%{strongEnd} a fork. This process deletes the project repository and all related resources.',
-    ),
-    isNotForkMessage: __(
-      'This project is %{strongStart}NOT%{strongEnd} a fork, and has the following:',
-    ),
-    secretsCountFetchError: s__('SecretsManager|Failed to fetch secrets count.'),
-  },
   components: { GroupsProjectsDeleteModal, GlAlert, GlSprintf, SecretsCount },
   mixins: [InternalEvents.mixin()],
   inject: ['triggerDeleteLocation'],
@@ -121,7 +108,7 @@ export default {
         variant="warning"
         :dismissible="false"
       >
-        {{ $options.i18n.secretsCountFetchError }}
+        {{ s__('SecretsManager|Failed to fetch secrets count.') }}
       </gl-alert>
       <gl-alert
         data-testid="project-delete-modal-stats-alert"
@@ -130,10 +117,10 @@ export default {
         :dismissible="false"
       >
         <h4 v-if="isFork" class="gl-alert-title">
-          {{ $options.i18n.isForkAlertTitle }}
+          {{ __('You are about to delete this forked project containing:') }}
         </h4>
         <h4 v-else class="gl-alert-title">
-          {{ $options.i18n.isNotForkAlertTitle }}
+          {{ __('You are about to delete this project containing:') }}
         </h4>
         <ul data-testid="project-delete-modal-stats">
           <li v-if="issuesCount !== null">
@@ -166,8 +153,18 @@ export default {
             @fetch-error="showSecretsCountFetchError = true"
           />
         </ul>
-        <gl-sprintf v-if="isFork" :message="$options.i18n.isForkAlertBody" />
-        <gl-sprintf v-else :message="$options.i18n.isNotForkAlertBody">
+        <gl-sprintf
+          v-if="isFork"
+          :message="__('This process deletes the project repository and all related resources.')"
+        />
+        <gl-sprintf
+          v-else
+          :message="
+            __(
+              'This project is %{strongStart}NOT%{strongEnd} a fork. This process deletes the project repository and all related resources.',
+            )
+          "
+        >
           <template #strong="{ content }">
             <strong>{{ content }}</strong>
           </template>

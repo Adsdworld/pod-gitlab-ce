@@ -148,7 +148,7 @@ describe('render_image_lightbox', () => {
       });
 
       it('handles various image extensions correctly', () => {
-        const extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+        const extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif'];
         const images = [];
 
         extensions.forEach((ext) => {
@@ -208,13 +208,17 @@ describe('render_image_lightbox', () => {
         expect(document.body.querySelector('.mock-lightbox')).toBeNull();
       });
 
-      it('returns early when no valid images found', () => {
-        const img = document.createElement('img');
-        container.appendChild(img);
+      describe('when no valid images found', () => {
+        beforeEach(() => {
+          const img = document.createElement('img');
+          container.appendChild(img);
 
-        renderImageLightbox([img], container);
+          renderImageLightbox([img], container);
+        });
 
-        expect(document.body.querySelector('.mock-lightbox')).toBeNull();
+        it('returns early', () => {
+          expect(document.body.querySelector('.mock-lightbox')).toBeNull();
+        });
       });
     });
 
@@ -407,7 +411,7 @@ describe('render_image_lightbox', () => {
     };
 
     describe('createTransparencyToggle', () => {
-      it('toggles md-img-checkerboard class on image when clicked', async () => {
+      it('toggles md-img-checkerboard class on image on each click', async () => {
         const checkerboardClass = 'md-img-checkerboard';
 
         await renderWithTransparency();
@@ -435,18 +439,24 @@ describe('render_image_lightbox', () => {
         expect(wrapper.dataset.transparencyToggle).toBe('true');
       });
 
-      it('does not double-wrap when called twice', async () => {
+      it('wraps the image once', () => {
         const wrappersBefore = container.querySelectorAll('[data-transparency-toggle]');
         expect(wrappersBefore).toHaveLength(1);
+      });
 
-        const link = container.querySelector('a');
-        const currentImg = link.querySelector('img');
-        renderImageLightbox([currentImg], container);
+      describe('when called twice', () => {
+        beforeEach(async () => {
+          const link = container.querySelector('a');
+          const currentImg = link.querySelector('img');
+          renderImageLightbox([currentImg], container);
 
-        await waitForPromises();
+          await waitForPromises();
+        });
 
-        const wrappersAfter = container.querySelectorAll('[data-transparency-toggle]');
-        expect(wrappersAfter).toHaveLength(1);
+        it('does not double-wrap', () => {
+          const wrappersAfter = container.querySelectorAll('[data-transparency-toggle]');
+          expect(wrappersAfter).toHaveLength(1);
+        });
       });
 
       it('places the button as a sibling of the link inside the wrapper', () => {
@@ -457,7 +467,7 @@ describe('render_image_lightbox', () => {
     });
 
     describe('supportsTransparency', () => {
-      it.each(['png', 'webp', 'gif'])(
+      it.each(['png', 'webp', 'gif', 'avif'])(
         'detects .%s as a transparency-capable format',
         async (ext) => {
           await renderWithTransparency(`http://example.com/image.${ext}`);
@@ -480,28 +490,44 @@ describe('render_image_lightbox', () => {
     });
 
     describe('hasTransparency', () => {
-      it('does not add toggle when image has no transparent pixels', async () => {
-        await renderWithTransparency('http://example.com/opaque.png', 0);
+      describe('when image has no transparent pixels', () => {
+        beforeEach(async () => {
+          await renderWithTransparency('http://example.com/opaque.png', 0);
+        });
 
-        expect(container.querySelector('[data-transparency-toggle]')).toBeNull();
+        it('does not add toggle', () => {
+          expect(container.querySelector('[data-transparency-toggle]')).toBeNull();
+        });
       });
 
-      it('does not add toggle when transparency is below 5% threshold', async () => {
-        await renderWithTransparency('http://example.com/negligible.png', 4);
+      describe('when transparency is below 5% threshold', () => {
+        beforeEach(async () => {
+          await renderWithTransparency('http://example.com/negligible.png', 4);
+        });
 
-        expect(container.querySelector('[data-transparency-toggle]')).toBeNull();
+        it('does not add toggle', () => {
+          expect(container.querySelector('[data-transparency-toggle]')).toBeNull();
+        });
       });
 
-      it('adds toggle when transparency meets 5% threshold', async () => {
-        await renderWithTransparency('http://example.com/transparent.png', 5);
+      describe('when transparency meets 5% threshold', () => {
+        beforeEach(async () => {
+          await renderWithTransparency('http://example.com/transparent.png', 5);
+        });
 
-        expect(container.querySelector('[data-transparency-toggle]')).not.toBeNull();
+        it('adds toggle', () => {
+          expect(container.querySelector('[data-transparency-toggle]')).not.toBeNull();
+        });
       });
 
-      it('adds toggle when image has significant transparent pixels', async () => {
-        await renderWithTransparency('http://example.com/transparent.png', 10);
+      describe('when image has significant transparent pixels', () => {
+        beforeEach(async () => {
+          await renderWithTransparency('http://example.com/transparent.png', 10);
+        });
 
-        expect(container.querySelector('[data-transparency-toggle]')).not.toBeNull();
+        it('adds toggle', () => {
+          expect(container.querySelector('[data-transparency-toggle]')).not.toBeNull();
+        });
       });
 
       it('handles image load errors gracefully', async () => {

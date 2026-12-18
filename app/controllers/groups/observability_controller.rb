@@ -6,7 +6,7 @@ module Groups
     include Gitlab::InternalEventsTracking
 
     content_security_policy do |p|
-      o11y_url = group.observability_group_o11y_setting&.o11y_service_url
+      o11y_url = observability_setting&.o11y_service_url
       next unless o11y_url.present?
 
       existing_frame_src = p.directives['frame-src']
@@ -18,8 +18,10 @@ module Groups
       path = observability_path
       return render_404 unless ::Observability::ObservabilityPresenter.valid_path?(path)
 
-      @data = ::Observability::ObservabilityPresenter.new(group, path, query_params: filtered_query_params)
       @session_endpoint = bff_session_endpoint
+      @data = ::Observability::ObservabilityPresenter.new(
+        setting_group, path, query_params: filtered_query_params, include_auth_tokens: @session_endpoint.nil?
+      )
 
       track_internal_event(
         'visit_group_observability_dashboard',
@@ -36,16 +38,25 @@ module Groups
 
     private
 
+    def observability_setting
+      ::Observability::GroupO11ySetting.observability_setting_for(group)
+    end
+    strong_memoize_attr :observability_setting
+
+    def setting_group
+      observability_setting&.group || group
+    end
+
     def bff_session_endpoint
-      return unless ::Feature.enabled?(:observability_per_user_bff_auth, group)
+      return unless ::Feature.enabled?(:observability_per_user_bff_auth, setting_group)
 
       group_observability_session_path(group)
     end
 
     def authorize_read_observability!
-      return render_404 unless ::Feature.enabled?(:observability_sass_features, group)
+      return render_404 unless ::Feature.enabled?(:observability_sass_features, setting_group)
 
-      render_404 unless Ability.allowed?(current_user, :read_observability_portal, group)
+      render_404 unless Ability.allowed?(current_user, :read_observability_portal, setting_group)
     end
   end
 end

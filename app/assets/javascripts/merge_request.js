@@ -148,12 +148,25 @@ MergeRequest.decreaseCounter = function (by = 1) {
   $el.text(addDelimiter(count));
 };
 
+// The server renders "<title> (!<iid>) · Merge requests · …". Group and project names cannot
+// contain "!", so the last reference match marks where the title ends.
+const updateDocumentTitle = (title) => {
+  const reference = [...document.title.matchAll(/ \(!\d+\) · /g)].pop();
+
+  if (reference) document.title = `${title}${document.title.slice(reference.index)}`;
+};
+
 MergeRequest.toggleDraftStatus = function (title, isReady, titleHtml) {
   if (isReady) {
     toast(__('Marked as ready. Merging is now allowed.'));
   } else {
     toast(__('Marked as draft. Can only be merged when marked as ready.'));
   }
+
+  MergeRequest.updateDraftStatus(title, isReady, titleHtml);
+};
+
+MergeRequest.updateDraftStatus = function (title, isReady, titleHtml) {
   const titleEl = document.querySelector(`.merge-request .detail-page-header .title`);
 
   if (titleEl) {
@@ -162,7 +175,7 @@ MergeRequest.toggleDraftStatus = function (title, isReady, titleHtml) {
     } else {
       titleEl.textContent = title;
     }
-    document.title = title;
+    updateDocumentTitle(title);
   }
 
   const cssStickyTitleEl = document.querySelector('.merge-request-sticky-title');
@@ -173,7 +186,9 @@ MergeRequest.toggleDraftStatus = function (title, isReady, titleHtml) {
       cssStickyTitleEl.textContent = title;
     }
   }
-  document.dispatchEvent(new CustomEvent(EVENT_MR_TITLE_UPDATED, { detail: { title, titleHtml } }));
+  document.dispatchEvent(
+    new CustomEvent(EVENT_MR_TITLE_UPDATED, { detail: { title, titleHtml, isDraft: !isReady } }),
+  );
 
   const draftToggles = document.querySelectorAll('.js-draft-toggle-button');
 

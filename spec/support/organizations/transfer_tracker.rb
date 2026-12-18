@@ -55,7 +55,7 @@ module Gitlab
         return unless table_name && columns&.any? { |col| organization_column?(col) }
 
         @mutex.synchronize do
-          record_table(table_name, location) if org_sharded_table?(table_name)
+          record_table(table_name, location)
           partition_table_names(table_name).each { |name| record_table(name, location) }
         end
       rescue StandardError => e
@@ -80,13 +80,6 @@ module Gitlab
       def record_table(table_name, location)
         @tracked_table_locations[table_name] ||= Set.new
         @tracked_table_locations[table_name] << location
-      end
-
-      def org_sharded_table?(table_name)
-        entry = Gitlab::Database::Dictionary.entry(table_name)
-        return false unless entry&.sharding_key.is_a?(Hash)
-
-        entry.sharding_key.keys.any? { |key| organization_column?(key) }
       end
 
       def organization_column?(column_name)

@@ -19,7 +19,6 @@ export const FETCH_IMAGE_DETAILS_ERROR_MESSAGE = s__(
   'ContainerRegistry|Something went wrong while fetching the image details.',
 );
 
-export const TAGS_LIST_TITLE = s__('ContainerRegistry|Image tags');
 export const DIGEST_LABEL = s__('ContainerRegistry|Digest: %{imageId}');
 export const CREATED_AT_LABEL = s__('ContainerRegistry|Published %{timeInfo}');
 export const PUBLISHED_DETAILS_ROW_TEXT = s__(
@@ -31,7 +30,6 @@ export const CONFIGURATION_DETAILS_ROW_TEST = s__(
 );
 
 export const REMOVE_TAG_BUTTON_TITLE = s__('ContainerRegistry|Delete tag');
-export const REMOVE_TAGS_BUTTON_TITLE = s__('ContainerRegistry|Delete selected tags');
 export const REMOVE_TAG_DISABLED_FOR_ARCHIVED = s__(
   'ContainerRegistry|Unarchive the project to delete this tag.',
 );

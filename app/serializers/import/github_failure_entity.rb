@@ -115,7 +115,7 @@ module Import
       when 'pull_request_review'
         # https://github.com/OWNER/REPO/pull/1#pullrequestreview-1219894643
         "#{host}/#{github_repo}/pull/#{gh_identifiers['merge_request_iid']}" \
-        "#pullrequestreview-#{gh_identifiers['review_id']}"
+          "#pullrequestreview-#{gh_identifiers['review_id']}"
       when 'issue'
         # https://github.com/OWNER/REPO/issues/1
         "#{host}/#{github_repo}/issues/#{gh_identifiers['iid']}"

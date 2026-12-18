@@ -10,8 +10,8 @@ RSpec.describe MergeRequests::MergeabilityCheckBatchService, feature_category: :
     let_it_be(:user) { create(:user) }
 
     context 'when merge_requests are not empty' do
-      let_it_be(:merge_request_1) { create(:merge_request) }
-      let_it_be(:merge_request_2) { create(:merge_request) }
+      let_it_be(:merge_request_1) { create(:merge_request, :skip_diff_creation) }
+      let_it_be(:merge_request_2) { create(:merge_request, :skip_diff_creation) }
       let_it_be(:merge_requests) { [merge_request_1, merge_request_2] }
 
       it 'triggers batch mergeability checks' do

@@ -1,5 +1,11 @@
 inherit_from:
   - ../config/rubocop.yml
+  - .rubocop_todo.yml
+
+# Merge this file's Exclude lists with the todo file's instead of replacing them.
+inherit_mode:
+  merge:
+    - Exclude
 
 Gemfile/MissingFeatureCategory:
   Enabled: false

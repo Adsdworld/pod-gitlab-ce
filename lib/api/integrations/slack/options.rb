@@ -14,6 +14,10 @@ module API
         namespace 'integrations/slack' do
           desc 'Get Slack interactive component options' do
             detail 'Retrieves options for Slack interactive components'
+            success code: 200
+            failure [
+              { code: 401, message: 'Unauthorized' }
+            ]
             tags %w[integrations internal_operations]
           end
           route_setting :authorization, skip_granular_token_authorization: :slack_signature_auth

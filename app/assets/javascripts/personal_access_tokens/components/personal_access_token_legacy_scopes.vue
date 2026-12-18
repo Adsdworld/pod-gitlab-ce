@@ -1,6 +1,5 @@
 <script>
 import { GlIcon, GlBadge } from '@gitlab/ui';
-import { s__ } from '~/locale';
 
 export default {
   name: 'PersonalAccessTokenLegacyScopes',
@@ -16,16 +15,14 @@ export default {
       return scope.split('_').join(' ').toUpperCase();
     },
   },
-  i18n: {
-    scope: s__('AccessTokens|Token scope'),
-    reduceScope: s__('AccessTokens|Consider reducing scope'),
-  },
 };
 </script>
 
 <template>
   <div>
-    <gl-badge icon="error" variant="warning">{{ $options.i18n.reduceScope }}</gl-badge>
+    <gl-badge icon="error" variant="warning">{{
+      s__('AccessTokens|Consider reducing scope')
+    }}</gl-badge>
 
     <div v-for="(scope, index) in scopes" :key="index" class="gl-my-2">
       <div>

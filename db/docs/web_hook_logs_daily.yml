@@ -2,7 +2,6 @@
 table_name: web_hook_logs_daily
 classes:
 - WebHookLog
-- WebHookLog::Partitioned
 feature_categories:
 - webhooks
 description: Webhooks logs data partitioned by day.

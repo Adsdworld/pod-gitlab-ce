@@ -1,5 +1,5 @@
 // Jest reporter for local `yarn jest:integration` runs. Lists the slow waits that
-// `timedAsyncWrapper` (ee/spec/frontend/integration/helpers/test_helpers.js) records,
+// `@gitlab/frontend-tests/integration/setup-budget` records,
 // and the tests that hit Jest's timeout, at the end of the run. CI shows the same
 // rows in the MR comment from scripts/frontend/post_integration_test_summary.mjs.
 
@@ -22,10 +22,19 @@ const toJsonReport = (results) => ({
   })),
 });
 
+const formatWait = (row) => {
+  if (row.timedOut) return '🔴 timed out';
+  // Only local runs record a projection: the wait was fast here and would be slow on CI.
+  if (row.projectedMs) {
+    return `⚠️  ${row.elapsedMs}ms ≈ ${(row.projectedMs / 1000).toFixed(1)}s on CI`;
+  }
+  return `⚠️  ${row.phase === 'setup' ? 'setup ' : ''}${row.elapsedS.toFixed(1)}s / ${row.ceilingS}s`;
+};
+
 export function formatSlowWaits({ slowWaits, timedOut, path }) {
   const rows = collectSlowWaits({ slowWaits, timedOut }).map((row) => ({
     ...row,
-    wait: row.timedOut ? '🔴 timed out' : `⚠️  ${row.elapsedS.toFixed(1)}s / ${row.ceilingS}s`,
+    wait: formatWait(row),
   }));
   if (!rows.length) return [];
 

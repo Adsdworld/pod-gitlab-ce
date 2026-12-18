@@ -2,7 +2,7 @@
 
 module RuboCop
   module Cop
-    # This cop flags translation definitions in static scopes because changing
+    # Flags translation definitions in static scopes because changing
     # locales has no effect and won't translate this text again.
     #
     # See https://docs.gitlab.com/development/i18n/externalization/#keep-translations-dynamic

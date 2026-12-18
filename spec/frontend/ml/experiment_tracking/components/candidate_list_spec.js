@@ -107,14 +107,18 @@ describe('CandidateList', () => {
       expect(findRegistrySearch().props('sorting')).toMatchObject({ orderBy: 'B', sort: 'c' });
     });
 
-    it('sets the component sort based on the querystring, when order by is a metric', () => {
-      setWindowLocation('https://blah?name=A&orderBy=B&sort=C&orderByType=metric');
+    describe('when order by is a metric', () => {
+      beforeEach(() => {
+        setWindowLocation('https://blah?name=A&orderBy=B&sort=C&orderByType=metric');
 
-      createWrapper();
+        createWrapper();
+      });
 
-      expect(findRegistrySearch().props('sorting')).toMatchObject({
-        orderBy: 'metric.B',
-        sort: 'c',
+      it('sets the component sort based on the querystring', () => {
+        expect(findRegistrySearch().props('sorting')).toMatchObject({
+          orderBy: 'metric.B',
+          sort: 'c',
+        });
       });
     });
 
@@ -218,10 +222,12 @@ describe('CandidateList', () => {
         );
       });
 
-      it('shows empty state when no artifact', () => {
-        expect(findColumnInRow(secondCandidateIndex, artifactColumnIndex).text()).toBe(
-          'No artifacts',
-        );
+      describe('when no artifact', () => {
+        it('shows empty state', () => {
+          expect(findColumnInRow(secondCandidateIndex, artifactColumnIndex).text()).toBe(
+            'No artifacts',
+          );
+        });
       });
     });
 
@@ -240,8 +246,10 @@ describe('CandidateList', () => {
         );
       });
 
-      it('shows empty state when there is no job', () => {
-        expect(findColumnInRow(secondCandidateIndex, jobColumnIndex).text()).toBe('-');
+      describe('when there is no job', () => {
+        it('shows empty state', () => {
+          expect(findColumnInRow(secondCandidateIndex, jobColumnIndex).text()).toBe('-');
+        });
       });
     });
 
@@ -255,10 +263,14 @@ describe('CandidateList', () => {
         expect(column.text()).toBe(`@${firstCandidate.user.username}`);
       });
 
-      it('when there is no user shows empty state', () => {
-        createWrapperWithCandidates();
+      describe('when there is no user', () => {
+        beforeEach(() => {
+          createWrapperWithCandidates();
+        });
 
-        expect(findColumnInRow(secondCandidateIndex, userColumn).text()).toBe('-');
+        it('shows empty state', () => {
+          expect(findColumnInRow(secondCandidateIndex, userColumn).text()).toBe('-');
+        });
       });
     });
 
@@ -271,8 +283,10 @@ describe('CandidateList', () => {
         );
       });
 
-      it('when there is no user shows nothing', () => {
-        expect(findColumnInRow(secondCandidateIndex, nameColumnIndex).text()).toBe('No name');
+      describe('when there is no name', () => {
+        it('shows a placeholder', () => {
+          expect(findColumnInRow(secondCandidateIndex, nameColumnIndex).text()).toBe('No name');
+        });
       });
     });
   });

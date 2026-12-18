@@ -1,15 +1,8 @@
 <script>
 import { GlPopover } from '@gitlab/ui';
-import { __ } from '~/locale';
 
 export default {
   name: 'InlineBlamePopover',
-  i18n: {
-    title: __('Blame is now in page'),
-    body: __(
-      'You can now view blame annotations directly on this page by selecting the Blame view.',
-    ),
-  },
   components: { GlPopover },
   props: {
     targetElement: {
@@ -32,7 +25,7 @@ export default {
   mounted() {
     this.bind(this.resolvedTarget);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.unbind(this.resolvedTarget);
   },
   methods: {
@@ -85,10 +78,12 @@ export default {
     placement="bottom"
     triggers="manual"
     :target="resolvedTarget"
-    :title="$options.i18n.title"
+    :title="__('Blame is now in page')"
     css-classes="gl-z-200"
     @close-button-clicked="$emit('dismiss')"
   >
-    {{ $options.i18n.body }}
+    {{
+      __('You can now view blame annotations directly on this page by selecting the Blame view.')
+    }}
   </gl-popover>
 </template>

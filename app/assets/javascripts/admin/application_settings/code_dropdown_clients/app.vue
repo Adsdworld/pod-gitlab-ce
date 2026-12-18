@@ -160,14 +160,8 @@ export default {
   ],
   i18n: {
     title: s__('CodeDropdownClients|Code dropdown clients'),
-    description: s__(
-      'CodeDropdownClients|Add custom "Open with" entries to the project Code dropdown for all users on this instance. GitLab can\'t verify these applications, so add only clients you trust.',
-    ),
-    addClient: s__('CodeDropdownClients|Add client'),
     editClient: s__('CodeDropdownClients|Edit client'),
     deleteClient: s__('CodeDropdownClients|Delete client'),
-    empty: s__('CodeDropdownClients|No clients have been added.'),
-    learnMore: __('Learn more'),
   },
   helpPath: helpPagePath('administration/settings/code-dropdown-custom-clients'),
   deleteModalActions: {
@@ -209,8 +203,12 @@ export default {
       show-zero-count
     >
       <template #description>
-        {{ $options.i18n.description }}
-        <gl-link :href="$options.helpPath" target="_blank">{{ $options.i18n.learnMore }}</gl-link>
+        {{
+          s__(
+            'CodeDropdownClients|Add custom "Open with" entries to the project Code dropdown for all users on this instance. GitLab can\'t verify these applications, so add only clients you trust.',
+          )
+        }}
+        <gl-link :href="$options.helpPath" target="_blank">{{ __('Learn more') }}</gl-link>
       </template>
 
       <template #actions="{ showForm }">
@@ -220,7 +218,7 @@ export default {
           data-testid="add-client-button"
           @click="showAddForm(showForm)"
         >
-          {{ $options.i18n.addClient }}
+          {{ s__('CodeDropdownClients|Add client') }}
         </gl-button>
       </template>
 
@@ -236,7 +234,7 @@ export default {
       </template>
 
       <template v-if="clients.length === 0" #empty>
-        {{ $options.i18n.empty }}
+        {{ s__('CodeDropdownClients|No clients have been added.') }}
       </template>
 
       <template #default="{ showForm }">

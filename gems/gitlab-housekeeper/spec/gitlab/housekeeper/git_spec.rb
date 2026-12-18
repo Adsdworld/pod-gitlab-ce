@@ -161,6 +161,57 @@ RSpec.describe ::Gitlab::Housekeeper::Git do
       expect(File).to exist(file_in_master)
       expect(File).not_to exist(file_in_another_branch)
     end
+
+    context 'when HEAD is detached, as in CI' do
+      def make_change(identifier, content)
+        change = ::Gitlab::Housekeeper::Change.new
+        change.title = identifier
+        change.description = identifier
+        change.keep_class = Object
+        change.identifiers = [identifier]
+        change.changed_files = [file_in_master]
+
+        branch_name = git.create_branch(change)
+        File.write(file_in_master, content)
+        git.in_branch(branch_name) { git.create_commit(change) }
+
+        branch_name
+      end
+
+      it 'returns to the detached commit, so a later change to the same file can check out', :aggregate_failures do
+        ::Gitlab::Housekeeper::Shell.execute('git', 'checkout', '--detach', 'master')
+        master_sha = ::Gitlab::Housekeeper::Shell.execute('git', 'rev-parse', 'master').chomp
+
+        first_branch = make_change('FirstChange', 'Changed by the first change')
+
+        expect(::Gitlab::Housekeeper::Shell.execute('git', 'rev-parse', 'HEAD').chomp).to eq(master_sha)
+
+        second_branch = make_change('SecondChange', 'Changed by the second change')
+
+        expect(::Gitlab::Housekeeper::Shell.execute('git', 'rev-parse', 'HEAD').chomp).to eq(master_sha)
+        expect(::Gitlab::Housekeeper::Shell.execute('git', 'show', "#{first_branch}:#{file_in_master}"))
+          .to eq('Changed by the first change')
+        expect(::Gitlab::Housekeeper::Shell.execute('git', 'show', "#{second_branch}:#{file_in_master}"))
+          .to eq('Changed by the second change')
+        expect(::Gitlab::Housekeeper::Shell.execute('git', 'rev-list', '--count', "master..#{second_branch}").chomp)
+          .to eq('1')
+      end
+
+      it 'returns to the detached commit and restores local changes when the block raises', :aggregate_failures do
+        ::Gitlab::Housekeeper::Shell.execute('git', 'checkout', '--detach', 'master')
+        master_sha = ::Gitlab::Housekeeper::Shell.execute('git', 'rev-parse', 'master').chomp
+        ::Gitlab::Housekeeper::Shell.execute('git', 'branch', 'some-branch', 'master')
+        File.write(file_in_master, 'Uncommitted local change')
+
+        expect do
+          git.with_clean_state { git.in_branch('some-branch') { raise 'boom' } }
+        end.to raise_error(RuntimeError, 'boom')
+
+        expect(::Gitlab::Housekeeper::Shell.execute('git', 'branch', '--show-current').chomp).to eq('')
+        expect(::Gitlab::Housekeeper::Shell.execute('git', 'rev-parse', 'HEAD').chomp).to eq(master_sha)
+        expect(File.read(file_in_master)).to eq('Uncommitted local change')
+      end
+    end
   end
 
   describe '#push' do

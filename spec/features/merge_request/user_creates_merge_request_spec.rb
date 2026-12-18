@@ -199,6 +199,169 @@ RSpec.describe 'User creates a merge request', :js, feature_category: :code_revi
     end
   end
 
+  context 'when the source branch conflicts with the target branch' do
+    let_it_be(:project) { create(:project, :public, :repository) }
+    let_it_be(:user) { create(:user, maintainer_of: project) }
+
+    it 'creates the merge request' do
+      sign_in(user)
+      visit project_new_merge_request_path(project,
+        merge_request: { target_branch: 'master', source_branch: 'feature_conflict' })
+
+      fill_in 'merge_request_title', with: 'Test'
+      click_button 'Create merge request'
+
+      expect(page).to have_button('Close merge request')
+    end
+  end
+
+  context 'with an assignee, a milestone and labels' do
+    before do
+      stub_licensed_features(multiple_merge_request_assignees: false)
+    end
+
+    shared_examples 'a creatable merge request with visible selected labels' do
+      include WaitForRequests
+
+      it 'creates new merge request' do
+        find_by_testid('assignee-ids-dropdown-toggle').click
+        page.within '.dropdown-menu-user' do
+          click_link user2.name
+        end
+
+        expect(find('input[name="merge_request[assignee_ids][]"]', visible: false).value).to match(user2.id.to_s)
+        within_testid('assignee-ids-dropdown-toggle') do
+          expect(page).to have_content user2.name
+        end
+
+        click_link 'Assign to me'
+
+        expect(find('input[name="merge_request[assignee_ids][]"]', visible: false).value).to match(user.id.to_s)
+        within_testid('assignee-ids-dropdown-toggle') do
+          expect(page).to have_content user.name
+        end
+
+        click_button 'Select milestone'
+        click_button milestone.title
+        expect(find('input[name="merge_request[milestone_id]"]', visible: false).value).to match(milestone.id.to_s)
+        expect(page).to have_button milestone.title
+
+        click_button _('Select label')
+        wait_for_all_requests
+        within_testid('sidebar-labels') do
+          click_button label.title
+          click_button label2.title
+          click_button _('Close')
+          wait_for_requests
+          within_testid('embedded-labels-list') do
+            expect(page).to have_content(label.title)
+            expect(page).to have_content(label2.title)
+          end
+        end
+
+        click_button 'Create merge request'
+
+        page.within '.issuable-sidebar' do
+          page.within '.assignee' do
+            expect(page).to have_content user.name
+          end
+
+          page.within '.milestone' do
+            expect(page).to have_content milestone.title
+          end
+
+          page.within '.labels' do
+            expect(page).to have_content label.title
+            expect(page).to have_content label2.title
+          end
+        end
+      end
+    end
+
+    # Only meaningful when the target is not the default target of the page.
+    shared_examples 'updates the branches when selecting a new target project' do
+      include WaitForRequests
+
+      it 'updates the branches when selecting a new target project' do
+        target_project_member = target_project.first_owner
+        ::Branches::CreateService.new(target_project, target_project_member)
+          .execute('a-brand-new-branch-to-test', 'master')
+
+        visit project_new_merge_request_path(source_project)
+
+        find('.js-source-branch').click
+        select_listbox_item('master')
+
+        first('.js-target-project').click
+        select_listbox_item(target_project.full_path)
+
+        wait_for_requests
+
+        first('.js-target-branch').click
+
+        find('.gl-listbox-search-input').set('a-brand-new-branch-to-test')
+
+        wait_for_requests
+
+        expect_listbox_item('a-brand-new-branch-to-test')
+      end
+    end
+
+    context 'for a non-fork merge request' do
+      include_context 'merge request create context'
+      it_behaves_like 'a creatable merge request with visible selected labels'
+    end
+
+    context 'from a forked project' do
+      # The shared context defines both projects, so the fork `let`s must come after it.
+      include_context 'merge request create context'
+
+      let(:canonical_project) { create(:project, :public, :repository) }
+
+      let(:source_project) do
+        fork_project(canonical_project, user,
+          repository: true,
+          namespace: user.namespace)
+      end
+
+      context 'to the canonical project' do
+        let(:target_project) { canonical_project }
+
+        it_behaves_like 'a creatable merge request with visible selected labels'
+      end
+
+      context 'to another forked project' do
+        let(:target_project) do
+          fork_project(canonical_project, user,
+            repository: true,
+            namespace: user.namespace)
+        end
+
+        it_behaves_like 'a creatable merge request with visible selected labels'
+        it_behaves_like 'updates the branches when selecting a new target project'
+      end
+    end
+  end
+
+  context 'when filtering the source project' do
+    let_it_be(:project) { create(:project, :public, :repository) }
+    let_it_be(:user) { create(:user, maintainer_of: project) }
+
+    it 'shows only the projects that match the search' do
+      sign_in(user)
+      visit project_new_merge_request_path(project,
+        merge_request: { source_project_id: project.id, target_project_id: project.id })
+
+      find('.js-source-project').click
+
+      find('.gl-listbox-search-input').set('no-project-matches-this')
+      expect(first('.merge-request-select .gl-new-dropdown-panel')).to have_no_content(project.full_path)
+
+      find('.gl-listbox-search-input').set(project.path)
+      expect_listbox_item(project.full_path)
+    end
+  end
+
   private
 
   def compare_source_and_target(source_branch, target_branch)

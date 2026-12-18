@@ -616,6 +616,9 @@ We include `derailed_benchmarks` in our `Gemfile`.
 
 We run `derailed exec perf:mem` in every pipeline with a `test` stage, in a job
 called `memory-on-boot`. ([Read an example job.](https://gitlab.com/gitlab-org/gitlab/-/jobs/2144695684).)
+If the result is more than 35 MiB higher than on the default branch, the job finishes
+with a warning and posts a note on the merge request.
+The dependency breakdown in its artifacts shows where the memory goes.
 You may find the results:
 
 - On the merge request **Overview** tab, in the merge request reports area, in the

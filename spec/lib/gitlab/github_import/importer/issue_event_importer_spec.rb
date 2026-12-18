@@ -126,6 +126,12 @@ RSpec.describe Gitlab::GithubImport::Importer::IssueEventImporter, :clean_gitlab
       it_behaves_like 'triggers specific event importer', Gitlab::GithubImport::Importer::Events::Reviewed
     end
 
+    context "when it's review_dismissed issue event" do
+      let(:event_name) { 'review_dismissed' }
+
+      it_behaves_like 'triggers specific event importer', Gitlab::GithubImport::Importer::Events::ReviewDismissed
+    end
+
     context "when it's unknown issue event" do
       let(:event_name) { 'fake' }
 

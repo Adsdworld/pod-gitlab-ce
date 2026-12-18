@@ -9,6 +9,8 @@ module Types
 
       authorize :read_runner_manager
 
+      authorize_granular_token parent_authorizes: :read_runner
+
       alias_method :runner_manager, :object
 
       # NOTE: instance runners are exposed by default to any authenticated user,
@@ -92,10 +94,6 @@ module Types
       # Reads the cached attributes of all managers on the page together, not with one Redis GET per manager.
       # Yields the preloaded manager: it can be another instance of the same record when a query loads it twice.
       def with_cached_attributes(&block)
-        unless Feature.enabled?(:ci_batch_runner_manager_cached_attributes, Feature.current_request)
-          return yield(runner_manager)
-        end
-
         Gitlab::Graphql::Lazy.with_value(runner_manager_with_cached_attributes, &block)
       end
 

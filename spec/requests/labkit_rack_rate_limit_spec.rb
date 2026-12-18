@@ -212,6 +212,7 @@ RSpec.describe 'Labkit::RateLimit rack middleware', :clean_gitlab_redis_rate_lim
     # _period_in_seconds naming every one of these four throttles uses.
     where(:throttle_name, :setting_prefix, :method, :path, :params, :login_as_user) do
       'throttle_unauthenticated_web' | 'throttle_unauthenticated'     | :get | '/users/sign_in'      | {} | false
+      'throttle_unauthenticated_web' | 'throttle_unauthenticated'     | :get | '/-/iam/jwks'         | {} | false
       'throttle_authenticated_web'   | 'throttle_authenticated_web'   | :get | '/dashboard/snippets' | {} | true
       'throttle_unauthenticated_api' | 'throttle_unauthenticated_api' | :get | '/api/v4/projects'    | {} | false
       'throttle_authenticated_api' | 'throttle_authenticated_api' | :get | '/api/v4/projects' |

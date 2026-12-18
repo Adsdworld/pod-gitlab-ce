@@ -1,15 +1,12 @@
 # frozen_string_literal: true
 
 class Projects::PipelineSchedulesController < Projects::ApplicationController
-  include SafeFormatHelper
-
   before_action :schedule, except: [:index, :new, :create]
 
-  before_action :authorize_play_pipeline_schedule!, only: [:play]
   before_action :authorize_read_pipeline_schedule!
   before_action :authorize_create_pipeline_schedule!, only: [:new, :create]
   before_action :authorize_update_pipeline_schedule!, only: [:edit, :update]
-  before_action :authorize_admin_pipeline_schedule!, only: [:take_ownership, :destroy]
+  before_action :authorize_admin_pipeline_schedule!, only: [:destroy]
 
   feature_category :continuous_integration
   urgency :low
@@ -44,37 +41,6 @@ class Projects::PipelineSchedulesController < Projects::ApplicationController
     else
       flash.now[:alert] = response.message if response.reason == :rate_limited
       render :edit
-    end
-  end
-
-  def play
-    response = Ci::PipelineSchedules::PlayService
-              .new(schedule.project, current_user)
-              .execute(schedule)
-
-    if response.success?
-      pipelines_link = helpers.link_to('', project_pipelines_path(@project))
-      flash[:notice] = safe_format(
-        _("Successfully scheduled a pipeline to run. " \
-          "Go to the %{pipelines_link_start}Pipelines page%{pipelines_link_end} for details."),
-        tag_pair(pipelines_link, :pipelines_link_start, :pipelines_link_end))
-    elsif response.reason == :rate_limited
-      flash[:alert] = response.message
-    else
-      flash[:alert] = _('Unable to schedule a pipeline to run immediately')
-    end
-
-    redirect_to pipeline_schedules_path(@project)
-  end
-
-  def take_ownership
-    response = Ci::PipelineSchedules::TakeOwnershipService.new(schedule, current_user).execute
-
-    if response.success?
-      redirect_to pipeline_schedules_path(@project)
-    else
-      alert = response.reason == :rate_limited ? response.message : _("Failed to change the owner")
-      redirect_to pipeline_schedules_path(@project), alert: alert
     end
   end
 
@@ -119,10 +85,6 @@ class Projects::PipelineSchedulesController < Projects::ApplicationController
 
   def authorize_create_pipeline_schedule!
     access_denied! unless can?(current_user, :create_pipeline_schedule, new_schedule)
-  end
-
-  def authorize_play_pipeline_schedule!
-    access_denied! unless can?(current_user, :play_pipeline_schedule, schedule)
   end
 
   def authorize_update_pipeline_schedule!

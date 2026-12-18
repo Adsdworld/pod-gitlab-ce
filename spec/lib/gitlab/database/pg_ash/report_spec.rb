@@ -12,6 +12,7 @@ RSpec.describe Gitlab::Database::PgAsh::Report, feature_category: :database do
   subject(:report) { described_class.new(window, connection) }
 
   before do
+    allow(connection).to receive(:transaction_open?).and_return(false)
     allow(Gitlab::Database::PgAsh).to receive(:execute).with(connection, /SET LOCAL statement_timeout/).and_return([])
     allow(Gitlab::Database::PgAsh).to receive(:execute).with(connection, /FROM pg_extension/).and_return([])
   end
@@ -205,6 +206,44 @@ RSpec.describe Gitlab::Database::PgAsh::Report, feature_category: :database do
       expect(Gitlab::Database::PgAsh).to have_received(:execute)
         .with(connection, "SET LOCAL statement_timeout TO '1ms'").ordered
     end
+
+    context 'when a transaction is already open, which the statement timeout would outlive the read in' do
+      before do
+        allow(connection).to receive(:transaction_open?).and_return(true)
+      end
+
+      it 'refuses to read', :aggregate_failures do
+        expect { report.rollup_watermark }.to raise_error(
+          described_class::TransactionOpenError, 'pg_ash reads cannot run inside a transaction')
+        expect(Gitlab::Database::PgAsh).not_to have_received(:execute)
+      end
+    end
+  end
+
+  describe '#status' do
+    it 'returns what pg_ash reports about itself, read on the primary within the budget', :aggregate_failures do
+      expect(Gitlab::Database::LoadBalancing::SessionMap.current(connection.load_balancer))
+        .to receive(:use_primary).and_call_original
+      stub_reader('SELECT metric, value FROM ash.status()', [
+        { 'metric' => 'sample_interval', 'value' => 'PT1S' },
+        { 'metric' => 'last_sample_ts', 'value' => 'no samples' }
+      ])
+
+      expect(report.status).to eq('sample_interval' => 'PT1S', 'last_sample_ts' => 'no samples')
+      expect(Gitlab::Database::PgAsh).to have_received(:execute).with(connection, /SET LOCAL statement_timeout/)
+    end
+  end
+
+  describe '#query_text_available?' do
+    it 'is true when pg_stat_statements is installed in the database' do
+      stub_reader(/FROM pg_extension/, [{ 'schema' => 'public' }])
+
+      expect(report.query_text_available?).to be(true)
+    end
+
+    it 'is false without the extension' do
+      expect(report.query_text_available?).to be(false)
+    end
   end
 
   describe '#overview' do
@@ -365,11 +404,30 @@ RSpec.describe Gitlab::Database::PgAsh::Report, feature_category: :database do
       expect(read.first[:query_text]).to eq('select first')
     end
 
+    it 'looks up the schema of pg_stat_statements once for each report' do
+      stub_query_texts([])
+
+      2.times { report.top_queries }
+
+      expect(Gitlab::Database::PgAsh).to have_received(:execute).with(connection, /FROM pg_extension/).once
+    end
+
     it 'does not look up text when no load is attributed to a query' do
       stub_reader(top_queries_sql, [query_row(nil, 100)])
 
       expect(read).to contain_exactly(a_hash_including(query_id: nil, query_text: nil))
       expect(Gitlab::Database::PgAsh).not_to have_received(:execute).with(connection, /FROM pg_extension/)
+      expect(report.query_text_failed?).to be(false)
+    end
+
+    context 'when query text is left out' do
+      subject(:report) { described_class.new(window, connection, with_query_text: false) }
+
+      it 'returns the queries without text and does not read pg_stat_statements', :aggregate_failures do
+        expect(read).to match([a_hash_including(query_id: '-7134873239275742000', query_text: nil),
+          a_hash_including(query_id: nil, query_text: nil)])
+        expect(Gitlab::Database::PgAsh).not_to have_received(:execute).with(connection, /FROM pg_extension/)
+      end
     end
 
     context 'when the extension schema needs quoting' do
@@ -402,6 +460,7 @@ RSpec.describe Gitlab::Database::PgAsh::Report, feature_category: :database do
         expect(Gitlab::ErrorTracking).to receive(:track_exception).with(error)
 
         expect(read.map { |row| row[:query_text] }).to eq([nil, nil])
+        expect(report.query_text_failed?).to be(true)
       end
     end
   end

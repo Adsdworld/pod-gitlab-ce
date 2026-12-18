@@ -30,6 +30,11 @@ module API
         detail "Lists all custom attributes for a specified #{attributable_name}."
         success Entities::CustomAttribute
         is_array true
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['custom_attributes']
       end
       route_setting :authorization, permissions: :read_custom_attribute, boundary_type: boundary_type,
@@ -44,6 +49,11 @@ module API
       desc "Retrieve a custom attribute for a #{attributable_name}" do
         detail "Retrieves a specified custom attribute for a #{attributable_name}."
         success Entities::CustomAttribute
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['custom_attributes']
       end
       params do
@@ -66,6 +76,12 @@ module API
         detail "Creates or updates a custom attribute for a specified #{attributable_name}. " \
           "If the attribute already exists, it is updated, otherwise a new attribute is created."
         success Entities::CustomAttribute
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['custom_attributes']
       end
       params do
@@ -96,6 +112,11 @@ module API
       desc "Delete a custom attribute for a #{attributable_name}" do
         detail "Deletes a specified custom attribute for a #{attributable_name}."
         success code: 204
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['custom_attributes']
       end
       params do

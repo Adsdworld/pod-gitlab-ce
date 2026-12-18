@@ -27,7 +27,8 @@ RSpec.describe Authz::ProjectAuthorizations::BlockedUserRefreshSkip, feature_cat
       [:banned]                    | true
       [:deactivated]               | false
       []                           | false
-      [:project_bot, :blocked]     | false
+      [:project_bot, :blocked]     | true
+      [:project_bot]               | false
       [:service_account, :blocked] | false
     end
 
@@ -35,26 +36,6 @@ RSpec.describe Authz::ProjectAuthorizations::BlockedUserRefreshSkip, feature_cat
       let(:user) { create(:user, *traits) }
 
       it { is_expected.to be(skipped) }
-    end
-
-    context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-      let(:user) { create(:user, :blocked) }
-
-      before do
-        stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-      end
-
-      it { is_expected.to be(false) }
-    end
-
-    context 'when resolve_project_access_from_memberships is disabled' do
-      let(:user) { create(:user, :blocked) }
-
-      before do
-        stub_feature_flags(resolve_project_access_from_memberships: false)
-      end
-
-      it { is_expected.to be(false) }
     end
 
     context 'when the user is being deleted' do
@@ -73,7 +54,23 @@ RSpec.describe Authz::ProjectAuthorizations::BlockedUserRefreshSkip, feature_cat
       it 'skips the refresh and logs it against the code path' do
         expect(Gitlab::AppJsonLogger).to receive(:info).with(skipped_log_entry(
           'authorized_projects_refresh.skipped_in': 'user_refresh',
-          'authorized_projects_refresh.skipped_users_count': 1
+          'authorized_projects_refresh.skipped_users_count': 1,
+          'authorized_projects_refresh.skipped_humans_count': 1,
+          'authorized_projects_refresh.skipped_project_bots_count': 0
+        ))
+
+        expect(skip_and_log).to be(true)
+      end
+    end
+
+    context 'when the user is a blocked bot' do
+      let(:user) { create(:user, :project_bot, :blocked) }
+
+      it 'logs the skip as a bot' do
+        expect(Gitlab::AppJsonLogger).to receive(:info).with(skipped_log_entry(
+          'authorized_projects_refresh.skipped_users_count': 1,
+          'authorized_projects_refresh.skipped_humans_count': 0,
+          'authorized_projects_refresh.skipped_project_bots_count': 1
         ))
 
         expect(skip_and_log).to be(true)
@@ -110,23 +107,26 @@ RSpec.describe Authz::ProjectAuthorizations::BlockedUserRefreshSkip, feature_cat
       UserCustomAttribute.set_deletion_started_at(user_being_deleted)
     end
 
-    it 'returns the blocked humans and logs their count against the code path in one line' do
+    it 'returns the blocked humans and bots and logs their counts against the code path in one line' do
       expect(Gitlab::AppJsonLogger).to receive(:info).with(
         event: 'authorized_projects_refresh_skipped',
         'authorized_projects_refresh.skip_reason': 'user_blocked',
         'authorized_projects_refresh.skipped_in': 'project_recalculate',
-        'authorized_projects_refresh.skipped_users_count': 2
+        'authorized_projects_refresh.skipped_users_count': 3,
+        'authorized_projects_refresh.skipped_humans_count': 2,
+        'authorized_projects_refresh.skipped_project_bots_count': 1
       ).once
 
-      expect(skipped_user_ids).to contain_exactly(blocked_user.id, banned_user.id)
+      expect(skipped_user_ids).to contain_exactly(blocked_user.id, banned_user.id, blocked_bot.id)
     end
 
-    it 'looks up only user IDs in batches and deletion marks only for the blocked ones' do
+    it 'looks up only user IDs and types in batches and deletion marks only for the blocked ones' do
       stub_const("#{described_class}::BATCH_SIZE", 2)
 
       recorder = ActiveRecord::QueryRecorder.new { skipped_user_ids }
 
-      expect(recorder.log.grep(/FROM "users"/)).to all(start_with('SELECT "users"."id" FROM "users"'))
+      expect(recorder.log.grep(/FROM "users"/))
+        .to all(start_with('SELECT "users"."id", "users"."user_type" FROM "users"'))
       expect(recorder.log.grep(/FROM "users"/).size).to eq(4)
       expect(recorder.log.grep(/FROM "user_custom_attributes"/).size).to eq(2)
     end
@@ -135,42 +135,6 @@ RSpec.describe Authz::ProjectAuthorizations::BlockedUserRefreshSkip, feature_cat
       let(:user_ids) { [] }
 
       it 'does not query users' do
-        expect(Gitlab::AppJsonLogger).not_to receive(:info).with(skipped_log_entry)
-
-        recorder = ActiveRecord::QueryRecorder.new do
-          expect(skipped_user_ids).to be_empty
-        end
-
-        expect(recorder.count).to eq(0)
-      end
-    end
-
-    context 'when skip_authorization_refresh_for_blocked_users is enabled for one user' do
-      before do
-        stub_feature_flags(skip_authorization_refresh_for_blocked_users: banned_user)
-      end
-
-      it 'returns only that user' do
-        expect(skipped_user_ids).to contain_exactly(banned_user.id)
-      end
-    end
-
-    context 'when resolve_project_access_from_memberships is enabled for one user' do
-      before do
-        stub_feature_flags(resolve_project_access_from_memberships: banned_user)
-      end
-
-      it 'returns only that user' do
-        expect(skipped_user_ids).to contain_exactly(banned_user.id)
-      end
-    end
-
-    context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-      before do
-        stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-      end
-
-      it 'returns no users without querying' do
         expect(Gitlab::AppJsonLogger).not_to receive(:info).with(skipped_log_entry)
 
         recorder = ActiveRecord::QueryRecorder.new do
@@ -190,21 +154,24 @@ RSpec.describe Authz::ProjectAuthorizations::BlockedUserRefreshSkip, feature_cat
     let_it_be(:blocked_user) { create(:user, :blocked) }
     let_it_be(:active_user) { create(:user) }
     let_it_be(:blocked_bot) { create(:user, :project_bot, :blocked) }
+    let_it_be(:active_bot) { create(:user, :project_bot) }
     let_it_be(:user_being_deleted) { create(:user, :blocked) }
 
-    let(:users) { [blocked_user, active_user, blocked_bot, user_being_deleted] }
+    let(:users) { [blocked_user, active_user, blocked_bot, active_bot, user_being_deleted] }
 
     before_all do
       UserCustomAttribute.set_deletion_started_at(user_being_deleted)
     end
 
-    it 'returns the blocked humans and logs them against the code path in one line' do
+    it 'returns the blocked humans and bots and logs them against the code path in one line' do
       expect(Gitlab::AppJsonLogger).to receive(:info).with(skipped_log_entry(
         'authorized_projects_refresh.skipped_in': 'safety_net_check',
-        'authorized_projects_refresh.skipped_users_count': 1
+        'authorized_projects_refresh.skipped_users_count': 2,
+        'authorized_projects_refresh.skipped_humans_count': 1,
+        'authorized_projects_refresh.skipped_project_bots_count': 1
       )).once
 
-      expect(skipped_user_ids_among).to contain_exactly(blocked_user.id)
+      expect(skipped_user_ids_among).to contain_exactly(blocked_user.id, blocked_bot.id)
     end
 
     it 'reads the state from the users and looks up deletion marks once' do
@@ -215,25 +182,11 @@ RSpec.describe Authz::ProjectAuthorizations::BlockedUserRefreshSkip, feature_cat
     end
 
     context 'when no user is blocked' do
-      let(:users) { [active_user, blocked_bot] }
+      let(:users) { [active_user, active_bot] }
 
       it 'does not query or log' do
         expect(Gitlab::AppJsonLogger).not_to receive(:info).with(skipped_log_entry)
 
-        recorder = ActiveRecord::QueryRecorder.new do
-          expect(skipped_user_ids_among).to be_empty
-        end
-
-        expect(recorder.count).to eq(0)
-      end
-    end
-
-    context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-      before do
-        stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-      end
-
-      it 'returns no users without querying' do
         recorder = ActiveRecord::QueryRecorder.new do
           expect(skipped_user_ids_among).to be_empty
         end

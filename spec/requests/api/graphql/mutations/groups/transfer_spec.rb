@@ -5,17 +5,12 @@ require 'spec_helper'
 RSpec.describe 'GroupTransfer', feature_category: :groups_and_projects do
   include GraphqlHelpers
 
-  let_it_be(:current_user) { create(:user) }
   let_it_be_with_reload(:group) { create(:group) }
   let_it_be(:target_group) { create(:group) }
+  let_it_be(:current_user) { create(:user, owner_of: [group, target_group]) }
 
   let(:variables) { { id: group.to_global_id.to_s, target_id: target_group.to_global_id.to_s } }
   let(:mutation) { graphql_mutation(:group_transfer, variables, 'errors') }
-
-  before_all do
-    group.add_owner(current_user)
-    target_group.add_owner(current_user)
-  end
 
   describe 'granular token authorization' do
     before do
@@ -28,6 +23,36 @@ RSpec.describe 'GroupTransfer', feature_category: :groups_and_projects do
       let(:user) { current_user }
       let(:boundary_object) { group }
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    end
+  end
+
+  it_behaves_like 'rate limited endpoint', rate_limit_key: :group_transfer, graphql: true do
+    def request
+      post_graphql_mutation(mutation, current_user: current_user)
+    end
+
+    def request_with_second_scope
+      post_graphql_mutation(mutation, current_user: create(:user, owner_of: group))
+    end
+  end
+
+  context 'when the namespace_transfer_rate_limit feature flag is disabled' do
+    before do
+      stub_feature_flags(namespace_transfer_rate_limit: false)
+    end
+
+    it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+      rate_limit_state = []
+      allow(Gitlab::Instrumentation::RateLimitState)
+        .to receive(:track).and_wrap_original do |original, *args|
+        original.call(*args)
+        rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+      end
+
+      post_graphql_mutation(mutation, current_user: current_user)
+
+      expect(rate_limit_state)
+        .to include('applimiter_group_transfer:limit_group_transfers_by_user_log:allow')
     end
   end
 

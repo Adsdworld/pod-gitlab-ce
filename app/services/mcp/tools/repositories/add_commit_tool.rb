@@ -8,9 +8,12 @@ module Mcp
         include Mcp::Tools::Concerns::UrlParser
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'commitCreate',
           graphql_operation: load_graphql('repositories/add_commit.mutation.graphql')
         }
+
+        def governed_containers
+          [resolve_project, start_project]
+        end
 
         def build_variables
           {
@@ -19,7 +22,7 @@ module Mcp
               branch: params[:branch],
               startBranch: params[:start_branch],
               startSha: params[:start_sha],
-              startProjectPath: params[:start_project].presence && find_project!(params[:start_project]).full_path,
+              startProjectPath: start_project&.full_path,
               message: params[:commit_message],
               actions: params[:actions].map { |action| build_action(action) }
             }.compact
@@ -27,6 +30,10 @@ module Mcp
         end
 
         private
+
+        def start_project
+          find_project!(params[:start_project]) if params[:start_project].present?
+        end
 
         def resolve_project
           unless params[:project_id].present? ^ params[:url].present?

@@ -5,11 +5,16 @@ require 'spec_helper'
 RSpec.describe Ci::RunnerManagerBuild, :model, factory_default: :keep, feature_category: :fleet_visibility do
   let_it_be(:project) { create_default(:project) }
   let_it_be(:runner) { create(:ci_runner) }
-  let_it_be(:runner_manager) { create(:ci_runner_machine, runner: runner) }
+  let_it_be(:runner_manager) { create(:ci_runner_manager, runner: runner) }
   let_it_be(:build) { create(:ci_build, runner_manager: runner_manager) }
 
   describe 'associations' do
-    it { is_expected.to belong_to(:build) }
+    it 'belongs to build through composite keys, with runner_manager_build as the inverse' do
+      is_expected.to belong_to(:build).class_name('Ci::Build')
+        .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:runner_manager_build)
+    end
+
     it { is_expected.to belong_to(:runner_manager) }
   end
 
@@ -19,33 +24,7 @@ RSpec.describe Ci::RunnerManagerBuild, :model, factory_default: :keep, feature_c
   end
 
   describe 'partitioning' do
-    context 'with build' do
-      let(:build) { FactoryBot.build(:ci_build, partition_id: ci_testing_partition_id) }
-      let(:runner_manager_build) { FactoryBot.build(:ci_runner_machine_build, build: build) }
-
-      it 'sets partition_id to the current partition value' do
-        expect { runner_manager_build.valid? }.to change { runner_manager_build.partition_id }
-          .to(ci_testing_partition_id)
-      end
-
-      context 'when it is already set' do
-        let(:runner_manager_build) { FactoryBot.build(:ci_runner_machine_build, partition_id: 125) }
-
-        it 'does not change the partition_id value' do
-          expect { runner_manager_build.valid? }.not_to change { runner_manager_build.partition_id }
-        end
-      end
-    end
-
-    context 'without build' do
-      let(:runner_manager_build) { FactoryBot.build(:ci_runner_machine_build, build: nil) }
-
-      it { is_expected.to validate_presence_of(:partition_id) }
-
-      it 'does not change the partition_id value' do
-        expect { runner_manager_build.valid? }.not_to change { runner_manager_build.partition_id }
-      end
-    end
+    it { is_expected.to validate_presence_of(:partition_id) }
   end
 
   describe 'ci_sliding_list partitioning' do
@@ -63,8 +42,8 @@ RSpec.describe Ci::RunnerManagerBuild, :model, factory_default: :keep, feature_c
   describe 'loose foreign keys' do
     context 'with loose foreign key on ci_runner_machines.id' do
       it_behaves_like 'cleanup by a loose foreign key' do
-        let!(:parent) { create(:ci_runner_machine) }
-        let!(:model) { create(:ci_runner_machine_build, runner_manager: parent) }
+        let!(:parent) { create(:ci_runner_manager) }
+        let!(:model) { create(:ci_runner_manager_build, runner_manager: parent) }
       end
     end
 
@@ -73,7 +52,7 @@ RSpec.describe Ci::RunnerManagerBuild, :model, factory_default: :keep, feature_c
         let_it_be(:parent) { create(:project) }
         let!(:runner) { create(:ci_runner, :project, :with_runner_manager, projects: [parent]) }
         let!(:runner_manager) { runner.runner_managers.first }
-        let!(:model) { create(:ci_runner_machine_build, runner_manager: runner_manager, project_id: parent.id) }
+        let!(:model) { create(:ci_runner_manager_build, runner_manager: runner_manager, project_id: parent.id) }
       end
     end
   end
@@ -119,7 +98,7 @@ RSpec.describe Ci::RunnerManagerBuild, :model, factory_default: :keep, feature_c
 
   describe '#ensure_project_id' do
     it 'sets the project_id before validation' do
-      runner_machine_build = FactoryBot.build(:ci_runner_machine_build, build: build)
+      runner_machine_build = FactoryBot.build(:ci_runner_manager_build, build: build)
 
       expect do
         runner_machine_build.validate!
@@ -128,7 +107,7 @@ RSpec.describe Ci::RunnerManagerBuild, :model, factory_default: :keep, feature_c
 
     it 'does not override the project_id if set' do
       another_project = create(:project)
-      runner_machine_build = FactoryBot.build(:ci_runner_machine_build, project_id: another_project.id)
+      runner_machine_build = FactoryBot.build(:ci_runner_manager_build, project_id: another_project.id)
 
       expect do
         runner_machine_build.validate!

@@ -96,30 +96,42 @@ describe('ml/model_registry/components/searchable_table.vue', () => {
   describe('when user interacts with pagination', () => {
     beforeEach(() => mountComponent());
 
-    it('when it is created emits fetch-page to get first page', () => {
-      mountComponent({ showSearch: true, sortableFields: BASE_SORT_FIELDS });
+    describe('when it is created', () => {
+      beforeEach(() => {
+        mountComponent({ showSearch: true, sortableFields: BASE_SORT_FIELDS });
+      });
 
-      expect(wrapper.emitted('fetch-page')).toEqual([[expectedFirstPage]]);
+      it('emits fetch-page to get first page', () => {
+        expect(wrapper.emitted('fetch-page')).toEqual([[expectedFirstPage]]);
+      });
     });
 
-    it('emits fetch-page when pagination emits next', () => {
-      findPagination().vm.$emit('next');
+    describe('when pagination emits next', () => {
+      beforeEach(() => {
+        findPagination().vm.$emit('next');
+      });
 
-      expect(wrapper.emitted('fetch-page')[1]).toEqual([expectedFirstPage]);
+      it('emits fetch-page', () => {
+        expect(wrapper.emitted('fetch-page')[1]).toEqual([expectedFirstPage]);
+      });
     });
 
-    it('emits fetch-page when pagination emits prev', () => {
-      findPagination().vm.$emit('prev');
+    describe('when pagination emits prev', () => {
+      beforeEach(() => {
+        findPagination().vm.$emit('prev');
+      });
 
-      const expectedPrevPageInfo = {
-        first: null,
-        last: 30,
-        before: startCursor,
-        orderBy: 'created_at',
-        sort: 'desc',
-      };
+      it('emits fetch-page', () => {
+        const expectedPrevPageInfo = {
+          first: null,
+          last: 30,
+          before: startCursor,
+          orderBy: 'created_at',
+          sort: 'desc',
+        };
 
-      expect(wrapper.emitted('fetch-page')[1]).toEqual([expectedPrevPageInfo]);
+        expect(wrapper.emitted('fetch-page')[1]).toEqual([expectedPrevPageInfo]);
+      });
     });
   });
 
@@ -128,10 +140,14 @@ describe('ml/model_registry/components/searchable_table.vue', () => {
       jest.spyOn(urlHelpers, 'updateHistory').mockImplementation(() => {});
     });
 
-    it('does not show search bar when showSearch is false', () => {
-      mountComponent({ showSearch: false });
+    describe('when showSearch is false', () => {
+      beforeEach(() => {
+        mountComponent({ showSearch: false });
+      });
 
-      expect(findSearch().exists()).toBe(false);
+      it('does not show search bar', () => {
+        expect(findSearch().exists()).toBe(false);
+      });
     });
 
     it('mounts search correctly', () => {

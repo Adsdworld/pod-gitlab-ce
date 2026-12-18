@@ -71,6 +71,27 @@ RSpec.describe 'layouts/_page', :with_current_organization, feature_category: :g
     end
   end
 
+  describe 'panel_sidebar' do
+    it 'renders the panel sidebar with its content and actions' do
+      view.panel_sidebar(label: 'Docs', storage_key: 'docs_sidebar') { tag.a('Docs page', href: '#') }
+      view.content_for(:static_panel_sidebar_actions) { tag.button { 'New page' } }
+
+      render
+
+      expect(rendered).to have_css('.paneled-view--with-sidebar nav.js-panel-sidebar[aria-label="Docs"]')
+      expect(rendered).to have_css('.js-panel-sidebar-body', text: 'Docs page')
+      expect(rendered).to have_css('[data-testid="panel-sidebar-actions"]', text: 'New page')
+      expect(rendered).to have_css('.panel-header-inner .js-panel-sidebar-open')
+    end
+
+    it 'renders no panel sidebar without it' do
+      render
+
+      expect(rendered).to have_no_css('.js-panel-sidebar')
+      expect(rendered).to have_no_css('.paneled-view--with-sidebar')
+    end
+  end
+
   describe '_broadcast' do
     it 'renders broadcast messages' do
       render

@@ -32,7 +32,7 @@ module Admin
         render_404 unless ::Feature.enabled?(:org_admin_hooks, ::Current.organization)
       end
 
-      # Default org hooks are instance hooks and should be managed at /admin/hooks
+      # @note Default organization hooks are instance hooks, managed at `/admin/hooks`.
       def check_default_organization!
         render_404 if ::Current.organization.default?
       end

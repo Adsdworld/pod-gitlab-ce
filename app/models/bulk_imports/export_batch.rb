@@ -23,6 +23,7 @@ module BulkImports
     validates :batch_number, presence: true, uniqueness: { scope: :export_id }
 
     scope :in_progress, -> { with_status(IN_PROGRESS_STATES) }
+    scope :for_exports, ->(exports) { where(export: exports) }
 
     state_machine :status, initial: :created do
       state :created, value: STATE_VALUES[:created]
@@ -42,6 +43,10 @@ module BulkImports
       event :fail_op do
         transition any => :failed
       end
+    end
+
+    def self.fail_stale!(error:, updated_at:)
+      update_all(status: STATE_VALUES[:failed], error: error, updated_at: updated_at)
     end
   end
 end

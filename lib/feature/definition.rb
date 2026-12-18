@@ -3,6 +3,7 @@
 module Feature
   class Definition
     include ::Feature::Shared
+    include ::Gitlab::Utils::StrongMemoize
 
     attr_reader :path
     attr_reader :attributes
@@ -15,7 +16,7 @@ module Feature
       end
     end
 
-    TYPES.each do |type, _|
+    TYPES.each_key do |type|
       define_method("#{type}?") do
         attributes[:type].to_sym == type
       end
@@ -36,17 +37,11 @@ module Feature
     end
 
     def validate!
-      unless name.present?
-        raise Feature::InvalidFeatureFlagError, "Feature flag is missing name"
-      end
+      raise Feature::InvalidFeatureFlagError, "Feature flag is missing name" unless name.present?
 
-      unless VALID_FEATURE_NAME.match?(name)
-        raise Feature::InvalidFeatureFlagError, "Feature flag '#{name}' is invalid"
-      end
+      raise Feature::InvalidFeatureFlagError, "Feature flag '#{name}' is invalid" unless VALID_FEATURE_NAME.match?(name)
 
-      unless path.present?
-        raise Feature::InvalidFeatureFlagError, "Feature flag '#{name}' is missing path"
-      end
+      raise Feature::InvalidFeatureFlagError, "Feature flag '#{name}' is missing path" unless path.present?
 
       unless type.present?
         raise Feature::InvalidFeatureFlagError, "Feature flag '#{name}' is missing `type`. Ensure to update #{path}"
@@ -98,6 +93,7 @@ module Feature
 
       Gitlab::VersionInfo.parse(milestone + '.999') >= Gitlab.version_info
     end
+    strong_memoize_attr :for_upcoming_milestone?
 
     def force_log_state_changes?
       attributes[:log_state_changes]
@@ -127,12 +123,15 @@ module Feature
         definitions.has_key?(key.to_sym)
       end
 
+      # @note The definition predicates are checked before the `feature_flag_state_logs` flag because
+      #   they are cheap and false for nearly every flag, while the flag check is itself a
+      #   `Feature.enabled?` call on the hot path of every other flag check.
       def log_states?(key)
         return false if key == :feature_flag_state_logs
-        return false if Feature.disabled?(:feature_flag_state_logs)
         return false unless (feature = get(key))
+        return false unless feature.force_log_state_changes? || feature.for_upcoming_milestone?
 
-        feature.force_log_state_changes? || feature.for_upcoming_milestone?
+        Feature.enabled?(:feature_flag_state_logs)
       end
 
       def valid_usage!(key, type:)
@@ -185,7 +184,7 @@ module Feature
         definition = YAML.safe_load(definition)
         definition.deep_symbolize_keys!
 
-        self.new(path, definition).tap(&:validate!)
+        new(path, definition).tap(&:validate!)
       rescue StandardError => e
         raise Feature::InvalidFeatureFlagError, "Invalid definition for `#{path}`: #{e.message}"
       end

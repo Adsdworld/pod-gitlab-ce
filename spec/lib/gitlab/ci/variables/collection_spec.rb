@@ -167,7 +167,7 @@ RSpec.describe Gitlab::Ci::Variables::Collection, feature_category: :pipeline_co
     end
 
     it 'returns self' do
-      expect(subject.concat([key: 'VAR', value: 'test']))
+      expect(subject.concat([{ key: 'VAR', value: 'test' }]))
         .to eq subject
     end
 
@@ -729,26 +729,6 @@ RSpec.describe Gitlab::Ci::Variables::Collection, feature_category: :pipeline_co
         end
       end
 
-      context 'when ci_variable_expansion_size_limit is disabled' do
-        let(:variables) do
-          [
-            { key: 'big', value: 'abcde' },
-            { key: 'many', value: '$big$big$big' }
-          ]
-        end
-
-        before do
-          stub_feature_flags(ci_variable_expansion_size_limit: false)
-        end
-
-        it 'expands the variables without logging', :aggregate_failures do
-          expect(described_class).not_to receive(:log_expanded_size_limit_exceeded)
-
-          expect(expanded_result.errors).to be_nil
-          expect(expanded_result['many'].value).to eq('abcdeabcdeabcde')
-        end
-      end
-
       context 'when the limit is exceeded' do
         let(:variables) do
           [
@@ -768,32 +748,6 @@ RSpec.describe Gitlab::Ci::Variables::Collection, feature_category: :pipeline_co
           expanded_result
         end
       end
-
-      context 'when several variables are expanded' do
-        let(:variables) do
-          [
-            { key: 'base', value: 'ab' },
-            { key: 'one', value: '$base' },
-            { key: 'two', value: '$base' },
-            { key: 'three', value: '$base' }
-          ]
-        end
-
-        it 'reads the flag once' do
-          expect(described_class).to receive(:expanded_size_limit_enabled?).once.and_call_original
-
-          expect(expanded_result.errors).to be_nil
-        end
-      end
-    end
-  end
-
-  describe '.expanded_size_limit_enabled?', :request_store do
-    it 'reads the flag once per request' do
-      allow(Feature).to receive(:enabled?).and_call_original
-      expect(Feature).to receive(:enabled?).with(:ci_variable_expansion_size_limit, :instance).once.and_call_original
-
-      2.times { expect(described_class.expanded_size_limit_enabled?).to be(true) }
     end
   end
 
@@ -808,16 +762,6 @@ RSpec.describe Gitlab::Ci::Variables::Collection, feature_category: :pipeline_co
 
     it 'does not raise at the limit' do
       expect { described_class.check_expanded_size!(10) }.not_to raise_error
-    end
-
-    context 'when ci_variable_expansion_size_limit is disabled' do
-      before do
-        stub_feature_flags(ci_variable_expansion_size_limit: false)
-      end
-
-      it 'does not raise above the limit' do
-        expect { described_class.check_expanded_size!(11) }.not_to raise_error
-      end
     end
   end
 

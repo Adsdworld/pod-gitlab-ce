@@ -11,10 +11,6 @@ module AuthorizedProjectUpdate
 
     attr_reader :user
 
-    def shared_write_path?
-      !::ProjectAuthorization.inside_transaction? && Feature.enabled?(:authz_refresh_write_path, user)
-    end
-
     def write_through_shared_path
       return if Authz::ProjectAuthorizations::BlockedUserRefreshSkip
         .skip_and_log?(user, skipped_in: :project_recalculate)
@@ -27,19 +23,11 @@ module AuthorizedProjectUpdate
         end
       end
 
-      log_refresh(nil, written, shared_write_path: true)
+      log_refresh(nil, written)
     end
 
     def logged_user_id
       user.id
-    end
-
-    def apply_scopes(project_authorizations)
-      super.where(user_id: user.id) # rubocop: disable CodeReuse/ActiveRecord
-    end
-
-    def effective_access_levels
-      Projects::Members::EffectiveAccessLevelPerUserFinder.new(project, user).execute
     end
   end
 end

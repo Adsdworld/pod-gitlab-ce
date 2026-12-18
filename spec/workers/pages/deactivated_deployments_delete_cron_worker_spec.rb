@@ -13,6 +13,6 @@ RSpec.describe Pages::DeactivatedDeploymentsDeleteCronWorker, feature_category: 
     file_paths = [deactivated_pages_deployment.file.path, alt_deactivated_pages_deployment.file.path]
 
     expect { worker.perform }.to change { PagesDeployment.count }.by(-2)
-    .and change { (file_paths.any? { |path| File.exist?(path) }) }.from(true).to(false)
+    .and change { file_paths.any? { |path| File.exist?(path) } }.from(true).to(false)
   end
 end

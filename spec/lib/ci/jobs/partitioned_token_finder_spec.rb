@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Ci::Jobs::PartitionedTokenFinder, feature_category: :continuous_integration do
+  using RSpec::Parameterized::TableSyntax
+
   describe '#execute' do
     let_it_be(:project) { create(:project) }
     let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
@@ -97,6 +99,40 @@ RSpec.describe Ci::Jobs::PartitionedTokenFinder, feature_category: :continuous_i
         end
 
         expect(recorder.count).to eq(0)
+      end
+    end
+
+    context 'when the personal access token prefix is a prefix of the job token' do
+      before do
+        stub_application_setting(personal_access_token_prefix: 'gl')
+      end
+
+      it 'finds the job' do
+        expect(finder.execute).to eq(job)
+      end
+    end
+
+    context 'when the token is a personal access token with a prefix that overlaps the job token prefix' do
+      where(:personal_access_token_prefix, :instance_token_prefix, :token) do
+        'gl'   | ''     | 'glabc123'
+        'ACME' | 'ACME' | 'ACMEabc123'
+      end
+
+      with_them do
+        before do
+          stub_application_setting(
+            personal_access_token_prefix: personal_access_token_prefix,
+            instance_token_prefix: instance_token_prefix
+          )
+        end
+
+        it 'returns nil without querying the database' do
+          recorder = ActiveRecord::QueryRecorder.new do
+            expect(finder.execute).to be_nil
+          end
+
+          expect(recorder.count).to eq(0)
+        end
       end
     end
 

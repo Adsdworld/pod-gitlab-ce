@@ -10,34 +10,103 @@ module Resolvers
 
       calls_gitaly!
 
+      extras [:lookahead]
+
       type Types::Wikis::WikiPageType.connection_type, null: true
 
-      def resolve(**args)
+      TEMPLATES_PREFIX = "#{::Wiki::TEMPLATES_DIR}/".freeze
+      UPLOADS_PREFIX = "#{::Wikis::CreateAttachmentService::ATTACHMENT_PATH}/".freeze
+      DEFAULT_FILTER = 'all'
+      FULL_LIST_COMPLEXITY = 50
+
+      argument :sort, Types::Wikis::WikiPageSortEnum,
+        required: false,
+        default_value: ::Wiki::DIRECTION_ASC,
+        validates: { allow_null: false },
+        description: 'Sort order of the wiki pages.'
+
+      argument :filter, Types::Wikis::WikiPageFilterEnum,
+        required: false,
+        default_value: DEFAULT_FILTER,
+        validates: { allow_null: false },
+        description: 'Filter wiki pages by directory. Matches the wiki Pages and Templates lists.'
+
+      def self.selection_complexity(args, lookahead)
+        sort = args.fetch(:sort, ::Wiki::DIRECTION_ASC)
+        filter = args.fetch(:filter, DEFAULT_FILTER)
+
+        full_list?(sort, filter, lookahead) ? FULL_LIST_COMPLEXITY : 0
+      end
+
+      def self.full_list?(sort, filter, lookahead)
+        sort != ::Wiki::DIRECTION_ASC || filter != DEFAULT_FILTER || lookahead.selects?(:count)
+      end
+
+      def resolve(sort:, filter:, lookahead:, **args)
         wiki = Wiki.for_container(object, current_user)
+        return empty_result(total_count: 0) unless wiki.repository_exists?
 
         limit = page_size(args[:first])
         offset = decode_cursor(args[:after])
 
         # `list_pages` treats `limit: 0` as unlimited at Gitaly, so bail out instead of
         # re-introducing the full fetch when no positive page size is requested.
-        return empty_result if limit <= 0
+        return empty_result(total_count: lazy_count(wiki, sort, filter)) if limit <= 0
 
         # Fetch one extra "probe" row so we can tell a full final page from a full page with
         # more behind it. `size == limit` cannot distinguish them (no backend cursor here),
         # which would emit a phantom cursor and cost the consumer an empty Gitaly round-trip
         # at every exact multiple of `limit`. `list_pages` only trims when its limit is > 0,
         # so `limit + 1` fetches the probe row; `pages.first(limit)` drops it from the result.
-        pages = wiki.list_pages(limit: limit + 1, offset: offset)
+        pages, total_count = list_pages(wiki, sort, filter, lookahead, limit: limit + 1, offset: offset)
 
         has_next_page = pages.size > limit
         end_cursor = encode_cursor(offset + limit) if has_next_page
 
-        metas = pages.first(limit).filter_map(&:find_or_create_meta)
+        listed_pages = pages.first(limit)
+        wiki.preload_last_versions(listed_pages) if selects_last_version?(lookahead)
 
-        Gitlab::Graphql::ExternallyPaginatedArray.new(nil, end_cursor, *metas, has_next_page: has_next_page)
+        metas = WikiPage::Meta.find_or_create_for_pages(wiki, listed_pages)
+        metas.zip(listed_pages) { |meta, page| meta.listed_page = page }
+
+        Gitlab::Graphql::ExternallyPaginatedArray.new(
+          nil, end_cursor, *metas, has_next_page: has_next_page, total_count: total_count
+        )
       end
 
       private
+
+      def selects_last_version?(lookahead)
+        lookahead.selection(:nodes).selects?(:last_version) ||
+          lookahead.selection(:edges).selection(:node).selects?(:last_version)
+      end
+
+      def lazy_count(wiki, direction, filter)
+        total_count = nil
+
+        -> { total_count ||= filter_pages(wiki.list_pages(direction: direction), filter).size }
+      end
+
+      def list_pages(wiki, direction, filter, lookahead, limit:, offset:)
+        unless self.class.full_list?(direction, filter, lookahead)
+          return [wiki.list_pages(limit: limit, offset: offset), nil]
+        end
+
+        pages = filter_pages(wiki.list_pages(direction: direction), filter)
+
+        [pages.drop(offset).first(limit), pages.size]
+      end
+
+      def filter_pages(pages, filter)
+        case filter
+        when 'pages'
+          pages.reject { |page| page.slug.start_with?(TEMPLATES_PREFIX, UPLOADS_PREFIX) }
+        when 'templates'
+          pages.select { |page| page.slug.start_with?(TEMPLATES_PREFIX) }
+        else
+          pages
+        end
+      end
 
       # Most restrictive of the requested page size, the field's max page size and the
       # schema default. Mirrors Resolvers::Repositories::CommitsResolver#compute_limit.
@@ -59,8 +128,8 @@ module Resolvers
         raise Gitlab::Graphql::Errors::ArgumentError, 'Invalid pagination cursor'
       end
 
-      def empty_result
-        Gitlab::Graphql::ExternallyPaginatedArray.new(nil, nil, has_next_page: false)
+      def empty_result(total_count:)
+        Gitlab::Graphql::ExternallyPaginatedArray.new(nil, nil, has_next_page: false, total_count: total_count)
       end
     end
   end

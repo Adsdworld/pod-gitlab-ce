@@ -48,10 +48,10 @@ RSpec.describe Issues::BuildService, :request_store, feature_category: :team_pla
     end
 
     describe '#item_for_discussion' do
-      let(:service) { described_class.new(container: project, current_user: user, params: { merge_request_to_resolve_discussions_of: merge_request.iid }) }
+      let(:service) { described_class.new(container: project, current_user: user) }
 
       it 'mentions the author of the note' do
-        discussion = create(:diff_note_on_merge_request, author: create(:user, username: 'author')).to_discussion
+        discussion = build_stubbed(:diff_note_on_merge_request, author: build_stubbed(:user, username: 'author')).to_discussion
         expect(service.item_for_discussion(discussion)).to include('@author')
       end
 
@@ -68,7 +68,7 @@ RSpec.describe Issues::BuildService, :request_store, feature_category: :team_pla
                       "> with a blockquote\n    "\
                       "> > That has a quote\n    "\
                       "> >>>\n"
-        discussion = create(:diff_note_on_merge_request, note: note_text).to_discussion
+        discussion = build_stubbed(:diff_note_on_merge_request, note: note_text).to_discussion
         expect(service.item_for_discussion(discussion)).to include(note_result)
       end
     end

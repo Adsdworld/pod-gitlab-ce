@@ -4,6 +4,14 @@ database: main
 replication_targets:
   - name: clickhouse_main
     target: siphon_approvals
+    consistency_checks:
+      - identifier: approvals
+        columns:
+          - id
+          - merge_request_id
+          - project_id
+          - updated_at
+          - user_id
     dedup_by:
       - id
     reconcile:

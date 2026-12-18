@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class AgentPlanContent < Task
-      def self.id = 'agent_plan_content'
+      def self.id
+        'agent_plan_content'
+      end
 
       def human_name
         _('agent plan content')

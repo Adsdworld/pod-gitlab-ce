@@ -70,6 +70,11 @@ When adding a table, you should:
    it during seeding. Without seed data the table is empty in the dump used by
    [`db:migrate:multi-version-upgrade`](dbmigrate_multi_version_upgrade_job.md), so migrations
    touching the table are never exercised, and the `run-dev-fixtures-ee` job fails.
+1. Cover the value shapes that can break a later migration, not only one row.
+   A nullable column needs a null and a value, and a text column needs an empty string.
+   Seed your database, then run `bundle exec rake "gitlab:seed:value_class_report[<table_name>]"`.
+   The task lists each column that still misses a value class,
+   with the value classes the column covers and the ones still missing.
 
 ## Dropping tables
 
@@ -170,6 +175,6 @@ For detailed instructions on adding sharding keys to tables, see the [sharding g
 
 ## Organization transfer support
 
-Tables sharded by `organization_id` must be properly handled when transferring users or groups between organizations. Transfer support status is tracked in a dedicated registry file at `config/organizations/transfer_support.yml`, separate from the database dictionary.
+Tables with an `organization_id` column must be properly handled when transferring users or groups between organizations. Transfer support status is tracked in a dedicated registry file at `config/organizations/transfer_support.yml`, separate from the database dictionary.
 
 For details on status values and how to register transfer support for your table, see the [organization sharding guide](../organization/sharding/_index.md#add-transfer-service-support).

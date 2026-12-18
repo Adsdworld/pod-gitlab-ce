@@ -13,17 +13,10 @@ import {
   ACCESS_LEVEL_OWNER,
   ACCESS_LEVEL_LABEL,
 } from '~/organizations/shared/constants';
-import { __, s__ } from '~/locale';
+import { __ } from '~/locale';
 
 export default {
   name: 'UsersView',
-  i18n: {
-    errorMessage: s__(
-      'Organization|An error occurred updating the organization role. Please try again.',
-    ),
-    successMessage: s__('Organization|Organization role was updated successfully.'),
-    disabledRoleListboxTooltipText: s__('Organization|Organizations must have at least one owner.'),
-  },
   components: {
     GlButton,
     GlLoadingIcon,

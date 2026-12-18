@@ -9,7 +9,7 @@ module Gitlab
         expose_attribute :id, :actor, :event, :commit_id, :label_title, :old_title, :new_title,
           :milestone_title, :issue, :source, :assignee, :review_requester,
           :requested_reviewer, :created_at, :updated_at, :submitted_at,
-          :state, :body
+          :state, :body, :dismissed_review
 
         # attributes - A Hash containing the event details. The keys of this
         #              Hash (and any nested hashes) must be symbols.
@@ -56,7 +56,10 @@ module Gitlab
               updated_at: event[:updated_at],
               submitted_at: event[:submitted_at],
               state: event[:state],
-              body: event[:body]
+              body: event[:body],
+              dismissed_review: event[:dismissed_review]&.to_h&.slice(
+                :state, :review_id, :dismissal_message, :dismissal_commit_id
+              )
             )
           end
 

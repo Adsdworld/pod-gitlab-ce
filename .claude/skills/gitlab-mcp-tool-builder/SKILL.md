@@ -1,7 +1,7 @@
 ---
 name: gitlab-mcp-tool-builder
 description: "Build a new GraphQL-backed MCP server tool in gitlab-org/gitlab. Use when adding or scaffolding a GitLab Duo Agent Platform MCP tool that follows the app/services/mcp/tools/ *Tool + Graphql*Service pattern — covers GraphQL API discovery, the two-class-plus-registration build recipe, and gotchas. Keywords: MCP tool, MCP server, GraphQL tool, GitLab Duo Agent Platform."
-version: 1.28.1
+version: 1.32.2
 license: MIT
 compatibility: opencode
 metadata:
@@ -177,14 +177,17 @@ a convention (non-standard verb, second write tool on one resource).
 3. **Write the operation** in GraphiQL/console until it returns what you want (variables
    for all inputs; paginate connections), then save it as a `.graphql` file per the
    rules above. **Never inline it.**
-4. **Tool class:** `graphql_operation: load_graphql('<domain>/<file>.graphql')`; set
-   `operation_name` to the **root field** in `register_version` — or override it as an
-   instance method if the root field varies at call time (e.g. project-or-group tools —
-   see `references/tool-anatomy.md`); map `params → variables` in `build_variables`;
-   reshape in `process_result` if needed.
+4. **Tool class:** `graphql_operation: load_graphql('<domain>/<file>.graphql')`; omit
+   `operation_name` — it's inferred from the single root field in the response. Set it
+   only when the query can return several root fields at once (project-or-group
+   `@skip`/`@include` tools need nothing — see `references/tool-anatomy.md`); map
+   `params → variables` in `build_variables`; reshape in `process_result` if needed.
 5. **Service class** (`< Base::GraphqlService`): write `toolset: :symbol` (one of
    `Mcp::Tools::Toolsets::ALL`), `input_schema` (agent-facing args + `required`;
-   do **not** add `additionalProperties`), `description`, `annotations` (every tool
+   do **not** add `additionalProperties`), `description` (for the LLM), `human_description`
+   (one sentence of at most `Ai::Catalog::ToolDescription::MAX_LENGTH` characters, shown as
+   the AI Catalog tooltip; `human_description_coverage_spec.rb` fails without it on a listed
+   tool), `annotations` (every tool
    declares `title`, `readOnlyHint`, `idempotentHint`, and `openWorldHint`;
    `annotation_coverage_spec.rb` fails without any of them. `title` is sentence case;
    `readOnlyHint` is `true` for reads and `false` for writes and drives pre-approval;
@@ -197,8 +200,9 @@ a convention (non-standard verb, second write tool on one resource).
    Example `register_version` metadata:
 
    ```ruby
-   register_version '0.1.0', {
+   register_version VERSIONS[:v0_1_0], {
      toolset: :work_items,
+     human_description: 'Example description for people.',
      description: 'Example description',
      annotations: { title: 'Example title', readOnlyHint: true, idempotentHint: true, openWorldHint: false },
      input_schema: { type: 'object', properties: {} }
@@ -261,7 +265,7 @@ a convention (non-standard verb, second write tool on one resource).
    A read-only tool (`readOnlyHint: true`) must ALSO be added to the two Duo Workflow Service
    preapproved-tool lists, which are deliberately literal so pre-approval gets a review:
    `ee/spec/services/ai/duo_workflows/mcp_config_service_spec.rb` (`read_only_tool_names`) and
-   `ee/spec/requests/api/ai/duo_workflows/workflows_spec.rb` (`mcp_preapproved_tools`) — both
+   `ee/spec/requests/api/ai/duo_workflows/workflows/ws_spec.rb` (`mcp_preapproved_tools`) — both
    alphabetical, one name per line. These fail only in `rspec-ee` jobs, so a green local run of
    the MCP specs never catches them.
 10. **Unit specs** for the Tool and the Service. Lock the service `input_schema` as a
@@ -293,10 +297,9 @@ a convention (non-standard verb, second write tool on one resource).
     `.graphql` file against `GitlabSchema`, so a bad field/arg fails here. **It does not check
     `id` selections** — a missing `id` passes rspec and only fails ESLint in CI
     (`eslint-changed-files` on tier 1, `eslint` from tier 2), where
-    `@graphql-eslint/require-selections` runs. To run it locally without Docker, run
-    `bundle exec rake gitlab:graphql:schema:dump`, copy `tmp/tests/graphql/gitlab_schema.graphql`
-    to `tmp/tests/graphql/gitlab_schema_apollo.graphql`, then `yarn run lint:eslint --no-cache <file>`
-    (`scripts/dump_graphql_schema` builds the same file when Docker is running).
+    `@graphql-eslint/require-selections` runs. To run it locally, run `./scripts/dump_graphql_schema`,
+    then `yarn run lint:eslint <file>`. The script works without Docker, and it clears the ESLint
+    cache, so a stale schema error does not come back.
     Green specs are not proof the query lints.
 
 ## Gotchas (learned the hard way)
@@ -325,8 +328,9 @@ a convention (non-standard verb, second write tool on one resource).
   clients and do not change behavior. Governance also reads `readOnlyHint` and
   `destructiveHint`; see
   `doc/development/duo_agent_platform/mcp/_index.md#tool-governance-classification`.
-- **`operation_name` is the root field, not the `query Name` label.** `process_result`
-  digs `result.dig('data', operation_name)`. `{ project(...) { … } }` → `'project'`.
+- **If you set `operation_name`, it's the root field, not the `query Name` label.**
+  `{ project(...) { … } }` → `'project'`. Leave it unset and inference uses the single
+  key in `data`; it raises if the response has more than one root field.
 - **Unused declared variable → validation error.** Don't declare `$x` you don't reference.
 - **Undeclared argument → validation error.** Only pass args the field defines (verify
   with `.arguments.keys`).
@@ -397,6 +401,11 @@ a convention (non-standard verb, second write tool on one resource).
   its rule instead of adding a row an admin must configure separately. A rule on a retired
   MCP-only tool can't be edited or removed afterward, and an alias doesn't carry it over. See
   `doc/development/duo_agent_platform/mcp/_index.md#renaming-a-tool`.
+- **Dynamically dispatched `perform_v*` methods require a `keela_excluded.yml` entry.**
+  `Versionable` dispatches `perform_v<X>_<Y>_<Z>` dynamically and falls back to the latest
+  registered version without a `perform_default` override. When a service omits `perform_default`,
+  add its `perform_v*` method to `scripts/lint/keela_excluded.yml` so unused-method linting does not
+  flag it.
 - **An aggregator that overrides `perform_default` without `super` must call `record_dispatch`.**
   The base `AggregatedService#perform_default` attaches the dispatched sub-tool name to the response
   for `mcp.log` and the finish event. Skip it and that telemetry is lost. An aggregator that calls

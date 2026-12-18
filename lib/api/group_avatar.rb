@@ -13,6 +13,10 @@ module API
       desc 'Download a group avatar' do
         detail 'Downloads a group avatar image. You can access this endpoint without authentication if the group ' \
           'is publicly accessible.'
+        failure [
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags %w[avatars]
         produces %w[application/octet-stream]
         success code: 200

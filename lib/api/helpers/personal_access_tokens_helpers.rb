@@ -13,7 +13,8 @@ module API
         optional :revoked, type: Boolean, desc: 'If `true`, only returns revoked tokens. If `false`, ' \
                                             'only returns tokens that are not revoked.',
           documentation: { example: false }
-        optional :state, type: String, desc: 'Return tokens with the specified state.',
+        optional :state, type: String,
+          desc: 'Return tokens with the specified state. `all` returns tokens in any state.',
           values: %w[all active inactive], documentation: { example: 'active' }
         optional :created_before, type: DateTime, desc: 'Return tokens created on or before the specified time.',
           documentation: { example: '2022-01-01T00:00:00Z' }
@@ -40,7 +41,8 @@ module API
         optional :description, type: String, desc: 'Description of the access token. Limited to 255 characters.',
           documentation: { example: 'A token used for k8s' }
         optional :expires_at, type: Date, desc: "Expiration date of the access token in ISO format (YYYY-MM-DD). " \
-                                            "If undefined, the date is set to the maximum allowable lifetime limit.",
+                                            "If undefined and token expiry is enforced, the date is set to the " \
+                                            "maximum allowable lifetime limit. Otherwise, the token does not expire.",
           documentation: { example: '2021-01-31' }
       end
 

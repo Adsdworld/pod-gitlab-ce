@@ -74,7 +74,7 @@ module Resolvers
       params = finder_params(args)
       params = sanitize_params(params)
 
-      projects = ProjectsFinder
+      projects = finder_class
         .new(current_user: current_user, params: params, project_ids_relation: parse_gids(args[:ids]))
         .execute
 
@@ -82,6 +82,10 @@ module Resolvers
     end
 
     private
+
+    def finder_class
+      ProjectsFinder
+    end
 
     def validate_args!(args)
       return unless args[:full_paths].present? && args[:full_paths].length > 50

@@ -1,10 +1,13 @@
 import ExtendedDashboardPanel from '~/vue_shared/components/customizable_dashboard/extended_dashboard_panel.vue';
+import { dashboardThemeArgTypes, withDashboardTheme } from '../stories_decorators';
 import SectionHeader from './section_header.vue';
 
 export default {
   component: SectionHeader,
   title: 'explore/analytics_dashboards/components/section_header',
+  decorators: [withDashboardTheme()],
   argTypes: {
+    ...dashboardThemeArgTypes,
     title: { control: 'text' },
     description: { control: 'text' },
     tooltip: {

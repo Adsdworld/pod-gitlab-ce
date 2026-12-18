@@ -59,6 +59,9 @@ module Types
 
     field :ci_pipeline_creation_request, Types::Ci::PipelineCreation::RequestType,
       authorize: :create_pipeline,
+      directives: granular_scope_directive(
+        permissions: [:create_pipeline, :read_pipeline], boundary: :itself, boundary_type: :project
+      ),
       description: 'Get information about an asynchronous pipeline creation request.',
       experiment: { milestone: '17.9' } do
       argument :request_id, GraphQL::Types::String,
@@ -68,6 +71,9 @@ module Types
 
     field :ci_pipeline_creation_inputs, [Types::Ci::Inputs::SpecType],
       authorize: :create_pipeline,
+      directives: granular_scope_directive(
+        permissions: [:create_pipeline, :read_repository_blob], boundary: :itself, boundary_type: :project
+      ),
       null: true,
       calls_gitaly: true,
       experiment: { milestone: '17.10' },
@@ -93,19 +99,17 @@ module Types
       null: false,
       description: 'Path of the project.'
 
-    field :organization_edit_path, GraphQL::Types::String,
-      null: true,
-      description: 'Path for editing project at the organization level.',
-      experiment: { milestone: '16.11' }
-
     field :incident_management_timeline_event_tags, [Types::IncidentManagement::TimelineEventTagType],
       null: true,
-      description: 'Timeline event tags for the project.'
+      description: 'Timeline event tags for the project.',
+      scopes: [:api, :read_api, :ai_workflows]
 
     field :sast_ci_configuration, Types::CiConfiguration::Sast::Type,
       null: true,
       calls_gitaly: true,
-      description: 'SAST CI configuration for the project.'
+      description: 'SAST CI configuration for the project.',
+      directives: granular_scope_directive(
+        permissions: :read_security_configuration, boundary: :itself, boundary_type: :project)
 
     field :name, GraphQL::Types::String,
       null: false,
@@ -674,11 +678,13 @@ module Types
       null: true,
       description: 'Incident Management Timeline events associated with the incident.',
       extras: [:lookahead],
+      scopes: [:api, :read_api, :ai_workflows],
       resolver: Resolvers::IncidentManagement::TimelineEventsResolver
 
     field :incident_management_timeline_event, Types::IncidentManagement::TimelineEventType,
       null: true,
       description: 'Incident Management Timeline event associated with the incident.',
+      scopes: [:api, :read_api, :ai_workflows],
       resolver: Resolvers::IncidentManagement::TimelineEventsResolver.single
 
     field :releases, Types::ReleaseType.connection_type,
@@ -980,7 +986,7 @@ module Types
       description: 'List of available deploy keys',
       extras: [:lookahead],
       null: true,
-      authorize: :admin_project do
+      authorize: :read_deploy_key do
         argument :title_query, GraphQL::Types::String,
           required: false,
           description: 'Term by which to search deploy key titles.'
@@ -1217,6 +1223,7 @@ module Types
     end
 
     def sast_ci_configuration
+      return unless Ability.allowed?(current_user, :read_security_configuration, object)
       return unless Ability.allowed?(current_user, :read_code, object)
 
       if project.repository.empty?
@@ -1273,16 +1280,6 @@ module Types
           loader.call(project_id, max_access_level)
         end
       end
-    end
-
-    def organization_edit_path
-      return if project.organization.nil?
-
-      ::Gitlab::Routing.url_helpers.edit_namespace_projects_organization_path(
-        project.organization,
-        id: project.to_param,
-        namespace_id: project.namespace.to_param
-      )
     end
 
     # marked_for_deletion_at is deprecated in our v5 REST API in favor of marked_for_deletion_on

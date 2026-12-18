@@ -61,7 +61,7 @@ module CascadingProjectSettingAttribute
 
     def define_attr_writer(attribute)
       define_method("#{attribute}=") do |value|
-        return value if read_attribute(attribute).nil? && to_bool(value) == cascaded_ancestor_value(attribute)
+        return value if assigning_inherited_value?(attribute, value)
 
         clear_memoization(attribute)
         super(value)
@@ -116,7 +116,22 @@ module CascadingProjectSettingAttribute
     strong_memoize(locked_ancestor_memo_key(attribute)) { namespace_setting }
   end
 
+  def preload_cascaded_ancestor_value(attribute, value)
+    preloaded_cascaded_ancestor_values[attribute.to_sym] = value
+  end
+
   private
+
+  def assigning_inherited_value?(attribute, value)
+    return false unless read_attribute(attribute).nil?
+
+    attribute_type = self.class.type_for_attribute(attribute)
+    cast_value = attribute_type.cast(value)
+    # Leave non-boolean input that needs casting on the normal validation path.
+    return false unless attribute_type.type == :boolean || value.eql?(cast_value)
+
+    cast_value == cascaded_ancestor_value(attribute)
+  end
 
   def locked_value(attribute)
     return application_setting_value(attribute) if locked_by_application_setting?(attribute)
@@ -156,6 +171,8 @@ module CascadingProjectSettingAttribute
   def cascaded_ancestor_value(attribute)
     return unless direct_ancestor_present?
 
+    return preloaded_cascaded_ancestor_values[attribute] if preloaded_cascaded_ancestor_values.key?(attribute)
+
     NamespaceSetting
       .select(attribute)
       .joins(
@@ -166,6 +183,11 @@ module CascadingProjectSettingAttribute
       .order('t.ord')
       .limit(1).first&.read_attribute(attribute)
   end
+
+  def preloaded_cascaded_ancestor_values
+    {}
+  end
+  strong_memoize_attr :preloaded_cascaded_ancestor_values
 
   def application_setting_value(attribute)
     Gitlab::CurrentSettings.public_send(attribute) # rubocop:disable GitlabSecurity/PublicSend -- model attribute, not user input
@@ -183,8 +205,4 @@ module CascadingProjectSettingAttribute
     project.project_namespace.ancestor_ids(hierarchy_order: :asc)
   end
   strong_memoize_attr :namespace_ancestor_ids
-
-  def to_bool(value)
-    ActiveModel::Type::Boolean.new.cast(value)
-  end
 end

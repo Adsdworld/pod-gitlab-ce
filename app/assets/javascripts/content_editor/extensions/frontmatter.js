@@ -8,6 +8,7 @@ export default CodeBlockHighlight.extend({
   addOptions() {
     return {
       lowlight,
+      highlightWithRouge: true,
     };
   },
 

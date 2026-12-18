@@ -56,11 +56,15 @@ describe('Kubernetes dashboard daemonSets page', () => {
       expect(findWorkloadLayout().props('loading')).toBe(true);
     });
 
-    it('removes loading prop from the WorkloadLayout when the list of pods loaded', async () => {
-      createWrapper();
-      await waitForPromises();
+    describe('when the list of daemonSets is loaded', () => {
+      beforeEach(async () => {
+        createWrapper();
+        await waitForPromises();
+      });
 
-      expect(findWorkloadLayout().props('loading')).toBe(false);
+      it('removes loading prop from the WorkloadLayout', () => {
+        expect(findWorkloadLayout().props('loading')).toBe(false);
+      });
     });
   });
 

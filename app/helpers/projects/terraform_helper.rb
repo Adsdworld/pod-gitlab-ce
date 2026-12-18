@@ -5,7 +5,10 @@ module Projects::TerraformHelper
     {
       empty_state_image: image_path('illustrations/empty-state/empty-environment-md.svg'),
       project_path: project.full_path,
-      terraform_admin: Ability.allowed?(current_user, :admin_terraform_state, project),
+      can_lock_terraform_state: Ability.allowed?(current_user, :lock_terraform_state, project),
+      can_unlock_terraform_state: Ability.allowed?(current_user, :unlock_terraform_state, project),
+      can_delete_terraform_state: Ability.allowed?(current_user, :delete_terraform_state, project),
+      can_restore_terraform_state: Ability.allowed?(current_user, :restore_terraform_state, project),
       access_tokens_path: user_settings_personal_access_tokens_path,
       username: current_user&.username,
       terraform_api_url: "#{Settings.gitlab.url}/api/v4/projects/#{project.id}/terraform/state"

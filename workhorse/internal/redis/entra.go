@@ -1,8 +1,12 @@
 package redis
 
 import (
+	"errors"
 	"fmt"
+	"os"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
+	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	entraid "github.com/redis/go-redis-entraid"
 	"github.com/redis/go-redis-entraid/identity"
 	"github.com/redis/go-redis/v9/auth"
@@ -26,6 +30,19 @@ func azureCredentialsProvider(azure *config.RedisAzureConfig) (auth.StreamingCre
 	scopes := []string{defaultRedisEntraScope}
 	if azure.Scope != "" {
 		scopes = []string{azure.Scope}
+	}
+
+	if azure.ClientID != "" {
+		if azure.ObjectID != "" {
+			return nil, errors.New("redis azure client_id and object_id cannot both be set")
+		}
+
+		newCredential, err := clientIDCredential(azure.AuthType, azure.ClientID, defaultAzureCredentials)
+		if err != nil {
+			return nil, err
+		}
+
+		return tokenCredentialsProvider(newCredential, scopes)
 	}
 
 	switch azure.AuthType {
@@ -55,6 +72,52 @@ func managedIdentityProvider(azure *config.RedisAzureConfig, scopes []string) (a
 			ManagedIdentityType:  miType,
 			UserAssignedObjectID: azure.ObjectID,
 			Scopes:               scopes,
+		},
+	})
+}
+
+// azureCredentialFactory builds Azure credentials for a client ID. Tests
+// replace it because real credentials reach out to Entra or IMDS.
+type azureCredentialFactory struct {
+	workloadIdentity func(clientID string) (azcore.TokenCredential, error)
+	managedIdentity  func(clientID string) (azcore.TokenCredential, error)
+}
+
+var defaultAzureCredentials = azureCredentialFactory{
+	workloadIdentity: func(clientID string) (azcore.TokenCredential, error) {
+		return azidentity.NewWorkloadIdentityCredential(&azidentity.WorkloadIdentityCredentialOptions{ClientID: clientID})
+	},
+	managedIdentity: func(clientID string) (azcore.TokenCredential, error) {
+		return azidentity.NewManagedIdentityCredential(&azidentity.ManagedIdentityCredentialOptions{ID: azidentity.ClientID(clientID)})
+	},
+}
+
+// clientIDCredential picks the credential for a client ID: workload identity
+// when a federated token file is present, otherwise managed identity.
+// DefaultAzureCredential cannot select an identity by client ID, so we build
+// it here.
+func clientIDCredential(authType, clientID string, factory azureCredentialFactory) (func() (azcore.TokenCredential, error), error) {
+	workloadIdentity := func() (azcore.TokenCredential, error) { return factory.workloadIdentity(clientID) }
+	managedIdentity := func() (azcore.TokenCredential, error) { return factory.managedIdentity(clientID) }
+
+	switch authType {
+	case "", "default":
+		if os.Getenv("AZURE_FEDERATED_TOKEN_FILE") != "" {
+			return workloadIdentity, nil
+		}
+		return managedIdentity, nil
+	case "managed_identity":
+		return managedIdentity, nil
+	default:
+		return nil, fmt.Errorf("unknown Redis azure auth_type: %q", authType)
+	}
+}
+
+func tokenCredentialsProvider(newCredential func() (azcore.TokenCredential, error), scopes []string) (auth.StreamingCredentialsProvider, error) {
+	return entraid.NewTokenCredentialCredentialsProvider(entraid.TokenCredentialCredentialsProviderOptions{
+		TokenCredentialIdentityProviderOptions: identity.TokenCredentialIdentityProviderOptions{
+			NewCredential: newCredential,
+			Scopes:        scopes,
 		},
 	})
 }

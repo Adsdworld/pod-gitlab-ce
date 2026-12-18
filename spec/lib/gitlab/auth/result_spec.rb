@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Auth::Result do
+RSpec.describe Gitlab::Auth::Result, feature_category: :system_access do
   let_it_be(:actor) { create(:user) }
 
   subject(:result) { described_class.new(actor, nil, nil, []) }
@@ -90,6 +90,24 @@ RSpec.describe Gitlab::Auth::Result do
 
       it 'returns the token' do
         expect(result.oauth_access_token).to eq(oauth_access_token)
+      end
+    end
+  end
+
+  describe '#ci_job' do
+    context 'when a job is not present' do
+      it 'returns nil' do
+        expect(result.ci_job).to be_nil
+      end
+    end
+
+    context 'when a job is present' do
+      let(:ci_job) { build(:ci_build) }
+
+      subject(:result) { described_class.new(actor, nil, :build, [], ci_job: ci_job) }
+
+      it 'returns the job' do
+        expect(result.ci_job).to eq(ci_job)
       end
     end
   end

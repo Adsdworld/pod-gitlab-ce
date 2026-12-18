@@ -4,10 +4,16 @@ module Mcp
   module Tools
     module Repositories
       class GetRepositoryFileService < Base::GraphqlService
-        MAX_LIMIT = ::Mcp::Tools::Repositories::GetRepositoryFileTool::MAX_LIMIT
+        MAX_LIMIT = ::Mcp::Tools::Concerns::LineWindow::MAX_LIMIT
 
-        register_version '0.1.0', {
+        override :tool_aliases
+        def self.tool_aliases
+          %w[get_file_contents get_file]
+        end
+
+        register_version VERSIONS[:v0_1_0], {
           toolset: :repository,
+          human_description: 'Read a file from a GitLab repository.',
           description: 'Read a file from a GitLab repository at a given ref. Reads from GitLab, not the local ' \
             'filesystem: use it for a project you have not checked out, or a specific branch, tag, or commit — ' \
             'not your local working copy. Returns the file as committed at ref. For large files, use offset and ' \
@@ -73,11 +79,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

@@ -36,6 +36,7 @@ describe('MessageForm', () => {
   const messagesPath = '_messages_path_';
 
   const findPreview = () => wrapper.findComponent(GlBroadcastMessage);
+  const findMessageInput = () => wrapper.findComponentByTestId('message-input');
   const findThemeSelect = () => wrapper.findByTestId('theme-select');
   const findDismissable = () => wrapper.findByTestId('dismissable-checkbox');
   const findTargetRoles = () => wrapper.findComponentByTestId('target-roles-checkboxes');
@@ -100,6 +101,32 @@ describe('MessageForm', () => {
       createComponent({ broadcastMessage: { message: '  ' } });
       expect(wrapper.text()).toContain(MessageForm.i18n.messagePlaceholder);
     });
+
+    describe('when an older preview response arrives last', () => {
+      beforeEach(async () => {
+        const respond = {};
+        axiosMock.onPost('_preview_path_').reply(
+          ({ data }) =>
+            new Promise((resolve) => {
+              const { message } = JSON.parse(data);
+              respond[message] = () => resolve([200, message && `<p>${message}</p>`]);
+            }),
+        );
+
+        createComponent({ broadcastMessage: { message: '' } });
+        findMessageInput().vm.$emit('input', 'test message');
+        await waitForPromises();
+
+        respond['test message']();
+        await waitForPromises();
+        respond['']();
+        await waitForPromises();
+      });
+
+      it('keeps the preview of the current message', () => {
+        expect(findPreview().html()).toContain('<p>test message</p>');
+      });
+    });
   });
 
   describe('theme select dropdown', () => {
@@ -155,16 +182,18 @@ describe('MessageForm', () => {
       await nextTick();
 
       expect(targetPath.isVisible()).toBe(true);
-      expect(targetPath.props('description')).toBe(MessageForm.i18n.targetPathDescription);
-      expect(targetPath.text()).not.toContain(MessageForm.i18n.targetPathWithRolesReminder);
+      expect(targetPath.props('description')).toBe('Paths can contain wildcards, like */welcome.');
+      expect(targetPath.text()).not.toContain('Leave blank to target all group and project pages.');
       expect(findTargetRoles().isVisible()).toBe(false);
 
       targetSelect.vm.$emit('input', TARGET_OPTIONS[2].value);
       await nextTick();
       expect(targetPath.isVisible()).toBe(true);
-      expect(targetPath.props('description')).toContain(MessageForm.i18n.targetPathDescription);
       expect(targetPath.props('description')).toContain(
-        MessageForm.i18n.targetPathWithRolesReminder,
+        'Paths can contain wildcards, like */welcome.',
+      );
+      expect(targetPath.props('description')).toContain(
+        'Leave blank to target all group and project pages.',
       );
       expect(findTargetRoles().isVisible()).toBe(true);
     });
@@ -187,12 +216,12 @@ describe('MessageForm', () => {
   describe('form submit button', () => {
     it('renders the "add" text when the message is not persisted', () => {
       createComponent({ broadcastMessage: { id: undefined } });
-      expect(wrapper.text()).toContain(MessageForm.i18n.add);
+      expect(wrapper.text()).toContain('Add broadcast message');
     });
 
     it('renders the "update" text when the message is persisted', () => {
       createComponent({ broadcastMessage: { id: 100 } });
-      expect(wrapper.text()).toContain(MessageForm.i18n.update);
+      expect(wrapper.text()).toContain('Update broadcast message');
     });
 
     it('is disabled when the user message is blank', () => {
@@ -265,7 +294,7 @@ describe('MessageForm', () => {
 
         expect(createAlert).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: MessageForm.i18n.addError,
+            message: 'There was an error adding broadcast message.',
           }),
         );
       });
@@ -312,7 +341,7 @@ describe('MessageForm', () => {
 
         expect(createAlert).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: MessageForm.i18n.updateError,
+            message: 'There was an error updating broadcast message.',
           }),
         );
       });
@@ -328,9 +357,7 @@ describe('MessageForm', () => {
 
         const targetRolesGroup = findTargetRoles();
         expect(axiosMock.history.patch).toHaveLength(0);
-        expect(targetRolesGroup.props('invalidFeedback')).toBe(
-          MessageForm.i18n.targetRolesValidationMsg,
-        );
+        expect(targetRolesGroup.props('invalidFeedback')).toBe('One or more roles is required.');
 
         expect(targetRolesGroup.props('state')).toBe(false);
 

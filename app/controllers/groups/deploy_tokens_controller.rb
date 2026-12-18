@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Groups::DeployTokensController < Groups::ApplicationController
-  before_action :authorize_destroy_deploy_token!
+  before_action :authorize_delete_deploy_token!
 
   feature_category :continuous_delivery
   urgency :low

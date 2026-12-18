@@ -10,13 +10,6 @@ export const SETTINGS_MENU_ITEM_ID = 'settings_menu';
 export const SIDEBAR_PREFERENCES_TOGGLE_ID = 'super-sidebar-preferences-toggle';
 export const FEATURE_LIBRARY_TRIGGER_ID = 'super-sidebar-feature-library-trigger';
 
-// Shared default for the pin context injected/passed into nav items.
-export const DEFAULT_PIN_CONTEXT = {
-  pinnedItemIds: { ids: [] },
-  panelSupportsPins: false,
-  panelType: '',
-};
-
 export const JS_TOGGLE_EXPAND_CLASS = 'js-super-sidebar-toggle-expand';
 
 export const TRACKING_UNKNOWN_ID = 'item_without_id';
@@ -25,11 +18,24 @@ export const CLICK_MENU_ITEM_ACTION = 'click_menu_item';
 export const CLICK_PINNED_MENU_ITEM_ACTION = 'click_pinned_menu_item';
 
 export const PANEL_TYPES = {
+  ADMIN: 'admin',
   GROUP: 'group',
   PROJECT: 'project',
   ORGANIZATION: 'organization',
   ORGANIZATION_ADMIN: 'organization_admin',
+  PROFILE: 'profile',
+  USER_PROFILE: 'user_profile',
   YOUR_WORK: 'your_work',
+};
+
+// Panels that keep all their categories under the flag, but whose Settings
+// section still moves to the footer disclosure. Keyed by panel type.
+// PROFILE is the user settings pages, which render the profile sidebar.
+export const PANELS_WITH_FOOTER_SETTINGS_DISCLOSURE = {
+  [PANEL_TYPES.ADMIN]: 'admin_settings_menu',
+  [PANEL_TYPES.ORGANIZATION_ADMIN]: SETTINGS_MENU_ITEM_ID,
+  [PANEL_TYPES.PROFILE]: SETTINGS_MENU_ITEM_ID,
+  [PANEL_TYPES.USER_PROFILE]: SETTINGS_MENU_ITEM_ID,
 };
 
 export const PANELS_WITH_PINS = [PANEL_TYPES.GROUP, PANEL_TYPES.PROJECT, PANEL_TYPES.ORGANIZATION];

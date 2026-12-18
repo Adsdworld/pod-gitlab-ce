@@ -10,7 +10,7 @@ identifiers:
 additional_properties:
   label:
     description: Filter type(s) applied — "author", "message", "author,message", or "none"
-product_group: source_code
+product_group: change_record
 product_categories:
   - source_code_management
 milestone: '19.0'

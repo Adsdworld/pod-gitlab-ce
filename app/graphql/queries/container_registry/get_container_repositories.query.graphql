@@ -79,7 +79,7 @@ query getProjectContainerRepositories(
           id
           name
           path
-          webUrl
+          webPath
           isSelfArchived
           userPermissions {
             archiveProject

@@ -24,7 +24,7 @@ module BulkUsersByEmailLoad
     private
 
     def user_by_email_resource_key
-      "user_by_email_for_#{User.name.underscore.pluralize}:#{self.class}:#{self.id}"
+      "user_by_email_for_#{User.name.underscore.pluralize}:#{self.class}:#{id}"
     end
   end
 end

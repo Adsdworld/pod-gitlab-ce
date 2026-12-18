@@ -21,17 +21,5 @@ RSpec.describe Gitlab::ActionCable::BatchLoaderCallbacks, feature_category: :api
 
       expect(BatchLoader::Executor.current).to be_nil
     end
-
-    context 'when clear_action_cable_loader is disabled' do
-      before do
-        stub_feature_flags(clear_action_cable_loader: false)
-      end
-
-      it 'reuses values batched by an earlier task' do
-        first = described_class.wrapper.call(nil, batched_value)
-
-        expect(described_class.wrapper.call(nil, batched_value)).to eq(first)
-      end
-    end
   end
 end

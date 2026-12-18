@@ -7,6 +7,7 @@ import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import CommitPipelinesList from '~/ci/commit/components/commit_pipelines_list.vue';
+import PipelinesList from '~/ci/common/pipelines_list/pipelines_list.vue';
 import PipelinesTable from '~/ci/common/pipelines_table.vue';
 import PipelinesEmptyState from '~/ci/common/empty_state/pipelines_empty_state.vue';
 import PipelinesErrorState from '~/ci/common/empty_state/pipelines_error_state.vue';
@@ -17,7 +18,6 @@ import commitPipelineStatusesUpdatedSubscription from '~/ci/commit/graphql/subsc
 import {
   projectFullPath,
   projectId,
-  commitSha,
   defaultCommitPipelinesResponse,
   paginatedCommitPipelinesResponse,
   emptyCommitPipelinesResponse,
@@ -26,6 +26,8 @@ import {
   retryPipelineResponse,
   retryPipelineResponseWithErrors,
 } from '../mock_data';
+
+const commitSha = '570e7b2abdd848b95f2f578043fc23bd6f6fd24d';
 
 jest.mock('~/alert');
 
@@ -58,6 +60,7 @@ describe('CommitPipelinesList', () => {
     );
 
     wrapper = shallowMountExtended(CommitPipelinesList, {
+      stubs: { PipelinesList },
       propsData: { projectFullPath, commitSha },
       apolloProvider,
     });
@@ -136,6 +139,13 @@ describe('CommitPipelinesList', () => {
   });
 
   describe('pipeline count badge', () => {
+    it('limits the count to the badge limit', async () => {
+      createComponent();
+      await waitForPromises();
+
+      expect(successHandler).toHaveBeenCalledWith(expect.objectContaining({ countLimit: 1000 }));
+    });
+
     it('dispatches update-pipelines-count with the total count on the parent element', async () => {
       const container = document.createElement('div');
       document.body.appendChild(container);
@@ -149,7 +159,7 @@ describe('CommitPipelinesList', () => {
       await waitForPromises();
 
       expect(listener).toHaveBeenCalledTimes(1);
-      expect(listener.mock.calls[0][0].detail).toEqual({ pipelineCount: 2 });
+      expect(listener.mock.calls[0][0].detail).toEqual({ pipelineCount: '2' });
 
       container.remove();
     });
@@ -173,6 +183,7 @@ describe('CommitPipelinesList', () => {
         last: null,
         before: null,
         after: 'END_CURSOR',
+        countLimit: 1000,
       });
     });
 
@@ -216,8 +227,10 @@ describe('CommitPipelinesList', () => {
 
       expect(retryHandler).toHaveBeenCalledWith({ id: 'gid://gitlab/Ci::Pipeline/701' });
     });
+  });
 
-    it('alerts when the mutation returns an error', async () => {
+  describe('when retrying a pipeline returns an error', () => {
+    beforeEach(async () => {
       createComponent({
         requestHandlers: [
           [getCommitPipelines, successHandler],
@@ -228,10 +241,12 @@ describe('CommitPipelinesList', () => {
 
       findTable().vm.$emit('retry-pipeline', { id: 'gid://gitlab/Ci::Pipeline/701' });
       await waitForPromises();
+    });
 
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'The pipeline could not be retried.',
-      });
+    it('shows an alert that the pipeline could not be retried', () => {
+      expect(createAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'The pipeline could not be retried.' }),
+      );
     });
   });
 
@@ -253,43 +268,60 @@ describe('CommitPipelinesList', () => {
       await waitForPromises();
 
       expect(findTable().props('pipelines')[0].detailedStatus.name).toBe('SUCCESS');
+    });
 
-      // Confirm the status came from the subscription payload, no extra query was issued.
+    it('does not issue an extra pipelines query for a status update', async () => {
+      emitStatusUpdate({ id: findTable().props('pipelines')[0].id, status: 'SUCCESS' });
+      await waitForPromises();
+
       expect(successHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('when on first page, prepends a new pipeline from subscription', async () => {
-      const firstId = findTable().props('pipelines')[0].id;
+    describe('when a new pipeline arrives on the first page', () => {
+      let firstId;
 
-      emitStatusUpdate({ id: 9999, status: 'SUCCESS' });
-      await waitForPromises();
+      beforeEach(async () => {
+        firstId = findTable().props('pipelines')[0].id;
 
-      expect(findTable().props('pipelines')[0].id).toEqual('gid://gitlab/Ci::Pipeline/9999');
-      expect(findTable().props('pipelines')[0].detailedStatus.name).toEqual('SUCCESS');
+        emitStatusUpdate({ id: 9999, status: 'SUCCESS' });
+        await waitForPromises();
+      });
 
-      expect(findTable().props('pipelines')[1].id).toEqual(firstId);
-      expect(findTable().props('pipelines')[1].detailedStatus.name).toEqual('PENDING');
+      it('prepends the new pipeline', () => {
+        expect(findTable().props('pipelines')[0].id).toEqual('gid://gitlab/Ci::Pipeline/9999');
+        expect(findTable().props('pipelines')[0].detailedStatus.name).toEqual('SUCCESS');
 
-      // Confirm the status came from the subscription payload, no extra query was issued.
-      expect(successHandler).toHaveBeenCalledTimes(1);
+        expect(findTable().props('pipelines')[1].id).toEqual(firstId);
+        expect(findTable().props('pipelines')[1].detailedStatus.name).toEqual('PENDING');
+      });
+
+      it('does not issue an extra pipelines query', () => {
+        expect(successHandler).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('when on later page, does not prepend a pipeline', async () => {
-      findPagination().vm.$emit('next');
-      await waitForPromises();
+    describe('when a new pipeline arrives on a later page', () => {
+      let before;
 
-      const before = findTable()
-        .props('pipelines')
-        .map((p) => p.id);
+      beforeEach(async () => {
+        findPagination().vm.$emit('next');
+        await waitForPromises();
 
-      emitStatusUpdate({ id: 9999, status: 'SUCCESS' });
-      await waitForPromises();
-
-      expect(
-        findTable()
+        before = findTable()
           .props('pipelines')
-          .map((p) => p.id),
-      ).toEqual(before);
+          .map((p) => p.id);
+
+        emitStatusUpdate({ id: 9999, status: 'SUCCESS' });
+        await waitForPromises();
+      });
+
+      it('does not prepend a pipeline', () => {
+        expect(
+          findTable()
+            .props('pipelines')
+            .map((p) => p.id),
+        ).toEqual(before);
+      });
     });
   });
 });

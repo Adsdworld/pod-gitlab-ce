@@ -18,6 +18,12 @@ module API
           desc 'Gets metric history for a run' do
             success Entities::Ml::Mlflow::GetMetricHistory
             detail 'https://www.mlflow.org/docs/2.19.0/rest-api.html#get-metric-history'
+            failure [
+              { code: 400, message: 'Bad request' },
+              { code: 401, message: 'Unauthorized' },
+              { code: 403, message: 'Forbidden' },
+              { code: 404, message: 'Not found' }
+            ]
             tags ['mlops']
           end
           params do
@@ -29,7 +35,7 @@ module API
             optional :page_token, type: String, desc: 'Token for pagination.'
           end
           route_setting :authorization, permissions: :read_ml_experiment, boundary_type: :project
-          get 'get-history', urgency: :low do
+          get 'get-history', urgency: :low do # rubocop:disable API/PaginatedEndpointIsArray -- Returns one object that wraps the paginated list
             max_results = [params[:max_results], 1_000].min
 
             finder = ::Projects::Ml::MetricHistoryFinder.new(candidate, params[:metric_key])

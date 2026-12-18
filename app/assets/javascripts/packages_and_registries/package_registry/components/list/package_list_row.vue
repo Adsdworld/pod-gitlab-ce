@@ -8,7 +8,6 @@ import {
   GlTruncate,
 } from '@gitlab/ui';
 import ProtectedBadge from '~/vue_shared/components/badges/protected_badge.vue';
-import { s__, __ } from '~/locale';
 import ListItem from '~/vue_shared/components/registry/list_item.vue';
 import {
   DELETE_PACKAGE_TEXT,
@@ -24,6 +23,7 @@ import PackageTags from '~/packages_and_registries/shared/components/package_tag
 import PublishMessage from '~/packages_and_registries/shared/components/publish_message.vue';
 import PublishMethod from '~/packages_and_registries/package_registry/components/list/publish_method.vue';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
+import { s__, sprintf } from '~/locale';
 
 export default {
   name: 'PackageListRow',
@@ -101,6 +101,11 @@ export default {
         'gl-font-normal': this.errorStatusRow,
       };
     },
+    selectLabel() {
+      return sprintf(s__('PackageRegistry|Select package %{name}'), {
+        name: this.packageEntity.name,
+      });
+    },
     isPackageTypeConan() {
       return (
         this.packageEntity.packageType === PACKAGE_TYPE_CONAN &&
@@ -110,12 +115,9 @@ export default {
     },
   },
   i18n: {
-    createdAt: __('Created %{timestamp}'),
     deletePackage: DELETE_PACKAGE_TEXT,
     errorPublishing: ERROR_PUBLISHING,
     warning: WARNING_TEXT,
-    moreActions: __('More actions'),
-    badgeProtectedTooltipText: s__('PackageRegistry|A protection rule exists for this package.'),
   },
 };
 </script>
@@ -123,7 +125,12 @@ export default {
 <template>
   <list-item data-testid="package-row" :selected="selected" v-bind="$attrs">
     <template v-if="canDeletePackages" #left-action>
-      <gl-form-checkbox class="gl-m-0" :checked="selected" @change="$emit('select')" />
+      <gl-form-checkbox
+        class="gl-m-0"
+        :checked="selected"
+        :aria-label="selectLabel"
+        @change="$emit('select')"
+      />
     </template>
     <template #left-primary>
       <div class="gl-mr-5 gl-flex gl-min-w-0 gl-items-center gl-gap-3" data-testid="package-name">
@@ -162,7 +169,7 @@ export default {
 
           <protected-badge
             v-if="showBadgeProtected"
-            :tooltip-text="$options.i18n.badgeProtectedTooltipText"
+            :tooltip-text="s__('PackageRegistry|A protection rule exists for this package.')"
           />
 
           <gl-badge v-if="showDeprecatedBadge" variant="warning">
@@ -210,7 +217,7 @@ export default {
         category="tertiary"
         data-testid="delete-dropdown"
         icon="ellipsis_v"
-        :toggle-text="$options.i18n.moreActions"
+        :toggle-text="__('More actions')"
         text-sr-only
         no-caret
       >

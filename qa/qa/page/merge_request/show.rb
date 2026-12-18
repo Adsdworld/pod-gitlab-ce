@@ -4,6 +4,8 @@ module QA
   module Page
     module MergeRequest
       class Show < Page::Base
+        MERGE_CHECKS_FINAL_STATE = /Merge blocked|Ready to merge|Ready to be merged|with caution/
+
         view 'app/assets/javascripts/batch_comments/components/review_drawer.vue' do
           element 'submit-review-button'
         end
@@ -114,6 +116,10 @@ module QA
           element 'revert-button'
         end
 
+        view 'app/assets/javascripts/vue_merge_request_widget/components/merge_checks.vue' do
+          element 'merge-checks'
+        end
+
         view 'app/assets/javascripts/vue_merge_request_widget/components/checks/rebase.vue' do
           element 'standard-rebase-button'
         end
@@ -143,7 +149,7 @@ module QA
         end
 
         view 'app/assets/javascripts/ci/pipelines_page/components/pipelines_artifacts.vue' do
-          element 'artifacts-dropdown'
+          element 'pipeline-artifacts-dropdown'
         end
 
         view 'app/assets/javascripts/content_editor/components/formatting_toolbar.vue' do
@@ -556,6 +562,13 @@ module QA
           end
         end
 
+        def wait_for_merge_checks_to_finish
+          wait_until(reload: true, sleep_interval: 2, max_duration: 120,
+            message: 'Waiting for merge checks to finish') do
+            has_element?('merge-checks', text: MERGE_CHECKS_FINAL_STATE, wait: 5)
+          end
+        end
+
         # Returns true when widget shows "Merge blocked: new changes were just added"
         def merge_blocked_by_new_changes?
           has_element?('head-mismatch-content', wait: 1)
@@ -699,7 +712,7 @@ module QA
 
         def click_artifacts_dropdown_button
           wait_for_requests
-          within_element('artifacts-dropdown') do
+          within_element('pipeline-artifacts-dropdown') do
             click_element('base-dropdown-toggle')
           end
         end
@@ -709,11 +722,11 @@ module QA
         end
 
         def has_artifacts_dropdown?
-          has_element?('artifacts-dropdown')
+          has_element?('pipeline-artifacts-dropdown')
         end
 
         def has_no_artifacts_dropdown?
-          has_no_element?('artifacts-dropdown')
+          has_no_element?('pipeline-artifacts-dropdown')
         end
 
         def open_exposed_artifacts_list

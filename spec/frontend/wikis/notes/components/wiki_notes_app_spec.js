@@ -12,7 +12,10 @@ import WikiDiscussion from '~/wikis/wiki_notes/components/wiki_discussion.vue';
 import WikiPageAwardEmoji from '~/wikis/components/wiki_page_award_emoji.vue';
 import wikiPageQuery from '~/wikis/graphql/wiki_page.query.graphql';
 import createMockApollo from 'helpers/mock_apollo_helper';
+import { scrollToElement } from '~/lib/utils/scroll_utils';
 import { noteableId, queryVariables } from '../mock_data';
+
+jest.mock('~/lib/utils/scroll_utils', () => ({ scrollToElement: jest.fn() }));
 
 Vue.use(VueApollo);
 
@@ -506,6 +509,32 @@ describe('WikiNotesApp', () => {
       it('passes canAwardEmoji as false', () => {
         expect(findWikiPageAwardEmoji().props('canAwardEmoji')).toBe(false);
       });
+    });
+  });
+
+  describe('when the URL points at the comments', () => {
+    afterEach(() => {
+      window.location.hash = '';
+    });
+
+    it('scrolls to the comments once they load', async () => {
+      window.location.hash = '#notes-list';
+      await createWrapper();
+      await waitForPromises();
+      await nextTick();
+
+      expect(scrollToElement).toHaveBeenCalledTimes(1);
+      expect(scrollToElement).toHaveBeenCalledWith('#notes-list');
+    });
+  });
+
+  describe('when the URL does not point at the comments', () => {
+    it('does not scroll', async () => {
+      await createWrapper();
+      await waitForPromises();
+      await nextTick();
+
+      expect(scrollToElement).not.toHaveBeenCalled();
     });
   });
 });

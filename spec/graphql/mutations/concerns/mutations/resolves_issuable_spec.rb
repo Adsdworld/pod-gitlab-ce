@@ -16,7 +16,7 @@ RSpec.describe Mutations::ResolvesIssuable do
   let(:mutation) { mutation_class.new(object: nil, context: query_context, field: nil) }
   let(:parent) { issuable.project }
   let_it_be(:issue) { create(:issue, project: project) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
 
   context 'with issues' do
     let(:issuable) { issue }

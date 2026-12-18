@@ -3,10 +3,6 @@ import { GlBadge } from '@gitlab/ui';
 import { s__ } from '~/locale';
 
 export default {
-  i18n: {
-    policyLabel: s__('BranchRules|Enforced by policy'),
-    policyLabelWarnModel: s__('BranchRules|Policy warn mode'),
-  },
   name: 'PolicyBadge',
   components: {
     GlBadge,
@@ -21,8 +17,8 @@ export default {
   computed: {
     text() {
       return this.isProtectedByPolicy
-        ? this.$options.i18n.policyLabel
-        : this.$options.i18n.policyLabelWarnModel;
+        ? s__('BranchRules|Enforced by policy')
+        : s__('BranchRules|Policy warn mode');
     },
     variant() {
       return this.isProtectedByPolicy ? 'info' : 'neutral';

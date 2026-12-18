@@ -34,6 +34,18 @@ recently added data, such as individual increments:
 - Add a periodic job that incorporates the working set into the running total and
   clears it in a transaction, bounding the amount of work needed by a reader.
 
+## Queue tables
+
+A queue table holds rows that a worker processes and then updates or deletes, for example events to process.
+Each processed row leaves a dead row version until vacuum removes it.
+The dead rows build up at the oldest end of the table, where the worker looks for the next row, so each lookup reads more dead rows.
+
+Consider [sliding list partitioning](partitioning/sliding_list.md), which `loose_foreign_keys_deleted_records` uses.
+The worker marks rows as processed, and the partition manager drops a partition when none of its rows are pending.
+Dropping a partition removes its dead rows without vacuum.
+Make sure that the worker's queries filter by the partition key, so that PostgreSQL prunes partitions.
+Without the filter, each query scans every attached partition, and more partitions stay attached when the worker falls behind.
+
 ## Wide tables
 
 PostgreSQL organizes rows into 8 KB pages, and operates on one page at a time.

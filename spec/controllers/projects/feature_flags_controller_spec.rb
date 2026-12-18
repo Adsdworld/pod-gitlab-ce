@@ -202,7 +202,7 @@ RSpec.describe Projects::FeatureFlagsController, feature_category: :feature_flag
     end
 
     context 'when feature flag is not found' do
-      let!(:feature_flag) {}
+      let!(:feature_flag) { nil }
 
       let(:params) do
         {

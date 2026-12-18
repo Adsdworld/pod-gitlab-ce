@@ -245,7 +245,7 @@ describe('RunnerList', () => {
     expect(findCell({ fieldKey: 'summary' }).text()).toContain(`#${numericId} (${shortSha})`);
   });
 
-  describe('When data is loading', () => {
+  describe('while data is loading', () => {
     it('shows a busy state', () => {
       createComponent({
         props: { runners: [], loading: true },
@@ -257,16 +257,24 @@ describe('RunnerList', () => {
       expect(findTable().classes('gl-opacity-6')).toBe(true);
     });
 
-    it('when there are no runners, shows an skeleton loader', () => {
-      createComponent({ props: { runners: [], loading: true } }, mountExtended);
+    describe('when there are no runners', () => {
+      beforeEach(() => {
+        createComponent({ props: { runners: [], loading: true } }, mountExtended);
+      });
 
-      expect(findSkeletonLoader().exists()).toBe(true);
+      it('renders the skeleton loader', () => {
+        expect(findSkeletonLoader().exists()).toBe(true);
+      });
     });
 
-    it('when there are runners, shows a busy indicator skeleton loader', () => {
-      createComponent({ props: { loading: true } }, mountExtended);
+    describe('when there are runners', () => {
+      beforeEach(() => {
+        createComponent({ props: { loading: true } }, mountExtended);
+      });
 
-      expect(findSkeletonLoader().exists()).toBe(false);
+      it('does not render the skeleton loader', () => {
+        expect(findSkeletonLoader().exists()).toBe(false);
+      });
     });
   });
 });

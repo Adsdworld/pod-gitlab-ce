@@ -5,11 +5,18 @@
 # Usage: scripts/lint/check-openapi-breaking-changes.sh <base> [<head>]
 # <head> defaults to HEAD. The policy comes from the working tree, so `<merge>^1 <merge>` replays a past merge.
 # Exits 1 when a finding reaches the policy's fail-on level, 2 when the check could not run, and 0 otherwise.
+# When only the generator gem changed, along with the Gemfiles and the spec, findings are reported as
+# generator changes and exit 0.
+# In a merge request pipeline, findings exit 0 when the merge request has the skip label and its
+# description gives a reason under the skip heading.
 
 set -eu
 
 spec="doc/api/openapi/openapi_v3.yaml"
 policy_dir="doc/api/openapi"
+generator_gem="gitlab-grape-openapi"
+skip_label="pipeline:skip-openapi-breaking-changes"
+skip_heading="## Why this MR skips the openapi-breaking-changes CI job"
 
 cannot_run() {
   echo "The breaking-change check could not run: $1" >&2
@@ -75,6 +82,13 @@ case "${status}" in
   *) cannot_run "oasdiff exited with ${status}." ;;
 esac
 
+generator_version() {
+  git show "$1:Gemfile.lock" 2> /dev/null | sed -n "s/^    ${generator_gem} (\(.*\))\$/\1/p"
+}
+base_generator="$(generator_version "${base}")"
+head_generator="$(generator_version "${head}")"
+label="Breaking-change"
+
 tab="$(printf '\t')"
 count() {
   grep -c "^$1${tab}\[" "${tmp}/findings.txt" || true
@@ -86,11 +100,67 @@ if [ "${status}" -eq 1 ]; then
   grep -E "^(error|warning|info)${tab}\[" "${tmp}/findings.txt" | sed "s/^\([a-z]*\)${tab}\[\([^]]*\)\].*/\1 \2/" | sort | uniq -c | sort -rn
   echo
   echo "Each finding names the route, the change and the oasdiff check in brackets."
-  echo "${policy_dir}/oasdiff.yaml gives the reason for each check's level. To avoid a breaking change, see"
-  echo "https://docs.gitlab.com/development/api_styleguide/#what-to-do-instead-of-a-breaking-change."
+  echo "${policy_dir}/oasdiff_severity_levels.txt sets the level of each check. You can:"
+  echo "- Change the API so existing clients keep working. See"
+  echo "  https://docs.gitlab.com/development/api_styleguide/#what-to-do-instead-of-a-breaking-change."
+  echo "- If the findings only correct the spec and the API behaves the same, add the"
+  echo "  ${skip_label} label, explain why under \"${skip_heading}\""
+  echo "  in the merge request description, and start a new pipeline."
+fi
+
+# A generator bump that changes nothing else rewrites the spec without changing the API, so its
+# findings don't fail the check.
+if [ "${status}" -eq 1 ] && [ "${base_generator}" != "${head_generator}" ]; then
+  git diff --name-only "${base}" "${head}" > "${tmp}/changed_files.txt" ||
+    cannot_run "git could not list the files changed between ${base} and ${head}."
+  other_files="$(grep -v -F -x -e Gemfile -e Gemfile.next -e Gemfile.lock -e Gemfile.next.lock -e "${spec}" "${tmp}/changed_files.txt" || true)"
+
+  echo
+  if [ -n "${other_files}" ]; then
+    echo "${generator_gem} changed from ${base_generator} to ${head_generator}, but so did other files,"
+    echo "so these findings still fail the check. Bump the gem in its own merge request. Other files:"
+    echo "${other_files}"
+  else
+    echo "${generator_gem} changed from ${base_generator} to ${head_generator} and nothing else changed,"
+    echo "so these findings are reported as generator changes and don't fail the check."
+    label="Generator-change"
+    status=0
+  fi
+fi
+
+# Prints the non-empty lines between the skip heading and the next heading.
+skip_reason() {
+  printf '%s\n' "${CI_MERGE_REQUEST_DESCRIPTION:-}" | tr -d '\r' | awk -v heading="${skip_heading}" '
+    { sub(/[ \t]+$/, "") }
+    $0 == heading { found = 1; next }
+    found && /^#+([ \t]|$)/ { exit }
+    found && NF { print }
+  '
+}
+
+if [ "${status}" -eq 1 ]; then
+  case ",${CI_MERGE_REQUEST_LABELS:-}," in
+    *",${skip_label},"*)
+      reason="$(skip_reason)"
+      echo
+      if [ -n "${reason}" ]; then
+        echo "The ${skip_label} label is set, so these findings don't fail the check. The reason given:"
+        echo "${reason}"
+        label="Skipped breaking-change"
+        status=0
+      else
+        echo "The ${skip_label} label is set, but the merge request description gives no reason under"
+        echo "\"${skip_heading}\"."
+        if [ "${CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED:-false}" = "true" ]; then
+          echo "CI gets only the first 2700 characters of the description, so move the section to the top."
+        fi
+        echo "Add the reason, then start a new pipeline."
+      fi
+      ;;
+  esac
 fi
 
 echo
-echo "Breaking-change findings: $(count error) error, $(count warning) warning, $(count info) info."
+echo "${label} findings: $(count error) error, $(count warning) warning, $(count info) info."
 
 exit "${status}"

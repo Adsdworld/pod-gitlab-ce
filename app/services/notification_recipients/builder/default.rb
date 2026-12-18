@@ -44,20 +44,18 @@ module NotificationRecipients
 
         add_subscribed_users
 
-        if self.class.mention_type_actions.include?(custom_action)
-          # These will all be participants as well, but adding with the :mention
-          # type ensures that users with the mention notification level will
-          # receive them, too.
-          add_mentions(current_user, target: target)
+        return unless self.class.mention_type_actions.include?(custom_action)
 
-          # We use the `:participating` notification level in order to match existing legacy behavior as captured
-          # in existing specs (notification_service_spec.rb ~ line 507)
-          if target.is_a?(Issuable)
-            add_recipients(target.assignees, :participating, NotificationReason::ASSIGNED)
-          end
+        # These will all be participants as well, but adding with the :mention
+        # type ensures that users with the mention notification level will
+        # receive them, too.
+        add_mentions(current_user, target: target)
 
-          add_labels_subscribers
-        end
+        # We use the `:participating` notification level in order to match existing legacy behavior as captured
+        # in existing specs (notification_service_spec.rb ~ line 507)
+        add_recipients(target.assignees, :participating, NotificationReason::ASSIGNED) if target.is_a?(Issuable)
+
+        add_labels_subscribers
       end
 
       def acting_user

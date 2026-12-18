@@ -59,28 +59,28 @@ module Gitlab
 
       def add_available_runner_release(runner_version, suggestions)
         available_version = runner_releases_store.releases_by_minor[@gitlab_version.without_patch]
-        unless suggestions.include?(available_version)
-          add_suggestion(suggestions, runner_version, available_version, :available)
-        end
+        return if suggestions.include?(available_version)
+
+        add_suggestion(suggestions, runner_version, available_version, :available)
       end
 
       def add_recommendation_if_outside_backport_window(runner_version, suggestions)
         return false if runner_releases_store.releases.empty?
-        return false if runner_version >= runner_releases_store.releases.last # return early if runner version is too new
+        # return early if runner version is too new
+        return false if runner_version >= runner_releases_store.releases.last
 
         minor_releases_with_index = runner_releases_store.releases_by_minor.keys.each_with_index.to_h
         runner_minor_version_index = minor_releases_with_index[runner_version.without_patch]
-        if runner_minor_version_index
-          # https://docs.gitlab.com/ee/policy/maintenance.html#backporting-to-older-releases
-          outside_window = minor_releases_with_index.count - runner_minor_version_index > 3
 
-          if outside_window
-            recommended_version = runner_releases_store.releases_by_minor[@gitlab_version.without_patch]
-            return add_suggestion(suggestions, runner_version, recommended_version, :recommended)
-          end
-        else
-          # If unknown runner version, then recommend the latest version for the GitLab instance
-          return add_recommended_runner_release_update(@gitlab_version, suggestions)
+        # For an unknown runner minor, base the recommendation on the deployed GitLab version.
+        return add_recommended_runner_release_update(@gitlab_version, suggestions) unless runner_minor_version_index
+
+        # https://docs.gitlab.com/ee/policy/maintenance.html#backporting-to-older-releases
+        outside_window = minor_releases_with_index.count - runner_minor_version_index > 3
+
+        if outside_window
+          recommended_version = runner_releases_store.releases_by_minor[@gitlab_version.without_patch]
+          return add_suggestion(suggestions, runner_version, recommended_version, :recommended)
         end
 
         false

@@ -53,11 +53,9 @@ module GoogleApi
 
     def redirect_uri_from_session
       state = oauth_params[:state]
-      if state.present?
-        session[session_key_for_redirect_uri(state)]
-      else
-        nil
-      end
+      return unless state.present?
+
+      session[session_key_for_redirect_uri(state)]
     end
     strong_memoize_attr :redirect_uri_from_session
 

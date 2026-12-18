@@ -7,8 +7,10 @@ module HooksHelper
       description: hook.description,
       secret_token: hook.masked_token, # always use masked_token to avoid exposing secret_token to frontend
       url: hook.url,
-      url_variables: Gitlab::Json.dump(hook.url_variables.keys.map { { key: _1 } }),
-      custom_headers: Gitlab::Json.dump(hook.custom_headers.keys.map { { key: _1, value: WebHook::SECRET_MASK } }),
+      url_variables: Gitlab::Json.dump(hook.url_variables.keys.map { |name| { key: name } }),
+      custom_headers: Gitlab::Json.dump(
+        hook.custom_headers.keys.map { |name| { key: name, value: WebHook::SECRET_MASK } }
+      ),
       is_new_hook: hook.new_record?.to_s,
       is_system_hook: hook.is_a?(SystemHook).to_s,
       triggers: Gitlab::Json.dump(all_triggers(hook)),
@@ -85,6 +87,15 @@ module HooksHelper
       else
         admin_hook_hook_log_path(hook, hook_log)
       end
+    end
+  end
+
+  def delivery_logging_help_path(hook)
+    case hook
+    when SystemHook
+      help_page_path('administration/system_hooks.md', anchor: 'delivery-logging')
+    else
+      help_page_path('user/project/integrations/webhooks.md', anchor: 'turn-delivery-logs-on-or-off-for-a-webhook')
     end
   end
 

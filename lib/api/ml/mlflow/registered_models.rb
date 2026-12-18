@@ -18,7 +18,7 @@ module API
 
         resource 'registered-models' do
           desc 'Creates a Registered Model.' do
-            success Entities::Ml::Mlflow::RegisteredModel
+            success Entities::Ml::Mlflow::GetRegisteredModel
             detail 'MLFlow Registered Models map to GitLab Models. https://mlflow.org/docs/2.19.0/rest-api.html#create-registeredmodel'
             tags ['mlops']
           end
@@ -29,7 +29,11 @@ module API
               desc: 'Name of the registered model.'
             optional :description, type: String,
               desc: 'Description of the registered model.'
-            optional :tags, type: Array, desc: 'Additional metadata for the registered model.'
+            optional :tags, type: Array, object_elements: true,
+              desc: 'Additional metadata for the registered model.' do
+              requires :key, type: String, not_empty: true, desc: 'Name of the tag.'
+              optional :value, type: String, desc: 'Value of the tag.'
+            end
           end
           route_setting :authorization, permissions: :create_ml_model, boundary_type: :project
           post 'create', urgency: :low do
@@ -45,15 +49,13 @@ module API
 
             resource_already_exists! unless service_result.success?
 
-            present service_result.payload,
-              with: Entities::Ml::Mlflow::RegisteredModel,
-              root: :registered_model
+            present service_result.payload, with: Entities::Ml::Mlflow::GetRegisteredModel
           rescue ActiveRecord::RecordInvalid
             resource_already_exists!
           end
 
           desc 'Fetch a Registered Model by Name' do
-            success Entities::Ml::Mlflow::RegisteredModel
+            success Entities::Ml::Mlflow::GetRegisteredModel
             detail 'https://www.mlflow.org/docs/2.19.0/rest-api.html#get-registeredmodel'
             tags ['mlops']
           end
@@ -69,12 +71,11 @@ module API
             latest_version_only = bounded_list_responses?
             preload_registered_models(model, latest_version_only: latest_version_only)
 
-            present model, with: Entities::Ml::Mlflow::RegisteredModel, root: :registered_model,
-              latest_version_only: latest_version_only
+            present model, with: Entities::Ml::Mlflow::GetRegisteredModel, latest_version_only: latest_version_only
           end
 
           desc 'Update a Registered Model by Name' do
-            success Entities::Ml::Mlflow::RegisteredModel
+            success Entities::Ml::Mlflow::GetRegisteredModel
             detail 'https://mlflow.org/docs/2.19.0/rest-api.html#update-registeredmodel'
             tags ['mlops']
           end
@@ -95,12 +96,11 @@ module API
             latest_version_only = bounded_list_responses?
             preload_registered_models(model, latest_version_only: latest_version_only)
 
-            present model, with: Entities::Ml::Mlflow::RegisteredModel, root: :registered_model,
-              latest_version_only: latest_version_only
+            present model, with: Entities::Ml::Mlflow::GetRegisteredModel, latest_version_only: latest_version_only
           end
 
           desc 'Fetch the latest Model Version for the given Registered Model Name' do
-            success Entities::Ml::Mlflow::ModelVersion
+            success Entities::Ml::Mlflow::GetLatestVersions
             detail 'https://mlflow.org/docs/2.19.0/rest-api.html#get-latest-modelversions'
             tags ['mlops']
           end
@@ -114,8 +114,7 @@ module API
           post 'get-latest-versions', urgency: :low do
             model = find_model(user_project, params[:name])
 
-            present [model.latest_version], with: Entities::Ml::Mlflow::ModelVersion,
-              root: :model_versions
+            present({ model_versions: [model.latest_version] }, with: Entities::Ml::Mlflow::GetLatestVersions)
           end
 
           desc 'Delete a Registered Model by Name' do
@@ -200,13 +199,14 @@ module API
               desc: 'Alias of the model version, for example `1.0.0`.'
           end
           desc 'Gets a Model Version by alias' do
+            success Entities::Ml::Mlflow::GetModelVersion
             detail 'https://mlflow.org/docs/2.19.0/rest-api.html#get-model-version-by-alias'
             tags ['mlops']
           end
           route_setting :authorization, permissions: :read_ml_model, boundary_type: :project
           get 'alias', urgency: :low do
             present find_model_version(user_project, params[:name], params[:alias]),
-              with: Entities::Ml::Mlflow::ModelVersion, root: :model_version
+              with: Entities::Ml::Mlflow::GetModelVersion
           end
         end
       end

@@ -68,7 +68,7 @@ module Gitlab
         end
 
         def with_redis(&block)
-          ::Gitlab::Redis::Cache.with(&block) # rubocop:disable CodeReuse/ActiveRecord
+          ::Gitlab::Redis::Cache.with(&block) # rubocop:disable CodeReuse/ActiveRecord -- with is called on Redis, not on an ActiveRecord model
         end
       end
     end

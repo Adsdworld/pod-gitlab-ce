@@ -15,12 +15,14 @@ RSpec.describe ::Ml::DestroyModelService, feature_category: :mlops do
       author: user,
       scope: model.project,
       message: "MlModel #{model.name} destroyed",
-      target: model
+      target: model,
+      target_details: model.name
     }
   end
 
   before do
     allow(Gitlab::Audit::Auditor).to receive(:audit).and_call_original
+    stub_feature_flags(ml_delete_models_in_batches: false)
   end
 
   describe '#execute', :aggregate_failures do
@@ -202,6 +204,114 @@ RSpec.describe ::Ml::DestroyModelService, feature_category: :mlops do
           expect(service_result).to be_success
           expect(Gitlab::Audit::Auditor).to have_received(:audit).with(audit_event)
           expect(Ml::Experiment.find_by(id: experiment.id)).to be_nil
+        end
+      end
+    end
+
+    context 'when ml_delete_models_in_batches is enabled' do
+      let(:model) { create(:ml_models, :with_latest_version_and_package) }
+      let(:user) { model.project.owner }
+      let(:package) { model.latest_version.package }
+
+      before do
+        stub_feature_flags(ml_delete_models_in_batches: true)
+        stub_const('Ml::DeleteMarkedModelService::BATCH_PAUSE', 0)
+        stub_const('Ml::DeleteRunsService::BATCH_PAUSE', 0)
+      end
+
+      it 'marks the model and leaves the versions and packages to the worker' do
+        audit_event
+        candidate_ids = model.versions.map { |version| version.candidate.id }
+
+        expect(Ml::DestroyModelWorker).not_to receive(:perform_async)
+        expect(Packages::MarkPackagesForDestructionService).not_to receive(:new)
+
+        name = model.name
+
+        expect { service_result }.not_to change { Ml::ModelVersion.count }
+        expect(service_result).to be_success
+        expect(service_result.payload[:model].name).to eq(name)
+        expect(model.reload).to have_attributes(deleted_on: be_present, name: start_with('deletion_scheduled-'))
+        expect(model.default_experiment).to have_attributes(deleted_on: be_present, model_id: model.id)
+        expect(Ml::Candidate.where(id: candidate_ids).pluck(:model_version_id)).to all(be_present)
+        expect(package.reload).not_to be_pending_destruction
+        expect(Gitlab::Audit::Auditor).to have_received(:audit).with(audit_event)
+      end
+
+      it 'deletes the versions, the model and its experiment in the workers' do
+        package
+        experiment = model.default_experiment
+        version_ids = model.versions.ids
+        candidate_ids = experiment.candidates.ids
+
+        expect(service_result).to be_success
+
+        Ml::DestroyModelWorker.new.perform_work
+
+        expect(Ml::Model.find_by(id: model.id)).to be_nil
+        expect(Ml::ModelVersion.where(id: version_ids)).to be_empty
+        expect(Packages::Package.find_by(id: package.id)).to be_nil
+        expect(experiment.reload).to have_attributes(model_id: nil, deleted_on: be_present)
+
+        Ml::DestroyExperimentWorker.new.perform_work
+
+        expect(Ml::Experiment.find_by(id: experiment.id)).to be_nil
+        expect(Ml::Candidate.where(id: candidate_ids)).to be_empty
+      end
+
+      context 'when the model cannot be marked' do
+        before do
+          allow(model).to receive(:mark_for_deletion).and_return(false)
+        end
+
+        it 'returns an error and keeps the model and its packages' do
+          expect(service_result).to be_error
+          expect(model.reload.deleted_on).to be_nil
+          expect(package.reload).not_to be_pending_destruction
+          expect(Gitlab::Audit::Auditor).not_to have_received(:audit).with(hash_including(name: 'ml_model_destroyed'))
+        end
+      end
+
+      context 'when the model is already marked for deletion' do
+        it 'returns an error with the name that the user deleted' do
+          name = model.name
+          Ml::Model.find(model.id).mark_for_deletion
+
+          expect(service_result).to be_error
+          expect(service_result.payload[:model].name).to eq(name)
+        end
+      end
+
+      context 'when ml_delete_experiments_in_batches is disabled' do
+        before do
+          stub_feature_flags(ml_delete_experiments_in_batches: false)
+        end
+
+        it 'destroys the model in the request' do
+          package
+
+          expect(service_result).to be_success
+          expect(Ml::Model.find_by(id: model.id)).to be_nil
+          expect(Packages::Package.find_by(id: package.id)).to be_nil
+        end
+      end
+
+      context 'when the user cannot destroy packages' do
+        let(:user) { create(:user, developer_of: model.project) }
+
+        it 'returns the package error and keeps the model' do
+          expect(service_result).to be_error
+          expect(service_result.message).to eq("You don't have the permission to perform this action")
+          expect(model.reload.deleted_on).to be_nil
+        end
+
+        context 'when the model has no packages' do
+          let(:model) { create(:ml_models, :with_versions) }
+
+          it 'marks the model' do
+            expect(service_result).to be_success
+            expect(model.reload.deleted_on).to be_present
+          end
         end
       end
     end

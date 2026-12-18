@@ -28,15 +28,25 @@ describe('BaseLayout', () => {
 
   describe('PageHeading', () => {
     describe('heading', () => {
-      it('renders when heading prop is provided', () => {
-        createComponent({ heading: 'Test Heading' });
-        expect(findPageHeading().exists()).toBe(true);
-        expect(findPageHeading().props('heading')).toBe('Test Heading');
+      describe('when heading prop is provided', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading' });
+        });
+
+        it('renders the page heading', () => {
+          expect(findPageHeading().exists()).toBe(true);
+          expect(findPageHeading().props('heading')).toBe('Test Heading');
+        });
       });
 
-      it('renders when heading slot is provided', () => {
-        createComponent({}, { heading: 'Custom Heading' });
-        expect(findHeading().exists()).toBe(true);
+      describe('when heading slot is provided', () => {
+        beforeEach(() => {
+          createComponent({}, { heading: 'Custom Heading' });
+        });
+
+        it('renders the heading', () => {
+          expect(findHeading().exists()).toBe(true);
+        });
       });
 
       it('renders actions inline with the heading', () => {
@@ -46,31 +56,56 @@ describe('BaseLayout', () => {
     });
 
     describe('description', () => {
-      it('renders description when prop provided', () => {
-        createComponent({ heading: 'Test Heading', description: 'Test description' });
-        expect(findDescription().exists()).toBe(true);
+      describe('when the description prop is provided', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading', description: 'Test description' });
+        });
+
+        it('renders description', () => {
+          expect(findDescription().exists()).toBe(true);
+        });
       });
 
-      it('renders description when slot provided', () => {
-        createComponent({ heading: 'Test Heading' }, { description: 'Test description' });
-        expect(findDescription().exists()).toBe(true);
+      describe('when the description slot is provided', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading' }, { description: 'Test description' });
+        });
+
+        it('renders description', () => {
+          expect(findDescription().exists()).toBe(true);
+        });
       });
 
-      it('does not render when no description prop or slot is provided', () => {
-        createComponent({ heading: 'Test Heading' });
-        expect(findDescription().exists()).toBe(false);
+      describe('when no description prop or slot is provided', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading' });
+        });
+
+        it('does not render the description', () => {
+          expect(findDescription().exists()).toBe(false);
+        });
       });
     });
 
     describe('actions', () => {
-      it('renders actions when slot provided', () => {
-        createComponent({ heading: 'Test Heading' }, { actions: 'Test action' });
-        expect(findActions().exists()).toBe(true);
+      describe('when the actions slot is provided', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading' }, { actions: 'Test action' });
+        });
+
+        it('renders actions', () => {
+          expect(findActions().exists()).toBe(true);
+        });
       });
 
-      it('does not render when no actions slot is provided', () => {
-        createComponent({ heading: 'Test Heading' });
-        expect(findActions().exists()).toBe(false);
+      describe('when no actions slot is provided', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading' });
+        });
+
+        it('does not render the actions', () => {
+          expect(findActions().exists()).toBe(false);
+        });
       });
     });
   });
@@ -93,9 +128,14 @@ describe('BaseLayout', () => {
       expect(findPageHeading().classes()).not.toContain('gl-sr-only');
     });
 
-    it('applies gl-sr-only class when pageHeadingSrOnly is true', () => {
-      createComponent({ heading: 'Test Heading', pageHeadingSrOnly: true });
-      expect(findPageHeading().classes()).toContain('gl-sr-only');
+    describe('when pageHeadingSrOnly is true', () => {
+      beforeEach(() => {
+        createComponent({ heading: 'Test Heading', pageHeadingSrOnly: true });
+      });
+
+      it('applies gl-sr-only class', () => {
+        expect(findPageHeading().classes()).toContain('gl-sr-only');
+      });
     });
   });
 
@@ -105,10 +145,15 @@ describe('BaseLayout', () => {
       expect(findPageHeading().exists()).toBe(true);
     });
 
-    it('does not render PageHeading when hidePageHeading is true', () => {
-      createComponent({ heading: 'Test Heading', hidePageHeading: true });
-      expect(findPageHeading().exists()).toBe(false);
-      expect(findHeading().exists()).toBe(false);
+    describe('when hidePageHeading is true', () => {
+      beforeEach(() => {
+        createComponent({ heading: 'Test Heading', hidePageHeading: true });
+      });
+
+      it('does not render PageHeading', () => {
+        expect(findPageHeading().exists()).toBe(false);
+        expect(findHeading().exists()).toBe(false);
+      });
     });
   });
 
@@ -124,30 +169,45 @@ describe('BaseLayout', () => {
       expect(findHeadingSkeleton().exists()).toBe(false);
     });
 
-    it('renders the content skeleton when loading prop is true', () => {
-      createComponent({ heading: 'Test Heading', loading: true });
-      expect(findSkeleton().attributes('role')).toBe('status');
-      expect(findSkeleton().text()).toBe('Loading');
-      expect(findSkeletonContent().exists()).toBe(true);
-      expect(findLoadingIcon().exists()).toBe(false);
+    describe('when loading prop is true', () => {
+      beforeEach(() => {
+        createComponent({ heading: 'Test Heading', loading: true });
+      });
+
+      it('renders the content skeleton', () => {
+        expect(findSkeleton().attributes('role')).toBe('status');
+        expect(findSkeleton().text()).toBe('Loading');
+        expect(findSkeletonContent().exists()).toBe(true);
+        expect(findLoadingIcon().exists()).toBe(false);
+      });
     });
 
-    it('does not render content slot when loading', () => {
-      createComponent(
-        { heading: 'Test Heading', loading: true },
-        { default: '<div>Content</div>' },
-      );
-      expect(findSkeleton().exists()).toBe(true);
-      expect(findContent().text()).not.toContain('Content');
+    describe('when loading with a default slot', () => {
+      beforeEach(() => {
+        createComponent(
+          { heading: 'Test Heading', loading: true },
+          { default: '<div>Content</div>' },
+        );
+      });
+
+      it('does not render content slot', () => {
+        expect(findSkeleton().exists()).toBe(true);
+        expect(findContent().text()).not.toContain('Content');
+      });
     });
 
-    it('renders content slot when not loading', () => {
-      createComponent(
-        { heading: 'Test Heading', loading: false },
-        { default: '<div>Content</div>' },
-      );
-      expect(findSkeleton().exists()).toBe(false);
-      expect(findContent().text()).toContain('Content');
+    describe('when not loading with a default slot', () => {
+      beforeEach(() => {
+        createComponent(
+          { heading: 'Test Heading', loading: false },
+          { default: '<div>Content</div>' },
+        );
+      });
+
+      it('renders content slot', () => {
+        expect(findSkeleton().exists()).toBe(false);
+        expect(findContent().text()).toContain('Content');
+      });
     });
 
     it('renders the loading-skeleton slot instead of the default skeleton', () => {
@@ -163,16 +223,26 @@ describe('BaseLayout', () => {
         expect(wrapper.text()).toContain('Wrapper');
       });
 
-      it('renders the heading-wrapper slot when not loading', () => {
-        createComponent({}, { 'heading-wrapper': '<div>Wrapper</div>' });
-        expect(findHeadingSkeleton().exists()).toBe(false);
-        expect(wrapper.text()).toContain('Wrapper');
+      describe('when not loading', () => {
+        beforeEach(() => {
+          createComponent({}, { 'heading-wrapper': '<div>Wrapper</div>' });
+        });
+
+        it('renders the heading-wrapper slot', () => {
+          expect(findHeadingSkeleton().exists()).toBe(false);
+          expect(wrapper.text()).toContain('Wrapper');
+        });
       });
 
-      it('renders when the heading is empty', () => {
-        createComponent({ loading: true });
-        expect(findHeadingSkeleton().exists()).toBe(true);
-        expect(findHeading().exists()).toBe(false);
+      describe('when loading with an empty heading', () => {
+        beforeEach(() => {
+          createComponent({ loading: true });
+        });
+
+        it('renders the heading skeleton', () => {
+          expect(findHeadingSkeleton().exists()).toBe(true);
+          expect(findHeading().exists()).toBe(false);
+        });
       });
 
       it('keeps the heading slot', () => {
@@ -187,10 +257,15 @@ describe('BaseLayout', () => {
         expect(findHeading().text()).toBe('Test Heading');
       });
 
-      it('renders the heading prop when not loading', () => {
-        createComponent({ heading: 'Test Heading' });
-        expect(findHeadingSkeleton().exists()).toBe(false);
-        expect(findHeading().text()).toBe('Test Heading');
+      describe('when not loading with a heading prop', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading' });
+        });
+
+        it('renders the heading prop', () => {
+          expect(findHeadingSkeleton().exists()).toBe(false);
+          expect(findHeading().text()).toBe('Test Heading');
+        });
       });
     });
 
@@ -198,14 +273,24 @@ describe('BaseLayout', () => {
       const findDescriptionSkeleton = () =>
         wrapper.findByTestId('base-layout-description-skeleton');
 
-      it('renders when the description is empty', () => {
-        createComponent({ loading: true });
-        expect(findDescriptionSkeleton().exists()).toBe(true);
+      describe('when loading with an empty description', () => {
+        beforeEach(() => {
+          createComponent({ loading: true });
+        });
+
+        it('renders the description skeleton', () => {
+          expect(findDescriptionSkeleton().exists()).toBe(true);
+        });
       });
 
-      it('does not render when not loading', () => {
-        createComponent();
-        expect(findDescriptionSkeleton().exists()).toBe(false);
+      describe('when not loading', () => {
+        beforeEach(() => {
+          createComponent();
+        });
+
+        it('does not render the description skeleton', () => {
+          expect(findDescriptionSkeleton().exists()).toBe(false);
+        });
       });
 
       it('keeps the description slot', () => {
@@ -220,21 +305,34 @@ describe('BaseLayout', () => {
         expect(wrapper.text()).toContain('Description');
       });
 
-      it('renders the description slot when not loading', () => {
-        createComponent({}, { description: 'Slot description' });
-        expect(findDescriptionSkeleton().exists()).toBe(false);
-        expect(findDescription().text()).toBe('Slot description');
+      describe('when not loading with a description slot', () => {
+        beforeEach(() => {
+          createComponent({}, { description: 'Slot description' });
+        });
+
+        it('renders the description slot', () => {
+          expect(findDescriptionSkeleton().exists()).toBe(false);
+          expect(findDescription().text()).toBe('Slot description');
+        });
       });
 
-      it('does not render when a custom loading slot is used', () => {
-        createComponent({ loading: true }, { loading: 'Custom loading' });
-        expect(findDescriptionSkeleton().exists()).toBe(false);
+      describe('when a custom loading slot is used', () => {
+        beforeEach(() => {
+          createComponent({ loading: true }, { loading: 'Custom loading' });
+        });
+
+        it('does not render the description skeleton', () => {
+          expect(findDescriptionSkeleton().exists()).toBe(false);
+        });
       });
     });
 
     describe('when a custom loading slot is provided', () => {
-      it('renders only the loading slot', () => {
+      beforeEach(() => {
         createComponent({ loading: true }, { loading: '<div>Custom loading</div>' });
+      });
+
+      it('renders only the loading slot', () => {
         expect(findContent().text()).toBe('Custom loading');
         expect(findSkeleton().exists()).toBe(false);
         expect(findHeadingSkeleton().exists()).toBe(false);
@@ -245,21 +343,36 @@ describe('BaseLayout', () => {
 
   describe('slots', () => {
     describe('alerts', () => {
-      it('renders alerts container when slot is provided', () => {
-        createComponent({}, { alerts: '<div>Alerts slot content</div>' });
-        expect(findAlerts().text()).toContain('Alerts slot content');
+      describe('when the alerts slot is provided', () => {
+        beforeEach(() => {
+          createComponent({}, { alerts: '<div>Alerts slot content</div>' });
+        });
+
+        it('renders alerts container', () => {
+          expect(findAlerts().text()).toContain('Alerts slot content');
+        });
       });
 
-      it('does not render when no alerts slot is provided', () => {
-        createComponent({ heading: 'Test Heading' });
-        expect(findAlerts().exists()).toBe(false);
+      describe('when no alerts slot is provided', () => {
+        beforeEach(() => {
+          createComponent({ heading: 'Test Heading' });
+        });
+
+        it('does not render the alerts container', () => {
+          expect(findAlerts().exists()).toBe(false);
+        });
       });
     });
 
     describe('default', () => {
-      it('renders body when default slot is provided', () => {
-        createComponent({}, { default: '<div>Content</div>' });
-        expect(findContent().exists()).toBe(true);
+      describe('when default slot is provided', () => {
+        beforeEach(() => {
+          createComponent({}, { default: '<div>Content</div>' });
+        });
+
+        it('renders body', () => {
+          expect(findContent().exists()).toBe(true);
+        });
       });
     });
   });
@@ -271,13 +384,18 @@ describe('BaseLayout', () => {
     });
 
     describe('sticky header fallback', () => {
-      it('renders the sticky-header slot when provided', async () => {
-        createComponent(
-          { heading: 'Test Heading' },
-          { 'sticky-header': '<span>Custom sticky header</span>' },
-        );
-        await nextTick();
-        expect(findStickyHeader().text()).toBe('Custom sticky header');
+      describe('when the sticky-header slot is provided', () => {
+        beforeEach(async () => {
+          createComponent(
+            { heading: 'Test Heading' },
+            { 'sticky-header': '<span>Custom sticky header</span>' },
+          );
+          await nextTick();
+        });
+
+        it('renders the sticky-header slot', () => {
+          expect(findStickyHeader().text()).toBe('Custom sticky header');
+        });
       });
     });
 
@@ -289,12 +407,19 @@ describe('BaseLayout', () => {
         );
       });
 
-      it('disables the animation when animateStickyHeader is false', () => {
-        createComponent(
-          { heading: 'Test Heading', animateStickyHeader: false },
-          { 'sticky-header': '<span>Sticky</span>' },
-        );
-        expect(findStickyHeader().classes()).toContain('gl-base-layout-sticky-header-no-animation');
+      describe('when animateStickyHeader is false', () => {
+        beforeEach(() => {
+          createComponent(
+            { heading: 'Test Heading', animateStickyHeader: false },
+            { 'sticky-header': '<span>Sticky</span>' },
+          );
+        });
+
+        it('disables the animation', () => {
+          expect(findStickyHeader().classes()).toContain(
+            'gl-base-layout-sticky-header-no-animation',
+          );
+        });
       });
     });
 
@@ -347,23 +472,31 @@ describe('BaseLayout', () => {
         });
       });
 
-      it('recomputes the rootMargin when the sticky header resizes', async () => {
-        jest.useFakeTimers();
-        createComponent({ heading: 'Test Heading' }, { 'sticky-header': '<span>Sticky</span>' });
-        await nextTick();
-
+      describe('when the sticky header resizes', () => {
         const newHeight = 80;
-        jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(newHeight);
 
-        triggerResize(findStickyHeader().element, { entry: { contentRect: {} } });
-        jest.runOnlyPendingTimers();
-        await waitForPromises();
-        await nextTick();
+        beforeEach(async () => {
+          jest.useFakeTimers();
+          createComponent({ heading: 'Test Heading' }, { 'sticky-header': '<span>Sticky</span>' });
+          await nextTick();
 
-        expect(findIntersectionObserver().props('options')).toEqual({
-          rootMargin: `-${newHeight - PADDING_BOTTOM}px 0px 0px 0px`,
+          jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(newHeight);
+
+          triggerResize(findStickyHeader().element, { entry: { contentRect: {} } });
+          jest.runOnlyPendingTimers();
+          await waitForPromises();
+          await nextTick();
         });
-        jest.useRealTimers();
+
+        afterEach(() => {
+          jest.useRealTimers();
+        });
+
+        it('recomputes the rootMargin', () => {
+          expect(findIntersectionObserver().props('options')).toEqual({
+            rootMargin: `-${newHeight - PADDING_BOTTOM}px 0px 0px 0px`,
+          });
+        });
       });
     });
 
@@ -383,24 +516,32 @@ describe('BaseLayout', () => {
         document.documentElement.style.removeProperty(LIVE_VAR);
       });
 
-      it('sets the live header height when the header sticks', async () => {
-        await mountWithStickyHeader();
+      describe('when the header sticks', () => {
+        beforeEach(async () => {
+          await mountWithStickyHeader();
 
-        findIntersectionObserver().vm.$emit('disappear');
-        await waitForPromises();
+          findIntersectionObserver().vm.$emit('disappear');
+          await waitForPromises();
+        });
 
-        expect(getVar(LIVE_VAR)).toBe(`${HEIGHT}px`);
+        it('sets the live header height', () => {
+          expect(getVar(LIVE_VAR)).toBe(`${HEIGHT}px`);
+        });
       });
 
-      it('removes the live var when the header hides', async () => {
-        await mountWithStickyHeader();
+      describe('when the header hides', () => {
+        beforeEach(async () => {
+          await mountWithStickyHeader();
 
-        findIntersectionObserver().vm.$emit('disappear');
-        await waitForPromises();
-        findIntersectionObserver().vm.$emit('appear');
-        await waitForPromises();
+          findIntersectionObserver().vm.$emit('disappear');
+          await waitForPromises();
+          findIntersectionObserver().vm.$emit('appear');
+          await waitForPromises();
+        });
 
-        expect(getVar(LIVE_VAR)).toBe('');
+        it('removes the live var', () => {
+          expect(getVar(LIVE_VAR)).toBe('');
+        });
       });
 
       it('emits sticky-change after the live var is set and after it is removed', async () => {

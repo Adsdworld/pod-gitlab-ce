@@ -23,9 +23,7 @@ import {
   groupLinkRequestFormatter,
   roleDropdownItems,
   initialSelectedRole,
-  handleMemberRoleUpdate,
 } from '~/members/utils';
-import showGlobalToast from '~/vue_shared/plugins/global_toast';
 import { BASE_ROLES } from '~/access_level/constants';
 import {
   member as memberMock,
@@ -38,8 +36,6 @@ import {
   pagination,
   dataAttribute,
 } from './mock_data';
-
-jest.mock('~/vue_shared/plugins/global_toast');
 
 const IS_CURRENT_USER_ID = 123;
 const IS_NOT_CURRENT_USER_ID = 124;
@@ -343,24 +339,6 @@ describe('Members Utils', () => {
       const initialRole = initialSelectedRole([role], { accessLevel: { integerValue: 10 } });
 
       expect(initialRole).toBe(role);
-    });
-  });
-
-  describe('handleMemberRoleUpdate', () => {
-    const update = {
-      currentRole: 'guest',
-      requestedRole: 'dev',
-      response: { data: {} },
-    };
-
-    it('shows a toast', () => {
-      handleMemberRoleUpdate(update);
-      expect(showGlobalToast).toHaveBeenCalledWith('Role updated successfully.');
-    });
-
-    it('returns requested role', () => {
-      const role = handleMemberRoleUpdate(update);
-      expect(role).toBe(update.requestedRole);
     });
   });
 });

@@ -60,9 +60,11 @@ RSpec.describe 'Query.project.jobAnalytics', :click_house, :freeze_time, feature
     end
   end
 
-  before do
+  before do |example|
     stub_application_setting(use_clickhouse_for_analytics: true)
-    post_graphql(query, current_user: current_user) # all the examples use the response of this request
+
+    # all the examples use the response of this request, except the ones that send their own
+    post_graphql(query, current_user: current_user) unless example.metadata[:skip_before_request]
   end
 
   def job_analytics_response
@@ -79,6 +81,28 @@ RSpec.describe 'Query.project.jobAnalytics', :click_house, :freeze_time, feature
     let(:current_user) { create(:user) }
 
     it { expect(job_analytics_response).to be_nil }
+  end
+
+  context 'with a granular token', :skip_before_request do
+    let(:boundary_object) { project }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_ci_cd_analytics]
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_project, :read_ci_cd_analytics] do
+      let(:skipped_data_path) { [:project, :job_analytics, :nodes, :statistics, :duration_statistics, :p95] }
+    end
+
+    context 'when the token does not have the permission of the field' do
+      let(:parent_data_path) { [:project] }
+      let(:field_data_path) { [:project, :job_analytics] }
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+        [:read_project, :read_job]
+    end
   end
 
   context 'when user has read_build permission' do

@@ -58,7 +58,7 @@ RSpec.describe Gitlab::TreeSummary, feature_category: :source_code_management do
           )
           expect(project.lfs_enabled?).to be false
           expect(entries.first).not_to have_key(:lock_label)
-          expect(summary.resolved_commits.values).to match_array(entries.map { |entry| entry[:commit] })
+          expect(summary.resolved_commits.values).to match_array(entries.pluck(:commit))
         end
       end
     end
@@ -85,7 +85,7 @@ RSpec.describe Gitlab::TreeSummary, feature_category: :source_code_management do
               )
             )
             expect(project.lfs_enabled?).to be true
-            expect(summary.resolved_commits.values).to match_array(entries.map { |entry| entry[:commit] })
+            expect(summary.resolved_commits.values).to match_array(entries.pluck(:commit))
           end
         end
       end
@@ -143,7 +143,7 @@ RSpec.describe Gitlab::TreeSummary, feature_category: :source_code_management do
           end
 
           let(:message) { 'a' * 1025 }
-          let(:expected_message) { message[0...1021] + '...' }
+          let(:expected_message) { "#{message[0...1021]}..." }
 
           it 'truncates commit message to 1 kilobyte' do
             entries

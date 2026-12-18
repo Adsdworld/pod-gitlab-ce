@@ -1,4 +1,5 @@
 dast-variables-check-docs:
+  description: "Catches DAST variables docs that differ from the variable definitions in code"
   variables:
     SETUP_DB: "false"
   extends:

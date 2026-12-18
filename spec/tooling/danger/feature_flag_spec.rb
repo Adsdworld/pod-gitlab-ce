@@ -11,7 +11,7 @@ RSpec.describe Tooling::Danger::FeatureFlag, feature_category: :tooling do
   let(:fake_danger) { DangerSpecHelper.fake_danger.include(described_class) }
 
   before do
-    allow(File).to receive(:read).and_return(YAML.dump({}))
+    allow(fake_helper).to receive(:file_content).and_return(YAML.dump({}))
   end
 
   subject(:feature_flag) { fake_danger.new(helper: fake_helper) }
@@ -97,6 +97,7 @@ RSpec.describe Tooling::Danger::FeatureFlag, feature_category: :tooling do
     let(:introduced_by_url) { 'https://gitlab.com/gitlab-org/gitlab/-/merge_requests/3' }
     let(:rollout_issue_url) { 'https://gitlab.com/gitlab-org/gitlab/-/issues/2' }
     let(:milestone) { '15.9' }
+    let(:type) { 'beta' }
     let(:yaml) do
       {
         'name' => name,
@@ -107,16 +108,16 @@ RSpec.describe Tooling::Danger::FeatureFlag, feature_category: :tooling do
         'introduced_by_url' => introduced_by_url,
         'milestone' => milestone,
         'group' => group,
-        'type' => 'beta'
+        'type' => type
       }
     end
 
     let(:raw_yaml) { YAML.dump(yaml) }
 
-    subject(:found) { described_class.build(feature_flag_path) }
+    subject(:found) { described_class.build(feature_flag_path, fake_helper) }
 
     before do
-      allow(File).to receive(:read).with(feature_flag_path).and_return(raw_yaml)
+      allow(fake_helper).to receive(:file_content).with(feature_flag_path).and_return(raw_yaml)
     end
 
     describe '.build' do
@@ -124,7 +125,7 @@ RSpec.describe Tooling::Danger::FeatureFlag, feature_category: :tooling do
 
       context 'when given path does not exist' do
         before do
-          allow(File).to receive(:read).with(feature_flag_path).and_raise("File not found")
+          allow(fake_helper).to receive(:file_content).with(feature_flag_path).and_raise("File not found")
         end
 
         it { expect(found.lines).to be_nil }
@@ -200,6 +201,32 @@ RSpec.describe Tooling::Danger::FeatureFlag, feature_category: :tooling do
 
       context 'when rollout_issue_url is not nil' do
         it { expect(found.missing_rollout_issue_url?).to be(false) }
+      end
+    end
+
+    describe '#rollout_issue_required?' do
+      context 'when type requires a rollout issue' do
+        let(:type) { 'ops' }
+
+        it { expect(found.rollout_issue_required?).to be(true) }
+      end
+
+      context 'when type does not require a rollout issue' do
+        let(:type) { 'wip' }
+
+        it { expect(found.rollout_issue_required?).to be(false) }
+      end
+
+      context 'when type is nil' do
+        let(:type) { nil }
+
+        it { expect(found.rollout_issue_required?).to be(false) }
+      end
+
+      context 'when type is unknown' do
+        let(:type) { 'not_a_type' }
+
+        it { expect(found.rollout_issue_required?).to be(false) }
       end
     end
 

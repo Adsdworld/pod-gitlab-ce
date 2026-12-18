@@ -17,15 +17,15 @@ module BulkImports
         def load(context, data)
           project = ::Projects::CreateService.new(context.current_user, data).execute
 
-          if project.persisted?
-            context.entity.update!(project: project, organization: nil)
-
-            track_start_project_import(context.entity)
-
-            project
-          else
+          unless project.persisted?
             raise(::BulkImports::Error, "Unable to import project #{project.full_path}. #{project.errors.full_messages}.")
           end
+
+          context.entity.update!(project: project, organization: nil)
+
+          track_start_project_import(context.entity)
+
+          project
         end
 
         private

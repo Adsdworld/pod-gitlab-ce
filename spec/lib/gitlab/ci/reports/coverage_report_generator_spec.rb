@@ -166,5 +166,43 @@ RSpec.describe Gitlab::Ci::Reports::CoverageReportGenerator,
 
       it_behaves_like 'having a coverage report'
     end
+
+    context 'when pipeline has an aggregated JaCoCo coverage report' do
+      let_it_be(:aggregate_branch) { 'jvm_aggregate_branch' }
+      let_it_be(:aggregate_filenames) do
+        %w[
+          myapp-module1/src/main/java/org/acme/module1/ExampleResource.java
+          myapp-module2/src/main/java/org/acme/module2/AnotherResource.java
+        ]
+      end
+
+      let(:merge_request) { create(:merge_request, source_branch: aggregate_branch) }
+      let(:pipeline) { create(:ci_pipeline, :success, head_pipeline_of: merge_request) }
+      let!(:build_jvm) { create(:ci_build, :success, name: 'jvm-aggregate', pipeline: pipeline) }
+
+      before_all do
+        project.repository.add_branch(project.creator, aggregate_branch, 'master')
+        aggregate_filenames.each do |filename|
+          project.repository.create_file(
+            project.creator,
+            filename,
+            'Sample content',
+            message: "Add #{filename}",
+            branch_name: aggregate_branch
+          )
+        end
+      end
+
+      before do
+        create(:ci_job_artifact, :jacoco_aggregate, job: build_jvm)
+      end
+
+      it 'returns coverage data for all modules in the aggregated report' do
+        expect(subject.files).to eq({
+          'myapp-module1/src/main/java/org/acme/module1/ExampleResource.java' => { 9 => 3, 14 => 2 },
+          'myapp-module2/src/main/java/org/acme/module2/AnotherResource.java' => { 9 => 0, 14 => 4 }
+        })
+      end
+    end
   end
 end

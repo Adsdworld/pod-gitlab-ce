@@ -10,6 +10,23 @@ RSpec.describe Ci::Variable, feature_category: :pipeline_composition do
   it_behaves_like "CI variable"
   it_behaves_like 'includes Limitable concern'
 
+  it_behaves_like 'includes Ci::SizeLimitedVariable concern', feature_flag: :ci_project_variable_limits do
+    let(:limit_owner) { project }
+
+    def build_variable(**attrs)
+      build(:ci_variable, project: project, **attrs)
+    end
+  end
+
+  it_behaves_like 'includes Ci::CountLimitedVariable concern',
+    feature_flag: :ci_project_variable_limits, limit_name: :ci_project_variables_count do
+    let(:limit_owner) { project }
+
+    def build_variable(**attrs)
+      build(:ci_variable, project: project, **attrs)
+    end
+  end
+
   describe 'validations' do
     it { is_expected.to include_module(Presentable) }
     it { is_expected.to include_module(Ci::Maskable) }
@@ -19,6 +36,16 @@ RSpec.describe Ci::Variable, feature_category: :pipeline_composition do
     it { is_expected.to allow_values('').for(:description) }
     it { is_expected.to allow_values(nil).for(:description) }
     it { is_expected.to validate_length_of(:description).is_at_most(255) }
+  end
+
+  describe '.masked' do
+    let!(:masked_variable) { create(:ci_variable, masked: true, value: 'masked-value') }
+
+    before do
+      create(:ci_variable, masked: false)
+    end
+
+    it { expect(described_class.masked).to contain_exactly(masked_variable) }
   end
 
   describe '.by_environment_scope' do

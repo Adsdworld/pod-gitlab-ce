@@ -513,9 +513,25 @@ bundle exec rake gitlab:graphql:schema:dump
 
 This uses GraphQL Ruby's built-in Rake tasks to generate files in both [IDL](https://www.prisma.io/blog/graphql-sdl-schema-definition-language-6755bcb9ce51) and JSON formats.
 
+### Update introspection schema files
+
+When you change the GraphQL schema, you must also update the introspection schema files:
+
+- `public/-/graphql/introspection_result.json`
+- `public/-/graphql/introspection_result_no_deprecated.json`
+
+To regenerate both files, run:
+
+```shell
+bundle exec rake gitlab:graphql:generate_all_introspection_schemas
+```
+
+If these files are out of date, the Lefthook `pre-push` hook and the CI pipeline fail.
+`lefthook run auto-fix` also regenerates these files when you stage changes in `app/graphql`.
+
 ### Update documentation and schema definitions
 
-The following command combines the intent of [Update GraphQL documentation and schema definitions](#update-graphql-documentation-and-schema-definitions) and [Update machine-readable schema files](#update-machine-readable-schema-files):
+The following command combines the intent of [Update GraphQL documentation and schema definitions](#update-graphql-documentation-and-schema-definitions), [Update machine-readable schema files](#update-machine-readable-schema-files), and [Update introspection schema files](#update-introspection-schema-files):
 
 ```shell
 bundle exec rake gitlab:graphql:update_all

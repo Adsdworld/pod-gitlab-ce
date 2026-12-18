@@ -7,6 +7,8 @@ module Types
       graphql_name 'RecentFailures'
       description 'Recent failure history of a test case.'
 
+      authorize_granular_token parent_authorizes: :read_pipeline_test_report
+
       connection_type_class Types::CountableConnectionType
 
       field :count, GraphQL::Types::Int, null: true,

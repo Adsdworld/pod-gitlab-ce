@@ -441,30 +441,38 @@ describe('CiResourcesListItem', () => {
   });
 
   describe('archive badge', () => {
-    it('renders the archive badge when resource is archived', () => {
-      createComponent({
-        props: {
-          resource: {
-            ...resource,
-            archived: true,
+    describe('when resource is archived', () => {
+      beforeEach(() => {
+        createComponent({
+          props: {
+            resource: {
+              ...resource,
+              archived: true,
+            },
           },
-        },
+        });
       });
 
-      expect(findArchiveBadge().exists()).toBe(true);
+      it('renders the archive badge', () => {
+        expect(findArchiveBadge().exists()).toBe(true);
+      });
     });
 
-    it('does not render the archive badge when resource is not archived', () => {
-      createComponent({
-        props: {
-          resource: {
-            ...resource,
-            archived: false,
+    describe('when resource is not archived', () => {
+      beforeEach(() => {
+        createComponent({
+          props: {
+            resource: {
+              ...resource,
+              archived: false,
+            },
           },
-        },
+        });
       });
 
-      expect(findArchiveBadge().exists()).toBe(false);
+      it('does not render the archive badge', () => {
+        expect(findArchiveBadge().exists()).toBe(false);
+      });
     });
   });
 });

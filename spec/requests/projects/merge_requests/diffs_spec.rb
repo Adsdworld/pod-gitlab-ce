@@ -4,11 +4,10 @@ require 'spec_helper'
 
 RSpec.describe 'Merge Requests Diffs', feature_category: :code_review_workflow do
   let_it_be(:project) { create(:project, :repository) }
-  let_it_be(:user) { create(:user) }
+  let_it_be(:user) { create(:user, maintainer_of: project) }
   let_it_be(:merge_request) { create(:merge_request_with_diffs, target_project: project, source_project: project) }
 
   before do
-    project.add_maintainer(user)
     sign_in(user)
   end
 
@@ -127,12 +126,11 @@ RSpec.describe 'Merge Requests Diffs', feature_category: :code_review_workflow d
       end
 
       context 'with the different user' do
-        let(:another_user) { create(:user) }
+        let(:another_user) { create(:user, maintainer_of: project) }
         let(:collection) { Gitlab::Diff::FileCollection::MergeRequestDiffBatch }
         let(:expected_options) { collection_arguments(total_pages: 20) }
 
         before do
-          project.add_maintainer(another_user)
           sign_in(another_user)
         end
 
@@ -153,17 +151,6 @@ RSpec.describe 'Merge Requests Diffs', feature_category: :code_review_workflow d
               .to receive(:unfoldable)
               .and_return([unfoldable_position])
           end
-        end
-
-        it_behaves_like 'serializes diffs with expected arguments'
-      end
-
-      context 'when the unfold_diff_note_line_range_start feature flag changes' do
-        let(:collection) { Gitlab::Diff::FileCollection::MergeRequestDiffBatch }
-        let(:expected_options) { collection_arguments(total_pages: 20) }
-
-        before do
-          stub_feature_flags(unfold_diff_note_line_range_start: false)
         end
 
         it_behaves_like 'serializes diffs with expected arguments'

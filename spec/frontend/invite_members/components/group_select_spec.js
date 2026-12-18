@@ -265,7 +265,9 @@ describe('GroupSelect', () => {
             findListbox().vm.$emit('bottom-reached');
             await waitForPromises();
 
-            expect(wrapper.emitted('error')).toEqual([[GroupSelect.i18n.errorMessage]]);
+            expect(wrapper.emitted('error')).toEqual([
+              ['An error occurred fetching the groups. Please refresh the page to try again.'],
+            ]);
           });
 
           it('does not emit `error` event if error is from request cancellation', async () => {

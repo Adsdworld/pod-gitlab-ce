@@ -37,6 +37,7 @@ module Types
 
       validates mutually_exclusive: [:issue_types, :work_item_type_ids]
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end
 

@@ -29,9 +29,34 @@ mapping:
   - source: 'ee/lib/gitlab/ci/config/(?<rest>.+)\.rb'
     test: 'ee/spec/lib/gitlab/ci/yaml_processor_spec.rb'
 
+  # Settings search results are verified by browser specs that visit every section
+  - source: '(?<prefix>ee/)?lib/(?:ee/)?search/(?<type>group|project)_settings\.rb'
+    test: '%{prefix}spec/features/search/user_opens_%{type}_settings_search_results_spec.rb'
+
   # See https://gitlab.com/gitlab-org/gitlab/-/issues/466068#note_1987902951
   - source: 'ee/lib/audit_events/strategies/(?<rest>.+)\.rb'
     test: 'ee/spec/lib/audit_events/external_destination_streamer_spec.rb'
+
+  # The rate limit contract must declare every limiter and property these files define, with the
+  # same rule values: with rate_limit_rules_from_file on, a contract rule replaces the Ruby rule.
+  # The described_class mapping stops at each file's own spec, so map them to the drift specs too.
+  - source:
+      - '(?:ee/)?lib/(?:ee/)?gitlab/application_rate_limiter/labkit_adapter/supported_rate_limits\.rb'
+      - '(?:ee/)?lib/(?:ee/)?gitlab/rack_attack/labkit_rate_limit/(?:throttle_registry|limiters|classified_request)\.rb'
+      - '(?:ee/)?lib/(?:ee/)?gitlab/rate_limit/plan_rules\.rb'
+      - 'lib/gitlab/auth/git_basic_auth_ban\.rb'
+      - '(?:ee/)?config/rate_limits/.+\.yaml'
+    test:
+      - 'spec/lib/gitlab/rate_limit/rule_document_spec.rb'
+      - 'ee/spec/lib/ee/gitlab/rate_limit/rule_document_spec.rb'
+      - 'spec/lib/gitlab/rate_limit/rule_parity_spec.rb'
+      - 'ee/spec/lib/ee/gitlab/rate_limit/rule_parity_spec.rb'
+
+  # The seeder spec compares the glab install command with the seeded flows and the docs examples.
+  - source:
+      - 'ee/lib/gitlab/duo_workflow/glab_setup\.rb'
+      - 'doc/user/duo_agent_platform/agents/external_examples\.md'
+    test: 'ee/spec/lib/gitlab/ai/catalog/third_party_flows/seeder_spec.rb'
 
   # FOSS tooling should map to respective spec
   - source: 'tooling/(?<rest>.+)\.rb'
@@ -50,6 +75,10 @@ mapping:
     test:
       - 'spec/scripts/ci/otel_span_shell_function_spec.rb'
       - 'spec/scripts/ci/otel_span_exporter_spec.rb'
+
+  # Gem install helper
+  - source: 'scripts/utils\.sh'
+    test: 'spec/scripts/ci/install_locked_gem_spec.rb'
 
   # The exporter loads the failure classifier, so run both specs
   - source: 'scripts/ci/otel_span_failure_classifier\.rb'
@@ -147,7 +176,16 @@ mapping:
       - 'spec/lib/gitlab/database/schema_checker_spec.rb'
       - 'spec/lib/gitlab/usage/metrics/instrumentations/index_inconsistencies_metric_spec.rb'
       - 'spec/lib/gitlab/usage/metrics/instrumentations/schema_inconsistencies_metric_spec.rb'
+      - 'spec/lib/gitlab/usage/metrics/instrumentations/schema_validator_metric_spec.rb'
       - 'spec/lib/gitlab/schema/validation/sources/database_spec.rb'
+      - 'spec/db/schema_validation_spec.rb'
+
+  # The parser and statement stay in the monolith, so only these specs run the gem's lexer through them.
+  - source: 'gems/gitlab-ci-config/lib/.+\.rb'
+    test:
+      - 'spec/lib/gitlab/ci/pipeline/expression/statement_spec.rb'
+      - 'spec/lib/gitlab/ci/pipeline/expression/parser_spec.rb'
+      - 'spec/lib/gitlab/ci/inputs/rules_converter_spec.rb'
 
   # Migration should map to either timestamped or non-timestamped spec
   - source: 'db/(?:post_)?migrate/(?:[0-9]+)_(?<name>.+)\.rb'
@@ -158,6 +196,12 @@ mapping:
   # EE/FOSS views should map to respective spec
   - source: '(?<prefix>(?:domains/[^/]+/)?(?:ee/)?)app/views/(?<rest>.+)\.haml'
     test: '%{prefix}spec/views/%{rest}.haml_spec.rb'
+
+  # Compliance CSV export emails share one view spec
+  - source:
+      - 'ee/app/views/notify/compliance_.+_csv_email(\.html)?\.haml'
+      - 'ee/app/views/notify/merge_commits_csv_email\.html\.haml'
+    test: 'ee/spec/views/notify/compliance_csv_exports_spec.rb'
 
   # EE/FOSS controllers should map to request specs
   - source: '(?<prefix>(?:domains/[^/]+/)?(?:ee/)?)app/controllers/(?<rest>.+)\.rb'
@@ -180,15 +224,6 @@ mapping:
     test:
       - 'spec/graphql/all_queries_spec.rb'
       - 'ee/spec/graphql/all_queries_spec.rb'
-
-  # vue3_migration.yml files and their sibling page index.js entrypoints are
-  # validated together (orphan and schema checks). A vue3_migration.yml is only
-  # valid next to an index.js, so a change to either can break the spec.
-  # See https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253552
-  - source:
-      - '(ee/|jh/)?app/assets/javascripts/pages/.+/vue3_migration\.yml'
-      - '(ee/|jh/)?app/assets/javascripts/pages/.+/index\.js'
-    test: 'spec/lib/gitlab/vue3_migration_files_spec.rb'
 
   # EE/FOSS spec code should map to itself
   - source: '(?<rest>.+_spec\.rb)'
@@ -228,6 +263,69 @@ mapping:
       - 'ee/lib/(.+/)?api/.+\.rb'
       - 'ee/spec/support/api/routes_without_tier\.yml'
     test: 'ee/spec/lib/api/every_ee_api_endpoint_tier_spec.rb'
+
+  # Specs that read API routes built at boot, which coverage can't see.
+  - source:
+      - '(?:ee/)?lib/(?:ee/)?api/.+\.rb'
+      - 'ee/lib/gitlab_subscriptions/api/.+\.rb'
+    test:
+      - 'ee/spec/lib/ai/tool_rules/governable_tools_container_spec.rb'
+      - 'ee/spec/lib/ai/tool_rules/governed_tool_identity_spec.rb'
+      - 'ee/spec/lib/ai/tool_rules/registry_spec.rb'
+      - 'ee/spec/lib/api/every_ee_api_endpoint_tier_spec.rb'
+      - 'ee/spec/lib/api/work_items/parity_spec.rb'
+      - 'ee/spec/lib/ee/api/mcp/handlers/call_tool_spec.rb'
+      - 'ee/spec/models/ai/catalog/mcp_tool_spec.rb'
+      - 'ee/spec/requests/api/mcp/handlers/list_tools_spec.rb'
+      - 'ee/spec/requests/api/mcp/handlers/orbit_tools_spec.rb'
+      - 'ee/spec/services/ai/duo_workflows/mcp_config_service_spec.rb'
+      - 'ee/spec/services/ee/mcp/tools/manager_spec.rb'
+      - 'ee/spec/services/mcp/tools/base/api_tool_spec.rb'
+      - 'ee/spec/services/mcp/tools/duo_workflows/availability_spec.rb'
+      - 'ee/spec/services/mcp/tools/duo_workflows/get_duo_session_service_spec.rb'
+      - 'ee/spec/services/mcp/tools/duo_workflows/get_duo_session_tool_spec.rb'
+      - 'ee/spec/services/mcp/tools/security/availability_spec.rb'
+      - 'spec/lib/api/every_api_endpoint_documented_spec.rb'
+      - 'spec/lib/api/every_api_endpoint_spec.rb'
+      - 'spec/lib/api/work_items/parity_spec.rb'
+      - 'spec/lib/api/work_items/token_boundary_spec.rb'
+      - 'spec/lib/gitlab/mcp/legacy_project_argument_spec.rb'
+      - 'spec/lib/gitlab/mcp/work_item_id_argument_spec.rb'
+      - 'spec/lib/gitlab/rack_attack/labkit_rate_limit/endpoint_resolver_spec.rb'
+      - 'spec/lib/gitlab/request_endpoints_spec.rb'
+      - 'spec/requests/api/mcp/handlers/list_tools_spec.rb'
+      - 'spec/services/mcp/tools/annotation_coverage_spec.rb'
+      - 'spec/services/mcp/tools/base/aggregated_service_descendants_spec.rb'
+      - 'spec/services/mcp/tools/base/api_tool_spec.rb'
+      - 'spec/services/mcp/tools/commits/list_commits_service_spec.rb'
+      - 'spec/services/mcp/tools/concerns/cursor_pagination_spec.rb'
+      - 'spec/services/mcp/tools/granular_boundary_governance_spec.rb'
+      - 'spec/services/mcp/tools/human_description_coverage_spec.rb'
+      - 'spec/services/mcp/tools/manager_spec.rb'
+      - 'spec/services/mcp/tools/merge_requests/list_merge_requests_service_spec.rb'
+      - 'spec/services/mcp/tools/repositories/add_commit_service_spec.rb'
+      - 'spec/services/mcp/tools/schema_defaults_spec.rb'
+      - 'spec/services/mcp/tools/toolset_coverage_spec.rb'
+      - 'spec/services/mcp/tools/work_items/save_work_item_service_spec.rb'
+      - 'spec/tasks/grape_rake_spec.rb'
+
+  # Parity specs read GraphQL fields defined at class load, unseen by coverage.
+  - source:
+      - '(?:ee/)?app/graphql/(?:ee/)?types/work_item_type\.rb'
+      - '(?:ee/)?app/graphql/(?:ee/)?types/work_items/.+\.rb'
+      - '(?:ee/)?app/graphql/(?:ee/)?mutations/work_items/create\.rb'
+      - '(?:ee/)?app/graphql/(?:ee/)?resolvers/work_items_resolver\.rb'
+      - 'app/graphql/resolvers/namespaces/work_items_resolver\.rb'
+      - 'app/graphql/resolvers/concerns/search_arguments\.rb'
+      - 'app/graphql/mutations/concerns/mutations/work_items/shared_arguments\.rb'
+      - 'app/graphql/resolvers/concerns/work_items/shared_filter_arguments\.rb'
+    test:
+      - 'ee/spec/lib/api/work_items/parity_spec.rb'
+      - 'spec/lib/api/work_items/parity_spec.rb'
+
+  # Reads every action's feature category, set at class load.
+  - source: '(?:domains/[^/]+/)?(?:ee/)?app/controllers/.+\.rb'
+    test: 'spec/controllers/every_controller_spec.rb'
 
   # Mailer previews
   - source: '(?<prefix>ee/)?app/mailers/(?<inner_prefix>ee/)?previews/.+\.rb'
@@ -354,6 +452,12 @@ mapping:
       - 'ee/spec/config/metrics/every_metric_definition_spec.rb'
       - 'spec/lib/gitlab/usage/metric_definition_validate_all_spec.rb'
 
+  # The generic spec/support rule maps these shared examples to a support spec that does not exist
+  - source: 'spec/support/shared_examples/config/metrics/every_metric_definition_shared_examples\.rb'
+    test:
+      - 'spec/config/metrics/every_metric_definition_spec.rb'
+      - 'ee/spec/config/metrics/every_metric_definition_spec.rb'
+
   # Internal event/Snowplow event definitions map to schema validation spec
   - source:
       - '(ee/)?config/events/.+\.yml'
@@ -451,17 +555,16 @@ mapping:
   # The Feature catalog drift spec compares the CE catalog with the group and project sidebars,
   # whose tiers come from each licensed feature's plan
   - source:
-      - 'lib/onboarding/feature_library/catalog(/.+)?\.rb'
+      - 'app/models/onboarding/feature_library/catalog(/.+)?\.rb'
       - '(ee/)?lib/(ee/)?sidebars/(groups|projects)/.+\.rb'
       - 'ee/app/models/gitlab_subscriptions/features\.rb'
       - 'lib/sidebars/menu_item\.rb'
       - 'ee/lib/ee/sidebars/menu\.rb'
-    test: 'ee/spec/lib/onboarding/feature_library/catalog_drift_spec.rb'
+    test: 'ee/spec/models/onboarding/feature_library/catalog_drift_spec.rb'
 
-  # The Explore pages endpoint serializes the Feature catalog, plan context and upgrade CTA
+  # The Explore pages endpoint serializes the Feature catalog, plan context and page header CTA
   - source:
-      - 'lib/onboarding/feature_library/.+\.rb'
-      - 'ee/lib/ee/onboarding/feature_library/.+\.rb'
+      - '(ee/)?app/(models|presenters|serializers)/(ee/)?onboarding/feature_library/.+\.rb'
     test: '{,ee/}spec/requests/onboarding/feature_library_controller_spec.rb'
 
   # See https://gitlab.com/gitlab-org/gitlab/-/issues/466068#note_2131393513
@@ -575,8 +678,25 @@ mapping:
   - source: 'doc/api/glql\.md'
     test: 'spec/lib/analytics/glql/documentation_spec.rb'
 
+  # The catalog spec checks each entry's docs page and heading exist
+  - source: 'doc/(user|ci|operations|administration)/.+\.md'
+    test: 'spec/models/onboarding/feature_library/catalog_spec.rb'
+
   - source: 'scripts/lint-doc\.sh'
     test: 'spec/scripts/lint_doc_spec.rb'
+
+  - source: 'scripts/rubocop-doc-links\.sh'
+    test: 'spec/rubocop/docs_anchor_helpers_spec.rb'
+
+  - source:
+      - 'tooling/bin/lefthook_changed_files(\.rb)?'
+      - 'tooling/bin/ruby_without_gems'
+    test: 'spec/tooling/lib/tooling/lefthook/changed_files_spec.rb'
+
+  - source:
+      - 'tooling/bin/lefthook_gettext_files(\.rb)?'
+      - 'tooling/bin/ruby_without_gems'
+    test: 'spec/tooling/lib/tooling/lefthook/gettext_files_spec.rb'
 
   # System analytics dashboards: the definition drives its content spec and the loader spec
   - source: 'ee/lib/gitlab/analytics/dashboards/system/(?<name>.+)\.yaml'
@@ -612,4 +732,42 @@ mapping:
 
   # GLQL shared examples should trigger the feature spec that includes them
   - source: 'spec/support/shared_examples/features/glql/glql_shared_examples\.rb'
-    test: 'spec/features/work_items/issues/new/user_creates_issue_spec.rb'
+    test: 'spec/features/work_items/new/user_creates_issue/embedded_views_spec.rb'
+  - source: 'ee/spec/support/shared_examples/features/glql/glql_shared_examples\.rb'
+    test: 'ee/spec/features/work_items/issues/new/user_creates_issue_spec.rb'
+
+  # No feature spec path contains `glql`, so JsToSystemSpecsMappings selects nothing for GLQL frontend changes
+  - source: '(ee/)?app/assets/javascripts/glql/.+'
+    test:
+      - 'spec/features/work_items/new/user_creates_issue/embedded_views_spec.rb'
+      - 'ee/spec/features/work_items/issues/new/user_creates_issue_spec.rb'
+
+  # Gitlab::GitAccess specs are split by topic into a directory
+  - source:
+      - 'lib/gitlab/git_access\.rb'
+      - 'spec/support/shared_contexts/lib/gitlab/git_access_shared_context\.rb'
+    test: 'spec/lib/gitlab/git_access/*_spec.rb'
+
+  # OmniauthCallbacksController controller specs are split by topic into a directory
+  - source:
+      - '(ee/)?app/controllers/(ee/)?omniauth_callbacks_controller\.rb'
+      - 'spec/support/shared_examples/controllers/omniauth_callbacks_controller_shared_examples\.rb'
+    test: 'spec/controllers/omniauth_callbacks_controller/*_spec.rb'
+
+  # The Go middleware spec is split by Git access protocol setting
+  - source:
+      - 'lib/gitlab/middleware/go\.rb'
+      - 'spec/support/shared_examples/lib/gitlab/middleware/go_shared_examples\.rb'
+    test: 'spec/lib/gitlab/middleware/go/*_spec.rb'
+
+  # NotificationService specs are split by topic into a directory
+  - source:
+      - '(?:ee/)?app/services/(?:ee/)?notification_service\.rb'
+      - 'spec/support/shared_contexts/services/notification_service_shared_context\.rb'
+    test: 'spec/services/notification_service/*_spec.rb'
+
+  # API::Ai::DuoWorkflows::Workflows request specs are split by endpoint into a directory
+  - source:
+      - 'ee/lib/api/ai/duo_workflows/workflows\.rb'
+      - 'ee/spec/support/shared_contexts/requests/api/ai/duo_workflows/workflows_shared_contexts\.rb'
+    test: 'ee/spec/requests/api/ai/duo_workflows/workflows/*_spec.rb'

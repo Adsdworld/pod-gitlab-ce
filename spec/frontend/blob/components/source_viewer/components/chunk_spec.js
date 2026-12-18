@@ -296,11 +296,12 @@ describe('Chunk component', () => {
     });
 
     it('passes each group commit through to BlameCommitInfo', () => {
-      createWithBlame();
+      createWithBlame({ projectPath: 'group/project' });
 
       expect(findCommitInfos().at(0).props()).toMatchObject({
         commit: CHUNK_BLAME_GROUPS_MOCK[0].commit,
         previousBlamePath: CHUNK_BLAME_GROUPS_MOCK[0].commitData.previousBlamePath,
+        projectPath: 'group/project',
       });
     });
 

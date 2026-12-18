@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe SafeFormatHelper, feature_category: :shared do
+RSpec.describe SafeFormatHelper, feature_category: :internationalization do
   describe '#safe_format' do
     shared_examples 'safe formatting' do
       subject { helper.safe_format(format, args) }

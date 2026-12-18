@@ -154,7 +154,7 @@ export const navigationItems = (state) =>
       is_active: Boolean(item?.active),
       pill_count: item?.count
         ? `${formatSearchResultCount(item.count)}${addCountOverLimit(item.count)}`
-        : '-',
+        : '',
     };
 
     return navigation;

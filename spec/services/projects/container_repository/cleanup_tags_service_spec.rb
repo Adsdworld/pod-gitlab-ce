@@ -8,7 +8,11 @@ RSpec.describe Projects::ContainerRepository::CleanupTagsService, feature_catego
 
   let(:params) { {} }
   let(:extra_params) { {} }
-  let(:service) { described_class.new(container_repository: container_repository, current_user: user, params: params.merge(extra_params)) }
+  let(:service) do
+    described_class.new(
+      container_repository: container_repository, current_user: user, params: params.merge(extra_params)
+    )
+  end
 
   before do
     stub_container_registry_config(enabled: true)
@@ -62,7 +66,9 @@ RSpec.describe Projects::ContainerRepository::CleanupTagsService, feature_catego
         let(:service_double) { instance_double(service_class.to_s) }
 
         it "uses cleanup tags service #{service_class}" do
-          expect(service_class).to receive(:new).with(container_repository: container_repository, current_user: user, params: params).and_return(service_double)
+          expect(service_class).to receive(:new)
+            .with(container_repository: container_repository, current_user: user, params: params)
+            .and_return(service_double)
           expect(service_double).to receive(:execute).and_return('return value')
           expect(service).to receive(:log_info)
                                .with(
@@ -75,7 +81,7 @@ RSpec.describe Projects::ContainerRepository::CleanupTagsService, feature_catego
         end
       end
 
-      context 'supporting the gitlab api' do
+      context 'when supporting the gitlab api' do
         before do
           allow(container_repository.gitlab_api_client).to receive(:supports_gitlab_api?).and_return(true)
         end
@@ -83,7 +89,7 @@ RSpec.describe Projects::ContainerRepository::CleanupTagsService, feature_catego
         it_behaves_like 'calling service', ::Projects::ContainerRepository::Gitlab::CleanupTagsService, extra_log_data: { gitlab_cleanup_tags_service: true }
       end
 
-      context 'not supporting the gitlab api' do
+      context 'when not supporting the gitlab api' do
         before do
           allow(container_repository.gitlab_api_client).to receive(:supports_gitlab_api?).and_return(false)
         end

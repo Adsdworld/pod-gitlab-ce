@@ -69,4 +69,80 @@ RSpec.describe 'Subscriptions::Notes::Deleted', feature_category: :team_planning
       end
     end
   end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:access_token) do
+      create(:granular_pat, user: guest, boundary: ::Authz::Boundary.for(token_boundary),
+        permissions: [::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name])
+    end
+
+    let(:subscribe) { note_deleted_subscription_with_token(noteable, guest, access_token) }
+
+    context 'when the note is on a project work item' do
+      let(:token_boundary) { project }
+      let(:noteable) { task }
+
+      context 'with the read permission of the note' do
+        let(:permission) { :read_note }
+
+        it 'receives the id of the deleted note' do
+          expect(deleted_note['id']).to eq(note.to_gid.to_s)
+        end
+      end
+
+      context 'with only the read permission of the project' do
+        let(:permission) { :read_project }
+
+        it 'does not receive any data' do
+          expect(response).to be_nil
+        end
+      end
+    end
+
+    context 'when the note is on a group work item', if: Gitlab.ee? do
+      let_it_be(:group) { create(:group, :private, guests: guest) }
+      let_it_be(:group_work_item) { create(:work_item, :group_level, namespace: group) }
+      let_it_be_with_refind(:note) { create(:note, :on_group_work_item, noteable: group_work_item) }
+
+      let(:token_boundary) { group }
+      let(:noteable) { group_work_item }
+
+      before do
+        stub_licensed_features(epics: true)
+      end
+
+      context 'with the read permission of the note' do
+        let(:permission) { :read_note }
+
+        it 'receives the id of the deleted note' do
+          expect(deleted_note['id']).to eq(note.to_gid.to_s)
+        end
+      end
+
+      context 'with only the read permission of the group' do
+        let(:permission) { :read_group }
+
+        it 'does not receive any data' do
+          expect(response).to be_nil
+        end
+      end
+    end
+  end
+
+  def note_deleted_subscription_with_token(noteable, current_user, access_token)
+    mock_channel = Graphql::Subscriptions::ActionCable::MockActionCable.get_mock_channel
+
+    query = <<~SUBSCRIPTION
+      subscription {
+        workItemNoteDeleted(noteableId: "#{noteable.to_gid}") {
+          id
+        }
+      }
+    SUBSCRIPTION
+
+    GitlabSchema.execute(query, context: { current_user: current_user, channel: mock_channel,
+                                           access_token: access_token })
+
+    mock_channel
+  end
 end

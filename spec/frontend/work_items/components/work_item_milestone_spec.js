@@ -8,6 +8,7 @@ import { mockTracking } from 'helpers/tracking_helper';
 import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { TRACKING_CATEGORY_SHOW } from '~/work_items/constants';
+import { newWorkItemId } from '~/work_items/utils';
 import updateWorkItemMutation from '~/work_items/graphql/update_work_item.mutation.graphql';
 import projectMilestonesQuery from '~/sidebar/queries/project_milestones.query.graphql';
 import { ISSUE_MR_CHANGE_MILESTONE } from '~/behaviors/shortcuts/keybindings';
@@ -48,6 +49,7 @@ describe('WorkItemMilestone component', () => {
     searchQueryHandler = successSearchQueryHandler,
     mutationHandler = successUpdateWorkItemMutationHandler,
     isGroup = false,
+    id = workItemId,
   } = {}) => {
     wrapper = mountFn(WorkItemMilestone, {
       apolloProvider: createMockApollo([
@@ -58,7 +60,7 @@ describe('WorkItemMilestone component', () => {
         fullPath: 'full-path',
         canUpdate,
         workItemMilestone: milestone,
-        workItemId,
+        workItemId: id,
         workItemType,
         isGroup,
       },
@@ -166,7 +168,6 @@ describe('WorkItemMilestone component', () => {
             milestoneId: null,
           },
         },
-        useWorkItemFeatures: true,
       });
 
       await waitForPromises();
@@ -194,6 +195,21 @@ describe('WorkItemMilestone component', () => {
       await nextTick();
 
       expect(findSidebarDropdownWidget().props('itemValue')).toBe(milestoneAtIndex.id);
+    });
+  });
+
+  describe('when creating a new work item', () => {
+    it('emits `update-widget-draft` with the selected milestone path', async () => {
+      const milestoneAtIndex = projectMilestonesResponse.data.namespace.attributes.nodes[0];
+      createComponent({ id: newWorkItemId(workItemType) });
+
+      showDropdown();
+      await waitForPromises();
+      findSidebarDropdownWidget().vm.$emit('update-value', milestoneAtIndex.id);
+
+      expect(wrapper.emitted('update-widget-draft')).toEqual([
+        [{ milestone: expect.objectContaining({ webPath: milestoneAtIndex.webPath }) }],
+      ]);
     });
   });
 

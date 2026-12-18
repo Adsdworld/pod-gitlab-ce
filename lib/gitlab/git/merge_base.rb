@@ -16,10 +16,9 @@ module Gitlab
           raise ReferenceNotFoundError, "Can't find merge base for unknown refs: #{unknown_refs.inspect}"
         end
 
-        strong_memoize(:sha) do
-          @repository.merge_base(*commits_for_refs.map(&:id))
-        end
+        @repository.merge_base(*commits_for_refs.map(&:id))
       end
+      strong_memoize_attr :sha
 
       # Returns the merge base as a Gitlab::Git::Commit
       def commit

@@ -50,8 +50,16 @@ authz_project_authorizations_refresh_worker:
   cron: "*/1 * * * *"
 
 authz_reverify_project_authorizations_cron_worker:
-  class: Authz::ReverifyProjectAuthorizationsCronWorker
+  class: Authz::ScheduleReverifyProjectAuthorizationsWorker
   cron: "*/1 * * * *"
+
+background_operation_delete_expired_ml_runs:
+  class: Database::BackgroundOperation::CronEnqueueWorker
+  cron: "37 * * * *"
+  args:
+    job_class_name: "DeleteExpiredMlRuns"
+    table_name: "ml_candidates"
+    column_name: "id"
 
 background_operation_environments_auto_delete:
   class: Database::BackgroundOperation::CronEnqueueWorker
@@ -122,12 +130,26 @@ background_operation_merge_request_cleanup_schedules_delete_completed:
       # much of the table a pass covers.
       sub_batch_size: 500
 
+background_operation_todos_delete_old_done:
+  class: Database::BackgroundOperation::CronEnqueueWorker
+  cron: "30 2 * * *"
+  args:
+    job_class_name: "TodosDeleteOldDone"
+    table_name: "todos"
+    column_name: "id"
+    options:
+      sub_batch_size: 500
+
 background_operations_worker_cell_local_ci_database:
   class: Database::BackgroundOperation::CiSchedulerCellLocalWorker
   cron: "* * * * *"
 
 background_operations_worker_cell_local_main_database:
   class: Database::BackgroundOperation::MainSchedulerCellLocalWorker
+  cron: "* * * * *"
+
+background_operations_worker_cell_local_pm_database:
+  class: Database::BackgroundOperation::PmSchedulerCellLocalWorker
   cron: "* * * * *"
 
 background_operations_worker_cell_local_sec_database:
@@ -142,12 +164,20 @@ background_operations_worker_main_database:
   class: Database::BackgroundOperation::MainSchedulerWorker
   cron: "* * * * *"
 
+background_operations_worker_pm_database:
+  class: Database::BackgroundOperation::PmSchedulerWorker
+  cron: "* * * * *"
+
 background_operations_worker_sec_database:
   class: Database::BackgroundOperation::SecSchedulerWorker
   cron: "* * * * *"
 
 batched_background_migration_worker_ci_database:
   class: Database::BatchedBackgroundMigration::CiDatabaseWorker
+  cron: "* * * * *"
+
+batched_background_migration_worker_pm_database:
+  class: Database::BatchedBackgroundMigration::PmDatabaseWorker
   cron: "* * * * *"
 
 batched_background_migration_worker_sec_database:
@@ -185,6 +215,10 @@ cells_schedule_claims_verification_worker:
 ci_archive_traces_cron_worker:
   class: Ci::ArchiveTracesCronWorker
   cron: "17 * * * *"
+
+ci_catalog_bundled_resources_sync_worker:
+  class: Ci::Catalog::BundledResources::SyncWorker
+  cron: "23 */8 * * *"
 
 ci_catalog_resources_aggregate_last30_day_usage_worker:
   class: Ci::Catalog::Resources::AggregateLast30DayUsageWorker
@@ -272,6 +306,10 @@ container_expiration_policy_worker:
   class: ContainerExpirationPolicyWorker
   cron: "50 * * * *"
 
+database_db_key_base_reencryption_cron_worker:
+  class: Database::DbKeyBaseReencryptionCronWorker
+  cron: "20 * * * *"
+
 database_monitor_locked_tables_cron_worker:
   class: Database::MonitorLockedTablesWorker
   cron: "30 7 */3 * *"
@@ -319,6 +357,10 @@ image_ttl_group_policy_worker:
 import_export_project_cleanup_worker:
   class: ImportExportProjectCleanupWorker
   cron: "0 * * * *"
+
+import_offline_stale_export_worker:
+  class: Import::Offline::StaleExportWorker
+  cron: "0 */4 * * *"
 
 import_placeholder_user_cleanup_worker:
   class: Import::PlaceholderUserCleanupWorker

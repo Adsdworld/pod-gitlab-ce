@@ -25,6 +25,43 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
     end
   end
 
+  describe '#user' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:deploy_token) { create(:deploy_token, projects: [project]) }
+    let_it_be(:rsa_key) { OpenSSL::PKey::RSA.generate(3072) }
+
+    let(:user_id) { user.id }
+    let(:deploy_token_id) { deploy_token.id }
+    let(:token) do
+      JSONWebToken::RSAToken.new(rsa_key).tap { |token| token[:user_info] = { id_key => origin_id } }
+    end
+
+    let(:raw_event) { { 'action' => 'push', 'actor' => { 'user_type' => user_type, 'user' => token.encoded } } }
+
+    subject { described_class.new(raw_event).user }
+
+    before do
+      allow(JSONWebToken::RSAToken).to receive(:cached_key).and_return(rsa_key)
+    end
+
+    where(:user_type, :id_key, :origin_id, :expected_user) do
+      'gitlab_or_ldap' | :user_id         | ref(:user_id)                | ref(:user)
+      'deploy_token'   | :deploy_token_id | ref(:deploy_token_id)        | nil
+      'gitlab_or_ldap' | :user_id         | ref(:non_existing_record_id) | nil
+      'deploy_token'   | :deploy_token_id | ref(:non_existing_record_id) | nil
+    end
+
+    with_them do
+      it { is_expected.to eq(expected_user) }
+    end
+
+    context 'without an actor' do
+      let(:raw_event) { { 'action' => 'push' } }
+
+      it { is_expected.to be_nil }
+    end
+  end
+
   describe '#handle!' do
     let(:action) { 'push' }
     let(:repository) { project.full_path }
@@ -125,12 +162,12 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
       end
     end
 
-    subject { described_class.new(raw_event).track! }
+    subject(:track_event) { described_class.new(raw_event).track! }
 
     shared_examples 'tracking a deploy_token internal event' do
       it 'sends a tracking event' do
         event_name = "i_container_registry_#{event}_deploy_token"
-        expect { subject }
+        expect { track_event }
           .to trigger_internal_events(event_name)
           .with(
             project: project,
@@ -144,7 +181,7 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
     shared_examples 'tracking a user internal event' do
       it 'sends a tracking event' do
         event_name = "i_container_registry_#{event}_user"
-        expect { subject }
+        expect { track_event }
           .to trigger_internal_events(event_name)
           .with(
             user: originator,
@@ -157,7 +194,7 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
 
     shared_examples 'no tracking is sent' do
       it 'does not send a tracking event' do
-        expect { subject }.not_to trigger_internal_events
+        expect { track_event }.not_to trigger_internal_events
       end
     end
 
@@ -167,7 +204,7 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
           expect(originator_class).to receive(:find).with(originator.id)
         end
 
-        subject
+        track_event
       end
     end
 
@@ -189,7 +226,7 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
       with_them do
         # Internal events are tested via the shared examples in the actor-specific contexts below
         it 'processes the event' do
-          expect { subject }.not_to raise_error
+          expect { track_event }.not_to raise_error
         end
       end
     end
@@ -213,7 +250,7 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
       with_them do
         # Internal events are tested via the shared examples in the actor-specific contexts below
         it 'processes the event' do
-          expect { subject }.not_to raise_error
+          expect { track_event }.not_to raise_error
         end
       end
     end
@@ -352,9 +389,9 @@ RSpec.describe ContainerRegistry::Event, feature_category: :container_registry d
 
         context 'when the event is not a valid trackable event' do
           where(:target, :action, :event, :user_type, :count) do
-            { 'repository' => 'foo/bar' }  | 'delete'   | 'delete_repository'  |  'not_a_user'              |  0
-            { 'tag' => 'latest' }          | 'copy'     | ''                   |  nil                       |  0
-            { 'repository' => 'foo/bar' }  | 'copy'     | ''                   |  ''                        |  0
+            { 'repository' => 'foo/bar' } | 'delete' | 'delete_repository' | 'not_a_user' | 0
+            { 'tag' => 'latest' }         | 'copy'   | ''                  | nil          | 0
+            { 'repository' => 'foo/bar' } | 'copy'   | ''                  | ''           | 0
           end
 
           with_them do

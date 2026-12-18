@@ -76,29 +76,19 @@ module Gitlab
 
         has_line_conflict = suggestions_per_file.any?(&:line_conflict?)
 
-        if has_line_conflict
-          return _('Suggestions are not applicable as their lines cannot overlap.')
-        end
+        return _('Suggestions are not applicable as their lines cannot overlap.') if has_line_conflict
 
         nil
       end
 
       def error_for_suggestion(suggestion)
-        unless suggestion.diff_file
-          return _('A file was not found.')
-        end
+        return _('A file was not found.') unless suggestion.diff_file
 
-        unless on_same_branch?(suggestion)
-          return _('Suggestions must all be on the same branch.')
-        end
+        return _('Suggestions must all be on the same branch.') unless on_same_branch?(suggestion)
 
-        unless suggestion.appliable?(cached: false)
-          return suggestion.inapplicable_reason(cached: false)
-        end
+        return suggestion.inapplicable_reason(cached: false) unless suggestion.appliable?(cached: false)
 
-        unless latest_source_head?(suggestion)
-          return _('A file has been changed.')
-        end
+        return _('A file has been changed.') unless latest_source_head?(suggestion)
 
         nil
       end

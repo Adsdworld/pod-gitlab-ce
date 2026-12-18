@@ -70,7 +70,11 @@ RSpec.describe 'Database schema',
       govern_policy_enforcements: %w[project_id], # No FK: the Policy Store owns its integrity so it can be extracted, per GOVERN-008
       govern_policy_evaluations: %w[project_id environment_id user_id], # No FK per GOVERN-008; audit-style rows keep their scope/principal refs after deletion
       instance_audit_events: %w[author_id target_id],
-      project_compliance_violations: %w[audit_event_id], # audit_events table doesn't have id as the primary key instead the primary key is btree (id, created_at)
+      # audit_events table doesn't have id as the primary key instead the primary key is btree (id, created_at).
+      # audit_event_cloud_id is the UUID of an AI audit event, which can be stored in ClickHouse only, and
+      # workflow_id and ai_governance_session_id outlive their session so the violation keeps its
+      # compliance record.
+      project_compliance_violations: %w[audit_event_id audit_event_cloud_id workflow_id ai_governance_session_id],
       authz_refresh_events: %w[target_id scope_id], # Polymorphic queue targets; events must outlive deleted records
       award_emoji: %w[awardable_id user_id],
       aws_roles: %w[role_external_id],
@@ -124,11 +128,18 @@ RSpec.describe 'Database schema',
       deploy_keys_projects: %w[deploy_key_id],
       deployments: %w[deployable_id user_id],
       draft_notes: %w[discussion_id commit_id],
+      # Covered through the workflow_id loose foreign key, which marks the row pending_destruction.
+      duo_workflows_session_capsules: %w[namespace_id],
       # No FK as a cascade would delete rows and leave their object storage files undeleted.
       # Rows are removed by a cleanup worker once the workflow delete nullifies workflow_id.
       duo_workflows_session_files: %w[namespace_id project_id],
+      # Copied from the parent file, which can reference a deleted project or namespace.
+      # Rows are removed via the ON DELETE CASCADE on duo_workflows_session_file_id.
+      duo_workflows_session_file_states: %w[namespace_id project_id],
       # No FK to preserve attribution when the trigger/schedule is deleted
       duo_workflows_workflows: %w[trigger_flow_trigger_id trigger_flow_schedule_id],
+      # A digest of the rotation's keys, not a reference
+      encryption_key_rotations: %w[rotation_id],
       epics: %w[updated_by_id last_edited_by_id state_id],
       events: %w[target_id],
       forked_project_links: %w[forked_from_project_id],
@@ -147,6 +158,8 @@ RSpec.describe 'Database schema',
       ldap_group_links: %w[group_id],
       members: %w[source_id created_by_id],
       merge_requests: %w[last_edited_by_id state_id],
+      # Watermark compared by id order and never joined through
+      merge_request_code_owner_rule_syncs: %w[merge_request_diff_id],
       merge_request_commits_metadata: %w[project_id commit_author_id committer_id],
       merge_request_diff_commits: %w[project_id commit_author_id committer_id merge_request_commits_metadata_id],
       # merge_request_diff_commits_b5377a7a34 is the temporary table for the merge_request_diff_commits partitioning
@@ -185,6 +198,7 @@ RSpec.describe 'Database schema',
       p_ci_finished_pipeline_ch_sync_events: %w[pipeline_id],
       p_ci_job_annotations: %w[project_id],
       p_ci_job_definitions: %w[partition_id],
+      p_ci_job_interventions: %w[partition_id],
       p_ci_pipeline_artifact_states: %w[partition_id],
       p_ci_pipeline_variables: %w[project_id],
       p_ci_pipelines_config: %w[partition_id project_id],
@@ -200,7 +214,6 @@ RSpec.describe 'Database schema',
       project_error_tracking_settings: %w[sentry_project_id],
       project_statistics: %w[namespace_id],
       projects: %w[mirror_user_id],
-      push_rules: %w[organization_id], # Legacy column; org rules live in organization_push_rules. Column drop tracked in gitlab-org/gitlab#623433
       redirect_routes: %w[source_id],
       repository_languages: %w[programming_language_id language_id],
       routes: %w[source_id],
@@ -293,6 +306,7 @@ RSpec.describe 'Database schema',
       # Fixes performance issues with the deletion of web-hooks with many log entries
       web_hook_logs: %w[web_hook_id],
       web_hook_logs_daily: %w[web_hook_id organization_id group_id project_id],
+      ml_candidate_latest_metrics: %w[metric_id], # high-water mark for the upsert; rows are deleted with their run
       ml_candidates: %w[internal_id],
       value_stream_dashboard_counts: %w[namespace_id],
       vulnerability_export_parts: %w[start_id end_id],
@@ -303,6 +317,7 @@ RSpec.describe 'Database schema',
       group_secrets_manager_maintenance_tasks: %w[user_id group_id root_namespace_id organization_id], # plain ID columns for task service path resolution, no FK needed
       project_secrets_managers: %w[organization_id root_namespace_id], # denormalized ids for the trigger-based deprovision flow, no FK needed. Sharding key FK is on project_id
       group_secrets_managers: %w[organization_id root_namespace_id], # denormalized ids for the trigger-based deprovision flow, no FK needed. Sharding key FK is on group_id
+      secrets_manager_variable_migration_items: %w[variable_id], # ci_variables is in the CI database
       ai_testing_terms_acceptances: %w[user_id], # testing terms only have 1 entry, and if the user is deleted the record should remain
       namespace_settings: %w[early_access_program_joined_by_id], # isn't used inside product itself. Only through Snowflake
       workspaces_agent_config_versions: %w[item_id], # polymorphic associations
@@ -311,7 +326,6 @@ RSpec.describe 'Database schema',
       secret_detection_token_statuses: %w[project_id],
       security_finding_token_statuses: %w[security_finding_id],
       subscription_user_add_on_assignment_versions: %w[item_id user_id purchase_id], # Managed by paper_trail gem, no need for FK on the historical data
-      virtual_registries_packages_maven_cache_entries: %w[group_id], # We can't use a foreign key due to object storage references
       virtual_registries_packages_maven_local_upstreams: %w[local_group_id local_project_id], # local upstreams need asynchronous deletion
       # system_defined_status_id reference to fixed items model which is stored in code
       work_item_current_statuses: %w[system_defined_status_id],
@@ -344,7 +358,7 @@ RSpec.describe 'Database schema',
   let_it_be(:ignored_tables_with_too_many_indexes) do
     {
       deployments: 18,
-      duo_workflows_workflows: 16,
+      duo_workflows_workflows: 21,
       epics: 19,
       events: 16,
       ci_runners: 16,
@@ -617,7 +631,10 @@ RSpec.describe 'Database schema',
         "Ai::DuoWorkflows::Checkpoint" => %w[checkpoint metadata], # https://gitlab.com/gitlab-org/gitlab/-/issues/468632
         "Ai::DuoWorkflows::CheckpointHeader" => %w[checkpoint metadata], # slim langgraph checkpoint header; schema is externally defined
 
-        "ApplicationSetting" => %w[repository_storages_weighted oauth_provider rate_limits_unauthenticated_git_http],
+        # instance_uuid is encrypted and written with update_column; a validator would decrypt it on every save
+        "ApplicationSetting" => %w[
+          repository_storages_weighted oauth_provider rate_limits_unauthenticated_git_http instance_uuid
+        ],
         "AlertManagement::Alert" => %w[payload],
         "AlertManagement::HttpIntegration" => %w[payload_example],
         "Ci::Runner" => %w[config],

@@ -13,9 +13,7 @@ module Gitlab
       include Gitlab::Utils::StrongMemoize
 
       REV_LIST_COMMIT_LIMIT = 2_000
-      GITALY_INTERNAL_URL = 'ssh://gitaly/internal.git'
       GITLAB_PROJECTS_TIMEOUT = Gitlab.config.gitlab_shell.git_timeout
-      EMPTY_REPOSITORY_CHECKSUM = '0000000000000000000000000000000000000000'
       DEFAULT_LOG_OPTIONS = {
         limit: 10,
         offset: 0,
@@ -78,7 +76,7 @@ module Gitlab
       end
 
       def to_s
-        "<#{self.class.name}: #{self.gl_project_path}>"
+        "<#{self.class.name}: #{gl_project_path}>"
       end
 
       # Support Feature Flag Repository actor
@@ -188,14 +186,13 @@ module Gitlab
       end
 
       def expire_has_local_branches_cache
-        clear_memoization(:has_local_branches)
+        clear_memoization(:has_local_branches?)
       end
 
       def has_local_branches?
-        strong_memoize(:has_local_branches) do
-          uncached_has_local_branches?
-        end
+        uncached_has_local_branches?
       end
+      strong_memoize_attr :has_local_branches?
 
       # Git repository can contains some hidden refs like:
       #   /refs/notes/*
@@ -339,7 +336,7 @@ module Gitlab
 
         file_name = "#{name}.#{extension}"
         File.join(
-          storage_path, self.gl_repository, sha,
+          storage_path, gl_repository, sha,
           archive_variant_path(include_lfs_blobs, exclude_paths), file_name
         )
       end
@@ -413,9 +410,7 @@ module Gitlab
         options = DEFAULT_LOG_OPTIONS.merge(options)
 
         limit = options[:limit]
-        if limit == 0 || !limit.is_a?(Integer)
-          raise ArgumentError, "invalid Repository#log limit: #{limit.inspect}"
-        end
+        raise ArgumentError, "invalid Repository#log limit: #{limit.inspect}" if limit == 0 || !limit.is_a?(Integer)
 
         # call Gitaly client to fetch commits, if a NotFound happens we return an empty array
         begin
@@ -520,9 +515,10 @@ module Gitlab
       end
 
       def merged_branch_names(branch_names = [], include_identical: false)
-        return [] unless root_ref
+        root_ref_name = root_ref
+        return [] unless root_ref_name
 
-        root_branch = find_branch(root_ref)
+        root_branch = find_branch(root_ref_name)
         return [] unless root_branch
 
         root_sha = root_branch.target
@@ -562,9 +558,7 @@ module Gitlab
       end
 
       def diff_stats(left_id, right_id)
-        if [left_id, right_id].any? { |ref| ref.blank? || Gitlab::Git.blank_ref?(ref) }
-          return empty_diff_stats
-        end
+        return empty_diff_stats if [left_id, right_id].any? { |ref| ref.blank? || Gitlab::Git.blank_ref?(ref) }
 
         stats = wrapped_gitaly_errors do
           gitaly_commit_client.diff_stats(left_id, right_id)
@@ -847,7 +841,7 @@ module Gitlab
       def info_attributes
         return @info_attributes if @info_attributes
 
-        content = gitaly_repository_client.info_attributes
+        content = wrapped_gitaly_errors { gitaly_repository_client.info_attributes }
         @info_attributes = AttributesParser.new(content)
       end
 
@@ -915,7 +909,9 @@ module Gitlab
       end
 
       def write_ref(ref_path, ref, old_ref: nil)
-        ref_path = "#{Gitlab::Git::BRANCH_REF_PREFIX}#{ref_path}" unless ref_path.start_with?("refs/") || ref_path == "HEAD"
+        unless ref_path.start_with?("refs/") || ref_path == "HEAD"
+          ref_path = "#{Gitlab::Git::BRANCH_REF_PREFIX}#{ref_path}"
+        end
 
         wrapped_gitaly_errors do
           gitaly_repository_client.write_ref(ref_path, ref, old_ref)
@@ -1267,9 +1263,13 @@ module Gitlab
         end
       end
 
-      def get_patch_id(old_revision, new_revision, whole_diff_hash: true)
+      # @param old_revision [String]
+      # @param new_revision [String]
+      # @param context_free [Boolean] leave the context lines out of the patch ID
+      # @return [String]
+      def get_patch_id(old_revision, new_revision, context_free: false, whole_diff_hash: true)
         wrapped_gitaly_errors do
-          gitaly_commit_client.get_patch_id(old_revision, new_revision, whole_diff_hash: whole_diff_hash)
+          gitaly_commit_client.get_patch_id(old_revision, new_revision, context_free: context_free, whole_diff_hash: whole_diff_hash)
         end
       end
 

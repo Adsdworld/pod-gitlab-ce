@@ -17,16 +17,8 @@ class ResourceStateEvent < ResourceEvent
 
   before_validation :ensure_namespace_id
 
-  scope :merged_with_no_event_source, -> do
-    where(state: :merged, source_merge_request: nil, source_commit: nil)
-  end
-
   scope :merged_with_event_source, -> do
     where(state: :merged).and(where.not(source_merge_request: nil).or(where.not(source_commit: nil)))
-  end
-
-  scope :merged_by_another_merge_request, -> do
-    where(state: :merged).where.not(source_merge_request_id: nil)
   end
 
   def self.issuable_attrs

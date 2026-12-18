@@ -9,6 +9,7 @@ module Authz
 
     GROUP_SHARE_KEYS = %i[shared_with_group_id group_access member_role_id].freeze
     PROJECT_SHARE_KEYS = %i[group_access member_role_id group_traversal_ids].freeze
+    MAX_PROJECTS_TO_JOIN_NAMESPACES = 1_000
 
     # @param cached [Boolean] false keeps what it loads on the instance instead of the request
     def initialize(cached: true)
@@ -125,21 +126,39 @@ module Authz
       }
     end
 
+    # @note Joining reads the namespace once per project. For many IDs, reading each distinct namespace once is
+    #   cheaper even with the extra query; relations keep the join, as their size is unknown.
     def queried_project_rows(projects)
+      if projects.is_a?(Array) && projects.size > MAX_PROJECTS_TO_JOIN_NAMESPACES
+        return queried_project_rows_by_namespace(projects)
+      end
+
       namespaces = ::Namespace.arel_table
       columns = [:id, namespaces[:type], namespaces[:owner_id], namespaces[:traversal_ids],
         namespaces[:share_with_group_lock]]
 
       ::Project.id_in(projects).joins(:namespace)
         .pluck(*columns) # rubocop:disable Database/AvoidUsingPluckWithoutLimit -- bounded by the projects being checked
-        .to_h do |id, namespace_type, owner_id, traversal_ids, share_with_group_lock|
-          [id, {
-            namespace_type: namespace_type,
-            owner_id: owner_id,
-            traversal_ids: traversal_ids,
-            share_with_group_lock: share_with_group_lock
-          }]
-        end
+        .to_h { |id, *namespace| [id, queried_namespace_row(*namespace)] }
+    end
+
+    def queried_project_rows_by_namespace(project_ids)
+      namespace_ids = ::Project.id_in(project_ids).pluck(:id, :namespace_id).to_h # rubocop:disable Database/AvoidUsingPluckWithoutLimit -- bounded by the projects being checked
+
+      namespaces = ::Namespace.id_in(namespace_ids.values.uniq)
+        .pluck(:id, :type, :owner_id, :traversal_ids, :share_with_group_lock) # rubocop:disable Database/AvoidUsingPluckWithoutLimit -- bounded by the projects being checked
+        .to_h { |id, *namespace| [id, queried_namespace_row(*namespace)] }
+
+      namespace_ids.transform_values { |namespace_id| namespaces[namespace_id] }
+    end
+
+    def queried_namespace_row(namespace_type, owner_id, traversal_ids, share_with_group_lock)
+      {
+        namespace_type: namespace_type,
+        owner_id: owner_id,
+        traversal_ids: traversal_ids,
+        share_with_group_lock: share_with_group_lock
+      }
     end
 
     # Every project gets an entry, so projects without shares are not queried again.

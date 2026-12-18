@@ -122,11 +122,7 @@ export default {
       <escalation-status ref="escalationStatus" :value="status" @input="updateStatus" />
     </template>
     <template #collapsed>
-      <div
-        v-gl-tooltip.viewport.left="tooltipText"
-        class="sidebar-collapsed-icon"
-        data-testid="status-icon"
-      >
+      <div v-gl-tooltip.left="tooltipText" class="sidebar-collapsed-icon" data-testid="status-icon">
         <gl-icon name="status" :size="16" />
       </div>
       <span class="hide-collapsed gl-text-subtle">{{ currentStatusLabel }}</span>

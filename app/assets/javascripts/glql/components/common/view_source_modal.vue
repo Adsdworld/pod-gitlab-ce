@@ -43,15 +43,11 @@ export default {
     async copySource() {
       try {
         await copyQuerySource(this.query, this.$refs.content);
-        this.$toast.show(this.$options.i18n.copySuccess);
+        this.$toast.show(__('Source copied to clipboard'));
       } catch {
-        this.$toast.show(this.$options.i18n.copyError);
+        this.$toast.show(__('Failed to copy source to clipboard'));
       }
     },
-  },
-  i18n: {
-    copySuccess: __('Source copied to clipboard'),
-    copyError: __('Failed to copy source to clipboard'),
   },
   primaryAction: { text: __('Copy source') },
   cancelAction: { text: __('Close') },

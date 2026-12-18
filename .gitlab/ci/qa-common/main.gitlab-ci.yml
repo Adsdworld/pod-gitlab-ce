@@ -127,6 +127,7 @@ stages:
   allow_failure: true
   variables:
     QA_CODE_PATHS_MAPPING_FILE_PATTERN: $CI_PROJECT_DIR/qa/tmp/test-code-paths-mapping-*.json
+    GITLAB_API_TOKEN: $PROJECT_TOKEN_FOR_CI_SCRIPTS_API_USAGE
   script:
     - bundle exec rake "ci:export_code_paths_mapping[$QA_CODE_PATHS_MAPPING_FILE_PATTERN]"
   rules:
@@ -158,7 +159,7 @@ stages:
     - cd $CI_PROJECT_DIR
     - source scripts/utils.sh
     - echo "Installing yarn packages with devDependencies..."
-    - yarn install --frozen-lockfile --production=false
+    - yarn install --immutable
   script:
     - echo "Collecting E2E backend coverage files..."
     - mkdir -p coverage-e2e-backend

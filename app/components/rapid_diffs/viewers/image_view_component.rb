@@ -13,8 +13,8 @@ module RapidDiffs
         {
           old_path: diff_file_old_blob_raw_url,
           new_path: diff_file_blob_raw_url,
-          old_size: @diff_file.old_blob&.size,
-          new_size: @diff_file.new_blob&.size,
+          old_size: @diff_file.old_blob&.raw_size,
+          new_size: @diff_file.new_blob&.raw_size,
           diff_mode: diff_mode
         }
       end

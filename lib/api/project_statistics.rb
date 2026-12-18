@@ -14,7 +14,8 @@ module API
     end
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'Retrieve the statistics of the last 30 days' do
-        detail 'Retrieves the clone and pull statistics for the last 30 days from a specified project.'
+        detail 'Retrieves the clone and pull statistics for the last 30 days from a specified project. ' \
+          'Requires at least the Reporter role for the project. Requires a token with the `read_api` or `api` scope.'
         success Entities::ProjectDailyStatistics
         failure [
           { code: 404, message: '404 Project Not Found' },

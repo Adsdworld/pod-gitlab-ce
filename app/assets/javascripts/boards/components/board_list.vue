@@ -39,12 +39,6 @@ import BoardCutLine from './board_cut_line.vue';
 export default {
   draggableItemTypes: DraggableItemTypes,
   name: 'BoardList',
-  i18n: {
-    loading: __('Loading'),
-    loadingMoreBoardItems: __('Loading more'),
-    showingAllIssues: __('Showing all issues'),
-    showingAllEpics: __('Showing all epics'),
-  },
   components: {
     BoardCard,
     BoardNewIssue,
@@ -306,29 +300,31 @@ export default {
     issueCreateFormVisible() {
       return !this.isEpicBoard && this.list.listType !== STATUS_CLOSED && this.showNewForm;
     },
-    listRef() {
-      // When list is draggable, the reference to the list needs to be accessed differently
-      return this.canMoveIssue ? this.$refs.list.$el : this.$refs.list;
-    },
     showingAllItems() {
+      // A null count timed out on the server, so rely on pagination instead.
+      if (this.listItemsCount == null) return !this.hasNextPage;
+
       return this.boardListItems.length === this.listItemsCount;
     },
     showingAllItemsText() {
-      return this.isEpicBoard
-        ? this.$options.i18n.showingAllEpics
-        : this.$options.i18n.showingAllIssues;
+      return this.isEpicBoard ? __('Showing all epics') : __('Showing all issues');
     },
-    canMoveIssue() {
-      return !this.disabled;
+    isDraggable() {
+      return !this.disabled && !this.addItemToListInProgress;
     },
     treeRootWrapper() {
-      return this.canMoveIssue && !this.addItemToListInProgress ? Draggable : 'ul';
+      return this.isDraggable ? Draggable : 'ul';
     },
-    treeRootOptions() {
-      const options = {
+    draggableProps() {
+      // Draggable props and Sortable options. On the plain `ul`, they would render as invalid attributes.
+      if (!this.isDraggable) return {};
+
+      return {
         ...defaultSortableOptions,
+        itemKey: 'id',
         fallbackOnBody: false,
         group: 'board-list',
+        draggable: '.board-card',
         tag: 'ul',
         'ghost-class': 'board-card-drag-active',
         'data-list-id': this.list.id,
@@ -337,8 +333,6 @@ export default {
         delayOnTouchOnly: true,
         disabled: this.isInapplicable,
       };
-
-      return this.canMoveIssue ? options : {};
     },
     disableScrollingWhenMutationInProgress() {
       return this.hasNextPage && this.updateIssueOrderInProgress;
@@ -388,16 +382,21 @@ export default {
   created() {
     window.addEventListener('popstate', this.checkDrawerParams);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.checkDrawerParams);
     this.clearPendingMoveToast();
   },
   methods: {
+    // A method, not a computed: `$refs` is not reactive, and the root swaps between Draggable and `ul`.
+    listElement() {
+      const { list } = this.$refs;
+      return list?.$el ?? list;
+    },
     listHeight() {
-      return this.listRef?.getBoundingClientRect()?.height || 0;
+      return this.listElement()?.getBoundingClientRect()?.height || 0;
     },
     scrollHeight() {
-      return this.listRef?.scrollHeight || 0;
+      return this.listElement()?.scrollHeight || 0;
     },
     async loadNextPage() {
       this.isLoadingMore = true;
@@ -678,7 +677,11 @@ export default {
               issuableType: this.issuableType,
               cache,
             });
-            if (positionInList === 0 || this.listItemsCount <= this.boardListItems.length) {
+            const allItemsLoaded =
+              this.listItemsCount == null
+                ? !this.hasNextPage
+                : this.listItemsCount <= this.boardListItems.length;
+            if (positionInList === 0 || allItemsLoaded) {
               const newIndex = positionInList === 0 ? 0 : this.boardListItems.length - 1;
               addItemToList({
                 query: listIssuablesQueries[this.issuableType].query,
@@ -893,7 +896,7 @@ export default {
     <div
       v-if="loading"
       class="gl-mt-4 gl-text-center"
-      :aria-label="$options.i18n.loading"
+      :aria-label="__('Loading')"
       data-testid="board_list_loading"
     >
       <gl-loading-icon size="sm" />
@@ -916,18 +919,16 @@ export default {
       :is="treeRootWrapper"
       v-show="!loading"
       ref="list"
-      v-bind="treeRootOptions"
+      v-bind="draggableProps"
       :data-board="list.id"
       :data-board-type="list.listType"
       :class="{
         'gl-rounded-bl-lg gl-rounded-br-lg gl-bg-red-50': boardLimitExceeded,
         'gl-overflow-hidden': disableScrollingWhenMutationInProgress,
         'gl-overflow-y-auto': !disableScrollingWhenMutationInProgress,
-        'list-empty': !listItemsCount,
+        'list-empty': listItemsCount === 0 || (listItemsCount == null && !boardListItems.length),
         'list-collapsed': list.collapsed,
       }"
-      :draggable="canMoveIssue ? '.board-card' : false"
-      item-key="id"
       class="board-list gl-mb-0 gl-h-full gl-w-full gl-list-none gl-overflow-x-hidden gl-p-3 gl-pt-2"
       data-testid="tree-root-wrapper"
       @start="handleDragOnStart"
@@ -994,13 +995,9 @@ export default {
           class="board-list-count gl-py-4 gl-text-center gl-text-subtle"
           data-issue-id="-1"
         >
-          <gl-loading-icon
-            v-if="isLoadingMore"
-            size="sm"
-            :label="$options.i18n.loadingMoreBoardItems"
-          />
+          <gl-loading-icon v-if="isLoadingMore" size="sm" :label="__('Loading more')" />
           <span v-if="showingAllItems">{{ showingAllItemsText }}</span>
-          <span v-else>{{ paginatedIssueText }}</span>
+          <span v-else-if="listItemsCount != null">{{ paginatedIssueText }}</span>
         </li>
       </template>
     </component>

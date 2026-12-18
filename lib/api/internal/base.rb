@@ -109,7 +109,9 @@ module API
           scope = shell_operation_per_actor_scope(identity)
           return if scope.blank?
 
-          return unless Feature.enabled?(:rate_limit_gitlab_shell_operation_per_actor, per_actor_feature_actor(identity))
+          unless Feature.enabled?(:rate_limit_gitlab_shell_operation_per_actor, per_actor_feature_actor(identity))
+            return
+          end
 
           check_rate_limit!(:gitlab_shell_operation_per_actor, scope: scope, user: scope[:user])
         end
@@ -133,6 +135,11 @@ module API
             # and command, which is wrong for a rejection scoped to one project.
             header.delete(WORKHORSE_CIRCUIT_BREAKER_HEADER)
           end
+        end
+
+        # @note The pre-receive hook sends real changes and reads only the status; GitLab Shell sends _any.
+        def hook_changes?(params)
+          params[:changes].present? && params[:changes] != Gitlab::GitAccess::ANY
         end
 
         # rubocop: disable Metrics/AbcSize
@@ -181,12 +188,10 @@ module API
                 "uploadpack.allowAnySHA1InWant=true"],
               gitaly: gitaly_payload(params[:action]),
               gl_console_messages: check_result.console_messages,
-              need_audit: need_git_audit_event?
+              need_audit: !hook_changes?(params) && need_git_audit_event?
             }.merge!(actor.key_details)
 
-            if Feature.enabled?(:cells_ssh_body_framing, :instance)
-              payload[:ssh_over_http_body_framing] = 'v1'
-            end
+            payload[:ssh_over_http_body_framing] = 'v1' if Feature.enabled?(:cells_ssh_body_framing, :instance)
 
             # Custom option for git-receive-pack command
 
@@ -210,6 +215,9 @@ module API
 
           'Could not find a user for the given key' unless actor.user
         end
+
+        # @note Overridden in EE to record an audit event.
+        def audit_two_factor_recovery_codes_regenerated(user); end
 
         def two_factor_manual_otp_check
           { success: false, message: 'Feature is not available' }
@@ -243,9 +251,7 @@ module API
           instance_response = ::InstanceSshCertificates::FindService
             .new(params[:key], params[:user_identifier]).execute
 
-          if instance_response.success?
-            return { instance: true, username: instance_response.payload[:user].username }
-          end
+          return { instance: true, username: instance_response.payload[:user].username } if instance_response.success?
 
           mark_throttle!(:ssh_certificate_authentication, scope: rate_limit_scope) if rate_limit_scope
 
@@ -316,7 +322,7 @@ module API
         # /internal/allowed
         #
         route_setting :authorization, skip_granular_token_authorization: :gitlab_shell_token_auth
-        post "/allowed", feature_category: :source_code_management do
+        post "/allowed", feature_category: :repository_services do
           # It was moved to a separate method so that EE can alter its behaviour more
           # easily.
           add_workhorse_circuit_breaker_header(params) if Feature.enabled?(:workhorse_circuit_breaker, project)
@@ -328,14 +334,12 @@ module API
         # /internal/lfs_authenticate
         #
         route_setting :authorization, skip_granular_token_authorization: :gitlab_shell_token_auth
-        post "/lfs_authenticate", feature_category: :source_code_management, urgency: :high do
+        post "/lfs_authenticate", feature_category: :repository_services, urgency: :high do
           not_found! unless container&.lfs_enabled?
 
           status 200
 
-          unless actor.key_or_user
-            raise ActiveRecord::RecordNotFound, 'User not found!'
-          end
+          raise ActiveRecord::RecordNotFound, 'User not found!' unless actor.key_or_user
 
           actor.update_last_used_at!
 
@@ -349,10 +353,12 @@ module API
         # /internal/authorized_keys
         #
         route_setting :authorization, skip_granular_token_authorization: :gitlab_shell_token_auth
-        get '/authorized_keys', feature_category: :source_code_management, urgency: :high do
+        get '/authorized_keys', feature_category: :repository_services, urgency: :high do
           fingerprint = Gitlab::InsecureKeyFingerprint.new(params.fetch(:key)).fingerprint_sha256
 
-          key = Key.auth.find_by_fingerprint_sha256(fingerprint)
+          keys = Key.auth
+          keys = keys.eager_load_user if Feature.enabled?(:authorized_keys_eager_load_user, Feature.current_request)
+          key = keys.find_by_fingerprint_sha256(fingerprint)
           not_found!('Key') if key.nil?
           not_found!('Key') if key.expired?
           unauthorized!('Key') if key.user&.blocked?
@@ -398,7 +404,9 @@ module API
             break { success: false, message: error_message }
           end
 
-          break { success: false, message: 'Deploy keys cannot be used to retrieve recovery codes' } if actor.key.is_a?(DeployKey)
+          if actor.key.is_a?(DeployKey)
+            break { success: false, message: 'Deploy keys cannot be used to retrieve recovery codes' }
+          end
 
           unless user.two_factor_enabled?
             break { success: false, message: 'Two-factor authentication is not enabled for this user' }
@@ -409,6 +417,8 @@ module API
           ::Users::UpdateService.new(current_user, user: user).execute! do |user|
             codes = user.generate_otp_backup_codes!
           end
+
+          audit_two_factor_recovery_codes_regenerated(user)
 
           { success: true, recovery_codes: codes }
         end
@@ -424,7 +434,9 @@ module API
 
           error_message = validate_actor(actor)
 
-          break { success: false, message: 'Deploy keys cannot be used to create personal access tokens' } if actor.key.is_a?(DeployKey)
+          if actor.key.is_a?(DeployKey)
+            break { success: false, message: 'Deploy keys cannot be used to create personal access tokens' }
+          end
 
           if params[:user_id] && user.nil?
             break { success: false, message: 'Could not find the given user' }
@@ -432,13 +444,9 @@ module API
             break { success: false, message: error_message }
           end
 
-          if params[:name].blank?
-            break { success: false, message: "No token name specified" }
-          end
+          break { success: false, message: "No token name specified" } if params[:name].blank?
 
-          if params[:scopes].blank?
-            break { success: false, message: "No token scopes specified" }
-          end
+          break { success: false, message: "No token scopes specified" } if params[:scopes].blank?
 
           invalid_scope = params[:scopes].find { |scope| VALID_PAT_SCOPES.exclude?(scope.to_sym) }
 
@@ -469,7 +477,7 @@ module API
         # /internal/pre_receive
         #
         route_setting :authorization, skip_granular_token_authorization: :gitlab_shell_token_auth
-        post '/pre_receive', feature_category: :source_code_management do
+        post '/pre_receive', feature_category: :repository_services do
           status 200
 
           reference_counter_increased = Gitlab::ReferenceCounter.new(params[:gl_repository]).increase
@@ -480,7 +488,7 @@ module API
         # /internal/post_receive
         #
         route_setting :authorization, skip_granular_token_authorization: :gitlab_shell_token_auth
-        post '/post_receive', feature_category: :source_code_management do
+        post '/post_receive', feature_category: :repository_services do
           status 200
 
           # Pin the request to the in-flight MVCC manifest sha forwarded by
@@ -549,7 +557,7 @@ module API
         # /internal/authorized_certs
         #
         route_setting :authorization, skip_granular_token_authorization: :gitlab_shell_token_auth
-        get '/authorized_certs', feature_category: :source_code_management, urgency: :high do
+        get '/authorized_certs', feature_category: :repository_services, urgency: :high do
           payload = authorized_cert_payload
 
           status 200

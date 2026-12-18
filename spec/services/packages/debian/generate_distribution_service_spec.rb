@@ -3,12 +3,11 @@
 require 'spec_helper'
 
 RSpec.describe Packages::Debian::GenerateDistributionService, feature_category: :package_registry do
-  include_context 'with published Debian package'
-
   let(:service) { described_class.new(distribution) }
 
-  [:project, :group].each do |container_type|
+  { project: 'sample', group: 'libsample' }.each do |container_type, package_name|
     context "for #{container_type}" do
+      include_context 'with published Debian package', package_name
       include_context 'with Debian distribution', container_type
 
       describe '#execute' do

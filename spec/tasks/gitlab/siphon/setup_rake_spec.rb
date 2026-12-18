@@ -277,3 +277,19 @@ RSpec.describe 'gitlab:siphon:setup', :silence_stdout, feature_category: :databa
     end
   end
 end
+
+RSpec.describe Tasks::Gitlab::Siphon::SetupTask, feature_category: :database do
+  describe '#validate!' do
+    it 'accepts valid identifiers' do
+      task = described_class.new(user_prefix: 'siphon')
+
+      expect { task.send(:validate!) }.not_to raise_error
+    end
+
+    it 'aborts for invalid identifiers' do
+      task = described_class.new(user_prefix: 'bad-prefix')
+
+      expect { task.send(:validate!) }.to raise_error(SystemExit)
+    end
+  end
+end

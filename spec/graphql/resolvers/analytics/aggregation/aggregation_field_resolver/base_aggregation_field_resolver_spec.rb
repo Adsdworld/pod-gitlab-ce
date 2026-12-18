@@ -3,12 +3,12 @@
 require 'spec_helper'
 
 RSpec.describe Resolvers::Analytics::Aggregation::AggregationFieldResolver::BaseAggregationFieldResolver,
-  feature_category: :database do
+  feature_category: :value_stream_management do
   describe '#build_metric_parts' do
     let(:engine_class) do
-      Gitlab::Database::Aggregation::Engine.build do
+      Gitlab::Analytics::Aggregation::Engine.build do
         def self.metrics_mapping
-          { metric: Gitlab::Database::Aggregation::ClickHouse::MetricDefinition }
+          { metric: Gitlab::Analytics::Aggregation::ClickHouse::MetricDefinition }
         end
 
         def self.dimensions_mapping

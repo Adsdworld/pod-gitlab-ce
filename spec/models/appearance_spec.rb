@@ -30,6 +30,10 @@ RSpec.describe Appearance do
     it { expect(Appearance::ALLOWED_PWA_ICON_SCALER_WIDTHS).to match_array([192, 512]) }
   end
 
+  describe '.cache_absence?' do
+    it { expect(described_class.cache_absence?).to be(true) }
+  end
+
   describe '#single_appearance_row' do
     it 'adds an error when more than 1 row exists' do
       create(:appearance)

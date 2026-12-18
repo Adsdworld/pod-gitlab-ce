@@ -105,4 +105,49 @@ RSpec.describe Admin::BroadcastMessagesController, :enable_admin_mode, feature_c
       end
     end
   end
+
+  describe 'DELETE #destroy', :aggregate_failures do
+    before do
+      broadcast_message.save!
+    end
+
+    context 'when format html' do
+      it 'deletes the message and redirects to broadcast_messages' do
+        delete admin_broadcast_message_path(broadcast_message)
+
+        expect(response).to redirect_to(admin_broadcast_messages_path)
+        expect(System::BroadcastMessage.exists?(broadcast_message.id)).to be(false)
+      end
+
+      it 'removes the message from the cached current banners', :use_clean_rails_redis_caching do
+        expect(System::BroadcastMessage.current_banner_messages).to include(broadcast_message)
+
+        delete admin_broadcast_message_path(broadcast_message)
+
+        expect(System::BroadcastMessage.current_banner_messages).to be_empty
+      end
+    end
+
+    context 'when format js' do
+      it 'deletes the message and returns ok' do
+        delete admin_broadcast_message_path(broadcast_message, format: :js)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(System::BroadcastMessage.exists?(broadcast_message.id)).to be(false)
+      end
+    end
+
+    context 'when the user is not an admin' do
+      before do
+        sign_in(create(:user))
+      end
+
+      it 'returns not found and keeps the message' do
+        delete admin_broadcast_message_path(broadcast_message)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(System::BroadcastMessage.exists?(broadcast_message.id)).to be(true)
+      end
+    end
+  end
 end

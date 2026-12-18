@@ -46,6 +46,7 @@ names the upstream issue that would retire it. They are not the intended pattern
 | `caproni.relative-url.yaml` | Opt-in fragment: serves the instance under `QA_RELATIVE_URL_ROOT` |
 | `caproni.openbao.yaml` | Opt-in fragment: OpenBao for `Test::Integration::SecretsManager` |
 | `caproni.coverband.yaml` | Opt-in fragment: sets `COVERBAND_ENABLED` in the GitLab pods for the code paths mapping, and turns off cron polling |
+| `caproni.oidc-consumer-coverband.yaml` | Opt-in fragment: the same Coverband values on the OIDC consumer, plus a toolbox pod to seed its admin token |
 | `caproni.istanbul.yaml` | Opt-in fragment: sets `BABEL_ENV=istanbul` in the GitLab pods for frontend coverage |
 | `caproni.duo-agent-platform.yaml` | Opt-in fragment: the AI Gateway subchart with the agentic-mock Duo Workflow Service |
 | `values/gitlab.yaml` | Chart values, ported from the orchestrator's Ruby |
@@ -122,15 +123,13 @@ chart supplies the Gateway-scoped ref Envoy Gateway accepts in HTTP-only mode.
 The chart requires external datastores. This rig gets PostgreSQL (via CloudNativePG),
 Valkey and Garage from the published [`gitlab-dev-stack`](https://gitlab.com/gitlab-org/cloud-native/charts/gitlab-dev-stack)
 chart, with `secretNamespace: gitlab` so the GitLab chart consumes the `*-conn` secrets
-directly. `values/gitlab-dev-stack.yaml` pins the bucket list to exactly
-`Garage::BUCKETS` from the orchestrator, so no object-storage feature silently loses its
-bucket, including `git-lfs` rather than the chart's default `gitlab-lfs`.
+directly. `values/gitlab-dev-stack.yaml` pins the bucket list, so no object-storage
+feature silently loses its bucket, including `git-lfs` rather than the chart's default `gitlab-lfs`.
 
 ## Gitaly server hook
 
-`manifests/pre-receive-hook/` carries the global pre-receive hook the orchestrator creates
-in `Configurations::Kind`. The `pre-receive-hook` kustomize deployer applies it after
-`prerequisites` and before the `gitlab` Helm release, which mounts it through
+`manifests/pre-receive-hook/` carries the global pre-receive hook. The `pre-receive-hook`
+kustomize deployer applies it after `prerequisites` and before the `gitlab` Helm release, which mounts it through
 `global.gitaly.hooks.preReceive.configmap`. The E2E suite's
 `tag_revision_trigger_prereceive_hook_spec.rb` pushes to a project path matching
 `reject-prereceive` and expects the hook's error message. The chart mounts the ConfigMap by
@@ -220,7 +219,7 @@ The job runs automatically when:
   or `ee/lib/gitlab/duo_workflow/`, or Workhorse's Duo Workflow proxy under
   `workhorse/internal/ai_assist/duoworkflow/`.
 - A merge request has the `pipeline:run-all-e2e` label.
-- A scheduled `master` pipeline runs, except the 2-hourly maintenance schedule.
+- A scheduled `master` pipeline runs.
 
 The rules live in `.rules:test:duo-agent-platform` in
 [`.gitlab/ci/qa-common/rules.gitlab-ci.yml`](../../.gitlab/ci/qa-common/rules.gitlab-ci.yml).
@@ -243,9 +242,8 @@ component uses the same tag. Pinning a version trades that for stability.
 how the pinned SHA is honoured. Caproni fetches the archive and resolves the dependencies
 it declares but does not carry.
 
-`GITLAB_CHART_PACKAGE` takes precedence when it points at a packaged chart, and the job
-sets it when `cng-helm-cache` has already cached `gitlab-<sha>.tgz` for this ref. A miss
-re-fetches the archive - that is tracked here ([caproni#283](https://gitlab.com/gitlab-org/caproni/-/issues/283)).
+`GITLAB_CHART_PACKAGE` takes precedence when it points at a packaged chart.
+CI leaves it unset, so every job fetches the archive.
 
 A local run needs one of the two set. Both are named in one variable, so an unset ref
 only fails the load when the archive is actually needed:
@@ -314,8 +312,13 @@ To opt in:
 
 In CI, scheduled `master` pipelines set `COVERBAND_ENABLED=true`.
 Only jobs with `E2E_CODE_PATHS_MAPPING: "true"` keep it: `cng-instance`, `cng-registry`,
-and `cng-secrets-manager`.
+`cng-secrets-manager`, `cng-oauth`, and `cng-duo-agent-platform`.
 `export-code-paths-mapping` uploads their mapping files under the `e2e-test-on-cng` run type.
+
+In `cng-oauth`, the consumer runs the sign-in code, so its coverage counts too.
+`scripts/write_local_config.rb` adds `caproni.oidc-consumer-coverband.yaml` for that job, and
+`scripts/seed.rb consumer_admin_token` seeds the primary's admin token on the consumer.
+The Coverband formatter reads both coverage APIs and merges them into each spec file's entry.
 
 These jobs also extend `caproni.istanbul.yaml` when `BABEL_ENV=istanbul`.
 `export-frontend-code-paths-mapping` uploads their frontend mapping under the same run type.
@@ -464,7 +467,6 @@ This costs the primary's `ClientTrafficPolicy`. See [Known gaps](#known-gaps).
   Garage logs are not captured; they live in `gitlab-dev-stack` and `cnpg-system`.
 - Nothing validates the rendered charts ahead of a deploy, so a Helm template error is
   only found once `caproni up` reaches the GitLab release.
-- `orchestrator metrics` has no Caproni equivalent.
 
 ## Running it locally
 

@@ -13,6 +13,7 @@ RSpec.describe 'sidekiq.rake', :aggregate_failures, :silence_stdout do
 
   shared_examples 'migration rake task' do
     let(:mappings) { {} }
+
     it 'runs the migrator with a mapping of workers to queues' do
       test_routes = [
         ['urgency=high', 'default'],

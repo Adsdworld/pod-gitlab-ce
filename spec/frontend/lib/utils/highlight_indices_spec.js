@@ -1,7 +1,7 @@
 import { getHighlightIndices, buildSegments } from '~/lib/utils/highlight_indices';
 
 describe('getHighlightIndices', () => {
-  describe('when text or match is empty', () => {
+  describe('with empty text or match', () => {
     it('returns empty set for empty text', () => {
       expect(getHighlightIndices('', 'test')).toEqual(new Set());
     });
@@ -10,7 +10,7 @@ describe('getHighlightIndices', () => {
       expect(getHighlightIndices('gitlab', '')).toEqual(new Set());
     });
 
-    it('returns empty set when both are empty', () => {
+    it('returns empty set for empty text and empty match', () => {
       expect(getHighlightIndices('', '')).toEqual(new Set());
     });
   });
@@ -23,7 +23,7 @@ describe('getHighlightIndices', () => {
       expect(indices.size).toBe(2);
     });
 
-    it('returns empty set when no fuzzy match is found', () => {
+    it('returns empty set for a match with no fuzzy hit', () => {
       expect(getHighlightIndices('gitlab', 'zzz').size).toBe(0);
     });
 
@@ -39,7 +39,7 @@ describe('getHighlightIndices', () => {
       expect(indices).toEqual(new Set([0, 1, 2, 10, 11, 12]));
     });
 
-    it('returns empty set when substring is not found', () => {
+    it('returns empty set for a substring that is absent', () => {
       expect(getHighlightIndices('gitlab', 'zzz', { global: true }).size).toBe(0);
     });
 

@@ -211,7 +211,7 @@ scope :automate do
 end
 ```
 
-**Important**: If you're adding a sidebar menu item (Step 4), you must add a named route helper:
+If you're adding a sidebar menu item (Step 4), you must add a named route helper:
 
 ```ruby
 scope :automate do
@@ -490,5 +490,5 @@ To generate fake flows to test out the platform, you can run
 Example to make 50 flows, 20 made by the specified user in a specific project
 
 ```shell
-bundle exec rake "gitlab:duo_workflow:populate[50,20,user@example.com,gitlab-org/gitlab-test]
+bundle exec rake "gitlab:duo_workflow:populate[50,20,user@example.com,gitlab-org/gitlab-test]"
 ```

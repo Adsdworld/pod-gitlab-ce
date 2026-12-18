@@ -82,7 +82,7 @@ module Resolvers
       end
 
       def alerts_authorized?(current_user)
-        Ability.allowed?(current_user, :read_alert_management_alert, project)
+        Ability.allowed?(current_user, :read_alert, project)
       end
     end
   end

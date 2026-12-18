@@ -30,6 +30,10 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
     it_behaves_like 'merge request pipeline'
 
     it_behaves_like 'merge train pipeline'
+
+    it 'runs the UBI gem cache job with the FIPS Workhorse jobs' do
+      expect(jobs).to include('cache:ruby-gems-ubi', a_string_starting_with('workhorse:test fips'))
+    end
   end
 
   context "when MR from release-tools/update-gitlab-pages is changing GITLAB_PAGES_VERSION" do
@@ -77,8 +81,33 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
 
     # asset hash calculation has non-optional needs relationship so we ensure we run it on any app code related change
     # to ensure it is always present
-    it "runs ruby gem cache update jobs and asset-hash job" do
-      expect(jobs).to include('cache:ruby-gems', 'cache:ruby-gems-ubi', 'cache:assets-hash')
+    it "runs ruby gem cache update job and asset-hash job, but not the UBI gem cache job" do
+      expect(jobs).to include('cache:ruby-gems', 'cache:assets-hash')
+      expect(jobs).not_to include('cache:ruby-gems-ubi')
+    end
+
+    it 'does not include the praefect jobs without the label' do
+      expect(jobs).not_to include(a_string_starting_with('rspec unit-a pg17 praefect'))
+    end
+
+    it 'does not include the gitaly-mvcc jobs without the label' do
+      expect(jobs).not_to include(a_string_starting_with('rspec unit-a pg17 gitaly-mvcc'))
+    end
+
+    context 'when MR has the pipeline:run-praefect-with-db label' do
+      let(:mr_labels) { ['pipeline:run-praefect-with-db'] }
+
+      it 'runs the praefect jobs' do
+        expect(jobs).to include(a_string_starting_with('rspec unit-a pg17 praefect'))
+      end
+    end
+
+    context 'when MR has the pipeline:run-gitaly-mvcc label' do
+      let(:mr_labels) { ['pipeline:run-gitaly-mvcc'] }
+
+      it 'runs the gitaly-mvcc jobs' do
+        expect(jobs).to include(a_string_starting_with('rspec unit-a pg17 gitaly-mvcc'))
+      end
     end
   end
 
@@ -88,6 +117,45 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
     let(:expected_job_name) { 'permissions-verify' }
 
     it_behaves_like 'merge request pipeline'
+  end
+
+  describe 'Storybook jobs' do
+    let(:compile_storybook_variables) do
+      build = pipeline.stages.flat_map(&:statuses).find { |status| status.name == 'compile-storybook' }
+      build.yaml_variables.to_h { |variable| [variable[:key], variable[:value]] }
+    end
+
+    context 'when MR is in tier-1 and changes a Vue component' do
+      let(:mr_labels) { ['pipeline::tier-1'] }
+      let(:changed_files) { ['app/assets/javascripts/vue_shared/components/user_date.vue'] }
+
+      it 'leaves the Storybook jobs for tier 3', :aggregate_failures do
+        expect(pipeline.errors).to be_empty
+        expect(jobs).not_to include('compile-storybook', 'test-storybook')
+      end
+    end
+
+    context 'when MR is in tier-1 and changes the Storybook config' do
+      let(:mr_labels) { ['pipeline::tier-1'] }
+      let(:changed_files) { ['storybook/config/main.js'] }
+
+      it 'makes a test build and tests it', :aggregate_failures do
+        expect(pipeline.errors).to be_empty
+        expect(jobs).to include('compile-storybook', 'test-storybook')
+        expect(compile_storybook_variables).to include('SB_TESTBUILD' => 'true')
+      end
+    end
+
+    context 'when MR is in tier-3 and changes a Vue component' do
+      let(:mr_labels) { ['pipeline::tier-3'] }
+      let(:changed_files) { ['app/assets/javascripts/vue_shared/components/user_date.vue'] }
+
+      it 'makes a full build and tests it', :aggregate_failures do
+        expect(pipeline.errors).to be_empty
+        expect(jobs).to include('compile-storybook', 'test-storybook')
+        expect(compile_storybook_variables).not_to have_key('SB_TESTBUILD')
+      end
+    end
   end
 
   context "when unlabeled MR is changing docs only" do
@@ -107,7 +175,22 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
     end
   end
 
-  ['.rubocop.yml', '.rubocop_todo/rspec/feature_category.yml'].each do |changed_file|
+  context 'when unlabeled MR is changing only the Cells routing snapshot' do
+    let(:changed_files) { ['config/routing/gitlab_routes.json'] }
+    let(:expected_job_name) { 'cells-routes:up-to-date' }
+
+    it_behaves_like 'merge request pipeline'
+
+    it_behaves_like 'merge train pipeline' do
+      let(:expected_job_names) { %w[cells-routes:up-to-date-merge-train pre-merge-checks] }
+    end
+  end
+
+  [
+    '.rubocop.yml',
+    '.rubocop_todo/rspec/feature_category.yml',
+    'rubocop/cop/gitlab/config/omniscient_classes/project/legacy_methods.yml'
+  ].each do |changed_file|
     context "when unlabeled MR is changing only #{changed_file}" do
       let(:changed_files) { [changed_file] }
       let(:expected_job_name) { 'rubocop' }
@@ -126,6 +209,18 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
     let(:expected_job_name) { 'gems:test' }
 
     it_behaves_like 'merge request pipeline'
+  end
+
+  [
+    'rubocop/rubocop-code_reuse.yml',
+    'rubocop/cop/api/config/api_entity_exposure_baseline.yml'
+  ].each do |changed_file|
+    context "when unlabeled MR is changing only #{changed_file}" do
+      let(:changed_files) { [changed_file] }
+      let(:expected_job_name) { 'gems:test' }
+
+      it_behaves_like 'merge request pipeline'
+    end
   end
 
   context 'when unlabeled MR is changing only the RuboCop configuration the gems inherit' do
@@ -218,8 +313,37 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
     let(:source_branch) { 'vite-change' }
     let(:changed_files) { ['vite.config.js'] }
 
-    where(expected_job_name: ['compile-production-assets', 'compile-production-assets vue3'])
+    where(expected_job_name: ['compile-production-assets'])
 
     with_them { it_behaves_like 'merge request pipeline' }
+  end
+
+  context 'when MR from a slow-test-fix branch changes a spec' do
+    let(:source_branch) { "slow-test-fix/ci-#{SecureRandom.uuid}" }
+    let(:changed_files) { ['spec/models/user_spec.rb'] }
+
+    where(expected_job_name: %w[slow-test-timing slow-test-profile])
+
+    with_them do
+      it_behaves_like 'merge request pipeline'
+
+      context 'when the pipeline is a merge train' do
+        let(:ci_merge_request_event_type) { 'merge_train' }
+
+        it 'does not run the job' do
+          expect(pipeline.errors).to be_empty
+          expect(jobs).not_to include(expected_job_name)
+        end
+      end
+    end
+  end
+
+  context 'when MR from another branch changes a spec' do
+    let(:changed_files) { ['spec/models/user_spec.rb'] }
+
+    it 'does not run the slow-test-fix jobs' do
+      expect(pipeline.errors).to be_empty
+      expect(jobs).not_to include('slow-test-timing', 'slow-test-profile')
+    end
   end
 end

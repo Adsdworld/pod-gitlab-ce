@@ -89,6 +89,21 @@ describe('CloneCodeDropdown', () => {
     });
   });
 
+  describe('copy button names', () => {
+    it.each`
+      props                                                 | finder                    | copyButtonLabel
+      ${{}}                                                 | ${findCopySshUrlButton}   | ${'Copy SSH clone URL'}
+      ${{}}                                                 | ${findCopyHttpUrlButton}  | ${'Copy HTTP clone URL'}
+      ${{ httpUrl: httpsUrl }}                              | ${findCopyHttpUrlButton}  | ${'Copy HTTPS clone URL'}
+      ${{ kerberosUrl: 'http://:@gitlab.com/project.git' }} | ${findCopyKRB5UrlButton}  | ${'Copy KRB5 clone URL'}
+      ${{}}                                                 | ${findCopyShareUrlButton} | ${'Copy URL'}
+    `('passes "$copyButtonLabel" to the copy button', ({ props, finder, copyButtonLabel }) => {
+      createComponent({ ...defaultPropsData, ...props });
+
+      expect(finder().props('copyButtonLabel')).toBe(copyButtonLabel);
+    });
+  });
+
   describe('functionality', () => {
     it('correctly calculates httpLabel for HTTPS protocol', () => {
       createComponent({ ...defaultPropsData, httpUrl: httpsUrl });

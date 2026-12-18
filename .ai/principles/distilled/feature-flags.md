@@ -1,6 +1,6 @@
 ---
-source_checksum: f5984f6dec6d4eb9
-distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
+source_checksum: e63bc5d42863800c
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -44,6 +44,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Set `default_enabled: false` for `gitlab_com_derisk`, `wip`, and `experiment` types (setting it to `true` has no effect or is forbidden for these types).
 - Document `beta` and `ops` type flags in the [All feature flags in GitLab](https://docs.gitlab.com/administration/feature_flags/list/) page; for `ops` flags, also maintain an associated operational runbook describing when the flag can be used.
 - Create a rollout issue from the Feature Flag Roll Out template for `gitlab_com_derisk` and `beta` flags; create it only once (via the `bin/feature-flag` prompt form) and DO NOT create a duplicate from the same template through the API or another tool.
+- Pass `--type` and `--group` when running `bin/feature-flag --non-interactive`; when it writes the rollout issue description to a file instead of creating the issue, create the issue once from that file and set `rollout_issue_url` in the YAML definition.
 - Optionally add a `.patch` file alongside the YAML to enable automated removal via `gitlab-housekeeper`.
 - Set `log_state_changes: true` in the YAML definition when you need to log feature flag state changes (searchable in Kibana via `json.feature_flag_states`).
 
@@ -63,6 +64,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Use `Project.actor_from_id(project_id)` instead of `Project.find(project_id)` when the model is only needed for the feature flag check.
 - For feature flags without a YAML definition (only `experiment`, `worker`, `undefined` types), pass `type:` explicitly to `Feature.enabled?`, `Feature.disabled?`, and `push_frontend_feature_flag`.
 - Include `FeatureGate` in any model that needs to be used as a feature flag actor.
+- Define feature groups statically in `lib/feature.rb` (`.register_feature_groups`); their implementation can be dynamic.
 
 ### Frontend Usage
 
@@ -92,6 +94,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Use `have_pushed_frontend_feature_flags` matcher to verify `push_frontend_feature_flag` added the flag to HTML.
 - Use `stub_feature_flag_gate` to create a custom actor for actor-specific flag testing in specs.
 - DO NOT use `stub_feature_flags: false` unless specifically testing Flipper's interaction with `ActiveRecord`.
+- Add the `:log_feature_flag_states` metadata to specs that expect `Feature.logged_states` or the `feature_flag_states` log field to contain flag states (RSpec does not log them by default).
 
 ### Experiments
 
@@ -102,6 +105,8 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 
 - Use `run_sidekiq_jobs_{WorkerName}` (worker-type flag) to defer Sidekiq jobs during incidents; remove the flag after the worker is deemed safe.
 - Use `drop_sidekiq_jobs_{WorkerName}` only when jobs are certain to not need future processing; note it takes precedence over `run_sidekiq_jobs_{WorkerName}`.
+- Use the wrapped job class as `{WorkerName}` for ActiveJob. A flag on `ActionMailer::MailDeliveryJob` affects every `deliver_later` email. To defer only one mailer or method, disable `run_sidekiq_jobs_{MailerClass}` or `run_sidekiq_jobs_{MailerClass}:{method}`, then remove the flag to resume delivery. Check Sidekiq logs for deferred jobs to catch misspelled names.
+- DO NOT use mailer-specific flags for `deliver_now` or to drop mail. Pause the worker itself when it sends mail synchronously. No flag can defer mail sent directly in a web request. `drop_sidekiq_jobs_ActionMailer::MailDeliveryJob` takes precedence over a mailer-specific pause.
 
 ### Migration to Application Settings
 

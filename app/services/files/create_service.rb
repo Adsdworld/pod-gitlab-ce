@@ -3,7 +3,9 @@
 module Files
   class CreateService < Files::BaseService
     def create_commit!
-      transformer = Lfs::FileTransformer.new(project, repository, @branch_name, start_branch_name: @start_branch)
+      transformer = Lfs::FileTransformer.new(
+        project, repository, @branch_name, start_branch_name: @start_branch || @start_sha
+      )
 
       result = transformer.new_file(@file_path, @file_content)
 
@@ -29,6 +31,7 @@ module Files
         author_name: @author_name,
         start_project: @start_project,
         start_branch_name: @start_branch,
+        start_sha: @start_sha,
         execute_filemode: @execute_filemode)
     end
   end

@@ -140,7 +140,7 @@ function otel_span() {
   fi
 
   if ! command -v ruby > /dev/null 2>&1 || [[ ! -f "${GLCI_OTEL_SPAN_EXPORTER}" ]]; then
-    echo "WARNING: otel_span: Ruby or the span exporter is unavailable, running ${_otel_span_new_name} without a span" >&2
+    echo "WARNING: otel_span: Ruby or the span exporter is unavailable, running ${_otel_span_new_name//[[:cntrl:]]/} without a span" >&2
     "$@"
     return
   fi
@@ -299,14 +299,34 @@ function bundle_install_script() {
   section_end "bundle-install"
 }
 
+# Yarn 4 refetches every package even when a restored node_modules is current, so
+# the install is skipped when node_modules was built from the same inputs.
+function yarn_install_inputs_hash() {
+  local dir="${1}"
+
+  { node --version; echo "${NODE_ENV}"; cat .yarnrc.yml "${dir}/package.json" "${dir}/yarn.lock"; } | sha256sum | cut -d' ' -f1
+}
+
+function yarn_node_modules_current() {
+  local marker="${1}/node_modules/.gitlab-yarn-inputs"
+
+  [[ -f "${marker}" && "$(cat "${marker}")" == "$(yarn_install_inputs_hash "${1}")" ]]
+}
+
+function yarn_mark_node_modules_current() {
+  yarn_install_inputs_hash "${1}" > "${1}/node_modules/.gitlab-yarn-inputs"
+}
+
 function yarn_install_script() {
   section_start "yarn-install" "Installing Yarn packages"
 
-  # babel-plugin-istanbul is a devDependency, and production installs skip it
-  if [[ "$BABEL_ENV" == "istanbul" ]]; then
-    retry yarn install --frozen-lockfile --production=false
+  if yarn_node_modules_current .; then
+    echo "node_modules matches the lockfile, skipping yarn install"
+    # The cache holds unpatched modules (GLCI_SKIP_NODE_MODULES_PATCHING), so apply the patches.
+    yarn run postinstall
   else
-    retry yarn install --frozen-lockfile
+    retry yarn install --immutable
+    yarn_mark_node_modules_current .
   fi
 
   section_end "yarn-install"
@@ -315,17 +335,20 @@ function yarn_install_script() {
 function yarn_install_script_storybook() {
   section_start "yarn-install-storybook" "Installing Yarn packages for Storybook"
 
-  retry yarn storybook:install --frozen-lockfile
+  if yarn_node_modules_current storybook; then
+    echo "storybook/node_modules matches the lockfile, skipping yarn install"
+  else
+    retry yarn storybook:install --immutable
+    yarn_mark_node_modules_current storybook
+  fi
 
   section_end "yarn-install-storybook"
 }
 
-# Danger runs `git merge-base` between the MR diff base and head, but the GIT_DEPTH clone cuts the
-# source branch history after GIT_DEPTH - 1 commits, so with more commits the base is unreachable
-# and Danger falls back to unshallowing the whole repository (slow, often fails).
+# Danger runs `git merge-base` between the MR diff base and head, but the shallow clone does not
+# reach the base, and Danger falls back to unshallowing the whole repository (slow, often fails).
 function fetch_merge_request_history_to_diff_base() {
-  local mr_head_ref="refs/merge-requests/${CI_MERGE_REQUEST_IID}/head"
-  local head base step depth
+  local head base depth
 
   [[ -n "${CI_MERGE_REQUEST_IID}" ]] || return 0
   # Merged results pipelines check out a merge commit and export the MR head Danger diffs separately.
@@ -350,13 +373,12 @@ function fetch_merge_request_history_to_diff_base() {
     return 0
   fi
 
-  # An absolute --depth is counted from the fetched ref alone, whereas --deepen extends every shallow
-  # boundary of the clone, which hangs on this repository.
-  for step in 2 3 4 5; do
-    depth="$(( step * ${GIT_DEPTH:-20} ))"
-    echoinfo "Diff base ${base} is not reachable from MR head ${head} in the shallow clone; fetching ${mr_head_ref} with --depth=${depth}."
-    retry git fetch --depth="${depth}" origin "${mr_head_ref}" || break
-    git merge-base --is-ancestor "${base}" "${head}" 2> /dev/null && return 0
+  for depth in 20 100 500 2500; do
+    echoinfo "Diff base ${base} is not reachable from MR head ${head} in the shallow clone; fetching the commits of ${head} with --depth=${depth}."
+    # By SHA, as a fork pipeline's origin lacks the MR ref; not --deepen, which hangs on this repository.
+    retry git fetch --filter=tree:0 --depth="${depth}" origin "${head}" || break
+    # After a filtered fetch a missing base would be fetched on demand with its whole history.
+    GIT_NO_LAZY_FETCH=1 git merge-base --is-ancestor "${base}" "${head}" 2> /dev/null && return 0
   done
   echoerr "Diff base ${base} is still not reachable from ${head}; Danger will try to fetch it itself."
 }
@@ -471,10 +493,51 @@ function setup_db() {
   section_end "setup-db"
 }
 
+# The cache key holds GLCI_DB_SCHEMA_HASH, but it's empty when cache:workhorse-hash
+# failed (allow_failure), so check the hash saved with the dump too.
+function restore_db_setup_dump_from_cache() {
+  local cache_dir="${GLCI_DB_SETUP_DUMP_CACHE_DIR}"
+
+  if [[ -n "${GLCI_DB_SCHEMA_HASH}" ]] && \
+    [[ "$(cat "${cache_dir}/schema-hash" 2>/dev/null)" == "${GLCI_DB_SCHEMA_HASH}" ]] && \
+    [[ -s "${cache_dir}/pg_dumpall.sql" ]]; then
+    echoinfo "Using the cached database dump for schema hash ${GLCI_DB_SCHEMA_HASH}."
+    cp "${cache_dir}/pg_dumpall.sql" pg_dumpall.sql
+    cp "${cache_dir}"/db/*schema_cache.yml db/
+    return 0
+  fi
+
+  echoinfo "No cached database dump for schema hash '${GLCI_DB_SCHEMA_HASH}', setting up the databases."
+  rm -rf "${cache_dir}"
+  return 1
+}
+
+function save_db_setup_dump_to_cache() {
+  local cache_dir="${GLCI_DB_SETUP_DUMP_CACHE_DIR}"
+
+  rm -rf "${cache_dir}"
+
+  if [[ -z "${GLCI_DB_SCHEMA_HASH}" ]]; then
+    return 0
+  fi
+
+  mkdir -p "${cache_dir}/db"
+  cp pg_dumpall.sql "${cache_dir}/"
+  cp db/*schema_cache.yml "${cache_dir}/db/"
+  echo "${GLCI_DB_SCHEMA_HASH}" > "${cache_dir}/schema-hash"
+}
+
 function install_locked_gem() {
-  local version
+  local version start status=0 limit="${GLCI_GEM_INSTALL_TIMEOUT:-300}"
   version=$(grep -E "^    ${1} \(" Gemfile.lock | sed 's/.*(\(.*\))/\1/')
-  gem install "$1" --no-document --version "${version:?$1 not found in Gemfile.lock}"
+  start=$(date +%s)
+  # RubyGems < 4 can hang at exit when one download fails while others wait for the connection.
+  timeout "${limit}" gem install "$1" --no-document --version "${version:?$1 not found in Gemfile.lock}" || status=$?
+  # BusyBox timeout returns the stopped program's own status, so tell a timeout apart by the time taken.
+  if [ "${status}" -ne 0 ] && [ $(( $(date +%s) - start )) -ge "${limit}" ]; then
+    echoerr "gem install $1 did not finish within ${limit} seconds (GLCI_GEM_INSTALL_TIMEOUT)"
+  fi
+  return "${status}"
 }
 
 function install_gitlab_gem() {
@@ -637,10 +700,6 @@ function assets_image_tag() {
     echo -n "${CI_COMMIT_SHA}"
   fi
 
-  if [[ "$VUE_VERSION" = "3" ]]; then
-    echo -n '-vue3'
-  fi
-
   # Instrumented assets must never be reused by pipelines expecting plain ones
   if [[ "$BABEL_ENV" = "istanbul" ]]; then
     echo -n '-istanbul'
@@ -668,7 +727,7 @@ function download_files() {
   echo "List of files to download:"
   cat urls_outputs.txt
 
-  curl -f --retry 2 --header "Private-Token: ${PROJECT_TOKEN_FOR_CI_SCRIPTS_API_USAGE}" --create-dirs --parallel --config urls_outputs.txt
+  curl -f --retry 2 --retry-all-errors --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --create-dirs --parallel --config urls_outputs.txt
 }
 
 # Taken from https://gist.github.com/jaytaylor/5a90c49e0976aadfe0726a847ce58736

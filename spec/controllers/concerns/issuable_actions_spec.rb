@@ -54,7 +54,7 @@ RSpec.describe IssuableActions do
 
     it 'instantiates and calls DiscussionsListService as expected' do
       expect(Issuable::DiscussionsListService).to receive(:new).with(
-        user, issuable, finder_params_for_issuable
+        user, issuable, finder_params_for_issuable, preload_duo_associations: true
       ).and_return(
         double(execute: notes_result, paginator: double(has_next_page?: false))
       )

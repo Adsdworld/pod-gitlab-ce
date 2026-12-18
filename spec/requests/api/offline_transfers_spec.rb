@@ -358,6 +358,7 @@ RSpec.describe API::OfflineTransfers, feature_category: :importers do
       let_it_be(:started_export) { create(:offline_export, :started, user: user) }
       let_it_be(:finished_export) { create(:offline_export, :finished, user: user) }
       let_it_be(:failed_export) { create(:offline_export, :failed, user: user) }
+      let_it_be(:canceled_export) { create(:offline_export, :canceled, user: user) }
 
       context 'when status is valid' do
         where(:status, :expected_exports) do
@@ -365,6 +366,7 @@ RSpec.describe API::OfflineTransfers, feature_category: :importers do
           'started'  | [ref(:started_export)]
           'finished' | [ref(:finished_export)]
           'failed'   | [ref(:failed_export)]
+          'canceled' | [ref(:canceled_export)]
         end
 
         with_them do
@@ -450,6 +452,69 @@ RSpec.describe API::OfflineTransfers, feature_category: :importers do
 
     context 'when user is unauthenticated' do
       let(:request) { get api("/offline_exports/#{export_1.id}", nil) }
+
+      it_behaves_like '401 response'
+    end
+
+    it_behaves_like 'not found when offline_transfer_exports is disabled'
+    it_behaves_like 'not found when offline_transfer_exports_enabled setting is disabled'
+  end
+
+  describe 'POST /offline_exports/:id/cancel' do
+    let(:offline_export) { create(:offline_export, :with_configuration, user: user) }
+    let(:request) { post api("/offline_exports/#{offline_export.id}/cancel", user) }
+
+    it_behaves_like 'authorizing granular token permissions', :cancel_offline_export do
+      let(:boundary_object) { :user }
+      let(:request) { post api("/offline_exports/#{offline_export.id}/cancel", personal_access_token: pat) }
+    end
+
+    context 'when the export is in progress' do
+      where(:export_status) { %i[created started] }
+
+      with_them do
+        let(:offline_export) { create(:offline_export, export_status, :with_configuration, user: user) }
+
+        it 'cancels the export and returns its details' do
+          request
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(offline_export.reload).to be_canceled
+          expect(json_response).to include('id' => offline_export.id, 'status' => 'canceled')
+        end
+      end
+    end
+
+    context 'when the export has completed' do
+      where(:export_status) { %i[finished failed canceled] }
+
+      with_them do
+        let(:offline_export) { create(:offline_export, export_status, :with_configuration, user: user) }
+
+        it 'preserves its status' do
+          request
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(offline_export.reload.status_name).to eq(export_status)
+          expect(json_response['status']).to eq(export_status.to_s)
+        end
+      end
+    end
+
+    context 'when the export belongs to another user' do
+      let(:offline_export) { other_user_export }
+
+      it_behaves_like '404 response'
+    end
+
+    context 'when the export does not exist' do
+      let(:request) { post api("/offline_exports/#{non_existing_record_id}/cancel", user) }
+
+      it_behaves_like '404 response'
+    end
+
+    context 'when the user is unauthenticated' do
+      let(:request) { post api("/offline_exports/#{offline_export.id}/cancel", nil) }
 
       it_behaves_like '401 response'
     end
@@ -790,6 +855,132 @@ RSpec.describe API::OfflineTransfers, feature_category: :importers do
 
     context 'when user is unauthenticated' do
       let(:request) { post api('/offline_imports', nil), params: params }
+
+      it_behaves_like '401 response'
+    end
+  end
+
+  describe 'GET /offline_imports' do
+    let_it_be(:import_1) { create(:bulk_import, :with_offline_configuration, :finished, user: user) }
+    let_it_be(:import_2) { create(:bulk_import, :with_offline_configuration, :started, user: user) }
+    let_it_be(:direct_transfer_import) { create(:bulk_import, :with_configuration, user: user) }
+    let_it_be(:other_user_import) { create(:bulk_import, :with_offline_configuration) }
+
+    let(:params) { {} }
+    let(:request) { get api('/offline_imports', user), params: params }
+
+    it_behaves_like 'authorizing granular token permissions', :read_offline_import do
+      let(:boundary_object) { :user }
+      let(:request) { get api('/offline_imports', personal_access_token: pat) }
+    end
+
+    it 'returns offline imports authored by the user ordered by created_at descending' do
+      request
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response.pluck('id')).to eq([import_2.id, import_1.id])
+    end
+
+    it 'does not return direct transfer imports' do
+      request
+
+      expect(json_response.pluck('id')).not_to include(direct_transfer_import.id)
+    end
+
+    it 'does not return imports from other users' do
+      request
+
+      expect(json_response.pluck('id')).not_to include(other_user_import.id)
+    end
+
+    it 'includes import attributes' do
+      request
+
+      import_json = json_response.find { |import| import['id'] == import_1.id }
+
+      expect(import_json).to include(
+        'status' => 'finished',
+        'has_failures' => false,
+        'bucket' => import_1.offline_configuration.bucket,
+        'export_prefix' => import_1.offline_configuration.export_prefix
+      )
+    end
+
+    it 'avoids N+1 queries', :request_store do
+      get api('/offline_imports', user)
+
+      control = ActiveRecord::QueryRecorder.new { get api('/offline_imports', user) }
+
+      create(:bulk_import, :with_offline_configuration, user: user)
+
+      expect { get api('/offline_imports', user) }.not_to exceed_query_limit(control)
+    end
+
+    context 'with sort parameter' do
+      context 'when ascending' do
+        let(:params) { { sort: 'asc' } }
+
+        it 'sorts by created_at ascending' do
+          request
+
+          expect(json_response.pluck('id')).to eq([import_1.id, import_2.id])
+        end
+      end
+
+      context 'when sort is invalid' do
+        let(:params) { { sort: 'invalid' } }
+
+        it_behaves_like '400 response'
+      end
+    end
+
+    context 'with status parameter' do
+      context 'when status is valid' do
+        let(:params) { { status: 'started' } }
+
+        it 'returns only imports with that status' do
+          request
+
+          expect(json_response.pluck('id')).to contain_exactly(import_2.id)
+        end
+      end
+
+      context 'when status is invalid' do
+        let(:params) { { status: 'invalid' } }
+
+        it_behaves_like '400 response'
+      end
+    end
+
+    context 'with pagination' do
+      let(:params) { { per_page: 1, page: 2 } }
+
+      it 'returns the requested page' do
+        request
+
+        expect(json_response.pluck('id')).to eq([import_1.id])
+        expect(response).to include_pagination_headers
+      end
+    end
+
+    context 'when offline_transfer_imports is disabled' do
+      before do
+        stub_feature_flags(offline_transfer_imports: false)
+      end
+
+      it_behaves_like '404 response'
+    end
+
+    context 'when offline_transfer_imports_enabled setting is disabled' do
+      before do
+        stub_application_setting(offline_transfer_imports_enabled: false)
+      end
+
+      it_behaves_like '404 response'
+    end
+
+    context 'when user is unauthenticated' do
+      let(:request) { get api('/offline_imports', nil) }
 
       it_behaves_like '401 response'
     end

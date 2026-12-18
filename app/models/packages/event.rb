@@ -3,7 +3,6 @@
 module Packages
   class Event
     UNIQUE_EVENTS_ALLOWED = %i[push_package delete_package pull_package pull_symbol_package push_symbol_package].freeze
-    EVENT_SCOPES = ::Packages::Package.package_types.merge(container: 1000, tag: 1001, dependency_proxy: 1002).freeze
 
     EVENT_PREFIX = "i_package"
 
@@ -28,12 +27,10 @@ module Packages
       pull_blob_from_cache
     ].freeze
 
-    ORIGINATOR_TYPES = %i[user deploy_token guest].freeze
-
     # Event scopes whose legacy HLL counters (e.g. i_package_<scope>_user) have
     # been removed and are no longer registered as known events. Tracking these
     # would raise UnknownEvent in HLLRedisCounter.
-    REMOVED_UNIQUE_EVENT_SCOPES = %w[cargo golang tag container].freeze
+    REMOVED_UNIQUE_EVENT_SCOPES = %w[cargo debian golang tag container].freeze
 
     # Remove some of the events, for now, so we don't hammer Redis too hard.
     # See: https://gitlab.com/gitlab-org/gitlab/-/issues/280770

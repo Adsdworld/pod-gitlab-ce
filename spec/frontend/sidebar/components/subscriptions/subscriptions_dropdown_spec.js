@@ -30,9 +30,7 @@ describe('SubscriptionsDropdown component', () => {
     });
 
     it('renders default text', () => {
-      expect(findDropdown().props('toggleText')).toBe(
-        SubscriptionsDropdown.i18n.defaultDropdownText,
-      );
+      expect(findDropdown().props('toggleText')).toBe('Select subscription');
     });
 
     it('renders dropdown items with `isSelected` prop set to `false`', () => {
@@ -80,9 +78,7 @@ describe('SubscriptionsDropdown component', () => {
 
       expect(dropdownItems.at(0).props('isSelected')).toBe(false);
       expect(dropdownItems.at(1).props('isSelected')).toBe(false);
-      expect(findDropdown().props('toggleText')).toBe(
-        SubscriptionsDropdown.i18n.defaultDropdownText,
-      );
+      expect(findDropdown().props('toggleText')).toBe('Select subscription');
     });
   });
 });

@@ -69,7 +69,7 @@ module Projects
       return if ContainerRegistry::GitlabApiClient.supports_gitlab_api?
 
       rename_failed!("Project #{full_path_before} cannot be renamed because images are " \
-      "present in its container registry")
+        "present in its container registry")
     end
 
     def expire_caches_before_rename
@@ -104,11 +104,11 @@ module Projects
     end
 
     def rename_transferred_documents
-      if rename_uploads?
-        Gitlab::UploadsTransfer
-          .new
-          .rename_project(path_before, project_path, namespace_full_path)
-      end
+      return unless rename_uploads?
+
+      Gitlab::UploadsTransfer
+        .new
+        .rename_project(path_before, project_path, namespace_full_path)
     end
 
     def log_completion

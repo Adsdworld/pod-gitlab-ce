@@ -1,7 +1,6 @@
 <script>
 import { GlAlert, GlBadge, GlButton, GlCollapse, GlIcon } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
-import { s__ } from '~/locale';
 import { severityIcon, severityVariant } from '../utils';
 
 export default {
@@ -76,9 +75,6 @@ export default {
       this.expanded = !this.expanded;
     },
   },
-  i18n: {
-    details: s__('DatabaseDiagnostics|Details'),
-  },
 };
 </script>
 
@@ -108,7 +104,7 @@ export default {
         :aria-controls="detailsId"
         @click="toggle"
       >
-        {{ $options.i18n.details }}
+        {{ s__('DatabaseDiagnostics|Details') }}
       </gl-button>
     </div>
 

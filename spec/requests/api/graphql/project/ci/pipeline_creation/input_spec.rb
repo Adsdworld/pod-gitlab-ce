@@ -138,6 +138,105 @@ RSpec.describe 'Query.project.ciPipelineCreationInputs', feature_category: :pipe
       synchronous_reactive_cache(service)
     end
 
+    context 'with a fine-grained token' do
+      let(:boundary_object) { project }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+      context 'when reading the inputs' do
+        let(:ref) { 'master' }
+
+        it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+          [:read_project, :create_pipeline, :read_repository_blob] do
+          let(:skipped_data_path) { [:project, :ciPipelineCreationInputs] }
+        end
+
+        it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+          let(:parent_data_path) { [:project] }
+          let(:field_data_path) { [:project, :ciPipelineCreationInputs] }
+        end
+
+        context 'when the token cannot read the repository' do
+          it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+            [:read_project, :create_pipeline] do
+            let(:parent_data_path) { [:project] }
+            let(:field_data_path) { [:project, :ciPipelineCreationInputs] }
+          end
+        end
+
+        context 'when the token cannot create a pipeline' do
+          it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+            [:read_project, :read_repository_blob] do
+            let(:parent_data_path) { [:project] }
+            let(:field_data_path) { [:project, :ciPipelineCreationInputs] }
+          end
+        end
+      end
+
+      context 'when reading the rules of an input' do
+        let(:ref) { 'feature-with-nested-condition' }
+
+        let(:query) do
+          <<~GQL
+            query {
+              project(fullPath: "#{project.full_path}") {
+                ciPipelineCreationInputs(ref: "#{ref}") {
+                  name
+                  rules {
+                    if
+                    conditionTree {
+                      operator
+                      children {
+                        operator
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          GQL
+        end
+
+        before_all do
+          project.repository.create_file(
+            project.creator,
+            '.gitlab-ci.yml',
+            <<~YAML,
+              spec:
+                inputs:
+                  environment:
+                    default: 'dev'
+                  region:
+                    default: 'eu'
+                  instance_type:
+                    rules:
+                      - if: '$[[ inputs.environment ]] == "dev" && $[[ inputs.region ]] == "eu"'
+                        options: ['t3.micro', 't3.small']
+                        default: 't3.micro'
+              ---
+              job:
+                script: echo hello world
+            YAML
+            message: 'Add CI with a nested condition',
+            branch_name: 'feature-with-nested-condition')
+        end
+
+        it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+          [:read_project, :create_pipeline, :read_repository_blob] do
+          let(:skipped_data_path) { [:project, :ciPipelineCreationInputs, 2, :rules] }
+        end
+
+        it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+          [:read_project, :create_pipeline, :read_repository_blob] do
+          let(:skipped_data_path) { [:project, :ciPipelineCreationInputs, 2, :rules, 0, :conditionTree] }
+        end
+
+        it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+          [:read_project, :create_pipeline, :read_repository_blob] do
+          let(:skipped_data_path) { [:project, :ciPipelineCreationInputs, 2, :rules, 0, :conditionTree, :children] }
+        end
+      end
+    end
+
     context 'when inputs exist' do
       let(:ref) { 'master' }
 

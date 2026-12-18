@@ -13,7 +13,7 @@ RSpec.describe UserPolicy, feature_category: :permissions do
   subject { described_class.new(current_user, user) }
 
   describe "reading a user's information" do
-    it { is_expected.to be_allowed(:read_user) }
+    it { expect_allowed(:read_user) }
   end
 
   describe "reading a different user's Personal access tokens" do
@@ -23,11 +23,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_personal_access_token) }
+        it { expect_allowed(:read_personal_access_token) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:read_personal_access_token) }
+        it { expect_disallowed(:read_personal_access_token) }
       end
     end
 
@@ -35,11 +35,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       context 'requesting their own personal access tokens' do
         subject { described_class.new(current_user, current_user) }
 
-        it { is_expected.to be_allowed(:read_personal_access_token) }
+        it { expect_allowed(:read_personal_access_token) }
       end
 
       context "requesting a different user's personal access tokens" do
-        it { is_expected.not_to be_allowed(:read_personal_access_token) }
+        it { expect_disallowed(:read_personal_access_token) }
       end
     end
   end
@@ -49,24 +49,24 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled and current_user is not blocked', :enable_admin_mode do
-        it { is_expected.to be_allowed(:create_personal_access_token) }
+        it { expect_allowed(:create_personal_access_token) }
       end
 
       context 'when admin mode is enabled and the target user is blocked', :enable_admin_mode do
-        let(:user) { create(:user, :blocked) }
+        let(:user) { build_stubbed(:user, state: :blocked) }
 
-        it { is_expected.not_to be_allowed(:create_personal_access_token) }
-        it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+        it { expect_disallowed(:create_personal_access_token) }
+        it { expect_disallowed(:rotate_personal_access_token) }
       end
 
       context 'when admin mode is enabled and current_user is blocked', :enable_admin_mode do
-        let(:current_user) { create(:admin, :blocked) }
+        let(:current_user) { build_stubbed(:admin, state: :blocked) }
 
-        it { is_expected.not_to be_allowed(:create_personal_access_token) }
+        it { expect_disallowed(:create_personal_access_token) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:create_personal_access_token) }
+        it { expect_disallowed(:create_personal_access_token) }
       end
     end
 
@@ -75,18 +75,18 @@ RSpec.describe UserPolicy, feature_category: :permissions do
         subject { described_class.new(current_user, current_user) }
 
         context 'when current_user is not blocked' do
-          it { is_expected.to be_allowed(:create_personal_access_token) }
+          it { expect_allowed(:create_personal_access_token) }
         end
 
         context 'when current_user is blocked' do
-          let(:current_user) { create(:user, :blocked) }
+          let(:current_user) { build_stubbed(:user, state: :blocked) }
 
-          it { is_expected.not_to be_allowed(:create_personal_access_token) }
+          it { expect_disallowed(:create_personal_access_token) }
         end
       end
 
       context "creating a different user's personal access tokens" do
-        it { is_expected.not_to be_allowed(:create_personal_access_token) }
+        it { expect_disallowed(:create_personal_access_token) }
       end
     end
   end
@@ -97,18 +97,18 @@ RSpec.describe UserPolicy, feature_category: :permissions do
         subject { described_class.new(current_user, current_user) }
 
         context 'when current_user is not blocked' do
-          it { is_expected.to be_allowed(:get_user_associations_count) }
+          it { expect_allowed(:get_user_associations_count) }
         end
 
         context 'when current_user is blocked' do
-          let(:current_user) { create(:user, :blocked) }
+          let(:current_user) { build_stubbed(:user, state: :blocked) }
 
-          it { is_expected.not_to be_allowed(:get_user_associations_count) }
+          it { expect_disallowed(:get_user_associations_count) }
         end
       end
 
       context "fetching a different user's data" do
-        it { is_expected.not_to be_allowed(:get_user_associations_count) }
+        it { expect_disallowed(:get_user_associations_count) }
       end
     end
 
@@ -119,50 +119,50 @@ RSpec.describe UserPolicy, feature_category: :permissions do
         subject { described_class.new(current_user, current_user) }
 
         context 'when current_user is not blocked' do
-          it { is_expected.to be_allowed(:get_user_associations_count) }
+          it { expect_allowed(:get_user_associations_count) }
         end
 
         context 'when current_user is blocked' do
-          let(:current_user) { create(:admin, :blocked) }
+          let(:current_user) { build_stubbed(:admin, state: :blocked) }
 
-          it { is_expected.not_to be_allowed(:get_user_associations_count) }
+          it { expect_disallowed(:get_user_associations_count) }
         end
       end
 
       context "fetching a different user's data", :enable_admin_mode do
-        it { is_expected.to be_allowed(:get_user_associations_count) }
+        it { expect_allowed(:get_user_associations_count) }
       end
     end
   end
 
   shared_examples 'changing a user' do |ability|
     context "when a regular user tries to destroy another regular user" do
-      it { is_expected.not_to be_allowed(ability) }
+      it { expect_disallowed(ability) }
     end
 
     context "when a regular user tries to destroy themselves" do
       let(:current_user) { user }
 
-      it { is_expected.to be_allowed(ability) }
+      it { expect_allowed(ability) }
     end
 
     context "when an admin user tries to destroy a regular user" do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(ability) }
+        it { expect_allowed(ability) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.to be_disallowed(ability) }
+        it { expect_disallowed(ability) }
       end
     end
 
-    context "when an admin user tries to destroy a ghost user" do
+    context "when an admin user tries to destroy a ghost user", :enable_admin_mode do
       let(:current_user) { admin }
-      let(:user) { create(:user, :ghost) }
+      let(:user) { build_stubbed(:user, :ghost, state: :blocked) }
 
-      it { is_expected.not_to be_allowed(ability) }
+      it { expect_disallowed(ability) }
     end
   end
 
@@ -171,7 +171,7 @@ RSpec.describe UserPolicy, feature_category: :permissions do
   end
 
   describe "destroying a user" do
-    it_behaves_like 'changing a user', :destroy_user
+    it_behaves_like 'changing a user', :delete_user
   end
 
   describe "updating a user" do
@@ -182,18 +182,18 @@ RSpec.describe UserPolicy, feature_category: :permissions do
     context 'disabling their own two-factor authentication' do
       let(:user) { current_user }
 
-      it { is_expected.to be_allowed(:disable_two_factor) }
+      it { expect_allowed(:disable_two_factor) }
     end
 
     context 'disabling the two-factor authentication of another user' do
       context 'when the executor is an admin', :enable_admin_mode do
         let(:current_user) { admin }
 
-        it { is_expected.to be_allowed(:disable_two_factor) }
+        it { expect_allowed(:disable_two_factor) }
       end
 
       context 'when the executor is not an admin' do
-        it { is_expected.not_to be_allowed(:disable_two_factor) }
+        it { expect_disallowed(:disable_two_factor) }
       end
     end
   end
@@ -202,18 +202,18 @@ RSpec.describe UserPolicy, feature_category: :permissions do
     context 'disabling their own passkey' do
       let(:user) { current_user }
 
-      it { is_expected.to be_allowed(:disable_passkey) }
+      it { expect_allowed(:disable_passkey) }
     end
 
     context 'disabling the passkey of another user' do
       context 'when the executor is an admin', :enable_admin_mode do
         let(:current_user) { admin }
 
-        it { is_expected.to be_allowed(:disable_passkey) }
+        it { expect_allowed(:disable_passkey) }
       end
 
       context 'when the executor is not an admin' do
-        it { is_expected.not_to be_allowed(:disable_passkey) }
+        it { expect_disallowed(:disable_passkey) }
       end
     end
   end
@@ -222,35 +222,35 @@ RSpec.describe UserPolicy, feature_category: :permissions do
     context "when current_user is an admin", :enable_admin_mode do
       let(:current_user) { admin }
 
-      it { is_expected.to be_allowed(:read_user_membership_counts) }
+      it { expect_allowed(:read_user_membership_counts) }
     end
 
     context "for self users" do
       let(:user) { current_user }
 
-      it { is_expected.to be_allowed(:read_user_membership_counts) }
+      it { expect_allowed(:read_user_membership_counts) }
     end
 
     context "when accessing a different user's group count" do
-      it { is_expected.not_to be_allowed(:read_user_membership_counts) }
+      it { expect_disallowed(:read_user_membership_counts) }
     end
   end
 
   describe ':read_user_profile' do
     context 'when the user is unconfirmed' do
-      let(:user) { create(:user, :unconfirmed) }
+      let(:user) { build_stubbed(:user, :unconfirmed) }
 
-      it { is_expected.not_to be_allowed(:read_user_profile) }
+      it { expect_disallowed(:read_user_profile) }
     end
 
     context 'when the user is blocked' do
-      let(:user) { create(:user, :blocked) }
+      let(:user) { build_stubbed(:user, state: :blocked) }
 
-      it { is_expected.not_to be_allowed(:read_user_profile) }
+      it { expect_disallowed(:read_user_profile) }
     end
 
     context 'when the user is confirmed' do
-      it { is_expected.to be_allowed(:read_user_profile) }
+      it { expect_allowed(:read_user_profile) }
     end
   end
 
@@ -259,11 +259,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_user_groups) }
+        it { expect_allowed(:read_user_groups) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:read_user_groups) }
+        it { expect_disallowed(:read_user_groups) }
       end
     end
 
@@ -271,11 +271,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       context 'requesting their own manageable groups' do
         subject { described_class.new(current_user, current_user) }
 
-        it { is_expected.to be_allowed(:read_user_groups) }
+        it { expect_allowed(:read_user_groups) }
       end
 
       context "requesting a different user's manageable groups" do
-        it { is_expected.not_to be_allowed(:read_user_groups) }
+        it { expect_disallowed(:read_user_groups) }
       end
     end
   end
@@ -285,11 +285,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_user_organizations) }
+        it { expect_allowed(:read_user_organizations) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:read_user_organizations) }
+        it { expect_disallowed(:read_user_organizations) }
       end
     end
 
@@ -297,11 +297,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       context 'requesting their own organizations' do
         subject { described_class.new(current_user, current_user) }
 
-        it { is_expected.to be_allowed(:read_user_organizations) }
+        it { expect_allowed(:read_user_organizations) }
       end
 
       context "requesting a different user's orgnanizations" do
-        it { is_expected.not_to be_allowed(:read_user_organizations) }
+        it { expect_disallowed(:read_user_organizations) }
       end
     end
   end
@@ -311,13 +311,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_user_email_address) }
-        it { is_expected.to be_allowed(:admin_user_email_address) }
+        it { expect_allowed(:read_user_email_address) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:read_user_email_address) }
-        it { is_expected.not_to be_allowed(:admin_user_email_address) }
+        it { expect_disallowed(:read_user_email_address) }
       end
     end
 
@@ -325,14 +323,45 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       context 'requesting their own' do
         subject { described_class.new(current_user, current_user) }
 
-        it { is_expected.to be_allowed(:read_user_email_address) }
-        it { is_expected.to be_allowed(:admin_user_email_address) }
+        it { expect_allowed(:read_user_email_address) }
       end
 
       context "requesting a different user's" do
-        it { is_expected.not_to be_allowed(:read_user_email_address) }
-        it { is_expected.not_to be_allowed(:admin_user_email_address) }
+        it { expect_disallowed(:read_user_email_address) }
       end
+    end
+  end
+
+  describe ':update_commit_email' do
+    context 'when user is admin' do
+      let(:current_user) { admin }
+
+      context 'when admin mode is enabled', :enable_admin_mode do
+        it { expect_allowed(:update_commit_email) }
+      end
+
+      context 'when admin mode is disabled' do
+        it { expect_disallowed(:update_commit_email) }
+      end
+    end
+
+    context 'when user is not an admin' do
+      context 'when updating their own' do
+        subject { described_class.new(current_user, current_user) }
+
+        it { expect_allowed(:update_commit_email) }
+      end
+
+      context "when updating a different user's" do
+        it { expect_disallowed(:update_commit_email) }
+      end
+    end
+
+    context 'when an admin updates the ghost user', :enable_admin_mode do
+      let(:current_user) { admin }
+      let(:user) { build_stubbed(:user, :ghost, state: :blocked) }
+
+      it { expect_disallowed(:update_commit_email) }
     end
   end
 
@@ -341,11 +370,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_user_preference) }
+        it { expect_allowed(:read_user_preference) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:read_user_preference) }
+        it { expect_disallowed(:read_user_preference) }
       end
     end
 
@@ -353,11 +382,11 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       context 'requesting their own' do
         subject { described_class.new(current_user, current_user) }
 
-        it { is_expected.to be_allowed(:read_user_preference) }
+        it { expect_allowed(:read_user_preference) }
       end
 
       context "requesting a different user's" do
-        it { is_expected.not_to be_allowed(:read_user_preference) }
+        it { expect_disallowed(:read_user_preference) }
       end
     end
   end
@@ -367,29 +396,29 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_custom_attribute) }
-        it { is_expected.to be_allowed(:update_custom_attribute) }
-        it { is_expected.to be_allowed(:delete_custom_attribute) }
+        it { expect_allowed(:read_custom_attribute) }
+        it { expect_allowed(:update_custom_attribute) }
+        it { expect_allowed(:delete_custom_attribute) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:read_custom_attribute) }
-        it { is_expected.not_to be_allowed(:update_custom_attribute) }
-        it { is_expected.not_to be_allowed(:delete_custom_attribute) }
+        it { expect_disallowed(:read_custom_attribute) }
+        it { expect_disallowed(:update_custom_attribute) }
+        it { expect_disallowed(:delete_custom_attribute) }
       end
     end
 
     context 'when user is not an admin' do
-      it { is_expected.not_to be_allowed(:read_custom_attribute) }
-      it { is_expected.not_to be_allowed(:update_custom_attribute) }
-      it { is_expected.not_to be_allowed(:delete_custom_attribute) }
+      it { expect_disallowed(:read_custom_attribute) }
+      it { expect_disallowed(:update_custom_attribute) }
+      it { expect_disallowed(:delete_custom_attribute) }
 
       context 'requesting their own' do
         subject { described_class.new(current_user, current_user) }
 
-        it { is_expected.not_to be_allowed(:read_custom_attribute) }
-        it { is_expected.not_to be_allowed(:update_custom_attribute) }
-        it { is_expected.not_to be_allowed(:delete_custom_attribute) }
+        it { expect_disallowed(:read_custom_attribute) }
+        it { expect_disallowed(:update_custom_attribute) }
+        it { expect_disallowed(:delete_custom_attribute) }
       end
     end
   end
@@ -399,21 +428,21 @@ RSpec.describe UserPolicy, feature_category: :permissions do
       let(:current_user) { admin }
 
       context 'when admin mode is enabled', :enable_admin_mode do
-        it { is_expected.to be_allowed(:read_user_admin_note) }
+        it { expect_allowed(:read_user_admin_note) }
       end
 
       context 'when admin mode is disabled' do
-        it { is_expected.not_to be_allowed(:read_user_admin_note) }
+        it { expect_disallowed(:read_user_admin_note) }
       end
     end
 
     context 'when user is not an admin' do
-      it { is_expected.not_to be_allowed(:read_user_admin_note) }
+      it { expect_disallowed(:read_user_admin_note) }
 
       context 'requesting their own' do
         subject { described_class.new(current_user, current_user) }
 
-        it { is_expected.not_to be_allowed(:read_user_admin_note) }
+        it { expect_disallowed(:read_user_admin_note) }
       end
     end
   end
@@ -428,14 +457,14 @@ RSpec.describe UserPolicy, feature_category: :permissions do
           scope_owner.add_owner(current_user)
         end
 
-        it { is_expected.to be_allowed(:create_personal_access_token) }
-        it { is_expected.to be_allowed(:rotate_personal_access_token) }
+        it { expect_allowed(:create_personal_access_token) }
+        it { expect_allowed(:rotate_personal_access_token) }
 
         context 'when the actor is blocked' do
           let(:current_user) { create(:user, :blocked) }
 
-          it { is_expected.not_to be_allowed(:create_personal_access_token) }
-          it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+          it { expect_disallowed(:create_personal_access_token) }
+          it { expect_disallowed(:rotate_personal_access_token) }
         end
 
         context 'when the service account is blocked' do
@@ -443,14 +472,14 @@ RSpec.describe UserPolicy, feature_category: :permissions do
             user.block!
           end
 
-          it { is_expected.not_to be_allowed(:create_personal_access_token) }
-          it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+          it { expect_disallowed(:create_personal_access_token) }
+          it { expect_disallowed(:rotate_personal_access_token) }
         end
       end
 
       context 'when the actor is not a member of the provisioning scope' do
-        it { is_expected.not_to be_allowed(:create_personal_access_token) }
-        it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+        it { expect_disallowed(:create_personal_access_token) }
+        it { expect_disallowed(:rotate_personal_access_token) }
       end
     end
 
@@ -465,8 +494,8 @@ RSpec.describe UserPolicy, feature_category: :permissions do
           group.add_maintainer(regular_user)
         end
 
-        it { is_expected.not_to be_allowed(:create_personal_access_token) }
-        it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+        it { expect_disallowed(:create_personal_access_token) }
+        it { expect_disallowed(:rotate_personal_access_token) }
       end
     end
 
@@ -481,30 +510,30 @@ RSpec.describe UserPolicy, feature_category: :permissions do
           project.add_maintainer(regular_user)
         end
 
-        it { is_expected.to be_allowed(:create_personal_access_token) }
-        it { is_expected.to be_allowed(:rotate_personal_access_token) }
+        it { expect_allowed(:create_personal_access_token) }
+        it { expect_allowed(:rotate_personal_access_token) }
       end
     end
 
     context 'for a service account with no provisioning scope' do
       let_it_be_with_reload(:user) { create(:user, :service_account) }
 
-      it { is_expected.not_to be_allowed(:create_personal_access_token) }
-      it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+      it { expect_disallowed(:create_personal_access_token) }
+      it { expect_disallowed(:rotate_personal_access_token) }
 
       context 'when the actor is an admin', :enable_admin_mode do
         let(:current_user) { admin }
 
-        it { is_expected.to be_allowed(:create_personal_access_token) }
-        it { is_expected.to be_allowed(:rotate_personal_access_token) }
+        it { expect_allowed(:create_personal_access_token) }
+        it { expect_allowed(:rotate_personal_access_token) }
 
         context 'when the service account is blocked' do
           before do
             user.block!
           end
 
-          it { is_expected.not_to be_allowed(:create_personal_access_token) }
-          it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+          it { expect_disallowed(:create_personal_access_token) }
+          it { expect_disallowed(:rotate_personal_access_token) }
         end
       end
     end
@@ -516,8 +545,8 @@ RSpec.describe UserPolicy, feature_category: :permissions do
         group.add_owner(regular_user)
       end
 
-      it { is_expected.not_to be_allowed(:create_personal_access_token) }
-      it { is_expected.not_to be_allowed(:rotate_personal_access_token) }
+      it { expect_disallowed(:create_personal_access_token) }
+      it { expect_disallowed(:rotate_personal_access_token) }
     end
   end
 
@@ -547,7 +576,7 @@ RSpec.describe UserPolicy, feature_category: :permissions do
     end
 
     context 'when the subject is a ghost user' do
-      let(:current_user) { create(:user, :ghost) }
+      let(:current_user) { build_stubbed(:user, :ghost, state: :blocked) }
 
       subject { described_class.new(current_user, current_user) }
 

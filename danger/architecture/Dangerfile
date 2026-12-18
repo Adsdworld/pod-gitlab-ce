@@ -10,7 +10,7 @@ BLUEPRINT_SHORT_MESSAGE = <<~MSG
 This merge request might require a review from a [Coach Engineer](https://about.gitlab.com/handbook/engineering/architecture/workflow/).
 MSG
 
-BLUEPRINT_LONG_MESSAGE = <<~MSG
+BLUEPRINT_LONG_MESSAGE = <<~MSG.freeze
 ## Architecture Evolution Review
 
 :exclamation: We plan to [move the architecture and design documents](https://gitlab.com/gitlab-com/content-sites/handbook/-/issues/279)

@@ -142,12 +142,15 @@ describe('ImportProjectMembersModal', () => {
       expect(findIntroText()).toBe("You're importing members to the test name project.");
     });
 
-    it('sets isLoading to true when the Invite button is clicked', async () => {
-      clickImportButton();
+    describe('when the Invite button is clicked', () => {
+      beforeEach(async () => {
+        clickImportButton();
+        await nextTick();
+      });
 
-      await nextTick();
-
-      expect(findGlModal().props('actionPrimary').attributes.loading).toBe(true);
+      it('sets isLoading to true', () => {
+        expect(findGlModal().props('actionPrimary').attributes.loading).toBe(true);
+      });
     });
 
     it('tracks render', async () => {
@@ -283,7 +286,7 @@ describe('ImportProjectMembersModal', () => {
         expect(findGlModal().props('actionPrimary').attributes.loading).toBe(false);
       });
 
-      it('clears the error when the modal is closed with an error', async () => {
+      it('clears the error on close', async () => {
         expect(formGroupInvalidFeedback()).toBe('Unable to import project members');
         expect(formGroupErrorState()).toBe(false);
 
@@ -344,39 +347,45 @@ describe('ImportProjectMembersModal', () => {
         expect(wrapper.findAllByTestId('errors-limited-item')).toHaveLength(1);
       });
 
-      it('groups all members into one entry when they share the same message', async () => {
-        mockInvitationsApi(
-          HTTP_STATUS_CREATED,
-          importProjectMembersApiResponse.EXPANDED_IMPORT_ERRORS,
-        );
+      describe('when they share the same message', () => {
+        beforeEach(async () => {
+          mockInvitationsApi(
+            HTTP_STATUS_CREATED,
+            importProjectMembersApiResponse.EXPANDED_IMPORT_ERRORS,
+          );
+          clickImportButton();
+          await waitForPromises();
+        });
 
-        clickImportButton();
-        await waitForPromises();
-
-        expect(findMemberErrorAlert().props('title')).toContain(
-          'The following 4 out of 4 members could not be added',
-        );
-        expect(findMemberErrorAlert().text()).toContain(
-          '@bob_smith, @john_smith, @doug_logan, and @root: Something is wrong for this member.',
-        );
-        expect(wrapper.findAllByTestId('errors-limited-item')).toHaveLength(1);
-        expect(findAccordion().exists()).toBe(false);
-        expect(findMoreInviteErrorsButton().exists()).toBe(false);
+        it('groups all members into one entry', () => {
+          expect(findMemberErrorAlert().props('title')).toContain(
+            'The following 4 out of 4 members could not be added',
+          );
+          expect(findMemberErrorAlert().text()).toContain(
+            '@bob_smith, @john_smith, @doug_logan, and @root: Something is wrong for this member.',
+          );
+          expect(wrapper.findAllByTestId('errors-limited-item')).toHaveLength(1);
+          expect(findAccordion().exists()).toBe(false);
+          expect(findMoreInviteErrorsButton().exists()).toBe(false);
+        });
       });
 
-      it('displays collapse when there are more than 2 distinct errors', async () => {
-        mockInvitationsApi(
-          HTTP_STATUS_CREATED,
-          importProjectMembersApiResponse.DISTINCT_IMPORT_ERRORS,
-        );
+      describe('when there are more than 2 distinct errors', () => {
+        beforeEach(async () => {
+          mockInvitationsApi(
+            HTTP_STATUS_CREATED,
+            importProjectMembersApiResponse.DISTINCT_IMPORT_ERRORS,
+          );
+          clickImportButton();
+          await waitForPromises();
+        });
 
-        clickImportButton();
-        await waitForPromises();
-
-        expect(findMemberErrorAlert().text()).toContain(findDistinctErrorMessage(0));
-        expect(findMemberErrorAlert().text()).toContain(findDistinctErrorMessage(1));
-        expect(findAccordion().exists()).toBe(true);
-        expect(findMoreInviteErrorsButton().text()).toContain('Show more (2)');
+        it('displays collapse', () => {
+          expect(findMemberErrorAlert().text()).toContain(findDistinctErrorMessage(0));
+          expect(findMemberErrorAlert().text()).toContain(findDistinctErrorMessage(1));
+          expect(findAccordion().exists()).toBe(true);
+          expect(findMoreInviteErrorsButton().text()).toContain('Show more (2)');
+        });
       });
 
       it('toggles the collapse on click', async () => {
@@ -405,17 +414,20 @@ describe('ImportProjectMembersModal', () => {
         expect(findMoreInviteErrorsButton().text()).toContain('Show more (2)');
       });
 
-      it("doesn't display collapse when there are 2 or less errors", async () => {
-        mockInvitationsApi(
-          HTTP_STATUS_CREATED,
-          importProjectMembersApiResponse.NO_COLLAPSE_IMPORT_ERRORS,
-        );
+      describe('when there are 2 or less errors', () => {
+        beforeEach(async () => {
+          mockInvitationsApi(
+            HTTP_STATUS_CREATED,
+            importProjectMembersApiResponse.NO_COLLAPSE_IMPORT_ERRORS,
+          );
+          clickImportButton();
+          await waitForPromises();
+        });
 
-        clickImportButton();
-        await waitForPromises();
-
-        expect(findAccordion().exists()).toBe(false);
-        expect(findMoreInviteErrorsButton().exists()).toBe(false);
+        it("doesn't display collapse", () => {
+          expect(findAccordion().exists()).toBe(false);
+          expect(findMoreInviteErrorsButton().exists()).toBe(false);
+        });
       });
     });
 
@@ -429,28 +441,31 @@ describe('ImportProjectMembersModal', () => {
         findProjectSelect().vm.$emit('input', projectToBeImported);
       });
 
-      it('clears the error when the modal is closed', async () => {
-        mockInvitationsApi(
-          HTTP_STATUS_UNPROCESSABLE_ENTITY,
-          importProjectMembersApiResponse.SEAT_OVERAGE_IMPORT_ERRORS,
-        );
+      describe('when the seat overage error is displayed', () => {
+        beforeEach(async () => {
+          mockInvitationsApi(
+            HTTP_STATUS_UNPROCESSABLE_ENTITY,
+            importProjectMembersApiResponse.SEAT_OVERAGE_IMPORT_ERRORS,
+          );
+          clickImportButton();
+          await waitForPromises();
+        });
 
-        clickImportButton();
-        await waitForPromises();
+        it('clears the error on close', async () => {
+          expect(formGroupInvalidFeedback()).toBe(
+            'There are not enough available seats to invite this many users.',
+          );
+          expect(formGroupErrorState()).toBe(false);
+          expect(findSeatOveragesAlert().exists()).toBe(true);
 
-        expect(formGroupInvalidFeedback()).toBe(
-          'There are not enough available seats to invite this many users.',
-        );
-        expect(formGroupErrorState()).toBe(false);
-        expect(findSeatOveragesAlert().exists()).toBe(true);
+          closeModal();
 
-        closeModal();
+          await nextTick();
 
-        await nextTick();
-
-        expect(formGroupInvalidFeedback()).toBe('');
-        expect(formGroupErrorState()).not.toBe(false);
-        expect(findSeatOveragesAlert().exists()).toBe(false);
+          expect(formGroupInvalidFeedback()).toBe('');
+          expect(formGroupErrorState()).not.toBe(false);
+          expect(findSeatOveragesAlert().exists()).toBe(false);
+        });
       });
     });
   });

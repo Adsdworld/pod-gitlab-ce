@@ -9,7 +9,9 @@ module Subscriptions
         required: false,
         description: 'ID of the noteable.'
 
-      def authorized?(noteable_id:)
+      def authorized?(noteable_id: nil)
+        return unauthorized! unless noteable_id
+
         authorize_object_or_gid!(
           :"read_#{noteable_id.model_class.to_ability_name}",
           gid: noteable_id,

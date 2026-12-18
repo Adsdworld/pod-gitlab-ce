@@ -14,7 +14,8 @@ RSpec.describe API::DebianGroupPackages, feature_category: :package_registry do
     end
 
     shared_examples 'granular token permissions authorizable' do |permission, expected_success_status: :success|
-      it_behaves_like 'authorizing granular token permissions', permission, expected_success_status: expected_success_status do
+      it_behaves_like 'authorizing granular token permissions', permission,
+        expected_success_status: expected_success_status do
         let(:container) { private_container }
         let(:boundary_object) { container }
         let(:headers) { basic_auth_header(user.username, pat.token) }
@@ -55,7 +56,10 @@ RSpec.describe API::DebianGroupPackages, feature_category: :package_registry do
     describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/binary-:architecture/Packages' do
       let(:target_component_file) { component_file }
       let(:target_component_name) { component.name }
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/binary-#{architecture.name}/Packages" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "binary-#{architecture.name}/Packages"
+      end
 
       it_behaves_like 'Debian packages index endpoint', /Description: This is an incomplete Packages file/
 
@@ -63,16 +67,23 @@ RSpec.describe API::DebianGroupPackages, feature_category: :package_registry do
     end
 
     describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/binary-:architecture/Packages.gz' do
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{component.name}/binary-#{architecture.name}/Packages.gz" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{component.name}/" \
+          "binary-#{architecture.name}/Packages.gz"
+      end
 
       it_behaves_like 'Debian packages read endpoint', 'GET', :not_found, /Format gz is not supported/
     end
 
-    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/binary-:architecture/by-hash/SHA256/:file_sha256' do
+    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/binary-:architecture/by-hash/SHA256/' \
+      ':file_sha256' do
       let(:target_component_file) { component_file_older_sha256 }
       let(:target_component_name) { component.name }
       let(:target_sha256) { target_component_file.file_sha256 }
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}"
+      end
 
       it_behaves_like 'Debian packages index sha256 endpoint', /^Other SHA256$/
 
@@ -82,7 +93,10 @@ RSpec.describe API::DebianGroupPackages, feature_category: :package_registry do
     describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/source/Sources' do
       let(:target_component_file) { component_file_sources }
       let(:target_component_name) { component.name }
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/Sources" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/" \
+          "Sources"
+      end
 
       it_behaves_like 'Debian packages index endpoint', /^Description: This is an incomplete Sources file$/
 
@@ -93,44 +107,65 @@ RSpec.describe API::DebianGroupPackages, feature_category: :package_registry do
       let(:target_component_file) { component_file_sources_older_sha256 }
       let(:target_component_name) { component.name }
       let(:target_sha256) { target_component_file.file_sha256 }
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/by-hash/SHA256/#{target_sha256}" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/" \
+          "by-hash/SHA256/#{target_sha256}"
+      end
 
       it_behaves_like 'Debian packages index sha256 endpoint', /^Other SHA256$/
 
       it_behaves_like 'granular token permissions authorizable', :download_debian_distribution_packages_index
     end
 
-    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/Packages' do
+    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/debian-installer/' \
+      'binary-:architecture/Packages' do
       let(:target_component_file) { component_file_di }
       let(:target_component_name) { component.name }
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/debian-installer/binary-#{architecture.name}/Packages" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "debian-installer/binary-#{architecture.name}/Packages"
+      end
 
       it_behaves_like 'Debian packages index endpoint', /Description: This is an incomplete D-I Packages file/
 
       it_behaves_like 'granular token permissions authorizable', :download_debian_distribution_packages_index
     end
 
-    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/Packages.gz' do
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{component.name}/debian-installer/binary-#{architecture.name}/Packages.gz" }
+    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/' \
+      'Packages.gz' do
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{component.name}/" \
+          "debian-installer/binary-#{architecture.name}/Packages.gz"
+      end
 
       it_behaves_like 'Debian packages read endpoint', 'GET', :not_found, /Format gz is not supported/
     end
 
-    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/by-hash/SHA256/:file_sha256' do
+    describe 'GET groups/:id/-/packages/debian/dists/*distribution/:component/debian-installer/' \
+      'binary-:architecture/by-hash/SHA256/' \
+      ':file_sha256' do
       let(:target_component_file) { component_file_di_older_sha256 }
       let(:target_component_name) { component.name }
       let(:target_sha256) { target_component_file.file_sha256 }
-      let(:url) { "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/debian-installer/binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "debian-installer/binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}"
+      end
 
       it_behaves_like 'Debian packages index sha256 endpoint', /^Other SHA256$/
 
       it_behaves_like 'granular token permissions authorizable', :download_debian_distribution_packages_index
     end
 
-    describe 'GET groups/:id/-/packages/debian/pool/:codename/:project_id/:letter/:package_name/:package_version/:file_name' do
+    describe 'GET groups/:id/-/packages/debian/pool/:codename/:project_id/:letter/:package_name/:package_version/' \
+      ':file_name' do
       using RSpec::Parameterized::TableSyntax
 
-      let(:url) { "/groups/#{container.id}/-/packages/debian/pool/#{package.distribution.codename}/#{project.id}/#{letter}/#{package.name}/#{package.version}/#{file_name}" }
+      let(:url) do
+        "/groups/#{container.id}/-/packages/debian/pool/#{package.distribution.codename}/#{project.id}/#{letter}/" \
+          "#{package.name}/#{package.version}/#{file_name}"
+      end
+
       let(:file_name) { params[:file_name] }
 
       it_behaves_like 'authorizing granular token permissions', :download_debian_package do

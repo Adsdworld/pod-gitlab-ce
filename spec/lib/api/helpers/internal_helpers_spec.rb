@@ -35,7 +35,8 @@ RSpec.describe API::Helpers::InternalHelpers, feature_category: :api do
           .to publish_event(Users::ActivityEvent)
           .with({
             user_id: user.id,
-            namespace_id: project.root_ancestor.id
+            namespace_id: project.root_ancestor.id,
+            namespace_type: project.root_ancestor.type
           })
       end
 

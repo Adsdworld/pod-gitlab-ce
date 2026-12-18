@@ -35,7 +35,11 @@ module RuboCop
           See doc/development/database/background_operations.md.
         MSG
 
-        ALLOWED_PATH = 'app/workers/database/background_operation/cron_enqueue_worker.rb'
+        # Keep in sync with Gitlab::Database::BackgroundOperation::WorkerCellLocal::ALLOWED_ENQUEUERS
+        ALLOWED_PATHS = %w[
+          app/workers/database/background_operation/cron_enqueue_worker.rb
+          app/workers/database/db_key_base_reencryption_planner_worker.rb
+        ].freeze
 
         RESTRICT_ON_SEND = %i[enqueue].freeze
 
@@ -60,7 +64,7 @@ module RuboCop
         private
 
         def allowed_file?
-          processed_source.file_path.end_with?(ALLOWED_PATH)
+          ALLOWED_PATHS.any? { |path| processed_source.file_path.end_with?(path) }
         end
       end
     end

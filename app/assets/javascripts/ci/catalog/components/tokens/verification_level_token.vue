@@ -22,7 +22,8 @@ export default {
   },
   computed: {
     levels() {
-      return getVerificationLevelOptions();
+      const excluded = this.config.excludedLevels || [];
+      return getVerificationLevelOptions().filter(({ value }) => !excluded.includes(value));
     },
   },
 };

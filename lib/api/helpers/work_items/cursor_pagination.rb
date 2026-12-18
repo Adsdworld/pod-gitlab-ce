@@ -25,16 +25,14 @@ module API
           )
         end
 
-        # Sorts with a keyset form page by keyset; the rest (e.g. popularity, milestone_due) page by offset
-        # behind the same cursor, so the client never sees page numbers or totals. Mirrors GraphQL, which
-        # also never returns an exact total for this list.
+        # @note Sorts with a keyset form page by keyset; the rest (e.g. popularity, milestone_due) page by offset
+        #   behind the same cursor, so the client never sees page numbers or totals, like GraphQL for this list.
         def paginate_work_items_collection(relation)
           return paginate_with_offset_cursor(relation) unless keyset_supported_for_order?
 
           paginate_with_keyset_cursor(relation).to_a
         end
 
-        # Pages a keyset-capable collection by cursor, answering a cursor this endpoint cannot use with 400.
         def paginate_with_keyset_cursor(relation, &block)
           validate_cursor_param!(relation.klass)
           params[:pagination] = 'keyset'
@@ -42,7 +40,6 @@ module API
           rescue_invalid_keyset_cursor { paginate_with_strategies(relation, &block) }
         end
 
-        # Pages a collection with no keyset form by offset behind the same cursor headers keyset endpoints emit.
         def paginate_with_offset_cursor(scope)
           paginator = Gitlab::Pagination::OffsetCursorPagination.new(
             scope: scope, cursor: params[:cursor], per_page: params[:per_page]
@@ -59,9 +56,8 @@ module API
           invalid_cursor!(e.message)
         end
 
-        # The shared keyset converter raises ArgumentError, JSON::ParserError or NoMethodError for a cursor it
-        # cannot read. Decoding here first keeps the 400 to work item endpoints. `klass` is the paginated
-        # model, used to catch values its columns cannot compare with.
+        # @note The shared keyset converter raises ArgumentError, JSON::ParserError or NoMethodError for a cursor
+        #   it cannot read. Decoding here first keeps the 400 to work item endpoints.
         def validate_cursor_param!(klass)
           cursor = params[:cursor]
           return if cursor.blank?
@@ -73,8 +69,8 @@ module API
           invalid_cursor!('cursor cannot be decoded')
         end
 
-        # RangeError: a numeric string wider than the sort column, which the type check cannot see because the
-        # column width is only known when ActiveRecord casts the value while building the query.
+        # @note RangeError: a numeric string wider than the sort column, which the type check cannot see because
+        #   the column width is only known when ActiveRecord casts the value while building the query.
         def rescue_invalid_keyset_cursor
           yield
         rescue Gitlab::Pagination::Keyset::InvalidCursorError
@@ -85,8 +81,8 @@ module API
 
         private
 
-        # Keyset cursors hold column values: strings, integers that fit a bigint, or nil. Anything else is
-        # quoted raw and fails in the database, as does an integer compared with a text, timestamp or date column.
+        # @note Keyset cursors hold column values: strings, integers that fit a bigint, or nil. Anything else is
+        #   quoted raw and fails in the database, as does an integer compared with a text, timestamp or date column.
         def cursor_attributes_error(attributes, klass)
           return 'cursor must encode an object' unless attributes.is_a?(Hash)
 

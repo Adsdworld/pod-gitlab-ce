@@ -29,13 +29,25 @@ To stop uncontrolled memory growth, the GitLab Rails application runs a supervis
 that automatically restarts workers if they exceed a given resident set size (RSS) threshold
 for a certain amount of time.
 
-GitLab sets a default of `1500Mb` for the memory limit. To override the default value,
-set `per_worker_max_memory_mb` to the new RSS limit in megabytes:
+GitLab sets a default of `1500` MB for the memory limit.
+
+The RSS of a worker includes memory that the worker shares with the Puma primary process.
+An idle worker already has an RSS close to that of the primary process.
+If you set the memory limit below this value, GitLab restarts workers every few minutes,
+regardless of load.
+
+To check the RSS of each Puma worker in kilobytes, run:
+
+```shell
+ps -eo rss,args | grep '[p]uma: cluster worker'
+```
+
+To override the default value, set `per_worker_max_memory_mb` to the new RSS limit in megabytes:
 
 1. Edit `/etc/gitlab/gitlab.rb`:
 
    ```ruby
-   puma['per_worker_max_memory_mb'] = 1200 # 1.2 GB
+   puma['per_worker_max_memory_mb'] = 2000 # 2 GB
    ```
 
 1. Reconfigure GitLab:
@@ -55,6 +67,9 @@ Worker count is calculated automatically as the minimum of:
   physical core count.
 - The number of workers that fit in available RAM, reserving 1.5 GB for
   other processes and allowing approximately 1 GB per Puma worker.
+
+The 1 GB is an estimate of the memory that each additional worker uses on its own.
+The RSS of a worker is higher, because it also counts memory shared with the primary process.
 
 If the automatically produced result is less than two, the worker count is set to 2 workers, which is
 required for the web editor.
@@ -297,64 +312,6 @@ configure this:
 
 1. If GitLab comes up successfully, you should be able to remove the
    unencrypted SSL key that was stored on the GitLab instance.
-
-## Switch from Unicorn to Puma
-
-> [!note]
-> For Helm-based deployments, see the
-> [`webservice` chart documentation](https://docs.gitlab.com/charts/charts/gitlab/webservice/).
-
-Puma is the default web server and Unicorn is no longer supported.
-
-Puma has a multi-thread architecture that uses less memory than a multi-process
-application server like Unicorn. On GitLab.com, we saw a 40% reduction in memory
-consumption. Most Rails application requests usually include a proportion of I/O wait time.
-
-During I/O wait time, MRI Ruby releases the GVL to other threads.
-Multi-threaded Puma can therefore still serve more requests than a single process.
-
-When switching to Puma, any Unicorn server configuration does not carry over
-automatically, due to differences between the two application servers.
-
-To switch from Unicorn to Puma:
-
-1. Determine suitable Puma [worker and thread settings](../../install/requirements.md#puma).
-1. Convert any custom Unicorn settings to Puma in `/etc/gitlab/gitlab.rb`.
-
-   The table below summarizes which Unicorn configuration keys correspond to those
-   in Puma when using the Linux package, and which ones have no corresponding counterpart.
-
-   | Unicorn                              | Puma                               |
-   | ------------------------------------ | ---------------------------------- |
-   | `unicorn['enable']`                  | `puma['enable']`                   |
-   | `unicorn['worker_timeout']`          | `puma['worker_timeout']`           |
-   | `unicorn['worker_processes']`        | `puma['worker_processes']`         |
-   | Not applicable                       | `puma['ha']`                       |
-   | Not applicable                       | `puma['min_threads']`              |
-   | Not applicable                       | `puma['max_threads']`              |
-   | `unicorn['listen']`                  | `puma['listen']`                   |
-   | `unicorn['port']`                    | `puma['port']`                     |
-   | `unicorn['socket']`                  | `puma['socket']`                   |
-   | `unicorn['pidfile']`                 | `puma['pidfile']`                  |
-   | `unicorn['tcp_nopush']`              | Not applicable                     |
-   | `unicorn['backlog_socket']`          | Not applicable                     |
-   | `unicorn['somaxconn']`               | `puma['somaxconn']`                |
-   | Not applicable                       | `puma['state_path']`               |
-   | `unicorn['log_directory']`           | `puma['log_directory']`            |
-   | `unicorn['worker_memory_limit_min']` | Not applicable                     |
-   | `unicorn['worker_memory_limit_max']` | `puma['per_worker_max_memory_mb']` |
-   | `unicorn['exporter_enabled']`        | `puma['exporter_enabled']`         |
-   | `unicorn['exporter_address']`        | `puma['exporter_address']`         |
-   | `unicorn['exporter_port']`           | `puma['exporter_port']`            |
-
-1. Reconfigure GitLab:
-
-   ```shell
-   sudo gitlab-ctl reconfigure
-   ```
-
-1. Optional. For multi-node deployments, configure the load balancer to use the
-   [readiness check](../load_balancer.md#readiness-check).
 
 ## Troubleshooting Puma
 

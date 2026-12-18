@@ -1,5 +1,8 @@
 <script>
-import { GlButtonGroup, GlButton, GlTooltipDirective, GlFormCheckbox } from '@gitlab/ui';
+import { GlButton, GlTooltipDirective, GlFormCheckbox } from '@gitlab/ui';
+import CommitAttribution from 'ee_component/commit/components/commit_attribution.vue';
+import CommitSessionRow from 'ee_component/commit/components/commit_session_row.vue';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 
 import CommitPipelineStatus from '~/projects/tree/components/commit_pipeline_status.vue';
@@ -24,11 +27,12 @@ import UserAvatarLink from '~/vue_shared/components/user_avatar/user_avatar_link
 export default {
   name: 'CommitItem',
   components: {
+    CommitAttribution,
+    CommitSessionRow,
     UserAvatarLink,
     SimpleCopyButton,
     TimeAgoTooltip,
     CommitPipelineStatus,
-    GlButtonGroup,
     GlButton,
     GlFormCheckbox,
   },
@@ -36,6 +40,7 @@ export default {
     GlTooltip: GlTooltipDirective,
     SafeHtml,
   },
+  mixins: [glFeatureFlagsMixin()],
   props: {
     isSelectable: {
       type: Boolean,
@@ -56,6 +61,12 @@ export default {
       required: false,
       default: true,
     },
+    // Opts in to the commit_agent_sessions author, committer and session line.
+    showAttribution: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
   emits: ['handle-checkbox-change'],
   computed: {
@@ -66,7 +77,7 @@ export default {
       return this.author.name || this.commit.author_name;
     },
     authorClass() {
-      return this.author.name ? 'js-user-link' : '';
+      return ['commit-author-link', { 'js-user-link': this.author.name }];
     },
     authorId() {
       return this.author.id ? this.author.id : '';
@@ -76,6 +87,23 @@ export default {
     },
     authorAvatar() {
       return this.author.avatar_url || this.commit.author_gravatar_url;
+    },
+    // REST twin of ~/commit/utils/attribution.
+    attributionAuthor() {
+      return {
+        name: this.commit.author_name,
+        email: this.commit.author_email,
+        date: this.commit.authored_date,
+        webPath: this.author.path,
+        userId: this.author.id,
+      };
+    },
+    attributionCommitter() {
+      return {
+        name: this.commit.committer_name,
+        email: this.commit.committer_email,
+        date: this.commit.committed_date,
+      };
     },
     commitDescription() {
       // Strip the newline at the beginning
@@ -103,16 +131,17 @@ export default {
           :endpoint="commit.pipeline_status_path"
           class="!gl-mb-3 gl-inline-flex"
         />
-        <gl-button-group class="gl-ml-4" data-testid="commit-sha-group">
-          <gl-button label class="gl-font-monospace" data-testid="commit-sha-short-id">{{
+        <div class="gl-ml-4 gl-flex gl-items-center gl-gap-2" data-testid="commit-sha-group">
+          <span class="gl-font-monospace" data-testid="commit-sha-short-id">{{
             commit.short_id
-          }}</gl-button>
+          }}</span>
           <simple-copy-button
             :text="commit.id"
             :title="__('Copy commit SHA')"
-            class="input-group-text"
+            category="tertiary"
+            size="small"
           />
-        </gl-button-group>
+        </div>
       </div>
       <div>
         <div class="!gl-float-left gl-flex gl-items-center !gl-self-start">
@@ -154,7 +183,19 @@ export default {
               :aria-label="__('Toggle commit description')"
             />
 
-            <div class="committer">
+            <div
+              v-if="showAttribution && glFeatures.commitAgentSessions"
+              class="committer gl-text-sm"
+            >
+              <commit-attribution :author="attributionAuthor" :committer="attributionCommitter" />
+              <commit-session-row
+                :sessions="commit.agent_sessions"
+                :commit-sha="commit.id"
+                separated
+                tracking-label="merge_request_changes"
+              />
+            </div>
+            <div v-else class="committer">
               <a
                 :href="authorUrl"
                 :class="authorClass"

@@ -13,17 +13,17 @@ RSpec.describe 'Deleting a package protection rule', :aggregate_failures, featur
   let(:mutation_response) { graphql_mutation_response(:delete_packages_protection_rule) }
   let(:input) { { id: package_protection_rule.to_global_id } }
 
-  subject { post_graphql_mutation(mutation, current_user: current_user) }
+  subject(:post_mutation) { post_graphql_mutation(mutation, current_user: current_user) }
 
   shared_examples 'an erroneous response' do
-    it { subject.tap { expect(mutation_response).to be_blank } }
-    it { expect { subject }.not_to change { ::Packages::Protection::Rule.count } }
+    it { post_mutation.tap { expect(mutation_response).to be_blank } }
+    it { expect { post_mutation }.not_to change { ::Packages::Protection::Rule.count } }
   end
 
   it_behaves_like 'a working GraphQL mutation'
 
   it 'responds with deleted package protection rule' do
-    subject
+    post_mutation
 
     expect(mutation_response).to include(
       'errors' => be_blank,
@@ -37,8 +37,8 @@ RSpec.describe 'Deleting a package protection rule', :aggregate_failures, featur
     )
   end
 
-  it { subject.tap { expect_graphql_errors_to_be_empty } }
-  it { expect { subject }.to change { ::Packages::Protection::Rule.count }.from(1).to(0) }
+  it { post_mutation.tap { expect_graphql_errors_to_be_empty } }
+  it { expect { post_mutation }.to change { ::Packages::Protection::Rule.count }.from(1).to(0) }
 
   it_behaves_like 'authorizing granular token permissions for GraphQL', :delete_package_protection_rule do
     let(:user) { current_user }
@@ -57,7 +57,7 @@ RSpec.describe 'Deleting a package protection rule', :aggregate_failures, featur
 
     it_behaves_like 'an erroneous response'
 
-    it { subject.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
+    it { post_mutation.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
   end
 
   context 'with deleted package protection rule' do
@@ -67,7 +67,7 @@ RSpec.describe 'Deleting a package protection rule', :aggregate_failures, featur
 
     it_behaves_like 'an erroneous response'
 
-    it { subject.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
+    it { post_mutation.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
   end
 
   context 'when current_user does not have permission' do
@@ -83,7 +83,7 @@ RSpec.describe 'Deleting a package protection rule', :aggregate_failures, featur
     with_them do
       it_behaves_like 'an erroneous response'
 
-      it { subject.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
+      it { post_mutation.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
     end
   end
 end

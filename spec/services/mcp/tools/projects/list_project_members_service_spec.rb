@@ -39,6 +39,15 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersService, feature_category
             type: 'string',
             description: 'ID or full path of the project'
           },
+          access_levels: {
+            type: 'array',
+            description: 'Return only members with one of these access levels.',
+            items: {
+              type: 'string',
+              enum: %w[guest planner reporter security_manager developer maintainer owner]
+            },
+            maxItems: 7
+          },
           include_inherited: {
             type: 'boolean',
             description: 'Include members inherited from parent groups.'
@@ -54,6 +63,27 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersService, feature_category
 
     it 'rejects unknown arguments' do
       expect(service.input_schema[:additionalProperties]).to be(false)
+    end
+
+    it 'rejects an unknown access_levels value' do
+      result = service.execute(
+        request: nil,
+        params: { arguments: { project_id: project.id.to_s, access_levels: %w[bogus] } }
+      )
+
+      expect(result[:isError]).to be(true)
+      expect(result[:content].first[:text]).to include('Validation error')
+    end
+
+    it 'rejects more than 7 access_levels values' do
+      too_many = %w[guest planner reporter security_manager developer maintainer owner guest]
+      result = service.execute(
+        request: nil,
+        params: { arguments: { project_id: project.id.to_s, access_levels: too_many } }
+      )
+
+      expect(result[:isError]).to be(true)
+      expect(result[:content].first[:text]).to include('Validation error')
     end
   end
 
@@ -122,6 +152,14 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersService, feature_category
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('current_user is not set')
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by the project named with project_id' do
+      arguments = { project_id: project.full_path }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
     end
   end
 end

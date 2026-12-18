@@ -2,16 +2,12 @@
 import { GlBadge, GlIcon, GlLink, GlTooltipDirective } from '@gitlab/ui';
 import CommitPopover from '~/vue_shared/components/commit_popover.vue';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
-import { s__ } from '~/locale';
 import LinkCell from '~/ci/runner/components/cells/link_cell.vue';
 import { SUCCESS_STATUS } from '../../../constants';
 
 export default {
   name: 'JobCell',
   iconSize: 12,
-  i18n: {
-    stuckText: s__('Jobs|Job is stuck. Check runners.'),
-  },
   directives: {
     GlTooltip: GlTooltipDirective,
   },
@@ -90,7 +86,7 @@ export default {
     <div class="-gl-mx-3 -gl-mb-2 -gl-mt-3 gl-truncate gl-p-3 gl-font-normal">
       <gl-icon
         v-if="jobStuck"
-        v-gl-tooltip="$options.i18n.stuckText"
+        v-gl-tooltip="s__('Jobs|Job is stuck. Check runners.')"
         name="warning"
         :size="$options.iconSize"
         class="gl-mr-2"

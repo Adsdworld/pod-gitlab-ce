@@ -13,21 +13,21 @@ RSpec.describe Projects::BlameController, feature_category: :source_code_managem
   end
 
   shared_examples 'blame_response' do
-    context 'valid branch, valid file' do
+    context 'with valid branch, valid file' do
       let(:id) { 'master/files/ruby/popen.rb' }
 
       it { is_expected.to respond_with(:success) }
     end
 
-    context 'valid branch, invalid file' do
+    context 'with valid branch, invalid file' do
       let(:id) { 'master/files/ruby/invalid-path.rb' }
 
       it 'redirects' do
-        expect(subject).to redirect_to("/#{project.full_path}/-/tree/master")
+        expect(subject).to redirect_to("/#{project.full_path}/-/tree/master?ref_type=heads")
       end
     end
 
-    context 'valid branch, binary file' do
+    context 'with valid branch, binary file' do
       let(:id) { 'master/files/images/logo-black.png' }
 
       it 'redirects with a notice' do
@@ -36,7 +36,7 @@ RSpec.describe Projects::BlameController, feature_category: :source_code_managem
       end
     end
 
-    context 'invalid branch, valid file' do
+    context 'with invalid branch, valid file' do
       let(:id) { 'invalid-branch/files/ruby/missing_file.rb' }
 
       it { is_expected.to respond_with(:not_found) }

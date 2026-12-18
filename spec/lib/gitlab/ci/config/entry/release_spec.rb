@@ -111,7 +111,7 @@ RSpec.describe Gitlab::Ci::Config::Entry::Release, feature_category: :release_or
       end
     end
 
-    context "when value includes 'ref' keyword" do
+    context "when value includes 'ref' keyword in different formats" do
       let(:config) do
         {
           tag_name: 'v0.06',

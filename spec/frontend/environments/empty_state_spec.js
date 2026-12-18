@@ -15,14 +15,15 @@ describe('~/environments/components/empty_state.vue', () => {
   const findNewEnvironmentButton = () => wrapper.findByTestId('new-environment-button');
   const findEnablingReviewButton = () => wrapper.findComponentByTestId('enable-review-button');
 
-  const createWrapper = ({ propsData = {} } = {}) =>
+  const createWrapper = ({ propsData = {}, canCreateEnvironment = true } = {}) =>
     shallowMountExtended(EmptyState, {
       propsData: {
         scope: ENVIRONMENTS_SCOPE.AVAILABLE,
         helpPath: HELP_PATH,
+        canSetupReviewApp: true,
         ...propsData,
       },
-      provide: { newEnvironmentPath: NEW_PATH },
+      provide: { newEnvironmentPath: NEW_PATH, canCreateEnvironment },
       stubs: { GlSprintf },
     });
 
@@ -51,6 +52,26 @@ describe('~/environments/components/empty_state.vue', () => {
       findEnablingReviewButton().vm.$emit('click');
 
       expect(wrapper.emitted('enable-review')).toBeDefined();
+    });
+  });
+
+  describe('when the user cannot create environments', () => {
+    beforeEach(() => {
+      wrapper = createWrapper({ canCreateEnvironment: false });
+    });
+
+    it('does not show the create environment button', () => {
+      expect(findNewEnvironmentButton().exists()).toBe(false);
+    });
+  });
+
+  describe('when the user cannot set up review apps', () => {
+    beforeEach(() => {
+      wrapper = createWrapper({ propsData: { canSetupReviewApp: false } });
+    });
+
+    it('does not show the enable review apps button', () => {
+      expect(findEnablingReviewButton().exists()).toBe(false);
     });
   });
 

@@ -1,6 +1,7 @@
 import { GlDisclosureDropdown, GlDisclosureDropdownGroup, GlPopover, GlIcon } from '@gitlab/ui';
+import { nextTick } from 'vue';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
-import { createMockDirective } from 'helpers/vue_mock_directive';
+import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import WorkItemActionsSplitButton from '~/work_items/components/work_item_links/work_item_actions_split_button.vue';
 
 const okrActions = [
@@ -66,10 +67,30 @@ describe('WorkItemActionsSplitButton', () => {
     });
   };
 
+  const findDropdown = () => wrapper.findComponent(GlDisclosureDropdown);
+  const findTooltip = () => getBinding(findDropdown().element, 'gl-tooltip');
+  const findToggleButton = () => wrapper.findByRole('button', { name: 'Add item' });
   const findAllGroups = () => wrapper.findAllComponents(GlDisclosureDropdownGroup);
   const findGroup = (i = 0) => wrapper.findAllComponents(GlDisclosureDropdownGroup).at(i);
   const findPopover = () => wrapper.findComponent(GlPopover);
   const findInfoIcon = () => wrapper.findComponent(GlIcon);
+
+  it('gives the toggle an accessible name with screen-reader-only text', async () => {
+    createComponent();
+
+    expect(findDropdown().props()).toMatchObject({
+      toggleText: 'Add item',
+      textSrOnly: true,
+    });
+    expect(findTooltip().value).toBe('Add item');
+    expect(findToggleButton().exists()).toBe(true);
+
+    findDropdown().vm.$emit('shown');
+    await nextTick();
+
+    expect(findTooltip().value).toBe('');
+    expect(findToggleButton().exists()).toBe(true);
+  });
 
   it('renders objective and key results sections', () => {
     createComponent();

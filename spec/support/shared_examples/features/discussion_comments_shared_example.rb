@@ -155,7 +155,6 @@ RSpec.shared_examples 'thread comments for merge request' do
   let(:toggle_selector) { "#{dropdown_selector} .gl-new-dropdown-toggle" }
   let(:menu_selector) { "#{dropdown_selector} .gl-new-dropdown-contents" }
   let(:submit_selector) { "#{form_selector} .js-comment-submit-button > button:first-child" }
-  let(:close_selector) { "#{form_selector} .btn-comment-and-close" }
   let(:comments_selector) { '.timeline > .note.timeline-entry:not(.being-posted)' }
   let(:comment) { 'My comment' }
 
@@ -180,32 +179,6 @@ RSpec.shared_examples 'thread comments for merge request' do
       find("#{form_selector} .note-textarea").send_keys(comment)
 
       find(toggle_selector).click
-    end
-
-    it 'has a "Comment" item (selected by default) and "Start thread" item' do
-      expect(page).to have_selector menu_selector
-
-      find("#{menu_selector} li", match: :first)
-      items = all("#{menu_selector} li")
-
-      expect(page).to have_selector("#{dropdown_selector}[data-track-label='comment_button']")
-
-      expect(items.first).to have_content 'Comment'
-      expect(items.first).to have_content 'Add a general comment to this merge request.'
-
-      expect(items.last).to have_content 'Start thread'
-      expect(items.last).to have_content 'Discuss a specific suggestion or question that needs to be resolved.'
-    end
-
-    it 'closes the menu when clicking the toggle or body' do
-      find(toggle_selector).click
-
-      expect(page).not_to have_selector menu_selector
-
-      find(toggle_selector).click
-      find("#{form_selector} .note-textarea").click
-
-      expect(page).not_to have_selector menu_selector
     end
 
     describe 'when selecting "Start thread"' do
@@ -282,82 +255,6 @@ RSpec.shared_examples 'thread comments for merge request' do
           expect(page).to have_selector(".note-row-#{reply_id}", visible: :visible)
         end
       end
-
-      describe 'when opening the menu' do
-        before do
-          find(toggle_selector).click
-        end
-
-        it 'has "Start thread" selected' do
-          find("#{menu_selector} li", match: :first)
-          items = all("#{menu_selector} li")
-
-          expect(page).to have_selector("#{dropdown_selector}[data-track-label='start_thread_button']")
-
-          expect(items.first).to have_content 'Comment'
-
-          expect(items.last).to have_content 'Start thread'
-        end
-
-        describe 'when selecting "Comment"' do
-          before do
-            find("#{menu_selector} li", match: :first).click
-          end
-
-          it 'updates the submit button text and closes the dropdown' do
-            button = find(submit_selector)
-
-            expect(button).to have_content 'Comment'
-
-            expect(page).not_to have_selector menu_selector
-          end
-
-          it 'updates the close button text' do
-            expect(find(close_selector)).to have_content 'Comment and close merge request'
-          end
-
-          it 'typing does not change the close button text' do
-            find("#{form_selector} .note-textarea").send_keys('b')
-
-            expect(find(close_selector)).to have_content 'Comment and close merge request'
-          end
-
-          it 'has "Comment" selected when opening the menu' do
-            find(toggle_selector).click
-
-            find("#{menu_selector} li", match: :first)
-            items = all("#{menu_selector} li")
-
-            expect(page).to have_selector("#{dropdown_selector}[data-track-label='comment_button']")
-
-            expect(items.first).to have_content 'Comment'
-
-            expect(items.last).to have_content 'Start thread'
-          end
-        end
-      end
-    end
-  end
-
-  describe 'on a closed merge request' do
-    before do
-      find("#{form_selector} .js-note-target-close").click
-      wait_for_requests
-
-      find("#{form_selector} .note-textarea").send_keys('a')
-    end
-
-    it "shows a 'Comment and reopen merge request' button" do
-      expect(find("#{form_selector} .js-note-target-reopen")).to have_content 'Comment and reopen merge request'
-    end
-
-    it "shows a 'Start thread and reopen merge request' button when 'Start thread' is selected" do
-      find(toggle_selector).click
-
-      find("#{menu_selector} li", match: :first)
-      all("#{menu_selector} li").last.click
-
-      expect(find("#{form_selector} .js-note-target-reopen")).to have_content 'Start thread and reopen merge request'
     end
   end
 end

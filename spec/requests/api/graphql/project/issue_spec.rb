@@ -190,18 +190,6 @@ RSpec.describe 'Query.project(fullPath).issue(iid)', feature_category: :team_pla
 
       expect(graphql_data_at(:project, :issue)).to include('upvotes' => 2, 'downvotes' => 1)
     end
-
-    context 'when the emoji_skin_tone_preference feature flag is disabled' do
-      before do
-        stub_feature_flags(emoji_skin_tone_preference: false)
-      end
-
-      it 'counts the plain thumbs only' do
-        post_query
-
-        expect(graphql_data_at(:project, :issue)).to include('upvotes' => 1, 'downvotes' => 0)
-      end
-    end
   end
 
   describe '.workItemType' do

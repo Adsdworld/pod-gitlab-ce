@@ -37,11 +37,12 @@ module RuboCop
       end
 
       alias_method :on_numblock, :on_block
+      alias_method :on_itblock, :on_block
 
       private
 
       def container_block_for(current_node)
-        current_node = current_node.parent until current_node.block_type? && current_node.method?(:strong_memoize)
+        current_node = current_node.parent until current_node.any_block_type? && current_node.method?(:strong_memoize)
 
         current_node
       end

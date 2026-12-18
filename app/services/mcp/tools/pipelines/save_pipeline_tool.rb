@@ -4,6 +4,7 @@ module Mcp
   module Tools
     module Pipelines
       class SavePipelineTool < Mcp::Tools::Base::GraphqlTool
+        extend ::Gitlab::Utils::Override
         include Gitlab::Utils::StrongMemoize
         include Mcp::Tools::Concerns::CiVariables
         include Mcp::Tools::Concerns::ResourceFinder
@@ -14,15 +15,12 @@ module Mcp
 
         OPERATIONS = {
           create: {
-            operation_name: 'pipelineCreate',
             graphql_operation: load_graphql('pipelines/create_pipeline.mutation.graphql')
           },
           retry: {
-            operation_name: 'pipelineRetry',
             graphql_operation: load_graphql('pipelines/retry_pipeline.mutation.graphql')
           },
           cancel: {
-            operation_name: 'pipelineCancel',
             graphql_operation: load_graphql('pipelines/cancel_pipeline.mutation.graphql')
           }
         }.freeze
@@ -30,6 +28,7 @@ module Mcp
         register_version VERSIONS[:v0_1_0], {}
 
         # The mutations' GlobalID::Locator lookup raises for a missing pipeline.
+        override :execute
         def execute
           super
         rescue ActiveRecord::RecordNotFound
@@ -39,12 +38,12 @@ module Mcp
           )
         end
 
-        def graphql_operation
-          OPERATIONS.fetch(operation)[:graphql_operation]
+        def governed_containers
+          params[:pipeline_id].blank? ? [project] : []
         end
 
-        def operation_name
-          OPERATIONS.fetch(operation)[:operation_name]
+        def graphql_operation
+          OPERATIONS.fetch(operation)[:graphql_operation]
         end
 
         def build_variables
@@ -76,21 +75,21 @@ module Mcp
 
         def create_input
           {
-            projectPath: project_full_path,
+            projectPath: project.full_path,
             ref: params[:ref],
             variables: ci_variables,
             inputs: ci_inputs
           }.compact
         end
 
-        def project_full_path
+        def project
           provided = PARENT_PARAMS.select { |key| params[key].present? }
 
           raise ArgumentError, 'Provide exactly one of: url or project_id' unless provided.one?
 
           identifier = provided.first == :url ? parse_parent_url(params[:url])[:path] : params[:project_id]
 
-          find_parent_by_id_or_path!(:project, identifier).full_path
+          find_parent_by_id_or_path!(:project, identifier)
         end
 
         def pipeline_gid
@@ -117,7 +116,9 @@ module Mcp
 
           pipeline = processed_result[:structuredContent]&.dig('pipeline')
 
-          return ::Mcp::Tools::Base::Response.error('Operation returned no data') if pipeline.blank?
+          if pipeline.blank?
+            return mutation_response_without_details('Operation returned no data', retry_warning: operation == :create)
+          end
 
           payload = format_pipeline(pipeline)
 

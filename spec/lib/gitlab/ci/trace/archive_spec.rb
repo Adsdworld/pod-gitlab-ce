@@ -138,6 +138,18 @@ RSpec.describe Gitlab::Ci::Trace::Archive, feature_category: :scalability do
             include_context 'with FIPS'
           end
 
+          context 'when S3 does not use the MD5 as the ETag' do
+            before do
+              upload = spy(:file, attributes: { etag: SecureRandom.hex, encryption: 'aws:kms' })
+
+              allow_next_found_instance_of(Ci::JobArtifact) do |artifact|
+                allow(artifact.file).to receive(:file) { upload }
+              end
+            end
+
+            it_behaves_like 'skips validations'
+          end
+
           include_context 'with FIPS'
         end
       end

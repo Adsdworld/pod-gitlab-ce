@@ -63,7 +63,8 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::CrossReferenced, :clean_g
 
       it_behaves_like 'internal event tracking' do
         let(:event) { 'g_project_management_issue_cross_referenced' }
-        let(:subject) { importer.execute(issue_event) }
+        subject { importer.execute(issue_event) }
+
         let(:user) { mapped_user }
 
         before do

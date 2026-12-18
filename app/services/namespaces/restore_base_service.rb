@@ -45,11 +45,23 @@ module Namespaces
     end
 
     def preconditions_checks
-      return UnauthorizedError unless can?(current_user, remove_permission, resource)
+      return UnauthorizedError unless Ability.allowed?(current_user, remove_permission, resource)
       return not_marked_for_deletion_error unless resource.self_deletion_scheduled?
       return deletion_in_progress_error if resource.self_deletion_in_progress?
 
       ServiceResponse.success
+    end
+
+    def cancel_deletion
+      return resource.clear_deletion_schedule if parent_deletion_schedule_propagates?
+
+      resource.cancel_deletion(transition_user: current_user)
+    end
+
+    def parent_deletion_schedule_propagates?
+      return false unless resource.parent.deletion_scheduled?
+
+      Feature.enabled?(:namespace_state_propagation_outbox, resource.root_ancestor)
     end
 
     def not_marked_for_deletion_error

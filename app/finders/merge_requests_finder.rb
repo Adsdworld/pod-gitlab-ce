@@ -21,7 +21,6 @@
 #     label_name: string
 #     sort: string
 #     non_archived: boolean
-#     merged_without_event_source: boolean
 #     my_reaction_emoji: string
 #     source_branch: string
 #     target_branch: string
@@ -89,7 +88,6 @@ class MergeRequestsFinder < IssuableFinder
     items = by_reviewer(items)
     items = by_review_state(items)
     items = by_source_project_id(items)
-    items = by_resource_event_state(items)
     items = by_assignee_or_reviewer(items)
     items = by_blob_path(items)
     items = by_no_review_requested_or_only_user(items)
@@ -98,13 +96,13 @@ class MergeRequestsFinder < IssuableFinder
   end
 
   def filter_negated_items(items)
-    items = super(items)
-    items = by_negated_reviewer(items)
-    items = by_negated_approved_by(items)
-    items = by_negated_target_branch(items)
-    items = by_negated_review_states(items)
-    items = by_negated_only_reviewer(items)
-    by_negated_source_branch(items)
+    filtered_items = super
+    filtered_items = by_negated_reviewer(filtered_items)
+    filtered_items = by_negated_approved_by(filtered_items)
+    filtered_items = by_negated_target_branch(filtered_items)
+    filtered_items = by_negated_review_states(filtered_items)
+    filtered_items = by_negated_only_reviewer(filtered_items)
+    by_negated_source_branch(filtered_items)
   end
 
   private
@@ -121,12 +119,12 @@ class MergeRequestsFinder < IssuableFinder
 
   override :sort
   def sort(items)
-    items = super(items)
+    sorted_items = super
 
-    return items unless use_grouping_columns?
+    return sorted_items unless use_grouping_columns?
 
     grouping_columns = klass.grouping_columns(params[:sort], use_cte: use_cte_for_search?)
-    items.group(grouping_columns) # rubocop:disable CodeReuse/ActiveRecord
+    sorted_items.group(grouping_columns) # rubocop:disable CodeReuse/ActiveRecord -- columns depend on the sort param
   end
 
   def by_author(items)
@@ -198,12 +196,6 @@ class MergeRequestsFinder < IssuableFinder
     items.where(source_project_id: source_project_id)
   end
   # rubocop: enable CodeReuse/ActiveRecord
-
-  def by_resource_event_state(items)
-    return items unless params[:merged_without_event_source].present?
-
-    items.merged_without_state_event_source
-  end
 
   # rubocop: disable CodeReuse/ActiveRecord
   def by_draft(items)

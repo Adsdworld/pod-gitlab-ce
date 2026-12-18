@@ -2,38 +2,8 @@ const path = require('path');
 const glob = require('glob');
 const { IS_EE, IS_JH, ROOT_PATH } = require('./webpack.constants');
 const { pageEntryName } = require('./helpers/entry_points');
-const {
-  loadVue3Migrations,
-  VUE3_MIGRATION_STATUS_ROLLOUT,
-  VUE3_MIGRATION_STATUS_MIGRATED,
-  appendVue3Query,
-} = require('./vue3migration/migration');
 
-/**
- * Returns a new entry map with the `?vue3` variants: `rollout` adds an `<entry>.vue3`
- * sibling, `migrated` infects the entry in place. Values are arrays for page entries,
- * strings for global bundles.
- */
-function applyVue3Migrations(entries, { migrations } = {}) {
-  const declared = migrations ?? loadVue3Migrations();
-  const result = { ...entries };
-  for (const [entry, value] of Object.entries(entries)) {
-    const migration = declared[entry];
-    if (!migration) continue;
-
-    const next = Array.isArray(value) ? value.map(appendVue3Query) : appendVue3Query(value);
-
-    if (migration.status === VUE3_MIGRATION_STATUS_MIGRATED) {
-      result[entry] = next;
-    } else if (migration.status === VUE3_MIGRATION_STATUS_ROLLOUT) {
-      result[`${entry}.vue3`] = next;
-    }
-  }
-
-  return result;
-}
-
-function generateEntries({ migrations } = {}) {
+function generateEntries() {
   // generate automatic entry points
   const autoEntries = {};
   const autoEntriesMap = {};
@@ -81,7 +51,7 @@ function generateEntries({ migrations } = {}) {
   });
 
   return {
-    entries: applyVue3Migrations(autoEntries, { migrations }),
+    entries: autoEntries,
     entriesState: {
       autoEntriesCount: autoEntryKeys.length,
       watchAutoEntries,
@@ -89,4 +59,4 @@ function generateEntries({ migrations } = {}) {
   };
 }
 
-module.exports = { generateEntries, applyVue3Migrations };
+module.exports = { generateEntries };

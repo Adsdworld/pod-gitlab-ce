@@ -67,7 +67,7 @@ module Sidebars
 
         def alert_management_menu_item
           should_hide_menu = Feature.enabled?(:hide_incident_management_features, context.project) ||
-            !can?(context.current_user, :read_alert_management_alert, context.project)
+            !can?(context.current_user, :read_alert, context.project)
 
           return ::Sidebars::NilMenuItem.new(item_id: :incidents) if should_hide_menu
 

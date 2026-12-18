@@ -31,7 +31,7 @@ RSpec.shared_examples Repositories::GitHttpController do
     it 'calls the right access checker class with the right object' do
       allow(controller).to receive(:verify_workhorse_api!).and_return(true)
 
-      access_double = double
+      access_double = instance_double(access_checker_class, check: false, pending_repository_creation?: false)
       options = {
         authentication_abilities: [:download_code],
         repository_path: repository_path,
@@ -42,8 +42,6 @@ RSpec.shared_examples Repositories::GitHttpController do
       expect(access_checker_class).to receive(:new)
         .with(nil, container, 'http', hash_including(options))
         .and_return(access_double)
-
-      allow(access_double).to receive(:check).and_return(false)
 
       get :info_refs, params: params
     end

@@ -55,7 +55,7 @@ export default {
       default: '',
     },
   },
-  emits: ['input', 'reset', 'resize-end'],
+  emits: ['input', 'reset', 'resize-start', 'resize-end'],
   computed: {
     currentSize() {
       // ARIA separator requires valuenow ∈ [valuemin, valuemax]. Clamp at the
@@ -67,9 +67,7 @@ export default {
       return Math.max(this.minSize, Math.min(this.maxSize, raw));
     },
     resolvedCustomClass() {
-      return ['gl-z-1', 'hover:!gl-bg-neutral-300', 'focus-visible:gl-focus', this.customClass]
-        .filter(Boolean)
-        .join(' ');
+      return ['gl-z-1', 'hover:!gl-bg-neutral-300', this.customClass].filter(Boolean).join(' ');
     },
   },
   mounted() {
@@ -79,7 +77,7 @@ export default {
     // so we attach the DOM listener directly to PanelResizer's root.
     this.$refs.resizer.$el.addEventListener('keydown', this.onKeyDown);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.$refs.resizer?.$el.removeEventListener('keydown', this.onKeyDown);
   },
   methods: {
@@ -108,6 +106,9 @@ export default {
     onReset() {
       this.$emit('reset');
       this.$emit('input', null);
+    },
+    onResizeStart(size) {
+      this.$emit('resize-start', size);
     },
     onResizeEnd(size) {
       this.$emit('resize-end', size);
@@ -162,6 +163,7 @@ export default {
     :custom-class="resolvedCustomClass"
     @update:size="onChildUpdate"
     @reset-size="onReset"
+    @resize-start="onResizeStart"
     @resize-end="onResizeEnd"
   />
 </template>

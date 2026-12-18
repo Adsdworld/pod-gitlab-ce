@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Packages::Helm::PackageFilesFinder do
+RSpec.describe ::Packages::Helm::PackageFilesFinder, feature_category: :package_registry do
   let_it_be(:project1) { create(:project) }
   let_it_be(:project2) { create(:project) }
   let_it_be(:helm_package) { create(:helm_package, project: project1) }

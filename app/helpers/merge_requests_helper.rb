@@ -12,6 +12,12 @@ module MergeRequestsHelper
     create_mr_path(from: event.branch_name, source_project: event.project)
   end
 
+  # @note The frontend sends the same sort param; if they differ, the startup call is not used.
+  # @return [String] 'asc' or 'desc'
+  def merge_request_discussions_sort
+    cookies[:mr_discussions_sort] == 'desc' ? 'desc' : 'asc'
+  end
+
   def mr_css_classes(mr)
     classes = ["merge-request"]
     classes << "closed" if mr.closed?
@@ -138,9 +144,7 @@ module MergeRequestsHelper
   end
 
   def merge_request_source_project_for_project(project = @project)
-    unless can?(current_user, :create_merge_request_in, project)
-      return
-    end
+    return unless can?(current_user, :create_merge_request_in, project)
 
     if can?(current_user, :create_merge_request_from, project)
       project
@@ -445,7 +449,11 @@ module MergeRequestsHelper
     safe_format(_(
       '%{author_container_start}%{author}requested to merge %{author_container_end}%{stack_dropdown}%{source_branch} ' \
         '%{copy_button} into %{target_branch} %{target_copy_button} %{created_at}'
-    ), copy_button_data)
+    ), merge_request_header_agent_presence(merge_request, copy_button_data))
+  end
+
+  def merge_request_header_agent_presence(_merge_request, header_data)
+    header_data
   end
 
   def hidden_merge_request_icon(merge_request)

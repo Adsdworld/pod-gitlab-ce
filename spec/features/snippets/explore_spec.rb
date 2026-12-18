@@ -16,9 +16,9 @@ RSpec.describe 'Explore Snippets', feature_category: :source_code_management do
     end
 
     it 'see snippets that are not private' do
-      expect(page).to have_content(public_snippet.title)
-      expect(page).to have_content(internal_snippet.title)
-      expect(page).not_to have_content(private_snippet.title)
+      expect(page).to have_text(public_snippet.title)
+      expect(page).to have_text(internal_snippet.title)
+      expect(page).to have_no_text(private_snippet.title)
     end
 
     it 'shows new snippet button in header' do
@@ -36,9 +36,9 @@ RSpec.describe 'Explore Snippets', feature_category: :source_code_management do
     end
 
     it 'see only public snippets' do
-      expect(page).to have_content(public_snippet.title)
-      expect(page).not_to have_content(internal_snippet.title)
-      expect(page).not_to have_content(private_snippet.title)
+      expect(page).to have_text(public_snippet.title)
+      expect(page).to have_no_text(internal_snippet.title)
+      expect(page).to have_no_text(private_snippet.title)
     end
 
     context 'without snippets' do
@@ -47,13 +47,13 @@ RSpec.describe 'Explore Snippets', feature_category: :source_code_management do
       end
 
       it 'hides new snippet button' do
-        expect(page).not_to have_link('New snippet')
+        expect(page).to have_no_link('New snippet')
       end
     end
 
     context 'with snippets' do
       it 'hides new snippet button' do
-        expect(page).not_to have_link('New snippet')
+        expect(page).to have_no_link('New snippet')
       end
     end
   end
@@ -64,9 +64,9 @@ RSpec.describe 'Explore Snippets', feature_category: :source_code_management do
     end
 
     it 'see only public snippets' do
-      expect(page).to have_content(public_snippet.title)
-      expect(page).not_to have_content(internal_snippet.title)
-      expect(page).not_to have_content(private_snippet.title)
+      expect(page).to have_text(public_snippet.title)
+      expect(page).to have_no_text(internal_snippet.title)
+      expect(page).to have_no_text(private_snippet.title)
     end
   end
 end

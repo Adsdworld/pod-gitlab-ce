@@ -55,6 +55,7 @@ describe('Description component', () => {
     provide,
     issueDetailsQueryHandler = jest.fn().mockResolvedValue(issueDetailsResponse),
     createWorkItemMutationHandler,
+    stubs,
   } = {}) {
     const mockApollo = createMockApollo([
       [workItemTypesQuery, workItemTypesQueryHandler],
@@ -84,6 +85,7 @@ describe('Description component', () => {
       mocks: {
         $toast,
       },
+      stubs,
     });
   }
 
@@ -272,6 +274,34 @@ describe('Description component', () => {
     });
   });
 
+  describe('with lists inside a table', () => {
+    beforeEach(async () => {
+      createComponent({
+        props: {
+          descriptionHtml: `
+            <table>
+              <tbody>
+                <tr>
+                  <td><ul><li>cell item 1</li><li>cell item 2</li></ul></td>
+                  <td><ol><li>cell step 1</li><li>cell step 2</li></ol></td>
+                </tr>
+              </tbody>
+            </table>
+            <ol><li>step 1</li><li>step 2</li></ol>
+          `,
+        },
+      });
+      await nextTick();
+    });
+
+    it('excludes them while keeping ordinary lists sortable', () => {
+      const sortableLists = Sortable.create.mock.calls.map(([list]) => list);
+
+      expect(sortableLists).toHaveLength(1);
+      expect(sortableLists[0].closest('table')).toBeNull();
+    });
+  });
+
   describe('empty description', () => {
     beforeEach(() => {
       createComponent({
@@ -377,6 +407,89 @@ describe('Description component', () => {
             captureError: true,
           });
         });
+      });
+    });
+
+    describe('menu rendering', () => {
+      const descriptionHtmlWithTaskList = `
+        <ul class="task-list" data-sourcepos="1:1-3:14" dir="auto">
+          <li class="task-list-item" data-sourcepos="1:1-1:12"><input type="checkbox" class="task-list-item-checkbox" disabled> enabled</li>
+          <li class="inapplicable task-list-item" data-sourcepos="2:1-2:12"><input type="checkbox" class="task-list-item-checkbox" data-inapplicable="true" disabled> disabled</li>
+        </ul>
+        <table>
+          <tbody>
+            <tr>
+              <td><ul class="task-list"><li class="task-list-item" data-sourcepos="5:1-5:12"><input type="checkbox" class="task-list-item-checkbox" disabled> in table</li></ul></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      beforeEach(async () => {
+        createComponent({
+          props: { descriptionHtml: descriptionHtmlWithTaskList },
+          stubs: { TaskListItemActions: false },
+        });
+        await waitForPromises();
+      });
+
+      it('attaches the menu to enabled and disabled items, but not to items in tables', () => {
+        const items = findGfmContent().findAll('li.task-list-item');
+        const hasMenu = (item) => item.find('.task-list-item-actions-wrapper').exists();
+
+        expect(findGfmContent().findAll('.task-list-item-actions-wrapper')).toHaveLength(2);
+        expect(hasMenu(items.at(0))).toBe(true);
+        expect(hasMenu(items.at(1))).toBe(true);
+        expect(hasMenu(items.at(2))).toBe(false);
+      });
+
+      it('offers convert, disable and delete on enabled items', () => {
+        const item = findGfmContent().findAll('li.task-list-item').at(0);
+
+        expect(item.find('[data-testid="convert"]').exists()).toBe(true);
+        expect(item.find('[data-testid="disable"]').exists()).toBe(true);
+        expect(item.find('[data-testid="enable"]').exists()).toBe(false);
+        expect(item.find('[data-testid="delete"]').exists()).toBe(true);
+      });
+
+      it('offers only enable and delete on disabled items', () => {
+        const item = findGfmContent().findAll('li.task-list-item').at(1);
+
+        expect(item.find('[data-testid="convert"]').exists()).toBe(false);
+        expect(item.find('[data-testid="disable"]').exists()).toBe(false);
+        expect(item.find('[data-testid="enable"]').exists()).toBe(true);
+        expect(item.find('[data-testid="delete"]').exists()).toBe(true);
+      });
+    });
+
+    describe.each`
+      action       | event                       | descriptionText   | newDescriptionText
+      ${'disable'} | ${'disable-task-list-item'} | ${'- [ ] item 1'} | ${'- [~] item 1'}
+      ${'enable'}  | ${'enable-task-list-item'}  | ${'- [~] item 1'} | ${'- [ ] item 1'}
+    `('$action the task list item', ({ event, descriptionText, newDescriptionText }) => {
+      it('emits an event to update the description', () => {
+        createComponent({ props: { descriptionText } });
+
+        eventHub.$emit(event, { id: '1', sourcepos: '1:1-1:12' });
+
+        expect(wrapper.emitted('save-description')).toEqual([[newDescriptionText]]);
+      });
+
+      it('ignores events for a different issuable', () => {
+        createComponent({ props: { descriptionText } });
+
+        eventHub.$emit(event, { id: '2', sourcepos: '1:1-1:12' });
+
+        expect(wrapper.emitted('save-description')).toBeUndefined();
+      });
+
+      it('stops listening after the component is destroyed', () => {
+        createComponent({ props: { descriptionText } });
+        wrapper.destroy();
+
+        eventHub.$emit(event, { id: '1', sourcepos: '1:1-1:12' });
+
+        expect(wrapper.emitted('save-description')).toBeUndefined();
       });
     });
 

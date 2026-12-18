@@ -41,7 +41,11 @@ Delete this table if not needed or delete rows that are not relevant to your cha
 ## How to set up and validate locally
 
 <!--
-Numbered steps to set up and validate the change are strongly suggested.
+Strongly suggested for user-facing changes: numbered steps that check the change the way a user experiences it.
+For a UI change, use the page in a browser and add before and after screenshots or a recording to the Screenshots section above.
+For an API change, show the request and the response. For a CLI, Git, or runner change, show the command output.
+Do not list spec or linter runs; CI runs them.
+When the MR has no user-facing change, write one line that says so.
 
 Example:
 

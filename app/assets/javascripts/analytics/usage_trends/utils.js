@@ -1,4 +1,3 @@
-import { get } from 'lodash-es';
 import { masks } from '~/lib/dateformat';
 import { formatDate } from '~/lib/utils/datetime_utility';
 
@@ -39,16 +38,6 @@ export function getAverageByMonth(items = [], options = {}) {
     return [month, avg];
   });
 }
-
-/**
- * Takes an array of usage counts and returns the last item in the list
- * @param  {Array} arr array of usage counts in the form { count: Number, recordedAt: date String }
- * @return {String} the 'recordedAt' value of the earliest item
- */
-export const getEarliestDate = (arr = []) => {
-  const len = arr.length;
-  return get(arr, `[${len - 1}].recordedAt`, null);
-};
 
 /**
  * Takes an array of queries and produces an object with the query identifier as key

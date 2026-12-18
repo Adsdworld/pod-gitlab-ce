@@ -67,44 +67,56 @@ describe('SuggestionDiffRow', () => {
       expect(findSuggestionContent().find('span').classes()).toContain('line');
     });
 
-    it('renders the rich text when it is available', () => {
-      factory({
-        propsData: {
-          line: newLine,
-        },
+    describe('when rich text is available', () => {
+      beforeEach(() => {
+        factory({
+          propsData: {
+            line: newLine,
+          },
+        });
       });
 
-      expect(wrapper.find('td.line_content').text()).toEqual('newrichtext');
+      it('renders the rich text', () => {
+        expect(wrapper.find('td.line_content').text()).toEqual('newrichtext');
+      });
     });
 
-    it('renders the plain text when it is available but rich text is not', () => {
-      factory({
-        propsData: {
-          line: {
-            ...newLine,
-            rich_text: undefined,
+    describe('when plain text is available but rich text is not', () => {
+      beforeEach(() => {
+        factory({
+          propsData: {
+            line: {
+              ...newLine,
+              rich_text: undefined,
+            },
           },
-        },
+        });
       });
 
-      expect(wrapper.find('td.line_content').text()).toEqual('newplaintext');
+      it('renders the plain text', () => {
+        expect(wrapper.find('td.line_content').text()).toEqual('newplaintext');
+      });
     });
 
-    it('switches to table-cell display when it has no plain or rich texts', () => {
-      factory({
-        propsData: {
-          line: {
-            ...newLine,
-            text: undefined,
-            rich_text: undefined,
+    describe('when the line has no plain or rich texts', () => {
+      beforeEach(() => {
+        factory({
+          propsData: {
+            line: {
+              ...newLine,
+              text: undefined,
+              rich_text: undefined,
+            },
           },
-        },
+        });
       });
 
-      const lineContent = wrapper.find('td.line_content');
+      it('switches to table-cell display', () => {
+        const lineContent = wrapper.find('td.line_content');
 
-      expect(lineContent.classes()).toContain('!gl-table-cell');
-      expect(lineContent.text()).toEqual('');
+        expect(lineContent.classes()).toContain('!gl-table-cell');
+        expect(lineContent.text()).toEqual('');
+      });
     });
 
     it('does not switch to table-cell display if it has either plain or rich texts', () => {
@@ -145,7 +157,7 @@ describe('SuggestionDiffRow', () => {
       });
     });
 
-    it('has old class when line has type old', () => {
+    it('has old class', () => {
       expect(wrapper.find('td').classes()).toContain('old');
     });
 
@@ -167,7 +179,7 @@ describe('SuggestionDiffRow', () => {
       });
     });
 
-    it('has new class when line has type new', () => {
+    it('has new class', () => {
       expect(wrapper.find('td').classes()).toContain('new');
     });
 

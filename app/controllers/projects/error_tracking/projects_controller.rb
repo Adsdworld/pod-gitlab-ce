@@ -7,7 +7,7 @@ module Projects
 
       before_action :authorize_update_error_tracking_setting!
 
-      feature_category :observability
+      feature_category :incident_management
       urgency :low
 
       def index

@@ -1293,7 +1293,7 @@ RSpec.describe Deployment, :with_current_organization, feature_category: :contin
     end
 
     context 'when each job status is passed' do
-      Deployment.statuses.each do |starting_status, _|
+      Deployment.statuses.each_key do |starting_status|
         Ci::HasStatus::AVAILABLE_STATUSES.each do |status|
           it "#{starting_status} to #{status} does not cause an error" do
             deploy.update!(status: starting_status)
@@ -1484,7 +1484,7 @@ RSpec.describe Deployment, :with_current_organization, feature_category: :contin
     end
 
     context 'when each job status is passed' do
-      Deployment.statuses.each do |starting_status, _|
+      Deployment.statuses.each_key do |starting_status|
         Ci::HasStatus::AVAILABLE_STATUSES.each do |status|
           it "#{starting_status} to #{status} does not cause an error" do
             deployment.update!(status: starting_status)

@@ -2,6 +2,8 @@
 
 module Authz
   class OauthConsentGrant < ApplicationRecord
+    include EachBatch
+
     belongs_to :organization, class_name: 'Organizations::Organization', optional: false
     belongs_to :user, optional: false
     belongs_to :application, class_name: 'Authn::OauthApplication', optional: false
@@ -19,9 +21,14 @@ module Authz
     scope :for_user_and_application, ->(user_id, application_id) do
       where(user_id: user_id, application_id: application_id)
     end
+    scope :for_application, ->(application_id) { where(application_id: application_id) }
+    scope :active, -> { authorized.not_duo_session }
+    scope :id_greater_than, ->(id) { where(arel_table[:id].gt(id)) }
+    scope :lock_for_update, -> { lock }
+    scope :preload_granular_scopes, -> { preload(:granular_scopes) }
 
     def self.active_for_user_and_application(user_id, application_id)
-      authorized.not_duo_session.for_user_and_application(user_id, application_id).first
+      active.for_user_and_application(user_id, application_id).first
     end
   end
 end

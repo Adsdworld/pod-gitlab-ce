@@ -43,7 +43,7 @@ describe('extractMentionedUsernames', () => {
 describe('prioritizeMentionedMembers', () => {
   const members = [{ username: 'root' }, { username: 'milford' }, { username: 'nancee_simonis' }];
 
-  it('returns the members unchanged when nothing is mentioned', () => {
+  it('returns the members unchanged for an empty mention list', () => {
     expect(prioritizeMentionedMembers(members, [])).toBe(members);
   });
 
@@ -117,20 +117,26 @@ describe('threadParticipantUsernames', () => {
       ]);
     });
 
-    it('keeps the 9 most recent authors when the thread starter replied recently', () => {
-      const authors = [{ username: 'starter' }, ...others, { username: 'starter' }];
+    describe('when the thread starter replied recently', () => {
+      let authors;
 
-      expect(threadParticipantUsernames(authors)).toEqual([
-        'starter',
-        'user9',
-        'user8',
-        'user7',
-        'user6',
-        'user5',
-        'user4',
-        'user3',
-        'user2',
-      ]);
+      beforeEach(() => {
+        authors = [{ username: 'starter' }, ...others, { username: 'starter' }];
+      });
+
+      it('keeps the 9 most recent authors', () => {
+        expect(threadParticipantUsernames(authors)).toEqual([
+          'starter',
+          'user9',
+          'user8',
+          'user7',
+          'user6',
+          'user5',
+          'user4',
+          'user3',
+          'user2',
+        ]);
+      });
     });
   });
 });
@@ -138,14 +144,18 @@ describe('threadParticipantUsernames', () => {
 describe('demoteCurrentUser', () => {
   const members = [{ username: 'root' }, { username: 'milford' }, { username: 'nancee_simonis' }];
 
-  it('returns the members unchanged when signed out', () => {
+  it('returns the members unchanged for a signed-out user', () => {
     expect(demoteCurrentUser(members)).toBe(members);
   });
 
-  it('returns the members unchanged when the signed-in user is not listed', () => {
-    setCurrentUser({ username: 'ghost' });
+  describe('when the signed-in user is not listed', () => {
+    beforeEach(() => {
+      setCurrentUser({ username: 'ghost' });
+    });
 
-    expect(demoteCurrentUser(members)).toBe(members);
+    it('returns the members unchanged', () => {
+      expect(demoteCurrentUser(members)).toBe(members);
+    });
   });
 
   it('moves the signed-in user to the end', () => {

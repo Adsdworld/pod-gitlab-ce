@@ -58,22 +58,22 @@ RSpec.describe 'layouts/_head', feature_category: :design_system do
 
   it 'adds selected syntax highlight stylesheet' do
     allow_any_instance_of(PreferencesHelper).to receive(:user_application_system_mode?).and_return(false)
-    allow_any_instance_of(PreferencesHelper).to receive(:user_color_scheme).and_return("solarised-light")
+    allow_any_instance_of(PreferencesHelper).to receive(:user_color_scheme).and_return("solarized-light")
 
     render
 
-    expect(rendered).to match(%r{highlight/themes/solarised-light})
+    expect(rendered).to match(%r{highlight/themes/solarized-light})
   end
 
   it 'adds selected syntax highlight stylesheet in system mode' do
     allow_any_instance_of(PreferencesHelper).to receive(:user_application_system_mode?).and_return(true)
-    allow_any_instance_of(PreferencesHelper).to receive(:user_light_color_scheme).and_return("solarised-light")
-    allow_any_instance_of(PreferencesHelper).to receive(:user_dark_color_scheme).and_return("solarised-dark")
+    allow_any_instance_of(PreferencesHelper).to receive(:user_light_color_scheme).and_return("solarized-light")
+    allow_any_instance_of(PreferencesHelper).to receive(:user_dark_color_scheme).and_return("solarized-dark")
 
     render
 
-    expect(rendered).to match(%r{highlight/themes/solarised-light.*prefers-color-scheme: light})
-    expect(rendered).to match(%r{highlight/themes/solarised-dark.*prefers-color-scheme: dark})
+    expect(rendered).to match(%r{highlight/themes/solarized-light.*prefers-color-scheme: light})
+    expect(rendered).to match(%r{highlight/themes/solarized-dark.*prefers-color-scheme: dark})
   end
 
   context 'for apple touch icon' do
@@ -82,7 +82,7 @@ RSpec.describe 'layouts/_head', feature_category: :design_system do
         render
         expect(rendered).to include(
           "<link rel=\"apple-touch-icon\" type=\"image/x-icon\" " \
-          "href=\"/assets/apple-touch-icon-b049d4bc0dd9626f31db825d61880737befc7835982586d015bded10b4435460.png\" />"
+          "href=\"/assets/apple-touch-icon-f4963823b1a4f535d86f82a0376518e9018035335de1a094fb51d29c0d7732f6.png\" />"
         )
       end
     end

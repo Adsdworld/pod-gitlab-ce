@@ -64,7 +64,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
               maxItems: 3,
               description: 'Associated data to return with the work item. You can request several ' \
                 'facets in one call. notes and discussions return the same notes, as a list or as threads, ' \
-                'so request one of them. ' \
+                'and cannot be combined. ' \
                 'notes returns up to 100 notes per call and paginates with the notes_* ' \
                 'parameters; for the newest notes, use notes_last without notes_first or ' \
                 'notes_after. discussions returns threads with their resolvable and resolved ' \
@@ -131,16 +131,6 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
               description: 'Cursor for forward pagination of related merge requests. ' \
                 'Use pageInfo.endCursor from a previous response. ' \
                 'Applies only when related_merge_requests is in include.'
-            },
-            mr_page_size: {
-              type: 'integer',
-              minimum: 1,
-              maximum: 100,
-              description: 'DEPRECATED: use related_merge_requests_first instead.'
-            },
-            mr_pagination_cursor: {
-              type: 'string',
-              description: 'DEPRECATED: use related_merge_requests_after instead.'
             }
           }
         }
@@ -168,38 +158,38 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
         { project_id: project.id.to_s, work_item_iid: work_item.iid, include: %w[notes] }
       end
 
-      def notes_widget(result)
-        result[:structuredContent]['widgets'].find { |w| w['notes'] }['notes']
+      def notes_connection(result)
+        result[:structuredContent]['features']['notes']['notes']
       end
 
       it 'pages forward with notes_first and notes_after', :aggregate_failures do
         first_page = service.execute(request: request, params: { arguments: base_arguments.merge(notes_first: 1) })
 
-        widget = notes_widget(first_page)
-        expect(widget['nodes'].map { |n| n['body'] }).to eq(['first note'])
-        expect(widget['pageInfo']['hasNextPage']).to be(true)
+        notes = notes_connection(first_page)
+        expect(notes['nodes'].map { |n| n['body'] }).to eq(['first note'])
+        expect(notes['pageInfo']['hasNextPage']).to be(true)
 
         second_page = service.execute(
           request: request,
-          params: { arguments: base_arguments.merge(notes_first: 1, notes_after: widget['pageInfo']['endCursor']) }
+          params: { arguments: base_arguments.merge(notes_first: 1, notes_after: notes['pageInfo']['endCursor']) }
         )
 
-        expect(notes_widget(second_page)['nodes'].map { |n| n['body'] }).to eq(['second note'])
+        expect(notes_connection(second_page)['nodes'].map { |n| n['body'] }).to eq(['second note'])
       end
 
       it 'pages backward with notes_last and notes_before', :aggregate_failures do
         last_page = service.execute(request: request, params: { arguments: base_arguments.merge(notes_last: 1) })
 
-        widget = notes_widget(last_page)
-        expect(widget['nodes'].map { |n| n['body'] }).to eq(['second note'])
-        expect(widget['pageInfo']['hasPreviousPage']).to be(true)
+        notes = notes_connection(last_page)
+        expect(notes['nodes'].map { |n| n['body'] }).to eq(['second note'])
+        expect(notes['pageInfo']['hasPreviousPage']).to be(true)
 
         previous_page = service.execute(
           request: request,
-          params: { arguments: base_arguments.merge(notes_last: 1, notes_before: widget['pageInfo']['startCursor']) }
+          params: { arguments: base_arguments.merge(notes_last: 1, notes_before: notes['pageInfo']['startCursor']) }
         )
 
-        expect(notes_widget(previous_page)['nodes'].map { |n| n['body'] }).to eq(['first note'])
+        expect(notes_connection(previous_page)['nodes'].map { |n| n['body'] }).to eq(['first note'])
       end
 
       it 'ignores stray pagination params when notes is not included', :aggregate_failures do
@@ -213,14 +203,54 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
         expect(result[:structuredContent]['title']).to eq('An issue')
       end
 
-      it 'rejects mixing both pagination directions', :aggregate_failures do
+      it 'prefers forward pagination when both page sizes are supplied', :aggregate_failures do
         result = service.execute(
           request: request,
           params: { arguments: base_arguments.merge(notes_first: 1, notes_last: 1) }
         )
 
-        expect(result[:isError]).to be(true)
-        expect(result[:content].first[:text]).to include('not both directions')
+        expect(result[:isError]).to be(false)
+        expect(notes_connection(result)['nodes'].pluck('body')).to eq(['first note'])
+      end
+
+      it 'prefers the forward cursor when all pagination parameters are supplied', :aggregate_failures do
+        first_page = service.execute(request: request, params: { arguments: base_arguments.merge(notes_first: 1) })
+        cursor = notes_connection(first_page)['pageInfo']['endCursor']
+
+        result = service.execute(
+          request: request,
+          params: { arguments: base_arguments.merge(notes_first: 1, notes_last: 1,
+            notes_after: cursor, notes_before: cursor) }
+        )
+
+        expect(result[:isError]).to be(false)
+        expect(notes_connection(result)['nodes'].pluck('body')).to eq(['second note'])
+      end
+
+      it 'pages forward with only notes_after', :aggregate_failures do
+        first_page = service.execute(request: request, params: { arguments: base_arguments.merge(notes_first: 1) })
+        cursor = notes_connection(first_page)['pageInfo']['endCursor']
+
+        result = service.execute(
+          request: request,
+          params: { arguments: base_arguments.merge(notes_after: cursor) }
+        )
+
+        expect(result[:isError]).to be(false)
+        expect(notes_connection(result)['nodes'].pluck('body')).to eq(['second note'])
+      end
+
+      it 'pages backward with only notes_before', :aggregate_failures do
+        last_page = service.execute(request: request, params: { arguments: base_arguments.merge(notes_last: 1) })
+        cursor = notes_connection(last_page)['pageInfo']['startCursor']
+
+        result = service.execute(
+          request: request,
+          params: { arguments: base_arguments.merge(notes_before: cursor) }
+        )
+
+        expect(result[:isError]).to be(false)
+        expect(notes_connection(result)['nodes'].pluck('body')).to eq(['first note'])
       end
     end
 
@@ -243,7 +273,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
       end
 
       def discussions_connection(result)
-        result[:structuredContent]['widgets'].find { |w| w['discussions'] }['discussions']
+        result[:structuredContent]['features']['notes']['discussions']
       end
 
       def thread_bodies(connection)
@@ -286,8 +316,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
           arguments: {
             project_id: project.id.to_s,
             work_item_iid: work_item.iid,
-            include: %w[notes discussions related_merge_requests],
-            notes_first: 100,
+            include: %w[discussions related_merge_requests],
             discussions_first: 100,
             related_merge_requests_first: 100
           }
@@ -299,10 +328,22 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
 
         expect(result[:isError]).to be(false)
 
-        widgets = result[:structuredContent]['widgets']
-        expect(widgets.find { |w| w['notes'] }).to be_present
-        expect(widgets.find { |w| w['discussions'] }).to be_present
-        expect(widgets.find { |w| w['relatedMergeRequests'] }).to be_present
+        features = result[:structuredContent]['features']
+        expect(features['notes']).to include('discussions')
+        expect(features['development']).to include('relatedMergeRequests')
+      end
+    end
+
+    context 'when include has notes and discussions' do
+      let(:params) do
+        { arguments: { project_id: project.id.to_s, work_item_iid: work_item.iid, include: %w[notes discussions] } }
+      end
+
+      it 'returns a validation error', :aggregate_failures do
+        result = service.execute(request: request, params: params)
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include('notes and discussions cannot be combined in include')
       end
     end
 
@@ -315,6 +356,42 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemService, feature_category: :mcp
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to match(/work_item_iid/)
       end
+    end
+
+    context 'when providing removed parameters' do
+      let(:base_arguments) { { project_id: project.id.to_s, work_item_iid: work_item.iid } }
+
+      it 'returns a validation error naming related_merge_requests_first when mr_page_size is provided' do
+        result = service.execute(
+          request: request,
+          params: { arguments: base_arguments.merge(mr_page_size: 10) }
+        )
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include(
+          'mr_page_size is invalid: unknown parameter; use related_merge_requests_first instead'
+        )
+      end
+
+      it 'returns a validation error naming related_merge_requests_after when mr_pagination_cursor is provided' do
+        result = service.execute(
+          request: request,
+          params: { arguments: base_arguments.merge(mr_pagination_cursor: 'cursor') }
+        )
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include(
+          'mr_pagination_cursor is invalid: unknown parameter; use related_merge_requests_after instead'
+        )
+      end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by the project holding the work item' do
+      arguments = { url: Gitlab::UrlBuilder.build(work_item) }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
     end
   end
 end

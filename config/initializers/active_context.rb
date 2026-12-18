@@ -9,7 +9,8 @@ ActiveContext.configure do |config|
   if Gitlab.ee?
     config.queue_classes.concat([
       ::Ai::ActiveContext::Queues::Code,
-      ::Ai::ActiveContext::Queues::CodeBackfill
+      ::Ai::ActiveContext::Queues::CodeBackfill,
+      ::Ai::ActiveContext::Queues::CodeRetry
     ])
   end
 end

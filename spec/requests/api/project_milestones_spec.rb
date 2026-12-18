@@ -274,4 +274,62 @@ RSpec.describe API::ProjectMilestones, feature_category: :team_planning do
       end
     end
   end
+
+  describe 'milestone write permissions' do
+    def deny_permission(permission, subject = project)
+      allow(Ability).to receive(:allowed?).and_call_original
+      allow(Ability).to receive(:allowed?).with(user, permission, subject).and_return(false)
+    end
+
+    it 'checks create_milestone to create a milestone' do
+      deny_permission(:create_milestone)
+
+      post api("/projects/#{project.id}/milestones", user), params: { title: 'New milestone' }
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+    end
+
+    it 'checks update_milestone to update a milestone' do
+      deny_permission(:update_milestone)
+
+      put api("/projects/#{project.id}/milestones/#{milestone.id}", user), params: { title: 'Updated title' }
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(milestone.reload.title).not_to eq('Updated title')
+    end
+
+    it 'checks delete_milestone to delete a milestone' do
+      deny_permission(:delete_milestone)
+
+      delete api("/projects/#{project.id}/milestones/#{milestone.id}", user)
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(Milestone.exists?(milestone.id)).to be(true)
+    end
+
+    context 'when promoting a milestone' do
+      let(:group) { create(:group) }
+
+      before do
+        project.update!(namespace: group)
+        group.add_developer(user)
+      end
+
+      it 'checks promote_milestone on the project' do
+        deny_permission(:promote_milestone, project)
+
+        post api("/projects/#{project.id}/milestones/#{milestone.id}/promote", user)
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+
+      it 'checks promote_milestone on the group' do
+        deny_permission(:promote_milestone, group)
+
+        post api("/projects/#{project.id}/milestones/#{milestone.id}/promote", user)
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+    end
+  end
 end

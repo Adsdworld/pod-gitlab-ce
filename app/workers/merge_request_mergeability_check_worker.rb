@@ -3,7 +3,7 @@
 class MergeRequestMergeabilityCheckWorker
   include ApplicationWorker
 
-  data_consistency :always
+  data_consistency :sticky, feature_flag: :mergeability_check_worker_sticky
 
   sidekiq_options retry: 3
 
@@ -27,16 +27,18 @@ class MergeRequestMergeabilityCheckWorker
       return
     end
 
-    # Behind the flag, the check marks it once it holds the lease (see MergeabilityCheckService#check_running?).
-    mark_under_lease = Feature.enabled?(
-      :mergeability_check_skip_enqueue_while_running, Project.actor_from_id(merge_request.target_project_id)
-    )
-    MergeRequest.batch_mark_as_checking([merge_request.id]) unless mark_under_lease
+    # Before marking it checking: the check would never run to clear that status.
+    return if merge_request.skip_mergeability_check?
 
-    result =
-      ::MergeRequests::MergeabilityCheckService
-        .new(merge_request)
-        .execute(recheck: false, retry_lease: false, mark_as_checking: mark_under_lease)
+    # Only with mergeability_check_worker_sticky can the job read from a replica.
+    from_replica = !::Gitlab::Database::LoadBalancing::SessionMap.current(MergeRequest.load_balancer).use_primary?
+
+    # The check marks it once it holds the lease (see MergeabilityCheckService#check_running?).
+    service = ::MergeRequests::MergeabilityCheckService.new(merge_request)
+    result = service.execute(recheck: false, retry_lease: false, mark_as_checking: true, from_replica: from_replica)
+
+    outcome = service.merge_head_diff_outcome
+    log_extra_metadata_on_done(:merge_head_diff_outcome, outcome) if outcome
 
     return unless result.error?
 
@@ -44,6 +46,11 @@ class MergeRequestMergeabilityCheckWorker
       worker: self.class.name,
       message: "Failed to check mergeability of merge request: #{result.message}",
       merge_request_id: merge_request_id)
-    logger.error(**payload)
+
+    if result.reason.in?(::MergeRequests::MergeabilityCheckService::EXPECTED_ERROR_REASONS)
+      logger.info(**payload)
+    else
+      logger.error(**payload)
+    end
   end
 end

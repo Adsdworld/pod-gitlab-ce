@@ -147,6 +147,17 @@ RSpec.shared_examples 'WikiPages::UpdateService#execute' do |container_type|
     end
   end
 
+  context 'when the page was changed concurrently' do
+    let(:opts) { super().merge(last_commit_sha: 'outdated') }
+
+    it 'returns an error with the page_changed reason' do
+      response = service.execute(page)
+
+      expect(response).to be_error
+      expect(response.reason).to eq(:page_changed)
+    end
+  end
+
   context 'when wiki update fails due to git error' do
     it 'catches the thrown error and returns a ServiceResponse error' do
       container = create(container_type, :wiki_repo)

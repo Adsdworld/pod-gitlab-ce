@@ -61,10 +61,32 @@
       @apply gl-shadow-md;
       @apply gl-overflow-y-auto;
       width: $right-sidebar-width;
-      // stylelint-disable-next-line value-no-vendor-prefix
-      height: -webkit-fill-available;
       height: stretch;
     }
+  }
+}
+
+// The job page has no sticky header animation, which sets `transition: none` on the sidebar, so
+// this brings back the fade. Below lg the sidebar overlays the log, so it also slides in and out.
+// stylelint-disable-next-line gitlab/no-gl-class
+.gl-detail-layout-container-collapsible
+  > .gl-detail-layout-sidebar.gl-detail-layout-sidebar-no-animation {
+  transition: opacity $gl-transition-duration-medium $gl-easing-out-cubic;
+
+  @include gl-container-width-down(lg, panel) {
+    transition:
+      opacity $gl-transition-duration-medium $gl-easing-out-cubic,
+      translate $gl-transition-duration-medium $gl-easing-out-cubic,
+      visibility $gl-transition-duration-medium;
+  }
+
+  @include gl-prefers-reduced-motion-transition;
+}
+
+// stylelint-disable-next-line gitlab/no-gl-class
+.gl-detail-layout-sidebar-collapsed > .gl-detail-layout-sidebar {
+  @include gl-container-width-down(lg, panel) {
+    translate: 100%;
   }
 }
 
@@ -91,16 +113,6 @@
       @apply gl-relative;
       @apply gl-z-2;
     }
-  }
-}
-
-.build-sidebar-item {
-  @apply gl-mb-4;
-
-  &:not(:first-child) {
-    @apply gl-pt-4;
-    @apply gl-border-t;
-    @apply gl-border-subtle;
   }
 }
 

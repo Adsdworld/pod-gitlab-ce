@@ -1,6 +1,14 @@
 @use "sass:color";
 @use 'constants';
 
+// Registered so color-mix() gets a computed percentage: with a calc() percentage there, a relative color
+// using min() or max() on a channel keyword crashes Chromium 131 (Edge 131) while computing styles
+@property --rd-code-dark-theme-percentage {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
 diff-file[data-with-discussion-toggle] {
   --rd-line-area-extend-left: 16px;
 }
@@ -37,12 +45,13 @@ diff-file[data-line-range-dragging] {
   --rd-line-removed-background-color: var(--custom-diff-deletion-color, var(--code-old-diff-background-color, $line-number-old));
   --rd-line-link-color: var(--code-line-number-color, #{$gl-color-neutral-400});
   --rd-line-theme-border-color: oklch(from var(--code-background) calc(l + var(--rd-code-border-adjust)) c h);
+  --rd-code-dark-theme-percentage: calc(var(--code-dark-theme, 0) * 100%);
   // Follow the syntax theme's lightness rather than the UI color mode, since the two can differ
   // Custom diff colors are often an accessibility choice, so the edges follow them
   --rd-line-added-accent-color: rgb(from var(--custom-diff-addition-color,
-    color-mix(in srgb, var(--gl-color-green-300) calc(var(--code-dark-theme, 0) * 100%), var(--gl-color-green-600))) r g b / 1);
+    color-mix(in srgb, var(--gl-color-green-300) var(--rd-code-dark-theme-percentage), var(--gl-color-green-600))) r g b / 1);
   --rd-line-removed-accent-color: rgb(from var(--custom-diff-deletion-color,
-    color-mix(in srgb, var(--gl-color-red-300) calc(var(--code-dark-theme, 0) * 100%), var(--gl-color-red-600))) r g b / 1);
+    color-mix(in srgb, var(--gl-color-red-300) var(--rd-code-dark-theme-percentage), var(--gl-color-red-600))) r g b / 1);
   // Keep any accent, custom ones included, readable as text: darker on light code, lighter on dark code
   --rd-line-number-lightness: calc(min(l, 0.5) * (1 - var(--code-dark-theme, 0)) + max(l, 0.75) * var(--code-dark-theme, 0));
   --rd-line-added-number-color: oklch(from var(--rd-line-added-accent-color) var(--rd-line-number-lightness) c h);
@@ -272,15 +281,20 @@ diff-file:where([data-with-discussion-toggle], [data-line-range-dragging]) .rd-l
 
 // child combinator improves performance of the selector
 // duplicate .rd-hunk-lines-inline selector to override highlighted color
+// stylelint-disable gitlab/no-has -- scoped to one diff row, matches the hover style on keyboard focus
 .rd-hunk-lines-parallel:hover > .rd-line-number:not(:empty),
-.rd-hunk-lines-inline.rd-hunk-lines-inline:hover > .rd-line-number {
+.rd-hunk-lines-parallel:has(> .rd-line-number > .rd-line-link:focus-visible) > .rd-line-number:not(:empty),
+.rd-hunk-lines-inline.rd-hunk-lines-inline:hover > .rd-line-number,
+.rd-hunk-lines-inline.rd-hunk-lines-inline:has(> .rd-line-number > .rd-line-link:focus-visible) > .rd-line-number {
   --rd-line-border-color: var(--code-line-number-hover-border-color, #{$gl-color-purple-200});
   --rd-adjacent-line-border-color: var(--rd-line-border-color);
   --rd-line-background-color: var(--code-line-number-hover-background-color, #{$gl-color-purple-100});
   background-color: var(--rd-line-background-color);
 }
+// stylelint-enable gitlab/no-has
 
-.rd-line-number:hover > .rd-line-link {
+.rd-line-number:hover > .rd-line-link,
+.rd-line-number > .rd-line-link:focus-visible {
   color: var(--code-line-number-hover-color, $gl-color-neutral-600);
 }
 

@@ -106,7 +106,7 @@ export default {
               :workspace-type="workspaceType"
             />
             <p
-              class="gl-my-0 gl-overflow-hidden gl-text-ellipsis gl-whitespace-nowrap gl-font-bold"
+              class="gl-my-0 gl-overflow-hidden gl-text-ellipsis gl-whitespace-nowrap gl-font-bold gl-text-heading"
               :title="issuable.title"
             >
               {{ issuable.title }}

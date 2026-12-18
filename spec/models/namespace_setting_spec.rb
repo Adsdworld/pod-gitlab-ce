@@ -712,7 +712,7 @@ RSpec.describe NamespaceSetting, feature_category: :groups_and_projects do
       it 'raises an ArgumentError' do
         expect do
           namespace_settings.pipeline_variables_default_role = 'invalid_role'
-        end.to raise_error(ArgumentError, "'invalid_role' is not a valid pipeline_variables_default_role")
+        end.to raise_error(ArgumentError, /\A'invalid_role' is not a valid pipeline_variables_default_role\b/)
       end
     end
 

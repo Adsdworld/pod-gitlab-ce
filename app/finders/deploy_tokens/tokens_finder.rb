@@ -28,7 +28,7 @@ module DeployTokens
 
         scope.deploy_tokens
       when :all
-        raise Gitlab::Access::AccessDeniedError unless current_user.can_read_all_resources?
+        raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :read_deploy_token)
 
         DeployToken.all
       else

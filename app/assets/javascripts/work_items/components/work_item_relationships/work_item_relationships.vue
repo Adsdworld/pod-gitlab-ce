@@ -110,7 +110,6 @@ export default {
         return {
           fullPath: this.workItemFullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -140,7 +139,9 @@ export default {
         });
       },
       error(e) {
-        this.error = e.message || this.$options.i18n.fetchError;
+        this.error =
+          e.message ||
+          s__('WorkItem|Something went wrong when fetching items. Please refresh this page.');
       },
     },
   },
@@ -312,7 +313,6 @@ export default {
               variables: {
                 fullPath: this.workItemFullPath,
                 iid: this.workItemIid,
-                useWorkItemFeatures: true,
               },
             };
             const sourceData = cache.readQuery(queryArgs);
@@ -342,7 +342,9 @@ export default {
 
         this.$toast.show(s__('WorkItem|Linked item removed'));
       } catch {
-        this.error = this.$options.i18n.removeLinkedItemErrorMessage;
+        this.error = s__(
+          'WorkItem|Something went wrong when removing item. Please refresh this page.',
+        );
       }
     },
     displayableLinks(items) {
@@ -357,16 +359,6 @@ export default {
     },
   },
   i18n: {
-    title: s__('WorkItem|Linked items'),
-    fetchError: s__('WorkItem|Something went wrong when fetching items. Please refresh this page.'),
-    noLinkedItemsOpen: s__('WorkItem|No linked items are currently open.'),
-    removeLinkedItemErrorMessage: s__(
-      'WorkItem|Something went wrong when removing item. Please refresh this page.',
-    ),
-    addChildButtonLabel: s__('WorkItem|Add'),
-    relatedToTitle: s__('WorkItem|Related to'),
-    blockingTitle: s__('WorkItem|Blocking'),
-    blockedByTitle: s__('WorkItem|Blocked by'),
     addItem: s__('WorkItem|Add item'),
   },
 };
@@ -376,7 +368,7 @@ export default {
     v-if="shouldShowRelationshipsWidget"
     ref="widget"
     :anchor-id="widgetName"
-    :title="$options.i18n.title"
+    :title="s__('WorkItem|Linked items')"
     :is-loading="isLoading"
     is-collapsible
     persist-collapsed-state
@@ -447,7 +439,7 @@ export default {
         :parent-work-item-id="workItemId"
         :linked-items="openBlocksLinks"
         :relationship-type="$options.linkedCategories.BLOCKS"
-        :heading="$options.i18n.blockingTitle"
+        :heading="s__('WorkItem|Blocking')"
         :can-update="canAdminWorkItemLink"
         :is-group="isGroup"
         :hidden-metadata-keys="hiddenMetadataKeys"
@@ -470,7 +462,7 @@ export default {
         :parent-work-item-id="workItemId"
         :linked-items="openIsBlockedByLinks"
         :relationship-type="$options.linkedCategories.IS_BLOCKED_BY"
-        :heading="$options.i18n.blockedByTitle"
+        :heading="s__('WorkItem|Blocked by')"
         :can-update="canAdminWorkItemLink"
         :is-group="isGroup"
         :hidden-metadata-keys="hiddenMetadataKeys"
@@ -493,7 +485,7 @@ export default {
         :parent-work-item-id="workItemId"
         :linked-items="openRelatesToLinks"
         :relationship-type="$options.linkedCategories.RELATES_TO"
-        :heading="$options.i18n.relatedToTitle"
+        :heading="s__('WorkItem|Related to')"
         :can-update="canAdminWorkItemLink"
         :is-group="isGroup"
         :hidden-metadata-keys="hiddenMetadataKeys"
@@ -517,7 +509,7 @@ export default {
         class="gl-text-subtle"
         data-testid="work-item-no-linked-items-open"
       >
-        {{ $options.i18n.noLinkedItemsOpen }}
+        {{ s__('WorkItem|No linked items are currently open.') }}
       </div>
 
       <div>

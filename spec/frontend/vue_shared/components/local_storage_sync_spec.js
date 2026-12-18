@@ -125,12 +125,18 @@ describe('Local Storage Sync', () => {
       expect(wrapper.emitted('input')[0][0]).toEqual(value);
     });
 
-    it('shows a warning when trying to save a non-string value when asString prop is true', async () => {
-      const spy = jest.spyOn(console, 'warn').mockImplementation();
-      createComponent({ asString: true });
-      await wrapper.setProps({ value: [] });
+    describe('when a non-string value is saved and the asString prop is true', () => {
+      let spy;
 
-      expect(spy).toHaveBeenCalled();
+      beforeEach(async () => {
+        spy = jest.spyOn(console, 'warn').mockImplementation();
+        createComponent({ asString: true });
+        await wrapper.setProps({ value: [] });
+      });
+
+      it('warns in the console', () => {
+        expect(spy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -153,15 +159,20 @@ describe('Local Storage Sync', () => {
     });
   });
 
-  it('clears localStorage when clear property is true', async () => {
+  describe('when a value is saved', () => {
     const value = 'initial';
-    createComponent({ asString: true });
-    await wrapper.setProps({ value });
 
-    expect(getStorageValue()).toBe(value);
+    beforeEach(async () => {
+      createComponent({ asString: true });
+      await wrapper.setProps({ value });
+    });
 
-    await wrapper.setProps({ clear: true });
+    it('clears localStorage once the clear property is true', async () => {
+      expect(getStorageValue()).toBe(value);
 
-    expect(getStorageValue()).toBeNull();
+      await wrapper.setProps({ clear: true });
+
+      expect(getStorageValue()).toBeNull();
+    });
   });
 });

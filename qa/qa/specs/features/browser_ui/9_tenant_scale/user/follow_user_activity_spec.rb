@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
 module QA
-  RSpec.describe 'Tenant Scale', feature_category: :organization, feature_flag: {
-    name: :vue_profile_activity_calendar
-  } do
+  RSpec.describe 'Tenant Scale', feature_category: :organization do
     describe 'User', :requires_admin do
       let(:admin_api_client) { Runtime::User::Store.admin_api_client }
       let(:followed_user_api_client) { followed_user.api_client }
@@ -40,10 +38,6 @@ module QA
           api_client: followed_user_api_client)
       end
 
-      before do
-        Runtime::Feature.disable(:vue_profile_activity_calendar)
-      end
-
       it 'can be followed and their activity seen' do
         Flow::Login.sign_in(as: following_user)
         page.visit Runtime::Scenario.gitlab_address + "/#{followed_user.username}"
@@ -63,9 +57,9 @@ module QA
           max_duration: 120,
           sleep_interval: 3,
           reload_page: page,
-          message: "Timed out waiting for 'commented on issue' activity to appear"
+          message: "Timed out waiting for 'Commented on issue' activity to appear"
         ) do
-          Page::User::Show.perform { |show| show.has_activity?('commented on issue') }
+          Page::User::Show.perform { |show| show.has_activity?('Commented on issue') }
         end
 
         QA::Support::Waiter.wait_until(
@@ -80,7 +74,7 @@ module QA
             show.click_following_tab
             show.click_user_link(followed_user.username)
 
-            show.has_activity?('commented on issue')
+            show.has_activity?('Commented on issue')
           end
         rescue Capybara::ElementNotFound, Selenium::WebDriver::Error::StaleElementReferenceError => e
           QA::Runtime::Logger.debug("Follow user activity navigation retry: #{e.class} - #{e.message}")
@@ -90,10 +84,10 @@ module QA
 
         Page::User::Show.perform do |show|
           aggregate_failures do
-            expect(show).to have_activity('created project')
-            expect(show).to have_activity('opened merge request')
-            expect(show).to have_activity('opened issue')
-            expect(show).to have_activity('commented on issue')
+            expect(show).to have_activity('Created project')
+            expect(show).to have_activity('Opened merge request')
+            expect(show).to have_activity('Opened issue')
+            expect(show).to have_activity('Commented on issue')
           end
         end
       end

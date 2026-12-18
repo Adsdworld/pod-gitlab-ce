@@ -12,6 +12,7 @@
 # Dependencies
 # =================================
 cache:ruby-gems:
+  description: "Caches gems for Ruby jobs so each job skips a slow bundle install"
   extends:
     - .with-ruby-slim-image
     - .cache-pull-push-base
@@ -25,14 +26,17 @@ cache:ruby-gems:
     - bundle_install_script
 
 cache:ruby-gems-ubi:
+  description: "Caches gems built on the UBI image so FIPS jobs skip a slow bundle install"
   extends:
     - cache:ruby-gems
     - .with-ruby-ubi-image
+    - .caching:rules:update-cache-ruby-gems-ubi
   variables:
     BUILD_OS: ubi
     OS_VERSION: $UBI_VERSION
 
 cache:node-modules:
+  description: "Caches test node modules so Jest, ESLint and asset jobs skip a slow yarn install"
   extends:
     - .cache-pull-push-base
     - .with-ci-node-image
@@ -42,16 +46,18 @@ cache:node-modules:
   before_script:
     - source scripts/utils.sh
   script:
-    - yarn_install_script
+    - otel_span --kind dependency_install -- yarn_install_script
 
 # separate production cache is needed for jobs that run yarn install with NODE_ENV=production
 # if cache generated with NODE_ENV=test is used, yarn install will still take substantial amount of time to run
 cache:node-modules-production:
+  description: "Caches production node modules so asset build jobs skip a slow yarn install"
   extends: cache:node-modules
   variables:
     NODE_ENV: production
 
 cache:e2e-ruby-gems:
+  description: "Caches QA gems so QA lint and unit jobs skip a slow bundle install"
   extends:
     - .with-ruby-slim-image
     - .cache-pull-push-base
@@ -68,37 +74,29 @@ cache:e2e-ruby-gems:
 
 # E2E runners have separate infra setup and different cache bucket
 cache:e2e-ruby-gems-e2e-runners:
+  description: "Caches QA gems for e2e runners so every e2e child job skips bundle install"
   extends:
     - cache:e2e-ruby-gems
     - .caching:rules:e2e-gem-cache-e2e-runners
   tags:
     - e2e
 
-cache:orchestrator-gems:
-  extends:
-    - .with-ruby-slim-image
-    - .cache-pull-push-base
-    - .qa-orchestrator-cache-pull-push
-  before_script:
-    - source scripts/utils.sh
-    - cd qa/gems/gitlab-orchestrator
-    # orchestrator doesn't have alternative Gemfile but it could be set by rails-next pipeline
-    # so it needs to be unset explicitly
-    - unset BUNDLE_GEMFILE
-  script:
-    - bundle_install_script
-
 # =================================
 # Workhorse
 # =================================
 cache:workhorse-hash:
+  description: "Generates the Workhorse tree hash so test setup rebuilds binaries only when Workhorse changes"
   extends:
     - .cache-pull-push-base
     - .with-alpine-image
     - .rails:rules:setup-test-env
   script:
     - echo "GLCI_WORKHORSE_HASH=$(git rev-parse HEAD:workhorse)" > build.env
-    - echo "Calculated workhorse checksum - $(cat build.env)"
+    # Also keys the db:setup dump cache: it has the same rules as the db:setup jobs, and a
+    # separate job could finish after clone-gitlab-repo and delay them.
+    - db_schema_hash=$(sh scripts/db_setup_dump_hash.sh) || db_schema_hash=""
+    - echo "GLCI_DB_SCHEMA_HASH=${db_schema_hash}" >> build.env
+    - echo "Calculated workhorse and database schema checksums - $(cat build.env)"
   artifacts:
     reports:
       dotenv: build.env
@@ -107,6 +105,7 @@ cache:workhorse-hash:
 # Frontend
 # =================================
 cache:assets-hash:
+  description: "Generates the assets hash that keys asset caches so stale assets never ship"
   extends:
     - .cache-pull-push-base
     - .with-alpine-ruby-image

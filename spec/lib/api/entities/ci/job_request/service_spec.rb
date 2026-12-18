@@ -3,7 +3,7 @@
 require 'fast_spec_helper'
 require 'grape_entity'
 
-RSpec.describe API::Entities::Ci::JobRequest::Service do
+RSpec.describe API::Entities::Ci::JobRequest::Service, feature_category: :continuous_integration do
   let(:ports) { [{ number: 80, protocol: 'http', name: 'name' }] }
   let(:service) do
     instance_double(

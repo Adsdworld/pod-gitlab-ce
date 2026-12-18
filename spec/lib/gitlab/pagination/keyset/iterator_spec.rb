@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Pagination::Keyset::Iterator do
+  include WorkItemPositionsHelpers
+
   let_it_be(:project) { create(:project) }
   let_it_be(:issue_list_with_same_pos) { create_list(:issue, 3, project: project, relative_position: 100, updated_at: 1.day.ago) }
   let_it_be(:issue_list_with_null_pos) { create_list(:issue, 3, project: project, relative_position: nil, updated_at: 1.day.ago) }
@@ -36,6 +38,10 @@ RSpec.describe Gitlab::Pagination::Keyset::Iterator do
   let(:scope) { project.issues.reorder(custom_reorder) }
 
   subject(:iterator) { described_class.new(**iterator_params) }
+
+  before_all do
+    copy_work_item_positions_to_issues
+  end
 
   shared_examples 'iterator examples' do
     describe '.each_batch' do

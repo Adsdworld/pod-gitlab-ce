@@ -48,7 +48,7 @@ RSpec.describe BulkImports::RepositoryBundleExportService, feature_category: :im
     end
 
     include_examples 'repository export' do
-      let(:repository) { project.design_repository }
+      let(:repository) { DesignManagement.repository_for(project) }
       let(:export_filename) { 'design' }
     end
   end

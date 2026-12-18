@@ -20,6 +20,14 @@ module WorkItems
       end
 
       def execute
+        verification_response = verification_error
+        return verification_response if verification_response
+
+        data_sync_action
+      end
+
+      # Memoized because the type checks consume their params, so execute must reuse this result.
+      def verification_error
         verification_response = verify_work_item_action_permission
         return verification_response if verification_response.error?
 
@@ -32,8 +40,9 @@ module WorkItems
         conversion_response = verify_target_type_convertible
         return conversion_response if conversion_response.error?
 
-        data_sync_action
+        nil
       end
+      strong_memoize_attr :verification_error
 
       private
 

@@ -91,6 +91,7 @@ export const initGitlabWebIDE = async (el) => {
       featureFlags: {
         languageServerWebIDE: true,
         additionalSourceControlOperations: true,
+        projectWideTextSearch: Boolean(gon.features?.webIdeProjectWideTextSearch),
       },
       editorFont,
       extensionsGallerySettings: extensionMarketplaceSettings,

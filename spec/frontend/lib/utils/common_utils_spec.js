@@ -99,26 +99,26 @@ describe('common_utils', () => {
       );
     });
 
-    it('does nothing if hash is not present', async () => {
+    it('does not scroll if hash is not present', async () => {
       await commonUtils.handleLocationHash();
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('does nothing if target does not exist', async () => {
+    it('does not scroll if target does not exist', async () => {
       setHTMLFixture(``);
       setWindowLocation(hash);
       await commonUtils.handleLocationHash();
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('does nothing if target has js-no-scroll-to-hash class', async () => {
+    it('does not scroll if target has js-no-scroll-to-hash class', async () => {
       getTarget().classList.add('js-no-scroll-to-hash');
       setWindowLocation(hash);
       await commonUtils.handleLocationHash();
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('does nothing if target is already visible and is not covered', async () => {
+    it('does not scroll if target is already visible and is not covered', async () => {
       observeIntersectionOnce.mockResolvedValue({ isIntersecting: true });
       getCoveringElement.mockResolvedValue(null);
       setWindowLocation(hash);
@@ -183,7 +183,7 @@ describe('common_utils', () => {
 
       // It's not clear when this actually happens but it has been observed
       // in the wild. Probably related to the very large `insertMarkdownText` function.
-      it('does nothing if no selection', () => {
+      it('does not execute a command if no selection', () => {
         commonUtils.insertText(textArea, '');
 
         expect(document.execCommand).not.toHaveBeenCalled();
@@ -267,21 +267,19 @@ describe('common_utils', () => {
       expect(commonUtils.parseCursorPagination(pagination)).toEqual(expectedPagination);
     });
 
-    describe('when X-PREV-PAGE and X-NEXT_PAGE is falsy', () => {
-      it('parses cursor as null and booleans as false', () => {
-        const pagination = {
-          'X-PER-PAGE': '10',
-          'X-PREV-PAGE': '',
-          'X-NEXT-PAGE': '',
-        };
+    it('parses cursor as null and booleans as false for falsy X-PREV-PAGE and X-NEXT-PAGE', () => {
+      const pagination = {
+        'X-PER-PAGE': '10',
+        'X-PREV-PAGE': '',
+        'X-NEXT-PAGE': '',
+      };
 
-        const result = commonUtils.parseCursorPagination(pagination);
+      const result = commonUtils.parseCursorPagination(pagination);
 
-        expect(result.startCursor).toBe(null);
-        expect(result.endCursor).toBe(null);
-        expect(result.hasNextPage).toBe(false);
-        expect(result.hasPreviousPage).toBe(false);
-      });
+      expect(result.startCursor).toBe(null);
+      expect(result.endCursor).toBe(null);
+      expect(result.hasNextPage).toBe(false);
+      expect(result.hasPreviousPage).toBe(false);
     });
   });
 
@@ -485,13 +483,13 @@ describe('common_utils', () => {
       );
     });
 
-    it('should set svg className when passed', () => {
+    it('should set svg className from the class argument', () => {
       expect(commonUtils.spriteIcon('test', 'first-icon-class second-icon-class')).toEqual(
         '<svg class="first-icon-class second-icon-class"><use xlink:href="icons.svg#test" /></svg>',
       );
     });
 
-    it('should set color in style attribute when passed', () => {
+    it('should set color in style attribute from the color argument', () => {
       expect(
         commonUtils.spriteIcon('test', 'first-icon-class second-icon-class', '#BADA55'),
       ).toEqual(
@@ -514,7 +512,7 @@ describe('common_utils', () => {
       expect(svg.querySelector('use').getAttribute('xlink:href')).toBe('icons.svg#test');
     });
 
-    it('sets the svg className when passed', () => {
+    it('sets the svg className from the class argument', () => {
       const svg = commonUtils.spriteIconElement('test', 'first-icon-class second-icon-class');
 
       expect(svg.getAttribute('class')).toBe('first-icon-class second-icon-class');
@@ -608,6 +606,71 @@ describe('common_utils', () => {
         const result = commonUtils.convertObjectProps(null, mockObjects.convertObjectProps.obj);
 
         expect(isEmptyObject(result)).toBe(true);
+      });
+
+      it('keeps properties whose value is undefined', () => {
+        const result = commonUtils.convertObjectProps(mockConversionFunction, { id: undefined });
+
+        expect(result).toStrictEqual({ id_converted: undefined });
+      });
+
+      it('returns a new array for array input', () => {
+        const obj = [{ id: 1 }];
+        const result = commonUtils.convertObjectProps(mockConversionFunction, obj);
+
+        expect(result).toEqual(obj);
+        expect(result).not.toBe(obj);
+      });
+
+      it('deep-converts objects in arrays nested in objects', () => {
+        const result = commonUtils.convertObjectProps(
+          mockConversionFunction,
+          { tech_stacks: [{ backend: 'Ruby' }] },
+          { deep: true },
+        );
+
+        expect(result).toEqual({ tech_stacks_converted: [{ backend_converted: 'Ruby' }] });
+      });
+
+      it('does not deep-convert class instances', () => {
+        const date = new Date(0);
+        const result = commonUtils.convertObjectProps(
+          mockConversionFunction,
+          { created_at: date },
+          { deep: true },
+        );
+
+        expect(result.created_at_converted).toBe(date);
+      });
+
+      it('applies `dropKeys` and `ignoreKeyNames` to objects in arrays with `deep`', () => {
+        const result = commonUtils.convertObjectProps(
+          mockConversionFunction,
+          [{ id: 1, group_name: 'GitLab.org', license_type: 'MIT' }],
+          { deep: true, dropKeys: ['group_name'], ignoreKeyNames: ['license_type'] },
+        );
+
+        expect(result).toEqual([{ id_converted: 1, license_type: 'MIT' }]);
+      });
+
+      it('does not convert the value of a key in `ignoreKeyNames` with `deep`', () => {
+        const result = commonUtils.convertObjectProps(
+          mockConversionFunction,
+          { tech_stack: { backend: 'Ruby' } },
+          { deep: true, ignoreKeyNames: ['tech_stack'] },
+        );
+
+        expect(result).toEqual({ tech_stack: { backend: 'Ruby' } });
+      });
+
+      it('drops a key listed in both `dropKeys` and `ignoreKeyNames`', () => {
+        const result = commonUtils.convertObjectProps(
+          mockConversionFunction,
+          { id: 1, group_name: 'GitLab.org' },
+          { dropKeys: ['group_name'], ignoreKeyNames: ['group_name'] },
+        );
+
+        expect(result).toEqual({ id_converted: 1 });
       });
     });
 
@@ -826,7 +889,7 @@ describe('common_utils', () => {
             ).toEqual(expected[functionName]);
           });
 
-          it('discards properties mentioned in `dropKeys` array when `deep` is true', () => {
+          it('discards properties mentioned in `dropKeys` array with the `deep` option', () => {
             const expected = {
               convertObjectProps: {
                 project_name_converted: 'GitLab CE',
@@ -941,7 +1004,7 @@ describe('common_utils', () => {
             ).toEqual(expected[functionName]);
           });
 
-          it('leaves properties mentioned in `ignoreKeyNames` array intact when `deep` is true', () => {
+          it('leaves properties mentioned in `ignoreKeyNames` array intact with the `deep` option', () => {
             const expected = {
               convertObjectProps: {
                 project_name_converted: 'GitLab CE',
@@ -1011,12 +1074,12 @@ describe('common_utils', () => {
       expect(commonUtils.roundOffFloat(3.141592, 3)).toBeCloseTo(3.142);
     });
 
-    it('Rounds off a float number to a whole number when provided precision is zero', () => {
+    it('Rounds off a float number to a whole number for precision zero', () => {
       expect(commonUtils.roundOffFloat(3.141592, 0)).toBeCloseTo(3);
       expect(commonUtils.roundOffFloat(3.5, 0)).toBeCloseTo(4);
     });
 
-    it('Rounds off float number to nearest 0, 10, 100, 1000 and so on when provided precision is below 0', () => {
+    it('Rounds off float number to nearest 0, 10, 100, 1000 and so on for precision below 0', () => {
       expect(commonUtils.roundOffFloat(34567.14159, -1)).toBeCloseTo(34570);
       expect(commonUtils.roundOffFloat(34567.14159, -2)).toBeCloseTo(34600);
       expect(commonUtils.roundOffFloat(34567.14159, -3)).toBeCloseTo(35000);
@@ -1030,12 +1093,12 @@ describe('common_utils', () => {
       expect(commonUtils.roundDownFloat(3.141592, 3)).toBe(3.141);
     });
 
-    it('Rounds down a float number to a whole number when provided precision is zero', () => {
+    it('Rounds down a float number to a whole number for precision zero', () => {
       expect(commonUtils.roundDownFloat(3.141592, 0)).toBe(3);
       expect(commonUtils.roundDownFloat(3.9, 0)).toBe(3);
     });
 
-    it('Rounds down float number to nearest 0, 10, 100, 1000 and so on when provided precision is below 0', () => {
+    it('Rounds down float number to nearest 0, 10, 100, 1000 and so on for precision below 0', () => {
       expect(commonUtils.roundDownFloat(34567.14159, -1)).toBeCloseTo(34560);
       expect(commonUtils.roundDownFloat(34567.14159, -2)).toBeCloseTo(34500);
       expect(commonUtils.roundDownFloat(34567.14159, -3)).toBeCloseTo(34000);
@@ -1052,18 +1115,32 @@ describe('common_utils', () => {
       expect(commonUtils.roundToNearestHalf(1.23)).toBe(1);
       expect(commonUtils.roundToNearestHalf(1.778)).toBe(2);
     });
+
+    it('rounds quarters up', () => {
+      expect(commonUtils.roundToNearestHalf(1.25)).toBe(1.5);
+      expect(commonUtils.roundToNearestHalf(1.75)).toBe(2);
+    });
+
+    it('rounds negative quarters towards positive infinity', () => {
+      expect(commonUtils.roundToNearestHalf(-1.25)).toBe(-1);
+      expect(commonUtils.roundToNearestHalf(-1.75)).toBe(-1.5);
+    });
+
+    it('returns NaN for NaN', () => {
+      expect(commonUtils.roundToNearestHalf(NaN)).toBeNaN();
+    });
   });
 
   describe('isScopedLabel', () => {
-    it('returns true when `::` is present in label title', () => {
+    it('returns true for `::` in the label title', () => {
       expect(commonUtils.isScopedLabel({ title: 'foo::bar' })).toBe(true);
     });
 
-    it('returns true when `::` is present in label name', () => {
+    it('returns true for `::` in the label name', () => {
       expect(commonUtils.isScopedLabel({ name: 'foo::bar' })).toBe(true);
     });
 
-    it('returns false when `::` is not present', () => {
+    it('returns false for a label without `::`', () => {
       expect(commonUtils.isScopedLabel({ title: 'foobar', name: 'foobar' })).toBe(false);
     });
   });
@@ -1078,7 +1155,7 @@ describe('common_utils', () => {
       ${'scoped::label::value'}       | ${'scoped::label'}
       ${'scoped::label-some::value'}  | ${'scoped::label-some'}
       ${'scoped::label::some::value'} | ${'scoped::label::some'}
-    `('returns "$expectedLabelKey" when label is "$label"', ({ label, expectedLabelKey }) => {
+    `('returns "$expectedLabelKey" for label "$label"', ({ label, expectedLabelKey }) => {
       expect(commonUtils.scopedLabelKey({ title: label })).toBe(expectedLabelKey);
     });
   });
@@ -1153,7 +1230,7 @@ describe('common_utils', () => {
         });
       });
 
-      it('returns the user with a global id when asked for one', () => {
+      it('returns the user with a global id for the `useGlobalId` option', () => {
         expect(commonUtils.getCurrentUser({ useGlobalId: true })).toEqual({
           id: 'gid://gitlab/User/7',
           username: 'sasha',

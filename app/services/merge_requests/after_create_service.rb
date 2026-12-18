@@ -5,7 +5,9 @@ module MergeRequests
     def execute(merge_request)
       merge_request.ensure_merge_request_diff
 
-      MergeRequests::AfterCreateEventPublisher.new(merge_request).defer_to_mergeability_check
+      # In EE, NewMergeRequestWorker runs with the creating request's IP (WorkerSessionStateSetter).
+      MergeRequests::AfterCreateEventPublisher.new(merge_request)
+        .defer_to_mergeability_check(client_ip: ::Gitlab::IpAddressState.current)
 
       prepare_for_mergeability(merge_request)
       prepare_merge_request(merge_request)
@@ -17,6 +19,10 @@ module MergeRequests
     end
 
     private
+
+    def cross_reference_note_author(_merge_request)
+      # defined in EE
+    end
 
     def prepare_for_mergeability(merge_request)
       logger.info(**log_payload(merge_request, 'Creating pipeline async'))
@@ -33,7 +39,7 @@ module MergeRequests
       merge_request_activity_counter.track_mr_including_ci_config(user: current_user, merge_request: merge_request)
 
       notification_service.new_merge_request(merge_request, current_user)
-      merge_request.create_cross_references!(current_user)
+      merge_request.create_cross_references!(current_user, note_author: cross_reference_note_author(merge_request))
       todo_service.new_merge_request(merge_request, current_user)
       merge_request.persist_merge_request_issues!(current_user)
 

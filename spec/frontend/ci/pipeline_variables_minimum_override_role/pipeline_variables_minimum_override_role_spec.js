@@ -124,27 +124,35 @@ describe('PipelineVariablesMinimumOverrideRole', () => {
         expect(findRadioGroup().attributes('checked')).toBe('maintainer');
       });
 
-      it('sets default role to `developer` when query returns null', async () => {
-        const queryHandler = jest.fn().mockResolvedValue({
-          data: {
-            project: null,
-          },
+      describe('when query returns null', () => {
+        beforeEach(async () => {
+          const queryHandler = jest.fn().mockResolvedValue({
+            data: {
+              project: null,
+            },
+          });
+
+          await createComponent({ queryHandler });
         });
 
-        await createComponent({ queryHandler });
-
-        expect(wrapper.vm.minimumOverrideRole).toBe(MINIMUM_ROLE_DEVELOPER);
+        it('sets default role to `developer`', () => {
+          expect(wrapper.vm.minimumOverrideRole).toBe(MINIMUM_ROLE_DEVELOPER);
+        });
       });
 
-      it('shows error alert when query fails', async () => {
-        const queryHandler = jest.fn().mockRejectedValue(new Error('GraphQL error'));
+      describe('when query fails', () => {
+        beforeEach(async () => {
+          const queryHandler = jest.fn().mockRejectedValue(new Error('GraphQL error'));
 
-        await createComponent({ queryHandler });
+          await createComponent({ queryHandler });
+        });
 
-        expect(findAlert().exists()).toBe(true);
-        expect(findAlert().text()).toBe(
-          'There was a problem fetching the latest minimum override role.',
-        );
+        it('shows error alert', () => {
+          expect(findAlert().exists()).toBe(true);
+          expect(findAlert().text()).toBe(
+            'There was a problem fetching the latest minimum override role.',
+          );
+        });
       });
     });
 
@@ -171,38 +179,46 @@ describe('PipelineVariablesMinimumOverrideRole', () => {
         );
       });
 
-      it('shows error alert when mutation returns errors', async () => {
-        const mutationHandler = jest.fn().mockResolvedValue({
-          data: {
-            namespaceSettingsUpdate: {
-              errors: [{ message: 'Update failed' }],
+      describe('when mutation returns errors', () => {
+        beforeEach(async () => {
+          const mutationHandler = jest.fn().mockResolvedValue({
+            data: {
+              namespaceSettingsUpdate: {
+                errors: [{ message: 'Update failed' }],
+              },
             },
-          },
+          });
+
+          await createComponent({ mutationHandler });
+          await selectRadioOption(MINIMUM_ROLE_MAINTAINER);
+          findSaveButton().vm.$emit('click');
+          await waitForPromises();
         });
 
-        await createComponent({ mutationHandler });
-        await selectRadioOption(MINIMUM_ROLE_MAINTAINER);
-        findSaveButton().vm.$emit('click');
-        await waitForPromises();
-
-        expect(findAlert().exists()).toBe(true);
-        expect(findAlert().text()).toBe(
-          'There was a problem updating the minimum override setting.',
-        );
+        it('shows error alert', () => {
+          expect(findAlert().exists()).toBe(true);
+          expect(findAlert().text()).toBe(
+            'There was a problem updating the minimum override setting.',
+          );
+        });
       });
 
-      it('shows error alert when mutation fails', async () => {
-        const mutationHandler = jest.fn().mockRejectedValue(new Error('GraphQL error'));
+      describe('when mutation fails', () => {
+        beforeEach(async () => {
+          const mutationHandler = jest.fn().mockRejectedValue(new Error('GraphQL error'));
 
-        await createComponent({ mutationHandler });
-        await selectRadioOption(MINIMUM_ROLE_MAINTAINER);
-        findSaveButton().vm.$emit('click');
-        await waitForPromises();
+          await createComponent({ mutationHandler });
+          await selectRadioOption(MINIMUM_ROLE_MAINTAINER);
+          findSaveButton().vm.$emit('click');
+          await waitForPromises();
+        });
 
-        expect(findAlert().exists()).toBe(true);
-        expect(findAlert().text()).toBe(
-          'There was a problem updating the minimum override setting.',
-        );
+        it('shows error alert', () => {
+          expect(findAlert().exists()).toBe(true);
+          expect(findAlert().text()).toBe(
+            'There was a problem updating the minimum override setting.',
+          );
+        });
       });
     });
   });

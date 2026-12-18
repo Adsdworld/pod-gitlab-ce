@@ -50,7 +50,7 @@ describe('ListItemDescription', () => {
       expect(findDescriptionHtml().exists()).toBe(false);
     });
 
-    it('does not render plain text description when archived', () => {
+    it('does not render plain text description', () => {
       createComponent({
         props: {
           resource: {

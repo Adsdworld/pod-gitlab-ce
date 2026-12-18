@@ -60,6 +60,9 @@ module Gitlab
       # LFS link rows would land with lfs_object_id NULL and nothing would heal them.
       EXCLUDED_TABLES = %w[lfs_objects_projects].freeze
 
+      # Values are Org Mover ShardingKey names. A cell refuses a manifest that emits a value its
+      # Org Mover does not know, so no table may be keyed by a root before Org Mover ships it:
+      # https://gitlab.com/gitlab-com/gl-infra/tenant-scale/transport/team/-/work_items/99
       SHARDING_KEYS = {
         'organizations' => 'SHARDING_KEY_ORGANIZATIONS',
         'namespaces' => 'SHARDING_KEY_NAMESPACES',
@@ -138,10 +141,16 @@ module Gitlab
       end
 
       def object_sources
-        @object_sources ||= OBJECT_STORAGE.select { |table, _| table_names.include?(table) }
+        @object_sources ||= OBJECT_STORAGE.select { |table, _| table_names.include?(table) && stores_objects?(table) }
           .map do |table, (handler, storage)|
             { database: { name: database_of[table], table: table }, handler: handler, storage: storage }
           end
+      end
+
+      # With Pages off, the default, the cell writes no new Pages deployments and need not configure a
+      # pages bucket. The table still moves, as rows only, so archives from before Pages was off stay behind.
+      def stores_objects?(table)
+        table != 'pages_deployments' || ::Gitlab.config.pages.enabled
       end
 
       def gitaly_sources
@@ -150,16 +159,39 @@ module Gitlab
         end
       end
 
+      # Named fields only: the connection settings hold credentials, and the manifest can reach logs.
+      # A location with object storage disabled, or with no bucket, stays listed with no settings.
+      def object_storage_settings(name)
+        object_store = ::ObjectStorage::Config::LOCATIONS.fetch(name.tr('-', '_').to_sym).object_store
+        config = ::ObjectStorage::Config.new(object_store)
+        return {} unless config.enabled? && config.bucket.present?
+
+        {
+          provider: config.provider,
+          bucket: config.bucket,
+          bucket_prefix: config.options[:bucket_prefix].presence,
+          region: config.credentials[:region],
+          endpoint: config.credentials[:endpoint],
+          path_style: config.use_path_style?
+        }.compact
+      end
+
       def object_storage_section
         {
-          storages: object_sources.map { |source| source[:storage] }.uniq.sort.index_with { {} },
+          storages: object_sources.map { |source| source[:storage] }.uniq.sort.index_with do |name|
+            object_storage_settings(name)
+          end,
           sources: object_sources
         }
       end
 
+      # The manifest is compared across cells and can reach logs, so it never carries the Gitaly token.
+      # The address is the node's own, not the gitway one, which follows a feature flag and can flip between fetches.
       def gitaly_section
         {
-          storages: ::Gitlab.config.repositories.storages.keys.map(&:to_s).index_with { {} },
+          storages: ::Gitlab.config.repositories.storages.keys.map(&:to_s).index_with do |name|
+            { address: ::Gitlab::GitalyClient.gitaly_address(name) }
+          end,
           sources: gitaly_sources
         }
       end

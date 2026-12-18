@@ -44,6 +44,8 @@ module Resolvers
         nodes.map(&:project).compact,
         current_user
       ).execute
+
+      nodes.each(&:share_associations_with_note)
     end
 
     def resolve(**args)
@@ -66,7 +68,8 @@ module Resolvers
         author_id: args[:author_id],
         action_id: args[:action],
         project_id: args[:project_id],
-        sort: args[:sort]
+        sort: args[:sort],
+        organization_id: current_organization&.id
       }.merge(target_params)
     end
 

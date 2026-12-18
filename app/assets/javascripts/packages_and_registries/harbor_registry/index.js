@@ -1,5 +1,6 @@
 import Vue from 'vue';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { observable } from '~/lib/utils/observable';
 import PerformancePlugin from '~/performance/vue_performance_plugin';
 import Translate from '~/vue_shared/translate';
@@ -54,7 +55,7 @@ export default (id) => {
   const router = createRouter(endpoint, breadCrumbState);
 
   const attachMainComponent = () => {
-    return new Vue({
+    return initVueApp({
       el,
       name: 'HarborRegistryExplorerRoot',
       router,
@@ -72,9 +73,7 @@ export default (id) => {
           noContainersImage,
         };
       },
-      render(createElement) {
-        return createElement(HarborRegistryExplorer);
-      },
+      component: HarborRegistryExplorer,
     });
   };
 

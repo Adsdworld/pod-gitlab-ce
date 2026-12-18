@@ -3,6 +3,7 @@ import { getParameterByName, parseUrlPathname } from '~/lib/utils/url_utility';
 import {
   NEEDS_PROPERTY,
   SUPPORTED_FILTER_PARAMETERS,
+  NON_BLANK_PIPELINE_NAME,
   validPipelineTabNames,
   pipelineTabName,
 } from '../constants';
@@ -55,25 +56,33 @@ export const createNodeDict = (nodes, { needsKey = NEEDS_PROPERTY } = {}) => {
   }, {});
 };
 
-export const validateParams = (params) => {
-  return pickBy(params, (val, key) => SUPPORTED_FILTER_PARAMETERS.includes(key) && val);
+const validateParams = (params) => {
+  return pickBy(
+    params,
+    (val, key) =>
+      SUPPORTED_FILTER_PARAMETERS.includes(key) &&
+      val &&
+      (key !== 'name' || (typeof val === 'string' && NON_BLANK_PIPELINE_NAME.test(val))),
+  );
 };
 
-/**
- * Builds initial filter params for the pipelines list by merging server params
- * with the ref from the URL. Uses preservePlus when reading ref so branch names
- * containing '+' are not decoded as space (see https://gitlab.com/gitlab-org/gitlab/-/issues/589047).
- *
- * @param {Object} params - Server-provided params (e.g. from Rails)
- * @returns {Object} Validated filter params for the pipelines list
- */
-export const getInitialFilterParams = (params) => {
+/** @param {Object} params Parameters provided by the page.
+ * @param {Object} options Feature availability, including pipelineNameFilter.
+ * @returns {Object} Supported filters restored from page parameters and the URL. */
+export const getInitialFilterParams = (params, { pipelineNameFilter = false } = {}) => {
+  // preservePlus keeps literal `+` in refs (#589047).
+  // `name` skips it: setUrlParams writes via URLSearchParams, where `+` already means space.
   const refFromUrl = getParameterByName('ref', window.location.search, {
     preservePlus: true,
   });
+  const name = pipelineNameFilter
+    ? getParameterByName('name', window.location.search) || params.name
+    : null;
+
   return validateParams({
     ...params,
     ...(refFromUrl && { ref: refFromUrl }),
+    name,
   });
 };
 

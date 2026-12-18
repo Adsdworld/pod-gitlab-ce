@@ -55,7 +55,7 @@ class InternalId < ApplicationRecord
     end
 
     def internal_id_transactions_increment(operation:, usage:)
-      self.internal_id_transactions_total.increment(
+      internal_id_transactions_total.increment(
         operation: operation,
         usage: usage.to_s,
         in_transaction: InternalId.connection.transaction_open?.to_s
@@ -107,9 +107,9 @@ class InternalId < ApplicationRecord
 
       raise ArgumentError, 'Scope is not well-defined, need at least one column for scope (given: 0)' if scope.empty?
 
-      unless InternalId.usages.has_key?(usage.to_s)
-        raise ArgumentError, "Usage '#{usage}' is unknown. Supported values are #{InternalId.usages.keys} from InternalId.usages"
-      end
+      return if InternalId.usages.has_key?(usage.to_s)
+
+      raise ArgumentError, "Usage '#{usage}' is unknown. Supported values are #{InternalId.usages.keys} from InternalId.usages"
     end
 
     # Generates next internal id and returns it

@@ -8,7 +8,13 @@ module Gitlab
           COMPLEXITY_ANALYZER = GraphQL::Analysis::AST::QueryComplexity
           DEPTH_ANALYZER = GraphQL::Analysis::AST::QueryDepth
           FIELD_USAGE_ANALYZER = GraphQL::Analysis::AST::FieldUsage
-          ALL_ANALYZERS = [COMPLEXITY_ANALYZER, DEPTH_ANALYZER, FIELD_USAGE_ANALYZER].freeze
+          ROOT_FIELD_FEATURE_CATEGORY_ANALYZER = RootFieldFeatureCategoryAnalyzer
+          ALL_ANALYZERS = [
+            COMPLEXITY_ANALYZER, DEPTH_ANALYZER, FIELD_USAGE_ANALYZER, ROOT_FIELD_FEATURE_CATEGORY_ANALYZER
+          ].freeze
+          # TODO: replace with Labkit::Fields::GRAPHQL_ROOT_FIELD_FEATURE_CATEGORIES after the
+          # gitlab-labkit 5.15.0 bump. https://gitlab.com/gitlab-org/gitlab/-/work_items/642426
+          ROOT_FIELD_FEATURE_CATEGORIES_FIELD = 'graphql_root_field_feature_categories'
           FILTER_PARAMETERS = (
             ::Rails.application.config.filter_parameters + [/password/i, /^username$/, /^url$/, /Key\z/]
           ).freeze
@@ -37,10 +43,10 @@ module Gitlab
             # - [] if an authorization error is raised
             #
             # For our analyzers, #analyze? is always true, so we can assume that
-            # there are always three valid results, one error, no results at all
+            # there are always four valid results, one error, no results at all
             # (we probably always have results, but we might as well be robust
             # to that case).
-            complexity_or_error, depth, field_usages =
+            complexity_or_error, depth, field_usages, root_field_feature_categories =
               GraphQL::Analysis::AST.analyze_query(@subject, ALL_ANALYZERS, multiplex_analyzers: [])
 
             case complexity_or_error
@@ -63,6 +69,7 @@ module Gitlab
             results[:used_fields] = field_usages[:used_fields]
             results[:used_deprecated_fields] = field_usages[:used_deprecated_fields]
             results[:used_deprecated_arguments] = field_usages[:used_deprecated_arguments]
+            results[ROOT_FIELD_FEATURE_CATEGORIES_FIELD] = root_field_feature_categories
 
             push_to_request_store(results)
 

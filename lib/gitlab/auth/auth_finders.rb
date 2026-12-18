@@ -8,6 +8,7 @@ module Gitlab
     TokenNotFoundError = Class.new(AuthenticationError)
     ExpiredError = Class.new(AuthenticationError)
     RevokedError = Class.new(AuthenticationError)
+    RevocationCheckUnavailableError = Class.new(AuthenticationError)
     ImpersonationDisabled = Class.new(AuthenticationError)
     UnauthorizedError = Class.new(AuthenticationError)
     GranularPermissionsError = Class.new(AuthenticationError)
@@ -25,10 +26,11 @@ module Gitlab
     end
 
     class InsufficientScopeError < AuthenticationError
-      attr_reader :scopes
+      attr_reader :scopes, :description
 
-      def initialize(scopes)
+      def initialize(scopes, description: nil)
         @scopes = scopes.map { |s| s.try(:name) || s }
+        @description = description
       end
     end
 
@@ -125,7 +127,8 @@ module Gitlab
 
         validate_and_save_access_token!
 
-        access_token&.user || raise(UnauthorizedError)
+        user = access_token.user || raise(UnauthorizedError)
+        resolve_personal_agent(user)
       end
 
       # We allow private access tokens with `api` scope to be used by web
@@ -141,10 +144,12 @@ module Gitlab
 
         validate_and_save_access_token!(scopes: scopes)
 
-        ::PersonalAccessTokens::LastUsedService.new(access_token).execute unless access_token.is_a?(::Authn::Tokens::IamOauthToken)
+        unless access_token.is_a?(::Authn::Tokens::IamOauthToken)
+          ::PersonalAccessTokens::LastUsedService.new(access_token).execute
+        end
 
         user = access_token.user || raise(UnauthorizedError)
-        resolve_composite_identity_user(user)
+        resolve_composite_identity_user(resolve_personal_agent(user))
       end
 
       def find_user_from_access_token
@@ -152,10 +157,12 @@ module Gitlab
 
         validate_and_save_access_token!
 
-        ::PersonalAccessTokens::LastUsedService.new(access_token).execute unless access_token.is_a?(::Authn::Tokens::IamOauthToken)
+        unless access_token.is_a?(::Authn::Tokens::IamOauthToken)
+          ::PersonalAccessTokens::LastUsedService.new(access_token).execute
+        end
 
         user = access_token.user || raise(UnauthorizedError)
-        resolve_composite_identity_user(user)
+        resolve_composite_identity_user(resolve_personal_agent(user))
       end
 
       # This returns a deploy token, not a user since a deploy token does not
@@ -168,9 +175,7 @@ module Gitlab
 
         self.current_token = current_request.env[DEPLOY_TOKEN_HEADER].presence || parsed_oauth_token
 
-        if has_basic_credentials?(current_request)
-          _, self.current_token = user_name_and_password(current_request)
-        end
+        _, self.current_token = user_name_and_password(current_request) if has_basic_credentials?(current_request)
 
         deploy_token = DeployToken.active.find_by_token(current_token.to_s)
         @current_authenticated_deploy_token = deploy_token # rubocop:disable Gitlab/ModuleWithInstanceVariables
@@ -237,10 +242,10 @@ module Gitlab
           save_auth_failure_in_application_context(access_token, :token_expired, scopes) if save_auth_context
           raise ExpiredError
         when AccessTokenValidationService::REVOKED
-          save_auth_failure_in_application_context(access_token, :token_revoked, scopes) if save_auth_context
+          save_auth_failure_in_application_context(access_token, revoked_failure_reason, scopes) if save_auth_context
           revoke_token_family(access_token)
 
-          raise RevokedError
+          raise revoked_error_class
         when AccessTokenValidationService::IMPERSONATION_DISABLED
           save_auth_failure_in_application_context(access_token, :impersonation_disabled, scopes) if save_auth_context
           raise ImpersonationDisabled
@@ -271,6 +276,16 @@ module Gitlab
 
         identity.scoped_user.composite_identity_enforced!
         identity.scoped_user
+      end
+
+      # A personal agent's token runs as the agent's owner.
+      def resolve_personal_agent(user)
+        return user unless access_token.is_a?(::PersonalAccessToken)
+
+        ::Gitlab::Auth::PersonalAgent.link_from_personal_access_token!(access_token)
+      rescue ::Gitlab::Auth::Identity::IdentityError => e
+        save_auth_failure_in_application_context(access_token, ::Gitlab::Auth::PersonalAgent.refusal_reason(e), nil)
+        raise UnauthorizedError
       end
 
       def extract_personal_access_token
@@ -360,7 +375,7 @@ module Gitlab
 
         self.current_token = parsed_oauth_token
         return unless current_token
-        return unless ::Authn::Tokens::CiJobToken.prefix?(current_token)
+        return unless ::Authn::Tokens::CiJobToken.prefix_for_authentication?(current_token)
 
         job = ::Ci::AuthJobFinder.new(token: current_token).execute
         return unless job
@@ -403,9 +418,9 @@ module Gitlab
           # The token can be a PAT or an OAuth (doorkeeper or IAM JWT) token
           begin
             find_oauth_access_token
-          rescue UnauthorizedError
+          rescue UnauthorizedError, TokenNotFoundError
             # It is also possible that a PAT is encapsulated in a `Bearer` OAuth token
-            # (e.g. NPM client registry auth). In that case, we rescue UnauthorizedError
+            # (e.g. NPM client registry auth). In that case, we rescue the error
             # and try to find a personal access token.
           end || find_personal_access_token
         end
@@ -432,33 +447,27 @@ module Gitlab
         # The runner sends the job token for PUT /api/jobs/:id in the PRIVATE-TOKEN header
         # and the token JSON parameter. Ignore this personal access token so
         # that the job token can be authenticated.
-        return if api_request? && ::Authn::Tokens::CiJobToken.prefix?(current_token)
+        return if api_request? && ::Authn::Tokens::CiJobToken.prefix_for_authentication?(current_token)
 
         # Expiration, revocation and scopes are verified in `validate_access_token!`
-        PersonalAccessToken.find_by_token(current_token.to_s) || raise(UnauthorizedError)
+        personal_access_token_for(current_token.to_s) || raise(TokenNotFoundError)
+      end
+
+      # The API helpers, the admin-mode check, the DPoP check and the rate limiter each build
+      # their own finder, and `access_token` only memoizes per finder; every extra pass rebuilds
+      # the relation and the record. Keyed by digest so no plaintext enters the store.
+      def personal_access_token_for(token)
+        Gitlab::SafeRequestStore.fetch([:personal_access_token, PersonalAccessToken.encode(token)]) do
+          PersonalAccessToken.find_by_token(token)
+        end
       end
 
       def find_oauth_access_token
         self.current_token = parsed_oauth_token
         return unless current_token
 
-        # Try IAM JWT first (if enabled and looks like JWT)
-        oauth_token = Authn::Tokens::IamOauthToken.from_jwt(current_token)
-
-        # Fallback to Doorkeeper OAuth tokens
-        unless oauth_token
-          # Expiration, revocation and scopes are verified in `validate_access_token!`
-          oauth_token = OauthAccessToken.by_token(current_token)
-          raise UnauthorizedError unless oauth_token
-
-          oauth_token.revoke_previous_refresh_token!
-        end
-
-        ::Gitlab::Auth::Identity.link_from_oauth_token(oauth_token).tap do |identity|
-          raise UnauthorizedError if identity && !identity.valid?
-        end
-
-        oauth_token
+        # Expiration, revocation and scopes are verified in `validate_access_token!`
+        OauthAccessTokenFinder.find!(current_token)
       end
 
       def find_personal_access_token_from_http_basic_auth
@@ -466,7 +475,7 @@ module Gitlab
         return unless has_basic_credentials?(current_request)
 
         _username, self.current_token = user_name_and_password(current_request)
-        PersonalAccessToken.find_by_token(current_token.to_s)
+        personal_access_token_for(current_token.to_s)
       end
 
       def find_feed_token_user(token)
@@ -628,6 +637,19 @@ module Gitlab
         ::Ci::AuthJobFinder.new(token: token).execute.tap do |job|
           raise UnauthorizedError unless job
         end
+      end
+
+      # @note An IAM token whose revocation check failed reads as revoked, but may still be valid.
+      def access_token_revocation_check_failed?
+        access_token.try(:revocation_check_failed?)
+      end
+
+      def revoked_failure_reason
+        access_token_revocation_check_failed? ? :revocation_check_unavailable : :token_revoked
+      end
+
+      def revoked_error_class
+        access_token_revocation_check_failed? ? RevocationCheckUnavailableError : RevokedError
       end
 
       def revoke_token_family(token)

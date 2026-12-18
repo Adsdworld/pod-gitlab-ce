@@ -10,8 +10,8 @@ module Gitlab
         class UntilExecuting < DeduplicatesWhenScheduling
           override :perform
           def perform(job)
-            super
-            duplicate_job.delete!
+            wal_locations = duplicate_job.read_and_delete_latest_wal_locations!
+            job['dedup_wal_locations'] = wal_locations if wal_locations.present?
 
             yield
           end

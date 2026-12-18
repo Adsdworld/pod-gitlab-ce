@@ -186,16 +186,20 @@ describe('~/vue_shared/components/dom_element_listener.vue', () => {
         findElement('lorem').appendChild(nestedElement);
       });
 
-      it('triggers listener when nested element is clicked', () => {
-        nestedElement.dispatchEvent(new Event('click', { bubbles: true }));
+      describe('when nested element is clicked', () => {
+        beforeEach(() => {
+          nestedElement.dispatchEvent(new Event('click', { bubbles: true }));
+        });
 
-        expect(spiesCallCount()).toBe(1);
-        expect(spies.click).toHaveBeenCalledWith(expect.any(Event));
-        expect(spies.click).toHaveBeenCalledWith(
-          expect.objectContaining({
-            target: nestedElement,
-          }),
-        );
+        it('triggers listener', () => {
+          expect(spiesCallCount()).toBe(1);
+          expect(spies.click).toHaveBeenCalledWith(expect.any(Event));
+          expect(spies.click).toHaveBeenCalledWith(
+            expect.objectContaining({
+              target: nestedElement,
+            }),
+          );
+        });
       });
     });
   });

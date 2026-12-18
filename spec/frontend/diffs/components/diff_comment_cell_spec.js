@@ -25,7 +25,7 @@ describe('DiffCommentCell', () => {
     const diffFileHash = 'abc';
 
     wrapper = shallowMount(DiffCommentCell, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: { line, diffFileHash, ...otherProps },
     });
   };

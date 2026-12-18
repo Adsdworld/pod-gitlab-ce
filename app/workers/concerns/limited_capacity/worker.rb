@@ -17,11 +17,11 @@ module LimitedCapacity
 
     class_methods do
       def perform_with_capacity(*args)
-        worker = self.new
+        worker = new
         worker.remove_failed_jobs
 
         arguments = Array.new(worker.max_running_jobs) { args }
-        self.bulk_perform_async(arguments) # rubocop:disable Scalability/BulkPerformWithContext
+        bulk_perform_async(arguments)
       end
     end
 

@@ -94,23 +94,12 @@ export default {
       }
     },
   },
-  i18n: {
-    project: __('Project'),
-    privateForkSelected: __(
-      "To protect this issue's confidentiality, a private fork of this project was selected.",
-    ),
-    noForks: __('No forks are available to you.'),
-    forkTheProject: __(
-      `To protect this issue's confidentiality, %{linkStart}fork this project%{linkEnd} and set the fork's visibility to private.`,
-    ),
-    readMore: __('Read more'),
-  },
 };
 </script>
 
 <template>
   <div class="confidential-merge-request-fork-group form-group">
-    <label>{{ $options.i18n.project }}</label>
+    <label>{{ __('Project') }}</label>
     <div>
       <dropdown
         v-if="projects.length"
@@ -120,11 +109,21 @@ export default {
       />
       <p class="gl-mb-0 gl-mt-1 gl-text-subtle">
         <template v-if="projects.length">
-          {{ $options.i18n.privateForkSelected }}
+          {{
+            __(
+              "To protect this issue's confidentiality, a private fork of this project was selected.",
+            )
+          }}
         </template>
         <template v-else>
-          {{ $options.i18n.noForks }}<br />
-          <gl-sprintf :message="$options.i18n.forkTheProject">
+          {{ __('No forks are available to you.') }}<br />
+          <gl-sprintf
+            :message="
+              __(
+                `To protect this issue's confidentiality, %{linkStart}fork this project%{linkEnd} and set the fork's visibility to private.`,
+              )
+            "
+          >
             <template #link="{ content }">
               <gl-link :href="newForkPath">
                 {{ content }}
@@ -137,7 +136,7 @@ export default {
           class="gl-inline-block gl-w-auto gl-bg-transparent gl-p-0"
           target="_blank"
         >
-          <help-icon :aria-label="$options.i18n.readMore" />
+          <help-icon :aria-label="__('Read more')" />
         </gl-link>
       </p>
     </div>

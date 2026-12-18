@@ -76,7 +76,8 @@ module API
 
           present_carrierwave_file!(
             file,
-            supports_direct_download: false, # we can't support direct download if we have custom response headers
+            # A redirect would have the checksum headers, and the response with the file from object storage would not.
+            supports_direct_download: false,
             content_disposition: :attachment,
             extra_response_headers: headers,
             extra_send_url_params: extra_send_url_params

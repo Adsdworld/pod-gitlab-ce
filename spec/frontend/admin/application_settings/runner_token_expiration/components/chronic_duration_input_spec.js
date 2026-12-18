@@ -150,13 +150,11 @@ describe('admin/application_settings/runner_token_expiration/components/chronic_
 
         expect(wrapper.emitted('valid')).toEqual([
           [{ valid: true, feedback: '' }],
-          [{ valid: false, feedback: ChronicDurationInput.i18n.INVALID_INPUT_FEEDBACK }],
+          [{ valid: false, feedback: 'Please enter a valid time interval' }],
         ]);
         expect(textElement.validity.valid).toBe(false);
         expect(textElement.validity.customError).toBe(true);
-        expect(textElement.validationMessage).toBe(
-          ChronicDurationInput.i18n.INVALID_INPUT_FEEDBACK,
-        );
+        expect(textElement.validationMessage).toBe('Please enter a valid time interval');
         expect(hiddenElement.validity.valid).toBe(false);
         expect(hiddenElement.validity.customError).toBe(true);
         // Hidden elements do not have validationMessage
@@ -269,15 +267,13 @@ describe('admin/application_settings/runner_token_expiration/components/chronic_
             [
               {
                 valid: false,
-                feedback: ChronicDurationInput.i18n.INVALID_DECIMAL_FEEDBACK,
+                feedback: 'An integer value is required for seconds',
               },
             ],
           ]);
           expect(textElement.validity.valid).toBe(false);
           expect(textElement.validity.customError).toBe(true);
-          expect(textElement.validationMessage).toBe(
-            ChronicDurationInput.i18n.INVALID_DECIMAL_FEEDBACK,
-          );
+          expect(textElement.validationMessage).toBe('An integer value is required for seconds');
           expect(hiddenElement.validity.valid).toBe(false);
           expect(hiddenElement.validity.customError).toBe(true);
           // Hidden elements do not have validationMessage

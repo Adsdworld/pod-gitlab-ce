@@ -14,9 +14,12 @@ module API
       feature_category :portfolio_management
       urgency :low
 
+      UPDATE_FAILURE_RESPONSES = (FAILURE_RESPONSES + [{ code: 409, message: 'Conflict' }]).freeze
+
       helpers ::API::Helpers::WorkItems::UpdateParams
       helpers ::API::Helpers::WorkItems::ShowParams
       helpers ::API::Helpers::WorkItems::Authorization
+      helpers ::API::Helpers::WorkItems::TypeResolution
       helpers ::API::Helpers::WorkItems::Update
       helpers ::API::Helpers::WorkItems::Rendering
       helpers ::API::Helpers::WorkItems::Preloads
@@ -24,16 +27,15 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
           desc 'Update a work item.' do
             detail 'This feature was introduced in GitLab 19.0. ' \
               'Update a work item in a namespace. Project and group namespaces are supported.'
-            hidden true
             success Entities::WorkItemBasic
-            failure FAILURE_RESPONSES
+            failure UPDATE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
           end
           params do
@@ -41,7 +43,7 @@ module API
             use :work_items_update_params
             use :work_items_fields_param
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_work_item,
             boundary: -> { namespace_path_boundary },
@@ -64,9 +66,8 @@ module API
           desc 'Update a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.0. ' \
               'Update a work item in a project.'
-            hidden true
             success Entities::WorkItemBasic
-            failure FAILURE_RESPONSES
+            failure UPDATE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
           end
           params do
@@ -74,7 +75,7 @@ module API
             use :work_items_update_params
             use :work_items_fields_param
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_work_item,
             boundary_type: :project,
@@ -97,9 +98,8 @@ module API
           desc 'Update a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.0. ' \
               'Update a work item in a group.'
-            hidden true
             success Entities::WorkItemBasic
-            failure FAILURE_RESPONSES
+            failure UPDATE_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
           end
           params do
@@ -107,7 +107,7 @@ module API
             use :work_items_update_params
             use :work_items_fields_param
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_work_item,
             boundary_type: :group,

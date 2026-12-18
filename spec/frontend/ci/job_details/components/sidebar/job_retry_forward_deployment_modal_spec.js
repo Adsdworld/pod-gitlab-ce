@@ -39,17 +39,21 @@ describe('Job Retry Forward Deployment Modal', () => {
   });
 
   describe('Modal docs help link', () => {
-    it('should not display an info link when none is provided', () => {
+    it('should not display an info link without a docs URL', () => {
       createWrapper();
 
       expect(findLink().exists()).toBe(false);
     });
 
-    it('should display an info link when one is provided', () => {
-      createWrapper({ provide: { retryOutdatedJobDocsUrl } });
+    describe('when a docs URL is provided', () => {
+      beforeEach(() => {
+        createWrapper({ provide: { retryOutdatedJobDocsUrl } });
+      });
 
-      expect(findLink().attributes('href')).toBe(retryOutdatedJobDocsUrl);
-      expect(findLink().text()).toMatch('More information');
+      it('should display an info link', () => {
+        expect(findLink().attributes('href')).toBe(retryOutdatedJobDocsUrl);
+        expect(findLink().text()).toMatch('More information');
+      });
     });
   });
 

@@ -54,8 +54,8 @@ module Resolvers
         blobs
       end
 
-      # Aliased `blobs` fields on one snippet each get their own resolver, so share the
-      # listing through the query context instead of one ListFiles RPC per alias.
+      # @note Aliased `blobs` fields on one snippet each get their own resolver, so share the
+      #   listing through the query context instead of one ListFiles RPC per alias.
       def snippet_files
         files_by_snippet = context[:snippet_all_files] ||= {}
         files_by_snippet[snippet.id] ||= snippet.all_files
@@ -78,7 +78,7 @@ module Resolvers
         end
       end
 
-      # Check both connection shapes: `LooksAhead#node_selection` only returns one of them.
+      # @note Check both connection shapes: `LooksAhead#node_selection` only returns one of them.
       def data_fields_selected?
         node_selections = [lookahead.selection(:nodes), lookahead.selection(:edges).selection(:node)]
 
@@ -101,9 +101,9 @@ module Resolvers
         [size, Gitlab::Git::Blob::MAX_DATA_DISPLAY_SIZE].min
       end
 
-      # `blobs` can be aliased many times in one query, each alias getting its own resolver, so
-      # the running total lives on the query context. Only count fields that pass the check: one
-      # that raises never reads blob data, so counting it would block later fields that fit.
+      # @note `blobs` can be aliased many times in one query, each alias getting its own resolver, so
+      #   the running total lives on the query context. Only count fields that pass the check: one
+      #   that raises never reads blob data, so counting it would block later fields that fit.
       def accumulate_blob_data_size!(bytes)
         running_total = context[:snippet_blob_data_bytes].to_i + bytes
 

@@ -67,9 +67,6 @@ export default {
     computedMaxPx() {
       return Math.max(MIN_PANEL_PX, this.rawMaxPx);
     },
-    handleClasses() {
-      return ['focus-visible:gl-focus', 'hover:!gl-bg-neutral-300'];
-    },
   },
   watch: {
     dragWidth(width) {
@@ -123,7 +120,7 @@ export default {
       this.updateOverlap();
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('resize', this.handleWindowResize);
     this.observer?.disconnect();
   },
@@ -182,7 +179,6 @@ export default {
       :min-size="$options.MIN_PANEL_PX"
       :max-size="computedMaxPx"
       :side="side"
-      :class="handleClasses"
       :aria-label="resizeLabel"
     />
   </section>

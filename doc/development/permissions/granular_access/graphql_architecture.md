@@ -33,6 +33,9 @@ It ensures that granular PATs can only access resources they have explicit permi
   - `boundary_argument`: Argument name containing the boundary.
   - `boundary_type`: The type of authorization boundary (`project`, `group`, `user`,
     `instance`). Used for validation and documentation of the permission boundary.
+  - `per_target`: Whether the mutation checks the token on the project or group of each
+    target while it resolves. See
+    [Mutations with targets in several boundaries](graphql_implementation_guide.md#mutations-with-targets-in-several-boundaries).
   - `assignable_when`: Conditions the current user must meet for the permission to be
     offered in the token creation UI. Read only by the validation task, never enforced at
     request time.

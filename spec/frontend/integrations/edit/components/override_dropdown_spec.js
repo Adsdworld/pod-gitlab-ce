@@ -31,7 +31,7 @@ describe('OverrideDropdown', () => {
 
     wrapper = shallowMount(OverrideDropdown, {
       propsData: { ...defaultProps, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

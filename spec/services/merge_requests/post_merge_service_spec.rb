@@ -50,6 +50,19 @@ RSpec.describe MergeRequests::PostMergeService, feature_category: :code_review_w
       end
     end
 
+    context 'when the merge request has no metrics row' do
+      before do
+        MergeRequest::Metrics.where(merge_request_id: merge_request.id).delete_all
+      end
+
+      it 'marks the merge request as merged and records who merged it' do
+        subject
+
+        expect(merge_request.reload).to be_merged
+        expect(merge_request.metrics).to have_attributes(merged_by_id: user.id, merged_at: be_present)
+      end
+    end
+
     it 'calls the merge request activity counter' do
       expect(Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter)
         .to receive(:track_merge_mr_action)
@@ -110,6 +123,23 @@ RSpec.describe MergeRequests::PostMergeService, feature_category: :code_review_w
       expect(MergeRequests::CleanupRefsService).to receive(:schedule).with(merge_request)
 
       subject
+    end
+
+    context 'when the merge request has a merge schedule' do
+      before do
+        create(:merge_request_merge_schedule, merge_request: merge_request)
+      end
+
+      it 'deletes the merge schedule' do
+        expect { subject }.to change { MergeRequests::MergeSchedule.exists?(merge_request_id: merge_request.id) }
+          .from(true).to(false)
+      end
+
+      it 'does not create a merge schedule system note' do
+        expect(SystemNoteService).not_to receive(:change_merge_schedule)
+
+        subject
+      end
     end
 
     it 'triggers GraphQL subscription userMergeRequestUpdated' do
@@ -317,6 +347,21 @@ RSpec.describe MergeRequests::PostMergeService, feature_category: :code_review_w
         expect(merge_request.source_project.merge_requests.with_auto_merge_enabled).to contain_exactly(mr_1, mr_2, mr_3)
         subject
         expect(merge_request.source_project.merge_requests.with_auto_merge_enabled).to contain_exactly(mr_3)
+      end
+
+      it 'creates an unmergeable todo for the author that links the abort note', :aggregate_failures do
+        targetting_mr = create(:merge_request, :merge_when_checks_pass, target_branch: merge_request.source_branch,
+          source_branch: 'test', source_project: merge_request.project, author: user)
+
+        subject
+
+        abort_note = targetting_mr.notes.find { |note| note.note.include?('aborted the automatic merge') }
+        todo = user.todos.for_target(targetting_mr).sole
+
+        expect(abort_note).to be_present
+        expect(abort_note.system_note_metadata.action).to eq('auto_merge_aborted_target_branch_merged')
+        expect(todo.action).to eq(Todo::UNMERGEABLE)
+        expect(todo.note).to eq(abort_note)
       end
     end
 

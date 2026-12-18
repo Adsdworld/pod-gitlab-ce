@@ -129,22 +129,26 @@ describe('ZoektBlobResults', () => {
       expect(window.history.state).toEqual(expect.objectContaining({ scrollPosition: 500 }));
     });
 
-    it('restores scroll position from history state when loading completes', async () => {
-      window.history.replaceState({ scrollPosition: 300 }, document.title);
+    describe('when loading completes', () => {
+      beforeEach(async () => {
+        window.history.replaceState({ scrollPosition: 300 }, document.title);
 
-      createComponent({
-        propsData: {
-          blobSearch: mockGetBlobSearchQuery.data.blobSearch,
-          isLoading: false,
-        },
+        createComponent({
+          propsData: {
+            blobSearch: mockGetBlobSearchQuery.data.blobSearch,
+            isLoading: false,
+          },
+        });
+
+        await nextTick();
       });
 
-      await nextTick();
-
-      expect(scrollToSpy).toHaveBeenCalledWith(
-        { top: 300, behavior: 'auto' },
-        mockScrollingElement,
-      );
+      it('restores scroll position from history state', () => {
+        expect(scrollToSpy).toHaveBeenCalledWith(
+          { top: 300, behavior: 'auto' },
+          mockScrollingElement,
+        );
+      });
     });
   });
 });

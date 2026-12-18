@@ -265,8 +265,13 @@ be possible to downgrade in case of a vulnerability or bugs.
 > The `down` method is used primarily in the development environment, for example, when a developer wants to ensure
 > their local copy of `structure.sql` file and database are in a consistent state when switching between commits or branches.
 
-In your migration, add a comment describing how the reversibility of the
-migration was tested.
+The `db:check-migrations` job migrates and rolls back every new migration
+in `db/migrate` and `db/post_migrate`, and checks that the schema
+returns to its previous state.
+If the job rolled back your migrations, you don't have to test the rollback locally.
+Otherwise, test the rollback locally.
+The job runs on an empty database, so check by hand any `down` method
+that depends on existing data, for example one that adds back a constraint.
 
 Some migrations cannot be reversed. For example, some data migrations can't be
 reversed because we lose information about the state of the database before the migration.
@@ -857,7 +862,7 @@ end
 
 You can verify that the index is not being used with [Grafana](https://dashboards.gitlab.net/explore?schemaVersion=1&panes=%7B%22pum%22:%7B%22datasource%22:%22mimir-gitlab-gprd%22,%22queries%22:%5B%7B%22refId%22:%22A%22,%22expr%22:%22sum%20by%20%28type%29%28rate%28pg_stat_user_indexes_idx_scan%7Benv%3D%5C%22gprd%5C%22,%20indexrelname%3D%5C%22INSERT%20INDEX%20NAME%20HERE%5C%22%7D%5B30d%5D%29%29%22,%22range%22:true,%22instant%22:true,%22datasource%22:%7B%22type%22:%22prometheus%22,%22uid%22:%22mimir-gitlab-gprd%22%7D,%22editorMode%22:%22code%22,%22legendFormat%22:%22__auto%22%7D%5D,%22range%22:%7B%22from%22:%22now-1h%22,%22to%22:%22now%22%7D%7D%7D&orgId=1):
 
-```sql
+```promql
 sum by (type)(rate(pg_stat_user_indexes_idx_scan{env="gprd", indexrelname="INSERT INDEX NAME HERE"}[30d]))
 ```
 

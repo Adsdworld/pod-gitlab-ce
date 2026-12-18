@@ -453,7 +453,7 @@ If you have a base class with methods that must be implemented by subclasses, us
 - **Avoids `NoMethodError` issues**: No conflict with `respond_to?` behavior
 - **Avoids `NotImplementedError` misuse**: That's for platform-specific features, not abstract methods
 - **Inherits from `Exception`**: Only catchable with explicit rescue blocks
-- **Enforceable**: Can be validated with RuboCop rules (future work)
+- **Enforceable**: The `Gitlab/AvoidNotImplementedError` RuboCop cop flags methods whose only statement raises `NotImplementedError`
 
 ### Why not use `NotImplementedError` or `NoMethodError`?
 

@@ -7,6 +7,7 @@ module Types
       description 'Represents the total number of contacts for the represented states.'
 
       authorize :read_crm_contact
+      authorize_granular_token parent_authorizes: :read_crm_contact
 
       def self.available_contact_states
         @available_contact_states ||= ::CustomerRelations::Contact.states.keys.push('all')

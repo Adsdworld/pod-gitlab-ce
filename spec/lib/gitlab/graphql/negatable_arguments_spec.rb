@@ -12,7 +12,7 @@ RSpec.describe Gitlab::Graphql::NegatableArguments do
 
   describe '#negated' do
     it 'defines :not argument' do
-      test_resolver.negated {}
+      test_resolver.negated { nil }
 
       expect(test_resolver.arguments['not'].type.name).to eq "Types::TestResolverNegatedParamsType"
     end
@@ -39,7 +39,7 @@ RSpec.describe Gitlab::Graphql::NegatableArguments do
     end
 
     it 'allows to specify custom argument name' do
-      test_resolver.negated(param_key: :negative) {}
+      test_resolver.negated(param_key: :negative) { nil }
 
       expect(test_resolver.arguments).to include('negative')
     end
@@ -56,7 +56,7 @@ RSpec.describe Gitlab::Graphql::NegatableArguments do
         let(:resolver_name) { 'Resolvers::Namespaces::TestResolver' }
 
         it 'defines the type in that module' do
-          test_resolver.negated {}
+          test_resolver.negated { nil }
 
           expect(test_resolver.arguments['not'].type.name)
             .to eq('Types::Namespaces::TestResolverNegatedParamsType')
@@ -67,7 +67,7 @@ RSpec.describe Gitlab::Graphql::NegatableArguments do
         let(:resolver_name) { 'Resolvers::TestNamespace::TestResolver' }
 
         it 'creates the module and defines the type in it' do
-          test_resolver.negated {}
+          test_resolver.negated { nil }
 
           expect(test_resolver.arguments['not'].type.name)
             .to eq('Types::TestNamespace::TestResolverNegatedParamsType')

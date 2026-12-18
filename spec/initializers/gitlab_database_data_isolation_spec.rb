@@ -7,7 +7,7 @@ RSpec.describe 'Gitlab Organization Data Isolation', feature_category: :organiza
   let_it_be(:other_organization) { create(:organization) }
 
   before do
-    stub_current_organization(isolated_organization)
+    stub_current_data_context(organization: isolated_organization)
   end
 
   context 'when sharded by organization_id' do

@@ -139,7 +139,7 @@ RSpec.describe API::ImportGithub, feature_category: :importers do
       expect(json_response['name']).to eq(project.name)
     end
 
-    it 'removes the continuous_sync optional stage' do
+    it 'removes the continuous_sync optional stage without EE', unless: Gitlab.ee? do
       expect(Import::GithubService).to receive(:new).with(
         client, user, a_hash_including('optional_stages' => { 'attachments_import' => 'true' })
       ).and_return(

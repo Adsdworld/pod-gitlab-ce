@@ -19,6 +19,12 @@ RSpec.describe Sidebars::Admin::Organizations::Menus::SettingsMenu, feature_cate
     end
   end
 
+  describe '#disclosure_title' do
+    it 'names the panel for the sidebar disclosure button' do
+      expect(menu.disclosure_title).to eq _('Organization settings')
+    end
+  end
+
   describe '#sprite_icon' do
     it 'returns the correct icon' do
       expect(menu.sprite_icon).to eq 'settings'

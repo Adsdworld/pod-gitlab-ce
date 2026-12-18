@@ -4,7 +4,7 @@ module API
   class MergeRequestApprovals < ::API::Base
     before { authenticate_non_get! }
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     helpers ::API::Helpers::MergeRequestsHelpers
     helpers ::Gitlab::NotesCreateRateLimit
@@ -59,9 +59,13 @@ module API
         desc 'Approve merge request' do
           detail 'Approves a specified merge request. The currently authenticated user must be an eligible approver. ' \
             'The `sha` parameter ensures you are approving the current version of the merge request. If defined, ' \
-            'the value must match the merge request’s HEAD commit SHA. A mismatch returns a `409 Conflict` response. ' \
-            'An approval sent immediately after the merge request is created can come before its commit is ' \
-            'processed, and a new commit can then reset the approval. To avoid this, wait until ' \
+            'the value must match the merge request’s HEAD commit SHA, and the diff must not have changed since a ' \
+            'version with that SHA, for example after a target branch change. Otherwise returns a `409 Conflict` ' \
+            'response. If the diff changed since a version with that SHA, wait for the next commit to the source ' \
+            'branch, or review ' \
+            'the current diff and approve without `sha`. An approval sent immediately after the merge request is ' \
+            'created can come before its commit is processed, and a new commit can then reset the approval. To ' \
+            'avoid this, wait until ' \
             '`detailed_merge_status` is not `checking` or `approvals_syncing` and the merge request diff has a ' \
             '`patch_id_sha`, or send `sha`. With `sha`, GitLab records the approved version even before a diff ' \
             'exists, so a later push does not reset the approval. The response has the same attributes as ' \
@@ -84,6 +88,10 @@ module API
           merge_request = find_merge_request_with_access(params[:merge_request_iid], :approve_merge_request)
 
           check_sha_param!(params, merge_request)
+
+          if params[:sha] && merge_request.diff_changed_since_head?(params[:sha])
+            render_api_error!(::MergeRequests::ApprovalService::DIFF_CHANGED_MESSAGE, 409)
+          end
 
           if params[:publish_review]
             check_notes_create_rate_limit!(cost: merge_request.draft_notes.authored_by(current_user).count)
@@ -113,6 +121,7 @@ module API
           # A refused approve is a handled outcome, not an SLI error; the reason goes to the log.
           outcome = result.success? ? :success : (result.reason || :refused)
 
+          render_api_error!(result.message, 409) if result.reason == :diff_changed
           unauthorized! unless result.success?
 
           present_approval(merge_request)
@@ -154,6 +163,7 @@ module API
             { code: 401, message: 'Unauthorized' },
             { code: 404, message: 'Not found' }
           ]
+          success code: 202
           tags %w[merge_request_approvals]
         end
         route_setting :authorization, permissions: :reset_approvals_merge_request, boundary_type: :project

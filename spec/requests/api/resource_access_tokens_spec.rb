@@ -812,6 +812,18 @@ RSpec.describe API::ResourceAccessTokens, feature_category: :system_access do
           let(:boundary_object) { resource }
           let(:request) { post api(path, personal_access_token: pat), params: params }
         end
+
+        context 'when rotate_resource_access_token is denied' do
+          before do
+            stub_ability(user, resource, rotate_resource_access_token: false)
+          end
+
+          it 'does not rotate the token' do
+            rotate_token
+
+            expect(response).to have_gitlab_http_status(:unauthorized)
+          end
+        end
       end
 
       context 'when user is maintainer' do

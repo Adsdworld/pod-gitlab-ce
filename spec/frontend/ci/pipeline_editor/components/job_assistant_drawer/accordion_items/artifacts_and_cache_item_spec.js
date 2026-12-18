@@ -52,94 +52,114 @@ describe('Artifacts and cache item', () => {
     expect(hrefs).toEqual([HELP_PATHS.artifactsHelpPath, HELP_PATHS.cacheHelpPath]);
   });
 
-  it('should emit update job event when filling inputs', () => {
+  it('does not emit update job event initially', () => {
     createComponent();
 
     expect(wrapper.emitted('update-job')).toBeUndefined();
-
-    findArtifactsPathsInputByIndex(0).vm.$emit('input', dummyArtifactsPath);
-
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toStrictEqual([
-      'artifacts.paths[0]',
-      dummyArtifactsPath,
-    ]);
-
-    findArtifactsExcludeInputByIndex(0).vm.$emit('input', dummyArtifactsExclude);
-
-    expect(wrapper.emitted('update-job')).toHaveLength(2);
-    expect(wrapper.emitted('update-job')[1]).toStrictEqual([
-      'artifacts.exclude[0]',
-      dummyArtifactsExclude,
-    ]);
-
-    findCachePathsInputByIndex(0).vm.$emit('input', dummyCachePath);
-
-    expect(wrapper.emitted('update-job')).toHaveLength(3);
-    expect(wrapper.emitted('update-job')[2]).toStrictEqual(['cache.paths[0]', dummyCachePath]);
-
-    findCacheKeyInput().vm.$emit('input', dummyCacheKey);
-
-    expect(wrapper.emitted('update-job')).toHaveLength(4);
-    expect(wrapper.emitted('update-job')[3]).toStrictEqual(['cache.key', dummyCacheKey]);
   });
 
-  it('should emit update job event when click add item button', () => {
-    createComponent();
+  describe('when filling inputs', () => {
+    beforeEach(() => {
+      createComponent();
 
-    findAddArtifactsPathsButton().vm.$emit('click');
-
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toStrictEqual(['artifacts.paths[1]', '']);
-
-    findAddArtifactsExcludeButton().vm.$emit('click');
-
-    expect(wrapper.emitted('update-job')).toHaveLength(2);
-    expect(wrapper.emitted('update-job')[1]).toStrictEqual(['artifacts.exclude[1]', '']);
-
-    findAddCachePathsButton().vm.$emit('click');
-
-    expect(wrapper.emitted('update-job')).toHaveLength(3);
-    expect(wrapper.emitted('update-job')[2]).toStrictEqual(['cache.paths[1]', '']);
-  });
-
-  it('should emit update job event when click delete item button', () => {
-    createComponent({
-      job: {
-        artifacts: {
-          paths: ['0', '1'],
-          exclude: ['0', '1'],
-        },
-        cache: {
-          paths: ['0', '1'],
-          key: '',
-        },
-      },
+      findArtifactsPathsInputByIndex(0).vm.$emit('input', dummyArtifactsPath);
     });
 
-    findDeleteArtifactsPathsButtonByIndex(0).vm.$emit('click');
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toStrictEqual([
+        'artifacts.paths[0]',
+        dummyArtifactsPath,
+      ]);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toStrictEqual(['artifacts.paths[0]']);
+      findArtifactsExcludeInputByIndex(0).vm.$emit('input', dummyArtifactsExclude);
 
-    findDeleteArtifactsExcludeButtonByIndex(0).vm.$emit('click');
+      expect(wrapper.emitted('update-job')).toHaveLength(2);
+      expect(wrapper.emitted('update-job')[1]).toStrictEqual([
+        'artifacts.exclude[0]',
+        dummyArtifactsExclude,
+      ]);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(2);
-    expect(wrapper.emitted('update-job')[1]).toStrictEqual(['artifacts.exclude[0]']);
+      findCachePathsInputByIndex(0).vm.$emit('input', dummyCachePath);
 
-    findDeleteCachePathsButtonByIndex(0).vm.$emit('click');
+      expect(wrapper.emitted('update-job')).toHaveLength(3);
+      expect(wrapper.emitted('update-job')[2]).toStrictEqual(['cache.paths[0]', dummyCachePath]);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(3);
-    expect(wrapper.emitted('update-job')[2]).toStrictEqual(['cache.paths[0]']);
+      findCacheKeyInput().vm.$emit('input', dummyCacheKey);
+
+      expect(wrapper.emitted('update-job')).toHaveLength(4);
+      expect(wrapper.emitted('update-job')[3]).toStrictEqual(['cache.key', dummyCacheKey]);
+    });
   });
 
-  it('should not emit update job event when click the only one delete item button', () => {
-    createComponent();
+  describe('when click add item button', () => {
+    beforeEach(() => {
+      createComponent();
 
-    findDeleteArtifactsPathsButtonByIndex(0).vm.$emit('click');
-    findDeleteArtifactsExcludeButtonByIndex(0).vm.$emit('click');
-    findDeleteCachePathsButtonByIndex(0).vm.$emit('click');
+      findAddArtifactsPathsButton().vm.$emit('click');
+    });
 
-    expect(wrapper.emitted('update-job')).toBeUndefined();
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toStrictEqual(['artifacts.paths[1]', '']);
+
+      findAddArtifactsExcludeButton().vm.$emit('click');
+
+      expect(wrapper.emitted('update-job')).toHaveLength(2);
+      expect(wrapper.emitted('update-job')[1]).toStrictEqual(['artifacts.exclude[1]', '']);
+
+      findAddCachePathsButton().vm.$emit('click');
+
+      expect(wrapper.emitted('update-job')).toHaveLength(3);
+      expect(wrapper.emitted('update-job')[2]).toStrictEqual(['cache.paths[1]', '']);
+    });
+  });
+
+  describe('when click delete item button', () => {
+    beforeEach(() => {
+      createComponent({
+        job: {
+          artifacts: {
+            paths: ['0', '1'],
+            exclude: ['0', '1'],
+          },
+          cache: {
+            paths: ['0', '1'],
+            key: '',
+          },
+        },
+      });
+
+      findDeleteArtifactsPathsButtonByIndex(0).vm.$emit('click');
+    });
+
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toStrictEqual(['artifacts.paths[0]']);
+
+      findDeleteArtifactsExcludeButtonByIndex(0).vm.$emit('click');
+
+      expect(wrapper.emitted('update-job')).toHaveLength(2);
+      expect(wrapper.emitted('update-job')[1]).toStrictEqual(['artifacts.exclude[0]']);
+
+      findDeleteCachePathsButtonByIndex(0).vm.$emit('click');
+
+      expect(wrapper.emitted('update-job')).toHaveLength(3);
+      expect(wrapper.emitted('update-job')[2]).toStrictEqual(['cache.paths[0]']);
+    });
+  });
+
+  describe('when click the only one delete item button', () => {
+    beforeEach(() => {
+      createComponent();
+
+      findDeleteArtifactsPathsButtonByIndex(0).vm.$emit('click');
+      findDeleteArtifactsExcludeButtonByIndex(0).vm.$emit('click');
+      findDeleteCachePathsButtonByIndex(0).vm.$emit('click');
+    });
+
+    it('should not emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toBeUndefined();
+    });
   });
 });

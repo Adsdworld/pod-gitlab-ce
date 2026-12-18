@@ -7,6 +7,7 @@ import {
   GlDisclosureDropdown,
   GlDisclosureDropdownItem,
   GlDisclosureDropdownGroup,
+  GlLoadingIcon,
   GlToastMixin,
 } from '@gitlab/ui';
 import { mapActions, mapState } from 'pinia';
@@ -14,9 +15,10 @@ import Api from '~/api';
 import resolvedStatusMixin from '~/batch_comments/mixins/resolved_status';
 import { createAlert } from '~/alert';
 import { TYPE_ISSUE } from '~/issues/constants';
-import { __, sprintf, s__ } from '~/locale';
+import { __, sprintf } from '~/locale';
 import UserAccessRoleBadge from '~/vue_shared/components/user_access_role_badge.vue';
 import { splitCamelCase, stripHtml, truncateByWords } from '~/lib/utils/text_utility';
+import { isLoggedIn } from '~/lib/utils/common_utils';
 import AbuseCategorySelector from '~/abuse_reports/components/abuse_category_selector.vue';
 import { useNotes } from '~/notes/store/legacy_notes';
 import Tracking from '~/tracking';
@@ -24,22 +26,14 @@ import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import ReplyButton from './note_actions/reply_button.vue';
 import TimelineEventButton from './note_actions/timeline_event_button.vue';
 
+const DuoChatFeedbackModal = defineAsyncComponent(
+  () => import('ee_component/ai/components/duo_chat_feedback_modal.vue'),
+);
+
 export default {
   i18n: {
     editCommentLabel: __('Edit comment'),
-    deleteCommentLabel: __('Delete comment'),
     moreActionsLabel: __('More actions'),
-    reportAbuse: __('Report abuse'),
-    GENIE_CHAT_FEEDBACK_THANKS: s__('AI|Thanks for your feedback!'),
-    editAriaLabel: __('Edit comment, @%{username}'),
-    deleteAriaLabel: __('Delete comment, @%{username}'),
-    replyAriaLabel: __('Reply to @%{username}'),
-    addReactionAriaLabel: __('Add reaction to @%{username}'),
-    moreActionsAriaLabel: __('More actions for @%{username}'),
-    resolveAriaLabel: __('Resolve, @%{username}'),
-    addCommentTodo: s__('Todos|Add a to-do'),
-    newBadgeText: __('New'),
-    markCommentTodoDone: s__('Todos|Mark as done'),
   },
   name: 'NoteActions',
   components: {
@@ -50,14 +44,15 @@ export default {
     GlDisclosureDropdown,
     GlDisclosureDropdownItem,
     GlDisclosureDropdownGroup,
+    GlLoadingIcon,
     ReplyButton,
     TimelineEventButton,
     UserAccessRoleBadge,
     ViewSessionButton: defineAsyncComponent(
       () => import('ee_component/ai/shared/widgets/view_session_button.vue'),
     ),
-    DuoCodeReviewDepthBadge: defineAsyncComponent(
-      () => import('ee_component/notes/components/duo_code_review_depth_badge.vue'),
+    DuoCodeReviewLevelBadge: defineAsyncComponent(
+      () => import('ee_component/notes/components/duo_code_review_level_badge.vue'),
     ),
   },
   directives: {
@@ -72,6 +67,11 @@ export default {
     authorId: {
       type: Number,
       required: true,
+    },
+    reportedUserId: {
+      type: Number,
+      required: false,
+      default: null,
     },
     noteId: {
       type: [String, Number],
@@ -178,7 +178,7 @@ export default {
       required: false,
       default: null,
     },
-    duoCodeReviewDepth: {
+    duoCodeReviewLevel: {
       type: String,
       required: false,
       default: null,
@@ -209,6 +209,7 @@ export default {
       isReportAbuseDrawerOpen: false,
       feedbackReceived: false,
       moreActionsShown: false,
+      commentTodoRequested: false,
     };
   },
   computed: {
@@ -219,8 +220,8 @@ export default {
     ]),
     notePreviewText() {
       if (!this.notePreview) return '';
-      const strippedHtml = stripHtml(this.notePreview);
-      return truncateByWords(strippedHtml);
+      const [firstLine] = stripHtml(this.notePreview).trim().split('\n');
+      return truncateByWords(firstLine);
     },
     ariaLabelNotePreview() {
       return this.notePreviewText ? `: '${this.notePreviewText}'` : '';
@@ -228,8 +229,15 @@ export default {
     showDeleteAction() {
       return this.canDelete && !this.canReportAsAbuse && !this.noteUrl;
     },
+    // Notes on other noteables, like commit comments on a merge request page,
+    // cannot have a to-do for the page's noteable.
+    canHaveCommentTodo() {
+      return (
+        this.glFeatures.todoForComment && this.noteableType === this.getNoteableData.noteableType
+      );
+    },
     showCommentTodoMenuItem() {
-      return this.glFeatures.todoForComment && this.moreActionsShown && !this.isCommentTodoLoading;
+      return this.canHaveCommentTodo && isLoggedIn() && this.moreActionsShown;
     },
     isUserAssigned() {
       return this.assignees && this.assignees.some(({ id }) => id === this.author.id);
@@ -277,37 +285,37 @@ export default {
     feedbackModalComponent() {
       // Only load the EE component if this is an Amazon Q code review
       if (this.isAmazonQCodeReview) {
-        return () => import('ee_component/ai/components/duo_chat_feedback_modal.vue');
+        return DuoChatFeedbackModal;
       }
       return null;
     },
     replyAriaLabel() {
       return (
-        sprintf(this.$options.i18n.replyAriaLabel, { username: this.author.username }) +
+        sprintf(__('Reply to @%{username}'), { username: this.author.username }) +
         this.ariaLabelNotePreview
       );
     },
     editAriaLabel() {
       return (
-        sprintf(this.$options.i18n.editAriaLabel, { username: this.author.username }) +
+        sprintf(__('Edit comment, @%{username}'), { username: this.author.username }) +
         this.ariaLabelNotePreview
       );
     },
     deleteAriaLabel() {
       return (
-        sprintf(this.$options.i18n.deleteAriaLabel, { username: this.author.username }) +
+        sprintf(__('Delete comment, @%{username}'), { username: this.author.username }) +
         this.ariaLabelNotePreview
       );
     },
     addReactionAriaLabel() {
       return (
-        sprintf(this.$options.i18n.addReactionAriaLabel, { username: this.author.username }) +
+        sprintf(__('Add reaction to @%{username}'), { username: this.author.username }) +
         this.ariaLabelNotePreview
       );
     },
     moreActionsAriaLabel() {
       return (
-        sprintf(this.$options.i18n.moreActionsAriaLabel, { username: this.author.username }) +
+        sprintf(__('More actions for @%{username}'), { username: this.author.username }) +
         this.ariaLabelNotePreview
       );
     },
@@ -399,9 +407,15 @@ export default {
     toggleReportAbuseDrawer(isOpen) {
       this.isReportAbuseDrawerOpen = isOpen;
     },
+    requestCommentTodo() {
+      if (!this.canHaveCommentTodo || !isLoggedIn() || this.commentTodoRequested) return;
+
+      this.commentTodoRequested = true;
+      this.$emit('more-actions-shown');
+    },
     onMoreActionsShown() {
       this.moreActionsShown = true;
-      this.$emit('more-actions-shown');
+      this.requestCommentTodo();
     },
   },
 };
@@ -434,9 +448,9 @@ export default {
       {{ __('Contributor') }}
     </user-access-role-badge>
     <span class="note-actions__mobile-spacer"></span>
-    <duo-code-review-depth-badge
-      v-if="duoCodeReviewDepth"
-      :depth="duoCodeReviewDepth"
+    <duo-code-review-level-badge
+      v-if="duoCodeReviewLevel"
+      :level="duoCodeReviewLevel"
       class="gl-mr-3"
     />
     <view-session-button
@@ -492,14 +506,19 @@ export default {
     <gl-button
       v-if="showDeleteAction"
       v-gl-tooltip
-      :title="$options.i18n.deleteCommentLabel"
+      :title="__('Delete comment')"
       :aria-label="deleteAriaLabel"
       icon="remove"
       category="tertiary"
       class="note-action-button js-note-delete"
       @click="onDelete"
     />
-    <div v-else class="more-actions dropdown">
+    <div
+      v-else
+      class="more-actions dropdown"
+      @mouseover.once="requestCommentTodo"
+      @focusin.once="requestCommentTodo"
+    >
       <gl-disclosure-dropdown
         v-gl-tooltip
         :title="$options.i18n.moreActionsLabel"
@@ -550,23 +569,41 @@ export default {
         <gl-disclosure-dropdown-item
           v-if="showCommentTodoMenuItem && !hasCommentTodo"
           data-testid="comment-todo-action"
+          :disabled="isCommentTodoLoading"
           @action="$emit('create-comment-todo')"
         >
           <template #list-item>
             <span class="gl-flex gl-items-center gl-gap-3">
-              {{ $options.i18n.addCommentTodo }}
+              {{ s__('Todos|Add a to-do') }}
               <gl-badge variant="info" data-testid="comment-todo-new-badge">
-                {{ $options.i18n.newBadgeText }}
+                {{ __('New') }}
               </gl-badge>
+              <gl-loading-icon
+                v-if="isCommentTodoLoading"
+                size="sm"
+                inline
+                data-testid="comment-todo-action-loading"
+              />
             </span>
           </template>
         </gl-disclosure-dropdown-item>
         <gl-disclosure-dropdown-item
           v-if="showCommentTodoMenuItem && hasCommentTodo"
           data-testid="comment-todo-done-action"
+          :disabled="isCommentTodoLoading"
           @action="$emit('mark-comment-todo-done')"
         >
-          <template #list-item> {{ $options.i18n.markCommentTodoDone }} </template>
+          <template #list-item>
+            <span class="gl-flex gl-items-center gl-gap-3">
+              {{ s__('Todos|Mark as done') }}
+              <gl-loading-icon
+                v-if="isCommentTodoLoading"
+                size="sm"
+                inline
+                data-testid="comment-todo-done-action-loading"
+              />
+            </span>
+          </template>
         </gl-disclosure-dropdown-item>
         <gl-disclosure-dropdown-group v-if="canReportAsAbuse || canEdit" bordered>
           <gl-disclosure-dropdown-item
@@ -574,7 +611,7 @@ export default {
             data-testid="report-abuse-button"
             @action="onAbuse"
           >
-            <template #list-item> {{ $options.i18n.reportAbuse }} </template>
+            <template #list-item> {{ __('Report abuse') }} </template>
           </gl-disclosure-dropdown-item>
           <gl-disclosure-dropdown-item
             v-if="isAmazonQCodeReview && !feedbackReceived"
@@ -604,7 +641,7 @@ export default {
     />
     <abuse-category-selector
       v-if="canReportAsAbuse && isReportAbuseDrawerOpen"
-      :reported-user-id="authorId"
+      :reported-user-id="reportedUserId ?? authorId"
       :reported-from-url="noteUrl"
       :show-drawer="isReportAbuseDrawerOpen"
       @close-drawer="toggleReportAbuseDrawer(false)"

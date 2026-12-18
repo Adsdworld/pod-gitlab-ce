@@ -13,7 +13,7 @@ RSpec.describe Packages::Npm::MetadataCacheUploader, feature_category: :package_
 
   describe '#filename' do
     it 'returns metadata.json' do
-      expect(subject.filename).to eq('metadata.json')
+      expect(uploader.filename).to eq('metadata.json')
     end
   end
 

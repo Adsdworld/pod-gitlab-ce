@@ -20,8 +20,8 @@ RSpec.describe 'project commit pipelines', :js, feature_category: :continuous_in
       wait_for_requests
 
       page.within('.merge-request-info') do
-        expect(page).not_to have_selector '.gl-spinner'
-        expect(page).to have_content 'No related merge requests found'
+        expect(page).to have_no_css '.gl-spinner'
+        expect(page).to have_text 'No related merge requests found'
       end
     end
   end

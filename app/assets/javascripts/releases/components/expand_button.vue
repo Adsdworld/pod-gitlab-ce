@@ -31,7 +31,7 @@ export default {
       isCollapsed: true,
     };
   },
-  destroyed() {
+  unmounted() {
     this.isCollapsed = true;
   },
   methods: {
@@ -51,7 +51,7 @@ export default {
       category="tertiary"
       @click="onClick"
     />
-    <span v-if="isCollapsed"> <slot name="short"></slot> </span>
-    <span v-if="!isCollapsed"> <slot name="expanded"></slot> </span>
+    <span v-if="isCollapsed"> <slot name="short" /> </span>
+    <span v-if="!isCollapsed"> <slot name="expanded" /> </span>
   </span>
 </template>

@@ -25,6 +25,7 @@ module BatchDestroyDependentAssociations
 
       # rubocop:disable GitlabSecurity/PublicSend
       public_send(association.name).find_each(batch_size: DEPENDENT_ASSOCIATIONS_BATCH_SIZE, &:destroy)
+      # rubocop:enable GitlabSecurity/PublicSend
     end
   end
 end

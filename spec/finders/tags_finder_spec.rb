@@ -15,6 +15,22 @@ RSpec.describe TagsFinder, feature_category: :source_code_management do
     described_class.new(repository, params).execute(gitaly_pagination: gitaly_pagination)
   end
 
+  describe '#per_page' do
+    let(:params) { { per_page: 150 } }
+
+    it 'caps at the maximum page size' do
+      expect(tags_finder.per_page).to eq(Kaminari.config.max_per_page)
+    end
+
+    context 'when per_page is blank' do
+      let(:params) { { per_page: '' } }
+
+      it 'returns nil' do
+        expect(tags_finder.per_page).to be_nil
+      end
+    end
+  end
+
   describe '#execute' do
     context 'sort only' do
       it 'sorts by name' do
@@ -513,6 +529,12 @@ RSpec.describe TagsFinder, feature_category: :source_code_management do
             let(:params) { { per_page: 100 } }
 
             it { is_expected.to be_present }
+          end
+
+          context 'with search' do
+            let(:params) { { per_page: 2, search: 'v1.1' } }
+
+            it { is_expected.to be_nil }
           end
         end
       end

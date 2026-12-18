@@ -15,14 +15,11 @@ module Banzai
   module Filter
     class IframeLinkFilter < HTML::Pipeline::Filter
       prepend Concerns::PipelineTimingCheck
-      include Concerns::ContextAccessors
 
       XPATH = 'descendant-or-self::img[not(ancestor::a)]'
 
       def call
         return doc unless Gitlab::CurrentSettings.iframe_rendering_enabled?
-
-        return doc unless Banzai::FeatureFlags.allow_iframes_in_markdown_enabled?(project, group)
 
         doc.xpath(XPATH).each do |img|
           match = IframeProviders.match(img['src'])

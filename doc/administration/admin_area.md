@@ -42,7 +42,7 @@ If the GitLab instance uses Admin Mode, you must
 To administer all projects in the GitLab instance:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Projects**. The page shows each project's:
+1. In the left sidebar, select **Instance overview** > **Projects**. The page shows each project's:
 
    - Name
    - Description
@@ -83,7 +83,7 @@ To administer all projects in the GitLab instance:
 To edit a project's name or description from the **Admin** area's Projects page:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Projects**.
+1. In the left sidebar, select **Instance overview** > **Projects**.
 1. Find the project you want to edit and select **Actions** ({{< icon name="ellipsis_v" >}}) > **Edit**.
 1. Edit the **Project name** or **Project description**.
 1. Select **Save Changes**.
@@ -93,7 +93,7 @@ To edit a project's name or description from the **Admin** area's Projects page:
 To delete a project:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Projects**.
+1. In the left sidebar, select **Instance overview** > **Projects**.
 1. Find the project you want to delete and select **Actions** ({{< icon name="ellipsis_v" >}}) > **Delete**.
 1. On the confirmation dialog, select **Yes, delete project**.
 
@@ -117,7 +117,7 @@ The **Admin** area's Users page shows this information for each user:
 To administer all users from the **Admin** area's Users page:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Optional. To change the sort order, which defaults to user name:
 
    1. Select the sort dropdown list.
@@ -140,7 +140,7 @@ To edit a user, find the user's row and select **Edit**.
 To delete the user, or delete the user and their contributions, from the **Admin** area's Users page:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Find the user you want to delete. In the row, select **User administration**
    ({{< icon name="ellipsis_v" >}}), then select the desired option.
 
@@ -153,7 +153,7 @@ To impersonate a user:
 
 - Through the UI:
   1. In the upper-right corner, select **Admin**.
-  1. In the left sidebar, select **Overview** > **Users**.
+  1. In the left sidebar, select **Instance overview** > **Users**.
   1. From the list of users, select a user.
   1. In the upper right, select **Impersonate**.
   1. To stop impersonating, in the upper-right corner, select **Stop impersonating** ({{< icon name="incognito" >}}).
@@ -178,7 +178,7 @@ SCIM-related issues and confirm the identities being used for an account.
 To do this:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. From the list of users, select a user.
 1. Select **Identities**.
 
@@ -206,7 +206,7 @@ in groups and projects. It includes this data, and is limited to the first 100,0
 To export user permissions for all active users in your GitLab instance:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. In the upper right, select **Export permissions as CSV** ({{< icon name="export" >}}).
 
 ### Users statistics
@@ -225,7 +225,7 @@ GitLab billing is based on the number of [billable users](../subscriptions/manag
 To add email addresses to user accounts manually:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Locate the user and select them.
 1. Select **Edit**.
 1. In **Email**, enter the new email address. This adds the new email address to the
@@ -244,7 +244,7 @@ create subgroups and collaborate in existing organizational structures.
 To prevent a user from creating top-level groups:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Locate the user and select them.
 1. Select **Edit**.
 1. Clear the **Can create top-level group** checkbox.
@@ -267,14 +267,10 @@ After you turn off this setting:
 
 {{< /history >}}
 
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-
 To administer all groups in the GitLab instance:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Groups**. The page shows each group's:
+1. In the left sidebar, select **Instance overview** > **Groups**. The page shows each group's:
 
    - Name
    - Description
@@ -307,7 +303,7 @@ To administer all groups in the GitLab instance:
 To edit a group's name or description from the **Admin** area's Groups page:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Groups**.
+1. In the left sidebar, select **Instance overview** > **Groups**.
 1. Find the group you want to edit and select **Actions** ({{< icon name="ellipsis_v" >}}) > **Edit**.
 1. Edit the **Group name** or **Group description**.
 1. Select **Save Changes**.
@@ -317,7 +313,7 @@ To edit a group's name or description from the **Admin** area's Groups page:
 To delete a group:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Groups**.
+1. In the left sidebar, select **Instance overview** > **Groups**.
 1. Find the group you want to delete and select **Actions** ({{< icon name="ellipsis_v" >}}) > **Delete**.
 1. On the confirmation dialog, select **Confirm**.
 
@@ -336,14 +332,14 @@ Categorize and find similar projects with [topics](../user/project/project_topic
 To view all topics in the GitLab instance:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Topics**.
+1. In the left sidebar, select **Instance overview** > **Topics**.
 
 For each topic, the page displays its name and the number of projects labeled with the topic.
 
 ### Search for topics
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Topics**.
+1. In the left sidebar, select **Instance overview** > **Topics**.
 1. In the search box, enter your search criteria.
    The topic search is case-insensitive and applies partial matching.
 
@@ -352,7 +348,7 @@ For each topic, the page displays its name and the number of projects labeled wi
 To create a topic:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Topics**.
+1. In the left sidebar, select **Instance overview** > **Topics**.
 1. Select **New topic**.
 1. Enter the **Topic slug (name)** and **Topic title**.
 1. Optional. Enter a **Description** and add a **Topic avatar**.
@@ -370,7 +366,7 @@ You can edit a topic's name, title, description, and avatar at any time.
 To edit a topic:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Topics**.
+1. In the left sidebar, select **Instance overview** > **Topics**.
 1. Select **Edit** in that topic's row.
 1. Edit the topic slug (name), title, description, or avatar.
 1. Select **Save changes**.
@@ -381,7 +377,7 @@ If you no longer need a topic, you can permanently remove it.
 To remove a topic:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Topics**.
+1. In the left sidebar, select **Instance overview** > **Topics**.
 1. To remove a topic, select **Remove** in that topic's row.
 
 ### Merge topics
@@ -393,7 +389,7 @@ After a merged topic is deleted, you cannot restore it.
 To merge topics:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Topics**.
+1. In the left sidebar, select **Instance overview** > **Topics**.
 1. Select **Merge topics**.
 1. From the **Source topic** dropdown list, select the topic you want to merge and remove.
 1. From the **Target topic** dropdown list, select the topic you want to merge the source topic into.
@@ -407,7 +403,7 @@ page. For more details, see [Gitaly](gitaly/_index.md).
 To access the **Gitaly servers** page:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Gitaly servers**.
+1. In the left sidebar, select **Instance overview** > **Gitaly servers**.
 
 The page includes this information about each Gitaly server:
 
@@ -444,7 +440,7 @@ they were last updated. Each project shows:
 To administer all organizations in the GitLab instance from this page:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Organizations**.
+1. In the left sidebar, select **Instance overview** > **Organizations**.
 
 ## CI/CD section
 
@@ -602,7 +598,10 @@ The list view displays verification status for a selected component.
 
 - Collation health check [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/555916) in GitLab 18.3.
 - Planner statistics check [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266548) in GitLab 19.6.
+- Pending migrations check [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/634029) in GitLab 19.7.
+- Unvalidated constraints check [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/646316) in GitLab 19.8.
 - Schema health check, search path check, and loose foreign keys backlog check [moved](https://gitlab.com/gitlab-org/gitlab/-/work_items/634440) to the [database pre-upgrade checks](#database-pre-upgrade-checks) page in GitLab 19.6.
+- Loose foreign keys backlog check [moved back](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277696) to the database diagnostics page in GitLab 19.7.
 
 {{< /history >}}
 
@@ -610,10 +609,16 @@ The database diagnostics page shows PostgreSQL information that loads with the p
 timeouts, running vacuums, and the autovacuum settings in effect. For more information, see
 [Monitor autovacuum](postgresql/vacuum.md#monitor-autovacuum).
 
-The page also has the [collation health check](#collation-health-check) and the
-[planner statistics check](#planner-statistics-check). To run the collation health check, select
-the run button for the check. Selecting the run button schedules a background job that reports
-information from the check to the page.
+The page also has the [collation health check](#collation-health-check), the
+[planner statistics check](#planner-statistics-check), the
+[pending migrations check](#pending-migrations-check), and the loose foreign keys backlog check.
+The loose foreign keys backlog check finds a backlog of loose foreign key cleanup, which can break
+migrations that expect the cleanup to be complete. The check warns when the record that cleanup
+processes next for a table is more than a day old. The check does not read the age of records that
+cleanup rescheduled, which the {{< ui text="DatabaseDiagnostics|Deferred" >}} column counts, so a
+rescheduled record can be older than the age shown. To run the collation health check or the loose
+foreign keys backlog check, select the run button for the check. Selecting the run button schedules
+a background job that reports information from the check to the page.
 
 The checks and this information are on the {{< ui text="DatabaseDiagnostics|Checks" >}} tab.
 If `pg_ash` is installed, the {{< ui text="DatabaseDiagnostics|Active session history" >}} tab
@@ -669,6 +674,87 @@ sudo gitlab-rake gitlab:db:diagnostics:planner_statistics
 
 The task exits with status `1` when it finds an error.
 
+#### Pending migrations check
+
+The pending migrations check runs when the page loads. For each database, the
+{{< ui text="DatabaseDiagnostics|Pending migrations" >}} section lists the migrations that
+have not run, with the version, the name, and the type of each migration. Use the check to
+confirm that an upgrade is complete when you cannot run `gitlab-rake db:migrate:status` on
+the host.
+
+The check reports the two types of migration separately:
+
+- A regular migration that has not run is an error. The database schema is behind the code
+  that GitLab runs, which can cause errors. To fix the error, run the database migrations.
+- A post-deployment migration that has not run is a warning. The warning is expected for a
+  short time after an upgrade, for example during a
+  [zero-downtime upgrade](../update/zero_downtime.md). The upgrade is not complete until
+  all post-deployment migrations have run. Until then,
+  [batched background migrations](../update/background_migrations.md) that those migrations
+  queue are not listed on the background migrations page.
+
+The check also reports what prevents a complete answer:
+
+- A file in a migration directory that is not named like a migration is an error. Database
+  migrations cannot run until you rename or remove the file.
+- A process that has no post-deployment migration directory, for example because
+  `SKIP_POST_DEPLOYMENT_MIGRATIONS` is set, gets a warning that post-deployment migrations
+  were not checked.
+
+To run the check from the console:
+
+```shell
+sudo gitlab-rake gitlab:db:diagnostics:pending_migrations
+```
+
+The task exits with status `1` when it finds an error.
+
+#### Unvalidated constraints check
+
+GitLab often adds a `CHECK` constraint in two steps. One release adds the constraint as
+`NOT VALID`, and a later release validates it. If rows that already exist break the
+constraint, the migration that validates it fails and the upgrade stops.
+
+The unvalidated constraints check reports, for each database, the `NOT VALID` `CHECK`
+constraints that have at least one row that breaks them. It also reports the constraints
+it could not check, because it ran out of time or the database user cannot read the table.
+The state of those constraints is unknown. Correct or remove the rows that break a
+constraint before the next upgrade.
+
+To find the rows that break a constraint, use the table and the definition from the report:
+
+```sql
+SELECT * FROM <table> WHERE NOT (<definition>);
+```
+
+If the query fails with an error, a row makes the expression of the constraint fail.
+The check reports that constraint as violated, because the validation fails on the same row.
+
+If a constraint is reported as not checked every time you run the check, its table is too
+large to read in the time the check allows, or the database user cannot read it. Run the same
+query for that constraint yourself, in a session with `statement_timeout` set to `0`, because
+the query can take several minutes on a large table.
+If the query returns no rows, the constraint is safe to validate.
+
+Both findings are warnings, so they do not change the exit status of the task.
+Some `NOT VALID` constraints are years old and are never validated, so the report does not
+show which constraint the next upgrade validates.
+
+The check runs only in the Rake task. It does not run on the Admin area page, because it
+reads the tables. A large instance can take up to two minutes for each database.
+
+The check reports a problem only after the `NOT VALID` constraint exists. It cannot report a
+constraint that one upgrade both adds and validates.
+
+To run the check from the console:
+
+```shell
+sudo gitlab-rake gitlab:db:diagnostics:unvalidated_constraints
+```
+
+The check also runs as part of `gitlab:db:diagnostics`. The task exits with status `1`
+when it finds an error.
+
 ### Database pre-upgrade checks
 
 {{< history >}}
@@ -678,6 +764,7 @@ The task exits with status `1` when it finds an error.
 - Search path check [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/239913) in GitLab 19.2.
 - Check for GitLab objects outside the search path [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/249289) in GitLab 19.3.
 - Checks [moved](https://gitlab.com/gitlab-org/gitlab/-/work_items/634440) from the database diagnostics page to the database pre-upgrade checks page in GitLab 19.6.
+- Loose foreign keys backlog check [moved back](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277696) to the [database diagnostics](#database-diagnostics) page in GitLab 19.7.
 
 {{< /history >}}
 
@@ -685,7 +772,6 @@ The database pre-upgrade checks page flags database problems that can cause an u
 
 - [Schema discrepancies](https://gitlab.com/groups/gitlab-org/-/work_items/3928)
 - GitLab objects that the [search path](#search-path-check) cannot resolve as expected
-- A backlog of loose foreign key cleanup, which can break migrations that expect the cleanup to be complete
 
 The search path check runs when the page loads. To run any other check, select the run button for
 the check. Selecting the run button schedules a background job that reports information from the

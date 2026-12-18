@@ -51,11 +51,11 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     stub_container_registry_gitlab_api_support(supported: false)
   end
 
-  subject { post_graphql(query, current_user: user, variables: variables) }
+  subject(:post_query) { post_graphql(query, current_user: user, variables: variables) }
 
   shared_examples 'returning an invalid value error' do
     it 'returns an error' do
-      subject
+      post_query
 
       expect(graphql_errors.first['message']).to match(/invalid value/)
     end
@@ -110,11 +110,12 @@ RSpec.describe 'container repository details', feature_category: :container_regi
         end
 
         it 'return the proper response' do
-          subject
+          post_query
 
           if access_granted
             expect(tags_response.size).to eq(repository_tags.size)
-            expect(container_repository_details_response.dig('userPermissions', 'destroyContainerRepository')).to eq(destroy_container_repository)
+            expect(container_repository_details_response.dig('userPermissions', 'destroyContainerRepository'))
+              .to eq(destroy_container_repository)
           else
             expect(container_repository_details_response).to be_nil
           end
@@ -125,7 +126,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
 
   it_behaves_like 'a working graphql query' do
     before do
-      subject
+      post_query
     end
 
     it 'matches the JSON schema' do
@@ -158,7 +159,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     it 'returns the expected value as a string' do
       stub_next_container_registry_tags_call(:total_size, giant_size)
 
-      subject
+      post_query
 
       expect(tag_sizes_response.first).to eq(giant_size.to_s)
     end
@@ -189,14 +190,14 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     end
 
     it 'returns the tag with a null size instead of erroring', :aggregate_failures do
-      subject
+      post_query
 
       expect(graphql_errors).to be_nil
       expect(tag_sizes_response).to eq([nil])
     end
   end
 
-  context 'limiting the number of tags' do
+  context 'when limiting the number of tags' do
     let(:limit) { 2 }
     let(:tags_response) { container_repository_details_response.dig('tags', 'edges') }
     let(:variables) do
@@ -220,13 +221,13 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     end
 
     it 'only returns n tags' do
-      subject
+      post_query
 
       expect(tags_response.size).to eq(limit)
     end
   end
 
-  context 'sorting the tags' do
+  context 'when sorting the tags' do
     let(:sort) { 'NAME_DESC' }
     let(:tags_response) { container_repository_details_response.dig('tags', 'edges') }
     let(:variables) do
@@ -254,20 +255,20 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     end
 
     it 'sorts the tags', :aggregate_failures do
-      subject
+      post_query
 
       expect(tags_response.first.dig('node', 'name')).to eq('tag5')
       expect(tags_response.last.dig('node', 'name')).to eq('latest')
     end
 
-    context 'invalid sort' do
+    context 'with invalid sort' do
       let(:sort) { 'FOO_ASC' }
 
       it_behaves_like 'returning an invalid value error'
     end
   end
 
-  context 'filtering by name' do
+  context 'when filtering by name' do
     let(:name) { 'l' }
     let(:tags_response) { container_repository_details_response.dig('tags', 'edges') }
     let(:variables) do
@@ -291,20 +292,20 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     end
 
     it 'sorts the tags', :aggregate_failures do
-      subject
+      post_query
 
       expect(tags_response.size).to eq(1)
       expect(tags_response.first.dig('node', 'name')).to eq('latest')
     end
 
-    context 'invalid filter' do
+    context 'with invalid filter' do
       let(:name) { 1 }
 
       it_behaves_like 'returning an invalid value error'
     end
   end
 
-  context 'size field' do
+  context 'with size field' do
     let(:size_response) { container_repository_details_response['size'] }
     let(:variables) do
       { id: container_repository_global_id }
@@ -322,10 +323,12 @@ RSpec.describe 'container repository details', feature_category: :container_regi
 
     it 'returns the size' do
       stub_container_registry_gitlab_api_support(supported: true) do |client|
-        stub_container_registry_gitlab_api_repository_details(client, path: container_repository.path, size_bytes: 12345, sizing: :self)
+        stub_container_registry_gitlab_api_repository_details(
+          client, path: container_repository.path, size_bytes: 12345, sizing: :self
+        )
       end
 
-      subject
+      post_query
 
       expect(size_response).to eq(12345)
     end
@@ -334,9 +337,12 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       it 'returns an error' do
         stub_container_registry_gitlab_api_network_error
 
-        subject
+        post_query
 
-        expect_graphql_errors_to_include("Can't connect to the container registry. If this error persists, please review the troubleshooting documentation.")
+        expect_graphql_errors_to_include(
+          "Can't connect to the container registry. If this error persists, " \
+            "please review the troubleshooting documentation."
+        )
       end
     end
 
@@ -344,14 +350,14 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       it 'returns nil' do
         stub_container_registry_gitlab_api_support(supported: false)
 
-        subject
+        post_query
 
         expect(size_response).to be_nil
       end
     end
   end
 
-  context 'lastPublishedAt field' do
+  context 'with lastPublishedAt field' do
     let(:last_published_at_response) { container_repository_details_response['lastPublishedAt'] }
     let(:variables) do
       { id: container_repository_global_id }
@@ -377,7 +383,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
         )
       end
 
-      subject
+      post_query
 
       expect(last_published_at_response).to eq('2024-04-30T06:07:36+00:00')
     end
@@ -386,7 +392,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       it 'returns nil' do
         stub_container_registry_gitlab_api_support(supported: false)
 
-        subject
+        post_query
 
         expect(last_published_at_response).to be_nil
       end
@@ -396,9 +402,12 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       it 'returns an error' do
         stub_container_registry_gitlab_api_network_error
 
-        subject
+        post_query
 
-        expect_graphql_errors_to_include("Can't connect to the container registry. If this error persists, please review the troubleshooting documentation.")
+        expect_graphql_errors_to_include(
+          "Can't connect to the container registry. If this error persists, " \
+            "please review the troubleshooting documentation."
+        )
       end
     end
   end
@@ -411,7 +420,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       it "returns a list of tags with a nil #{nilable_field}" do
         stub_next_container_registry_tags_call(nilable_field, nil)
 
-        subject
+        post_query
 
         expect(tags_response.size).to eq(tags.size)
         expect(graphql_errors).to be_nil
@@ -457,13 +466,13 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     let_it_be(:response_body) do
       {
         pagination: { previous: { uri: url }, next: { uri: url } },
-        response_body: ::Gitlab::Json.parse(raw_tags_response.to_json)
+        response_body: Gitlab::Json::SafeParser.parse(raw_tags_response.to_json)
       }
     end
 
     it_behaves_like 'a working graphql query' do
       before do
-        subject
+        post_query
       end
 
       it 'matches the JSON schema' do
@@ -473,7 +482,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
 
     it_behaves_like 'returning proper responses with different permissions', raw_tags: -> { raw_tags_response }
 
-    context 'querying' do
+    context 'when querying' do
       let(:name) { 'l' }
       let(:tags_response) { container_repository_details_response.dig('tags', 'edges') }
       let(:variables) do
@@ -497,13 +506,13 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       end
 
       it 'returns the tag response', :aggregate_failures do
-        subject
+        post_query
 
         expect(tags_response.size).to eq(1)
         expect(tags_response.first.dig('node', 'name')).to eq('latest')
       end
 
-      context 'invalid filter' do
+      context 'with invalid filter' do
         let(:name) { 1 }
 
         it_behaves_like 'returning an invalid value error'
@@ -565,12 +574,12 @@ RSpec.describe 'container repository details', feature_category: :container_regi
         let(:response_body) do
           {
             pagination: { previous: { uri: url }, next: { uri: url } },
-            response_body: ::Gitlab::Json.parse(raw_tags_response.to_json)
+            response_body: Gitlab::Json::SafeParser.parse(raw_tags_response.to_json)
           }
         end
 
         it 'includes referrers in response' do
-          subject
+          post_query
 
           refs = tags_response.map { |tag| tag.dig('node', 'referrers') }
 
@@ -592,7 +601,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     it_behaves_like 'handling graphql network errors with the container registry'
   end
 
-  context 'manifest field' do
+  context 'with manifest field' do
     let(:query) do
       <<~GQL
         query($id: ContainerRepositoryID!, $n: String!) {
@@ -641,7 +650,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
         end
 
         it 'fetches manifest payload' do
-          subject
+          post_query
 
           expect(manifest_response).to eq(manifest_content)
         end
@@ -652,7 +661,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
         let(:manifest_content) { nil }
 
         it 'returns null' do
-          subject
+          post_query
           expect(manifest_response).to be_nil
         end
       end
@@ -662,14 +671,17 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       it 'returns an error' do
         stub_container_registry_network_error(client_method: :repository_manifest)
 
-        subject
+        post_query
 
-        expect_graphql_errors_to_include("Can't connect to the container registry. If this error persists, please review the troubleshooting documentation.")
+        expect_graphql_errors_to_include(
+          "Can't connect to the container registry. If this error persists, " \
+            "please review the troubleshooting documentation."
+        )
       end
     end
   end
 
-  context 'migration_state field' do
+  context 'with migration_state field' do
     let(:migration_state_response) { container_repository_details_response['migrationState'] }
     let(:variables) do
       { id: container_repository_global_id }
@@ -686,15 +698,15 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     end
 
     it 'returns an empty string' do
-      subject
+      post_query
 
       expect(migration_state_response).to eq('')
     end
   end
 
-  context 'protection field' do
+  context 'with protection field' do
     let(:raw_tags_response) { [{ name: 'latest', digest: 'sha256:123' }] }
-    let(:response_body) { { response_body: ::Gitlab::Json.parse(raw_tags_response.to_json) } }
+    let(:response_body) { { response_body: Gitlab::Json::SafeParser.parse(raw_tags_response.to_json) } }
 
     let(:query) do
       <<~GQL
@@ -744,7 +756,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     end
 
     it 'returns the maximum access fields from the matching protection rules' do
-      subject
+      post_query
 
       expect(tag_permissions_response).to eq(
         {
@@ -800,7 +812,8 @@ RSpec.describe 'container repository details', feature_category: :container_regi
       tags.push('beta', 'release')
 
       expect do
-        post_graphql(query, current_user: second_user, variables: variables) # use a different user to avoid a false positive from authentication queries
+        # use a different user to avoid a false positive from authentication queries
+        post_graphql(query, current_user: second_user, variables: variables)
       end.to issue_same_number_of_queries_as(control)
     end
   end
@@ -821,7 +834,7 @@ RSpec.describe 'container repository details', feature_category: :container_regi
     end
 
     it 'does not return the repository' do
-      subject
+      post_query
 
       expect(container_repository_details_response).to be_nil
     end

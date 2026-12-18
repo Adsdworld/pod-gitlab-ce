@@ -82,7 +82,7 @@ module Sidebars
           enabled_for_group = Feature.enabled?(:cloudseed_aws, context.project.group)
           enabled_for_project = Feature.enabled?(:cloudseed_aws, context.project)
           feature_is_enabled = enabled_for_user || enabled_for_group || enabled_for_project
-          user_has_permissions = can?(context.current_user, :admin_project_aws, context.project)
+          user_has_permissions = can?(context.current_user, :update_aws_configuration, context.project)
 
           return ::Sidebars::NilMenuItem.new(item_id: :cloudseed_aws) unless feature_is_enabled && user_has_permissions
 
@@ -100,7 +100,7 @@ module Sidebars
         end
 
         def google_cloud_menu_item
-          user_has_permissions = can?(context.current_user, :admin_project_google_cloud, context.project)
+          user_has_permissions = can?(context.current_user, :update_google_cloud_configuration, context.project)
           google_oauth2_configured = google_oauth2_configured?
 
           unless user_has_permissions && google_oauth2_configured

@@ -6,16 +6,13 @@ module WorkItems
     extend Gitlab::Utils::Override
 
     MAX_FIELD_LIMIT = 100
-    RELATIVE_DATE_FILTER_KEYS = %i[
-      created_after created_before updated_after updated_before closed_after closed_before due_after due_before
-    ].freeze
-    # `issues.due_date` is a date column, so these resolve to a Date instead of a midnight timestamp.
-    DATE_ONLY_RELATIVE_FILTER_KEYS = %i[due_after due_before].freeze
 
     def self.validate_relative_date_conflicts!(relative_filters, absolute_filters)
-      key = RELATIVE_DATE_FILTER_KEYS.find { |k| relative_filters[k].present? && absolute_filters[k].present? }
-      return unless key
+      key = ::Gitlab::WorkItems::RelativeDateFilters.conflicting_key(relative_filters, absolute_filters)
+      raise_relative_date_conflict!(key) if key
+    end
 
+    def self.raise_relative_date_conflict!(key)
       name = key.to_s.camelize(:lower)
       raise Gitlab::Graphql::Errors::ArgumentError,
         "Only one of `#{name}` or `relativeDateFilters.#{name}` can be provided."
@@ -213,19 +210,9 @@ module WorkItems
 
     # Replaces `relative_date_filters` with the matching absolute filters. Safe to call more than once.
     def apply_relative_date_filters!(params)
-      relative_filters = params.delete(:relative_date_filters)
-      return params if relative_filters.blank?
-
-      ::WorkItems::SharedFilterArguments.validate_relative_date_conflicts!(relative_filters, params)
-
-      relative_filters.slice(*RELATIVE_DATE_FILTER_KEYS).each do |key, value|
-        next if value.blank?
-
-        date = ::Gitlab::RelativeDate.to_date(amount: value[:amount], unit: value[:unit])
-        params[key] = DATE_ONLY_RELATIVE_FILTER_KEYS.include?(key) ? date : date.in_time_zone
-      end
-
-      params
+      ::Gitlab::WorkItems::RelativeDateFilters.apply!(params)
+    rescue ::Gitlab::WorkItems::RelativeDateFilters::ConflictError => e
+      ::WorkItems::SharedFilterArguments.raise_relative_date_conflict!(e.key)
     rescue ::Gitlab::RelativeDate::OutOfRangeError => e
       raise Gitlab::Graphql::Errors::ArgumentError, e.message
     end

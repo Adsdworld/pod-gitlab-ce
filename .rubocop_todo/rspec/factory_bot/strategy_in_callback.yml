@@ -3,7 +3,6 @@ RSpec/FactoryBot/StrategyInCallback:
   Exclude:
     - 'ee/spec/factories/ci/builds.rb'
     - 'ee/spec/factories/ci/pipelines.rb'
-    - 'ee/spec/factories/epic_issues.rb'
     - 'ee/spec/factories/geo_nodes.rb'
     - 'ee/spec/factories/group_members.rb'
     - 'ee/spec/factories/groups.rb'
@@ -18,7 +17,6 @@ RSpec/FactoryBot/StrategyInCallback:
     - 'ee/spec/factories/work_items.rb'
     - 'spec/factories/ci/builds.rb'
     - 'spec/factories/ci/pipelines.rb'
-    - 'spec/factories/ci/processable.rb'
     - 'spec/factories/clusters/clusters.rb'
     - 'spec/factories/commits.rb'
     - 'spec/factories/design_management/designs.rb'

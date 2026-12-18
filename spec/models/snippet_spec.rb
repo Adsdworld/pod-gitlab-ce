@@ -9,7 +9,8 @@ RSpec.describe Snippet, feature_category: :source_code_management do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
     subject_key: Proc,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_SNIPPETS,
-    claiming_attributes: [:id]
+    claiming_attributes: [:id],
+    organization_key: Proc
 
   describe '#cells_claims_subject_key' do
     context 'with a personal snippet' do
@@ -26,6 +27,37 @@ RSpec.describe Snippet, feature_category: :source_code_management do
       it 'resolves the organization_id through the project' do
         expect(snippet.organization_id).to be_nil
         expect(snippet.__send__(:cells_claims_subject_key)).to eq(snippet.project.organization_id)
+      end
+    end
+  end
+
+  describe '#cells_claims_organization_id' do
+    context 'with a personal snippet' do
+      let(:snippet) { build(:personal_snippet) }
+
+      it 'returns the snippet organization_id' do
+        expect(snippet.send(:cells_claims_organization_id)).to eq(snippet.organization_id)
+      end
+    end
+
+    context 'with a project snippet' do
+      let(:snippet) { build(:project_snippet) }
+
+      it 'resolves the organization_id through the project' do
+        expect(snippet.organization_id).to be_nil
+        expect(snippet.send(:cells_claims_organization_id)).to eq(snippet.project.organization_id)
+      end
+    end
+
+    context 'with neither an organization nor a project' do
+      it 'reports an error and returns nil' do
+        expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+          .with(
+            an_instance_of(Cells::Claimable::MissingOrganizationError),
+            model: described_class.name, record_id: nil, feature_category: :cell
+          )
+
+        expect(described_class.new.send(:cells_claims_organization_id)).to be_nil
       end
     end
   end
@@ -152,7 +184,7 @@ RSpec.describe Snippet, feature_category: :source_code_management do
         end
 
         it 'raises and error if the content is changed and the size is bigger than limit' do
-          snippet.content = snippet.content + "test"
+          snippet.content = "#{snippet.content}test"
 
           expect(snippet).not_to be_valid
         end
@@ -1243,6 +1275,12 @@ RSpec.describe Snippet, feature_category: :source_code_management do
       let_it_be(:author) { build(:user, :banned) }
 
       it { is_expected.to be(true) }
+    end
+
+    context 'when the author cannot be found' do
+      let(:author) { nil }
+
+      it { is_expected.to be(false) }
     end
   end
 end

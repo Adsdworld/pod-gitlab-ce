@@ -114,7 +114,7 @@ export default {
             { text: s__('Navigation|Your work'), href: this.rootPath },
             { text: s__('ProjectsNew|Projects'), href: this.projectsUrl },
           ];
-      breadcrumbs.push({ text: s__('ProjectsNew|New project'), href: '#' });
+      breadcrumbs.push({ text: s__('ProjectsNew|New project'), href: '#index' });
       return breadcrumbs;
     },
     availablePanels() {

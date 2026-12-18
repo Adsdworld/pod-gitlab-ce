@@ -142,7 +142,8 @@ module Import
     end
 
     def reassign_placeholder_record(placeholder_reference, user_reference_column)
-      placeholder_reference.model_record.update!({ user_reference_column => import_source_user.reassign_to_user_id })
+      # The record can be gone, for example an assignee removed by a GitHub sync after the reference was pushed.
+      placeholder_reference.model_record&.update!({ user_reference_column => import_source_user.reassign_to_user_id })
       placeholder_reference.destroy!
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
       log_warn('Unable to reassign record, reassigned user is invalid or not unique')

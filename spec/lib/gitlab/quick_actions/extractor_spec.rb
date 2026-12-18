@@ -9,10 +9,10 @@ RSpec.describe Gitlab::QuickActions::Extractor, feature_category: :team_planning
     Class.new do
       include Gitlab::QuickActions::Dsl
 
-      command(:reopen, :open, :close) {}
-      command(:assign) {}
-      command(:label) {}
-      command(:power) {}
+      command(:reopen, :open, :close) { nil }
+      command(:assign) { nil }
+      command(:label) { nil }
+      command(:power) { nil }
       command(:noop_command)
       substitution(:substitution) { 'foo' }
       substitution :shrug do

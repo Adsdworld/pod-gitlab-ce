@@ -40,22 +40,21 @@ module API
         def filter_runners(runners, scope, allowed_scopes: ::Ci::Runner::AVAILABLE_SCOPES)
           return runners unless scope.present?
 
-          unless allowed_scopes.include?(scope)
-            render_api_error!('Scope contains invalid value', 400)
-          end
+          render_api_error!('Scope contains invalid value', 400) unless allowed_scopes.include?(scope)
 
           # Support deprecated scopes
-          if runners.respond_to?("deprecated_#{scope}")
-            scope = "deprecated_#{scope}"
-          end
+          scope = "deprecated_#{scope}" if runners.respond_to?("deprecated_#{scope}")
 
-          runners.public_send(scope) # rubocop:disable GitlabSecurity/PublicSend
+          runners.public_send(scope) # rubocop:disable GitlabSecurity/PublicSend -- scope is checked against allowed_scopes
         end
 
         def apply_filter(runners, params)
           runners = filter_runners(runners, params[:type], allowed_scopes: ::Ci::Runner::AVAILABLE_TYPES)
           runners = filter_runners(runners, params[:status], allowed_scopes: ::Ci::Runner::AVAILABLE_STATUSES_INCL_DEPRECATED)
-          runners = filter_runners(runners, params[:paused] ? 'paused' : 'active', allowed_scopes: %w[paused active]) if params.include?(:paused)
+          if params.include?(:paused)
+            runners = filter_runners(runners, params[:paused] ? 'paused' : 'active', allowed_scopes: %w[paused active])
+          end
+
           runners = runners.with_version_prefix(params[:version_prefix]) if params[:version_prefix]
           runners = runners.tagged_with(params[:tag_list]) if params[:tag_list]
 
@@ -243,7 +242,7 @@ module API
             'Each request counts the runner\'s managers toward a per-user rate limit ' \
             '(`runner_manager_list_limit_per_user` application setting). Until the ' \
             '`ci_rate_limit_rest_runner_manager_list` feature flag is enabled, requests over this limit are ' \
-            'logged but not blocked.'
+            'logged but not blocked. This feature flag is disabled by default.'
           success Entities::Ci::RunnerManager
           is_array true
           failure [[403, 'Forbidden'], [429, 'Too many requests']]
@@ -261,12 +260,8 @@ module API
           authenticate_show_runner!(runner)
           check_runner_manager_list_rate_limit!(runner)
 
-          runner_managers = runner.runner_managers
-
-          if Feature.enabled?(:ci_batch_rest_runner_manager_cached_attributes, Feature.current_request)
-            runner_managers = runner_managers.to_a
-            ::Ci::RunnerManager.preload_cached_attributes(runner_managers)
-          end
+          runner_managers = runner.runner_managers.to_a
+          ::Ci::RunnerManager.preload_cached_attributes(runner_managers)
 
           present runner_managers, with: Entities::Ci::RunnerManager
         end
@@ -414,9 +409,7 @@ module API
 
           # Optimize query when filtering by runner managers by not asking for count
           paginator_params = params[:pagination] == :keyset || params[:system_id].blank? ? {} : { without_count: true }
-          if Feature.enabled?(:ci_count_rest_runner_job_list_newest_partitions_first, current_user)
-            paginator_params[:counter] = ::Ci::RunnerJobsCounter.new
-          end
+          paginator_params[:counter] = ::Ci::RunnerJobsCounter.new
 
           jobs = ::Ci::RunnerJobsFinder.new(runner, current_user, params).execute
           jobs = preload_job_associations(jobs)

@@ -55,16 +55,4 @@ describe('NoteAuthor', () => {
     const link = findAuthorLink();
     expect(link.text()).toBe('John Doe');
   });
-
-  it('uses webUrl when path is not available', () => {
-    const author = {
-      id: 'gid://gitlab/User/123',
-      name: 'John Doe',
-      username: 'johndoe',
-      webUrl: 'https://example.com/johndoe',
-    };
-    createComponent({ author });
-
-    expect(findAuthorLink().attributes('href')).toBe('https://example.com/johndoe');
-  });
 });

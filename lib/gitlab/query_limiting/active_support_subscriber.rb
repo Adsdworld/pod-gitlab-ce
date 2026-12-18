@@ -6,7 +6,9 @@ module Gitlab
       attach_to :active_record
 
       def sql(event)
-        return if !::Gitlab::QueryLimiting::Transaction.current || event.payload.fetch(:cached, event.payload[:name] == 'CACHE')
+        if !::Gitlab::QueryLimiting::Transaction.current || event.payload.fetch(:cached, event.payload[:name] == 'CACHE')
+          return
+        end
 
         ::Gitlab::QueryLimiting::Transaction.current.increment(event.payload[:sql])
         ::Gitlab::QueryLimiting::Transaction.current.executed_sql(event.payload[:sql])

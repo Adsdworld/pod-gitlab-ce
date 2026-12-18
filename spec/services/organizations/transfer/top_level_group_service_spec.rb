@@ -24,7 +24,7 @@ RSpec.describe Organizations::Transfer::TopLevelGroupService, :aggregate_failure
 
   before_all do
     group.add_owner(user)
-    new_organization.add_owner(user)
+    ::Organizations::OrganizationUser.create_owner(new_organization, user)
   end
 
   describe '#execute' do
@@ -129,7 +129,7 @@ RSpec.describe Organizations::Transfer::TopLevelGroupService, :aggregate_failure
         let(:organization_param) { private_organization }
 
         before_all do
-          private_organization.add_owner(user)
+          ::Organizations::OrganizationUser.create_owner(private_organization, user)
         end
 
         it 'clamps public and internal groups to private' do
@@ -167,7 +167,7 @@ RSpec.describe Organizations::Transfer::TopLevelGroupService, :aggregate_failure
         let(:organization_param) { public_organization }
 
         before_all do
-          public_organization.add_owner(user)
+          ::Organizations::OrganizationUser.create_owner(public_organization, user)
         end
 
         it 'preserves visibility for all groups' do
@@ -309,7 +309,7 @@ RSpec.describe Organizations::Transfer::TopLevelGroupService, :aggregate_failure
           let(:current_user_param) { non_owner }
 
           before_all do
-            org_for_non_owner.add_owner(non_owner)
+            ::Organizations::OrganizationUser.create_owner(org_for_non_owner, non_owner)
           end
 
           it 'returns error ServiceResponse' do
@@ -468,7 +468,7 @@ RSpec.describe Organizations::Transfer::TopLevelGroupService, :aggregate_failure
             let(:organization_param) { empty_unconfirmed_org_with_owner }
 
             before_all do
-              empty_unconfirmed_org_with_owner.add_owner(user)
+              ::Organizations::OrganizationUser.create_owner(empty_unconfirmed_org_with_owner, user)
             end
 
             it 'authorizes based on org ownership and transfers successfully' do

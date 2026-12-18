@@ -73,7 +73,7 @@ export default {
 
 <template>
   <div>
-    <div v-if="hasSuites" class="test-reports-table js-test-cases-table gl-mb-3">
+    <div v-if="hasSuites" class="js-test-cases-table gl-mb-3">
       <div class="row gl-mt-3">
         <div class="gl-col-12">
           <h4>{{ heading }}</h4>

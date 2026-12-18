@@ -13,7 +13,7 @@ module Terraform
     end
 
     def handle_with_lock
-      raise UnauthorizedError unless can_modify_state?
+      raise UnauthorizedError unless allowed?(:create_terraform_state)
 
       retrieve_with_lock do |state|
         raise StateLockedError unless lock_matches?(state)
@@ -26,7 +26,7 @@ module Terraform
 
     def lock!
       raise ArgumentError if params[:lock_id].blank?
-      raise UnauthorizedError unless can_modify_state?
+      raise UnauthorizedError unless allowed?(:lock_terraform_state)
 
       retrieve_with_lock do |state|
         raise StateLockedError if state.locked?
@@ -40,7 +40,7 @@ module Terraform
     end
 
     def unlock!
-      raise UnauthorizedError unless can_modify_state?
+      raise UnauthorizedError unless allowed?(:unlock_terraform_state)
 
       retrieve_with_lock do |state|
         # force-unlock does not pass ID, so we ignore it if it is missing
@@ -87,8 +87,8 @@ module Terraform
         .secure_compare(state.lock_xid.to_s, params[:lock_id].to_s)
     end
 
-    def can_modify_state?
-      Ability.allowed?(current_user, :admin_terraform_state, project)
+    def allowed?(permission)
+      Ability.allowed?(current_user, permission, project)
     end
 
     def find_state(find_params)

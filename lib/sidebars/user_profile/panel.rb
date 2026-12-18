@@ -4,7 +4,6 @@ module Sidebars
   module UserProfile
     class Panel < ::Sidebars::Panel
       include ::UsersHelper
-      include Gitlab::Allowable
 
       delegate :current_user, to: :@context
 
@@ -35,6 +34,7 @@ module Sidebars
         add_menu(Sidebars::UserProfile::Menus::SnippetsMenu.new(context))
         add_menu(Sidebars::UserProfile::Menus::FollowersMenu.new(context))
         add_menu(Sidebars::UserProfile::Menus::FollowingMenu.new(context))
+        add_menu(Sidebars::UserProfile::Menus::SettingsMenu.new(context))
       end
     end
   end

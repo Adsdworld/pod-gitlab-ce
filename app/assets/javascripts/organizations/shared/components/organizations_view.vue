@@ -6,13 +6,6 @@ import OrganizationsList from './list/organizations_list.vue';
 
 export default {
   name: 'OrganizationsView',
-  i18n: {
-    emptyStateTitle: s__('Organization|Get started with organizations'),
-    emptyStateDescription: s__(
-      'Organization|Create an organization to contain all of your groups and projects.',
-    ),
-    emptyStateButtonText: s__('Organization|New organization'),
-  },
   components: {
     GlLoadingIcon,
     OrganizationsList,
@@ -40,15 +33,17 @@ export default {
       const baseProps = {
         svgHeight: 144,
         svgPath: organizationsEmptyStateSvgPath,
-        title: this.$options.i18n.emptyStateTitle,
-        description: this.$options.i18n.emptyStateDescription,
+        title: s__('Organization|Get started with organizations'),
+        description: s__(
+          'Organization|Create an organization to contain all of your groups and projects.',
+        ),
       };
 
       if (this.canCreateOrganization) {
         return {
           ...baseProps,
           primaryButtonLink: this.newOrganizationUrl,
-          primaryButtonText: this.$options.i18n.emptyStateButtonText,
+          primaryButtonText: s__('Organization|New organization'),
         };
       }
 

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# rubocop: disable Graphql/ResolverType
+# rubocop: disable Graphql/ResolverType -- The GraphQL type is defined in the extended class
 
 module Resolvers
   class ProjectPackagesResolver < PackagesBaseResolver

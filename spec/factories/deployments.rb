@@ -14,9 +14,7 @@ FactoryBot.define do
       deployment.project ||= deployment.environment.project
       deployment.user ||= deployment.project.creator
 
-      unless deployment.project.repository_exists?
-        stub_method(deployment.project.repository, :create_ref) { nil }
-      end
+      stub_method(deployment.project.repository, :create_ref) { nil } unless deployment.project.repository_exists?
 
       if deployment.cluster && deployment.cluster.project_type? && deployment.cluster.project.nil?
         deployment.cluster.projects << deployment.project
@@ -29,11 +27,25 @@ FactoryBot.define do
     end
 
     trait :on_cluster do
-      deployment_cluster factory: %i[deployment_cluster provided_by_gcp]
+      deployment_cluster do
+        association(
+          :deployment_cluster,
+          deployment: instance,
+          cluster: association(:cluster, :provided_by_gcp, projects: [environment.project], strategy: :create),
+          strategy: :build
+        )
+      end
     end
 
     trait :on_cluster_not_managed do
-      deployment_cluster factory: %i[deployment_cluster not_managed]
+      deployment_cluster do
+        association(
+          :deployment_cluster,
+          deployment: instance,
+          cluster: association(:cluster, :not_managed, projects: [environment.project], strategy: :create),
+          strategy: :build
+        )
+      end
     end
 
     trait :running do

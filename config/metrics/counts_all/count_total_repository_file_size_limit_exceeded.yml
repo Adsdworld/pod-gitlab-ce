@@ -1,7 +1,7 @@
 ---
 key_path: counts.count_total_repository_file_size_limit_exceeded
 description: Count of file size limit exceeded occurrences
-product_group: source_code
+product_group: change_record
 product_categories:
   - source_code_management
 performance_indicator_type: []

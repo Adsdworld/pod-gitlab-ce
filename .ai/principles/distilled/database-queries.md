@@ -1,6 +1,6 @@
 ---
-source_checksum: ba3af85eae0fea45
-distilled_at_sha: eca2a8965486ff4e057e946be5b7c02f8b067138
+source_checksum: 6e3cc4382da64f5b
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -18,6 +18,7 @@ distilled_at_sha: eca2a8965486ff4e057e946be5b7c02f8b067138
 - Ensure background migration queries execute under 1s
 - Ensure Service Ping queries execute under 1s
 - Consider async index creation if index creation in post-migrations exceeds 20 minutes
+- Use local GDK timings only when Database Lab is not accessible, because local data is smaller and the cache is often warm (a best case); ask a database reviewer to run the query in Database Lab
 
 ### SQL Query Guidelines
 
@@ -69,13 +70,15 @@ distilled_at_sha: eca2a8965486ff4e057e946be5b7c02f8b067138
 - Perform batching in background jobs (Sidekiq workers), not in web requests
 - Limit background job runtime (use `Gitlab::Metrics::RuntimeLimiter`) and implement a "continue later" mechanism by scheduling a new job with a cursor when the limit is reached
 - Add a rest period (`sleep 0.01`) between batches when large volumes of data are modified to reduce primary database pressure
+- Delete child rows first, in their own batches from the leaf tables up to the parent table, when a batched `DELETE` targets parent rows that can have many child rows through `ON DELETE CASCADE` or `ON DELETE SET NULL` foreign keys. Set a limit on the total records the job modifies and count child rows toward that limit. Include the query plan for the batch with the most child rows.
+- Ensure a recurring job that processes new rows handles them faster than they arrive (rows per run × runs per hour must exceed the peak arrival rate); process batches until no rows remain or the runtime limit is reached, then continue in the next job
 - Expose batching metrics via `log_extra_metadata_on_done` for traceability in Kibana
 - Use keyset pagination (`Gitlab::Pagination::Keyset::Iterator`) when iterating by timestamp columns or composite primary keys where `EachBatch` cannot be used
 - DO NOT use offset pagination for new features — use it only as a short-term stop-gap
 - Use `each_batch_count` instead of summing `relation.count` inside `each_batch` for counting large tables
 - DO NOT add subqueries to the outer `each_batch` scope — move filters to the yielded `relation` inside the block
 - Use a CTE trick (`Gitlab::SQL::CTE`) on the yielded relation when complex conditions cause unstable query plans inside `each_batch`
-- Use loop-based batching only for short-lived delete/update operations affecting at most ~10k rows
+- Use loop-based batching only for short-lived delete/update operations affecting at most ~10k rows; before exiting the loop, check that no rows remain (for example with `exists?`), because a concurrent process can delete the selected rows and make a batch delete fewer rows than its limit
 - Use `BulkInsertSafe` / `bulk_insert!` for inserting large arrays of ActiveRecord objects in bulk
 - Use `BulkInsertableAssociations` with `with_bulk_insert` to bulk-insert `has_many` associations
 - Limit bulk insert input to ~1,000 records per call to avoid large single transactions
@@ -111,7 +114,7 @@ distilled_at_sha: eca2a8965486ff4e057e946be5b7c02f8b067138
   - Missing or inefficient index usage
   - High-cost operations
   - Unexpected sort operations
-  - Verify the query returns expected records (not zero rows)
+  - Verify the query returns expected records. Accept zero rows if the plan still represents the worst case.
   - Check that maximum query execution time is under 100ms
   - Ensure the query plan reflects the complete query as executed (including all chained scopes, pagination, ordering)
 

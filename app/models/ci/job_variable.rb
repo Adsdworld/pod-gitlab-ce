@@ -11,16 +11,20 @@ module Ci
 
     include BulkInsertSafe
 
-    belongs_to :job, class_name: "Ci::Build", foreign_key: :job_id, inverse_of: :job_variables
+    belongs_to :job,
+      class_name: "Ci::Build",
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :job_variables
 
-    partitionable scope: :job
+    partitionable
 
     validates :key, uniqueness: { scope: :job_id }, unless: :dotenv_source?
     validates :project_id, presence: true, on: :create
 
     enum :source, { internal: 0, dotenv: 1 }, suffix: true
 
-    scope :for_jobs, ->(jobs) { where(job: jobs) }
+    scope :for_jobs, ->(job_ids) { where(job_id: job_ids) }
 
     def set_project_id
       self.project_id ||= job&.project_id

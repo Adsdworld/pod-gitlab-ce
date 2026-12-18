@@ -174,3 +174,5 @@ module Types
     end
   end
 end
+
+Types::Repositories::CommitType.prepend_mod

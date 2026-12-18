@@ -10,7 +10,7 @@ module BlobViewer
     self.binary = false
 
     def visible_to?(current_user, _ref)
-      can?(current_user, :read_wiki, project)
+      Ability.allowed?(current_user, :read_wiki, project)
     end
 
     def render_error

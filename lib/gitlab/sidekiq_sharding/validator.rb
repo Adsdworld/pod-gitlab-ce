@@ -14,7 +14,7 @@ module Gitlab
             in_via_state = Thread.current[:inside_sidekiq_via_scope]
             Thread.current[:inside_sidekiq_via_scope] = true
 
-            super(pool)
+            super
           ensure
             Thread.current[:inside_sidekiq_via_scope] = in_via_state
           end
@@ -58,7 +58,7 @@ module Gitlab
       def method_missing(*args, &block)
         validate! if Thread.current[:validate_sidekiq_shard_awareness]
 
-        super(*args, &block)
+        super
       end
       ruby2_keywords :method_missing if respond_to?(:ruby2_keywords, true)
       # rubocop:enable Style/MissingRespondToMissing

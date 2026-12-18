@@ -1098,6 +1098,42 @@ describe('saveSavedView', () => {
         }),
       );
     });
+
+    it('orders numeric names naturally', async () => {
+      const mockCache = buildSubscribedAwareCache([
+        { id: 'gid://gitlab/SavedView/1', name: 'Sprint 2' },
+        { id: 'gid://gitlab/SavedView/2', name: 'Sprint 10' },
+      ]);
+      const newView = { id: 'gid://gitlab/SavedView/3', name: 'Sprint 9' };
+      const mutationData = { workItemSavedViewCreate: { savedView: newView, errors: [] } };
+
+      mockMutate.mockResolvedValue({ data: mutationData });
+      mockQuery.mockResolvedValue({ data: { namespace: { savedViews: { nodes: [] } } } });
+
+      await saveSavedView({
+        ...saveSavedViewParams,
+        apolloClient: mockApolloClient,
+        subscribedSavedViewLimit: 5,
+      });
+
+      const { update } = mockMutate.mock.calls[0][0];
+      update(mockCache, { data: mutationData });
+
+      expect(mockCache.writeQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variables: expect.objectContaining({ subscribedOnly: false, sort: 'NAME_ASC' }),
+          data: {
+            namespace: {
+              savedViews: {
+                nodes: ['Sprint 2', 'Sprint 9', 'Sprint 10'].map((name) =>
+                  expect.objectContaining({ name }),
+                ),
+              },
+            },
+          },
+        }),
+      );
+    });
   });
 });
 
@@ -1338,14 +1374,14 @@ describe('mapWorkItemWidgetsToIssuableFields', () => {
     titleHtml: 'New title',
     confidential: true,
     workItemType: { name: 'Issue' },
-    widgets: [
-      { type: 'WEIGHT', weight: 5 },
-      { type: 'LABELS', labels: { nodes: [{ id: 'gid://gitlab/Label/1' }] } },
-      { type: 'MILESTONE', milestone: { id: 'gid://gitlab/Milestone/1' } },
+    features: {
+      weight: { weight: 5 },
+      labels: { labels: { nodes: [{ id: 'gid://gitlab/Label/1' }] } },
+      milestone: { milestone: { id: 'gid://gitlab/Milestone/1' } },
       // Widgets selected with their type only. They must not clear cached values.
-      { type: 'ASSIGNEES' },
-      { type: 'TIME_TRACKING' },
-    ],
+      assignees: { type: 'ASSIGNEES' },
+      timeTracking: { type: 'TIME_TRACKING' },
+    },
   };
   const list = { project: { issues: { nodes: [issue] } } };
   const boardList = {
@@ -1378,7 +1414,7 @@ describe('mapWorkItemWidgetsToIssuableFields', () => {
   it('maps the human readable time estimate when the widget provides it', () => {
     const withEstimate = {
       ...workItem,
-      widgets: [{ type: 'TIME_TRACKING', humanReadableAttributes: { timeEstimate: '2h' } }],
+      features: { timeTracking: { humanReadableAttributes: { timeEstimate: '2h' } } },
     };
 
     const { nodes } = mapWorkItemWidgetsToIssuableFields({
@@ -1393,7 +1429,6 @@ describe('mapWorkItemWidgetsToIssuableFields', () => {
   it('copies the values from `features` when the work item provides them', () => {
     const withFeatures = {
       ...workItem,
-      widgets: undefined,
       features: {
         weight: { weight: 8 },
         labels: { labels: { nodes: [{ id: 'gid://gitlab/Label/2' }] } },

@@ -10,8 +10,8 @@ RSpec.describe Projects::BatchOpenMergeRequestsCountService, feature_category: :
 
   describe '#refresh_cache_and_retrieve_data', :use_clean_rails_memory_store_caching do
     before do
-      create(:merge_request, source_project: project_1, target_project: project_1)
-      create(:merge_request, source_project: project_2, target_project: project_2)
+      create(:merge_request, :skip_diff_creation, source_project: project_1, target_project: project_1)
+      create(:merge_request, :skip_diff_creation, source_project: project_2, target_project: project_2)
     end
 
     it 'refreshes cache keys correctly when cache is clean', :aggregate_failures do

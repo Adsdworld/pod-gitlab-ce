@@ -70,7 +70,7 @@ export default {
 
 <template>
   <gl-disclosure-dropdown
-    v-gl-tooltip.top.viewport="__('Actions')"
+    v-gl-tooltip.top="__('Actions')"
     icon="ellipsis_v"
     :toggle-text="__('Commit actions')"
     text-sr-only

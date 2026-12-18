@@ -314,8 +314,22 @@ GitLab Dedicated supports two types of PrivateLink connections:
   runners connect privately to services running in your VPC. Use this for webhooks,
   project mirroring, secrets managers, or deployments into your infrastructure.
 
-PrivateLink connections must be in the same AWS region as your GitLab Dedicated instance,
-and you can create endpoint services only in your primary and secondary AWS regions.
+You can create endpoint services only in your primary and secondary AWS regions.
+By default, PrivateLink connections must be in the same AWS region as your GitLab Dedicated
+instance. Use cross-region connections for other AWS regions:
+
+- [Cross-region inbound PrivateLink connections](#cross-region-inbound-privatelink-connections):
+  Connect from other AWS regions to your instance.
+- [Cross-region outbound PrivateLink connections](#cross-region-outbound-privatelink-connections):
+  Connect your instance to services in other AWS regions.
+
+Before creating cross-region connections, note:
+
+- AWS does not support cross-region connections in some regions and Availability Zones (AZs).
+  For more information, see AWS documentation for
+  [cross-region considerations](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html#endpoint-service-cross-region)
+- AWS charges for cross-region connections. For more information, see
+  [AWS PrivateLink pricing](https://aws.amazon.com/privatelink/pricing/).
 
 For more information about AWS PrivateLink, see
 [what is AWS PrivateLink?](https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html).
@@ -409,6 +423,16 @@ To automate the AWS VPC endpoint setup, you can use the
 [`terraform-inbound-privatelink`](https://gitlab.com/gitlab-com/gl-infra/gitlab-dedicated/customer-tools/terraform-inbound-privatelink)
 Terraform module. The module also outputs the Route 53 records required when you switch DNS.
 
+##### Server Name Indication requirement
+
+Connections to your GitLab Dedicated instance require Server Name Indication (SNI).
+If you use load balancers or proxies so that all internal users can reach the inbound
+PrivateLink VPC endpoint service, configure them to send the public hostname of your instance,
+such as your instance domain or custom domain, as SNI, not an internal alias.
+A proxy that decrypts and re-encrypts TLS must set SNI on its own connection to the endpoint service.
+This requirement also applies to the KAS, registry, and GitLab Pages hostnames.
+For more information, see [Server Name Indication](https://en.wikipedia.org/wiki/Server_Name_Indication).
+
 #### Configure DNS for KAS and registry
 
 Create additional DNS configuration in your VPC to access KAS (GitLab agent for
@@ -464,6 +488,83 @@ To configure DNS for GitLab Pages:
    1. Create an apex `A` alias record for the VPC endpoint.
    1. Create a wildcard `CNAME` for `*.<tenant_name>.gitlab-dedicated.site` that points
       to `<tenant_name>.gitlab-dedicated.site`.
+
+### Cross-region inbound PrivateLink connections
+
+By default, only VPCs in the same AWS region as an endpoint service can connect to it.
+With cross-region inbound PrivateLink connections, VPCs in other AWS regions can connect
+privately to your GitLab Dedicated instance.
+
+Use cross-region inbound PrivateLink connections to:
+
+- Connect workloads that run in AWS regions other than your primary and secondary regions.
+- Keep private access to your instance after a failover to your secondary region, without
+  moving your workloads. For example, a VPC in your primary region can connect to the
+  endpoint service in your secondary region.
+
+Before you add a region, consider:
+
+- Cost: AWS charges for each cross-region VPC endpoint and for data transferred between
+  regions. These charges apply to the VPC endpoints in your AWS account.
+- IAM permissions: Each IAM principal that connects from an added region needs the
+  `vpce:AllowMultiRegion` permission. In your AWS account, add this permission to the IAM
+  policy that you attached in
+  [create an inbound PrivateLink connection](#create-an-inbound-privatelink-connection).
+  Connections from your primary and secondary regions do not need this permission.
+- Region availability: Switchboard lists only the regions that support cross-region
+  PrivateLink connections.
+- Private DNS: In a VPC, only one VPC endpoint can have private DNS turned on for a DNS name.
+  If one VPC has VPC endpoints for both your primary and secondary region endpoint services,
+  turn on private DNS for the primary region endpoint only. After a failover, GitLab Support
+  notifies you, and you must move private DNS to the secondary region endpoint.
+
+#### Add a region to an inbound PrivateLink connection
+
+Prerequisites:
+
+- You have configured inbound PrivateLink connections.
+- You have an IAM principal with the `vpce:AllowMultiRegion` permission.
+
+To add a region:
+
+1. Sign in to [Switchboard](https://console.gitlab-dedicated.com/).
+1. In the left sidebar, select **Configuration**.
+1. Expand **Inbound PrivateLink connections**.
+1. If the endpoint service does not exist yet,
+   [create an inbound PrivateLink connection](#create-an-inbound-privatelink-connection).
+1. Select the endpoint service you want to update.
+1. In the **Supported regions** section, select **Add region**.
+1. From the **Region** dropdown list, select a region.
+1. Select **Save**.
+
+Then, for each region you added, complete the AWS setup:
+
+1. In your AWS account, create an endpoint interface in a VPC in that region.
+1. Configure the endpoint interface with these settings:
+   - **Service endpoint name**: Use the endpoint service name from the **Configuration**
+     page in Switchboard.
+   - **Service Region**: Select **Enable Cross Region endpoint**, then select the region
+     of the endpoint service.
+   - **Subnets**: Select all matching subnets.
+
+If the IAM principal does not have the `vpce:AllowMultiRegion` permission, AWS returns the
+error `Service name could not be verified`.
+
+#### Remove a region from an inbound PrivateLink connection
+
+When you remove a region, VPC endpoints in that region that already connect to your
+instance keep working. You cannot create new VPC endpoints in that region.
+You cannot remove your primary region, or your secondary region if you have one.
+
+To remove a region:
+
+1. Sign in to [Switchboard](https://console.gitlab-dedicated.com/).
+1. In the left sidebar, select **Configuration**.
+1. Expand **Inbound PrivateLink connections**.
+1. Select the endpoint service you want to update.
+1. In the **Supported regions** section, next to the region you want to remove, select
+   **Delete** ({{< icon name="remove" >}}).
+1. Select **Delete supported region**.
 
 ### Private S3 access for object storage
 
@@ -795,6 +896,178 @@ To delete a VPC endpoint:
    **Delete** ({{< icon name="remove" >}}).
 1. Select **Delete**.
 
+### Cross-region outbound PrivateLink connections
+
+By default, the VPC endpoints that GitLab creates for a service connection connect to
+endpoint services in the same AWS region as the VPC endpoint. With cross-region outbound
+PrivateLink connections, your GitLab Dedicated instance can connect privately to endpoint
+services in other AWS regions.
+
+Use cross-region outbound PrivateLink connections to:
+
+- Connect to services that run in AWS regions other than your primary and secondary regions.
+- Keep outbound connections available after a failover to your secondary region, with one
+  endpoint service in one region. For example, the VPC endpoint in your secondary region
+  can connect to the endpoint service in your primary region.
+
+The service region is the AWS region where your endpoint service runs. Switchboard reads the
+service region from the endpoint service name. When the service region differs from the
+region of the VPC endpoint, Switchboard labels the VPC endpoint **Cross-region**.
+
+A cross-region connection depends on the service region. If the service region becomes
+unavailable, the connection fails, even after your instance fails over to your secondary
+region.
+
+Before you create a cross-region connection, consider:
+
+- Endpoint service configuration: Your endpoint service must accept connections from the
+  regions of your GitLab Dedicated instance. Add your primary region, and your secondary
+  region if you use one, to the supported regions of your endpoint service.
+- IAM permissions: The IAM principal that adds supported regions to your endpoint service
+  needs the `vpce:AllowMultiRegion` permission. GitLab manages this permission for the VPC
+  endpoints that GitLab creates.
+- AZs: Same-region endpoint services must have a Network Load Balancer in the AZs of your
+  instance. Cross-region endpoint services do not have this requirement.
+- Region availability: Switchboard accepts only endpoint services in regions that support
+  cross-region PrivateLink connections.
+- Cost: AWS charges for data transferred between regions.
+
+#### Create a cross-region service connection
+
+Prerequisites:
+
+- An endpoint service in your AWS account that lists the regions of your GitLab Dedicated
+  instance as supported regions.
+
+To create a cross-region service connection, follow the steps to
+[create a service connection](#create-a-service-connection), with these differences:
+
+- For **Endpoint service name**, enter the name of an endpoint service in another region.
+  Switchboard shows the region in **Service region**.
+- For **DNS**, select **GitLab-managed DNS**. **Private DNS** is not available for endpoint
+  services in another region.
+
+#### Change the service region of a VPC endpoint
+
+You cannot change the endpoint service name of a VPC endpoint after GitLab creates it,
+so you cannot change its service region. Before you apply your changes, you can still
+edit the endpoint service name of a new VPC endpoint.
+
+To connect to an endpoint service in another region, replace the VPC endpoint:
+
+1. Sign in to [Switchboard](https://console.gitlab-dedicated.com/).
+1. In the left sidebar, select **Configuration**.
+1. Expand **Outbound PrivateLink connections**, then select **Outbound PrivateLink connections**.
+1. On the **Service connections** tab, next to a service connection that uses the VPC
+   endpoint, select **Edit** ({{< icon name="pencil" >}}).
+1. Under the region, select **New VPC endpoint** and enter the new endpoint service name.
+1. Select **Save**.
+1. For each other service connection that uses the previous VPC endpoint, edit the
+   connection, select **Existing VPC endpoint**, and select the new VPC endpoint.
+1. [Delete the previous VPC endpoint](#delete-an-outbound-privatelink-connection).
+
+## Static IP addresses
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab Dedicated for Government
+
+{{< /details >}}
+
+By default, your GitLab Dedicated for Government instance is reachable through IP addresses
+that Cloudflare shares across many customers. These addresses can change. To allow access
+with an IP-based allowlist, you would have to allow all of the IP ranges that Cloudflare publishes.
+
+If your network perimeter requires IP-based allowlists, you can request a pair of static
+IP addresses reserved for your instance. With static IP addresses:
+
+- Your instance hostname, container registry, and GitLab agent server for Kubernetes (KAS)
+  resolve only to two IPv4 addresses that are reserved for your instance.
+- Traffic continues to pass through Cloudflare Web Application Firewall (WAF).
+- The addresses do not change unless GitLab coordinates the change with you first.
+
+Static IP addresses are available only for GitLab Dedicated for Government.
+
+### Hostnames that use static IP addresses
+
+The following hostnames resolve only to your static IP addresses, on TCP ports 22, 80, and 443:
+
+- Your instance hostname, which serves the web interface, the API, Git over HTTPS, and
+  Git over SSH. This includes traffic to the
+  [OpenID Connect](#enable-openid-connect-for-your-ip-allowlist) and
+  [SCIM](#enable-scim-provisioning-for-your-ip-allowlist) endpoints, if you have turned on
+  access to them.
+- `registry.<instance hostname>`, the container registry.
+- `kas.<instance hostname>`, the GitLab agent server for Kubernetes.
+
+If you use a [custom domain](#custom-domains), the hostnames are your custom domain
+hostnames, for example `gitlab.company.com`, `registry.company.com`, and `kas.company.com`.
+Connections to the default `<tenant>.gitlab-dedicated.us` hostnames are no longer available
+after you configure a custom domain.
+
+### Traffic that does not use static IP addresses
+
+The following traffic does not use your static IP addresses at this time:
+
+- Object storage downloads, including CI/CD job artifacts, Git LFS objects, packages,
+  user uploads, Dependency Proxy files, and container image layers. By default, your
+  browser or client downloads these objects directly from Amazon S3. If these downloads
+  must also come from your static IP addresses, contact your Customer Success Manager.
+  To keep this traffic on the AWS network instead, see
+  [private S3 access for object storage](#private-s3-access-for-object-storage).
+- GitLab Pages.
+- [Inbound PrivateLink connections](#inbound-privatelink-connections). PrivateLink
+  traffic stays on the AWS network and never passes through Cloudflare.
+- Outbound connections from your instance, such as email sent through Amazon SES, webhooks,
+  and GitLab Duo requests. Outbound connections use your
+  [NAT gateway IP addresses](#nat-gateway-ip-addresses).
+
+Your [IP allowlist](#ip-allowlist) continues to apply to traffic that arrives on the
+static IP addresses, apart from any endpoints you have opened to the internet, such as
+OpenID Connect or SCIM.
+
+### Request static IP addresses
+
+Static IP addresses are an optional add-on to your GitLab Dedicated for Government subscription.
+
+GitLab applies the change during a [maintenance window](../maintenance.md#maintenance-windows).
+While the change is applied, your instance is unreachable for a few seconds. Because of DNS
+caching, clients might take up to five minutes to resolve the new addresses. No data is affected.
+
+Prerequisites:
+
+- Your instance must use the default Git SSH port (22).
+- If you use a custom domain, it must use the
+  [Cloudflare security configuration](#cloudflare-security-configuration) and its DNS
+  delegation must be complete. The custom domain must also include hostnames for the
+  container registry and the GitLab agent server for Kubernetes.
+
+To request static IP addresses:
+
+1. Contact your Customer Success Manager.
+1. When GitLab provides your addresses, add both IPv4 addresses to your network allowlists
+   for TCP ports 22, 80, and 443. If IPv6 connectivity is turned on for your instance,
+   also add both IPv6 addresses. Complete this step before the scheduled maintenance window
+   so that access continues when the change is applied.
+1. After the maintenance window, verify from inside your network that you can connect to
+   your instance over SSH and HTTPS. Also verify that the container registry and the
+   GitLab agent server for Kubernetes work.
+
+### Changes to static IP addresses
+
+The following actions affect your static IP addresses and allowlists.
+GitLab applies them during a maintenance window, and they cause a brief interruption:
+
+- Turn on [IPv6 connectivity](#ipv6-connectivity). Your IPv4 addresses do not change.
+  GitLab provides a pair of static IPv6 addresses for you to add to your allowlists.
+- Add a custom domain. Static IP addresses are applied to the new domain only after its
+  DNS delegation is complete. Until then, your instance resolves to shared Cloudflare IP
+  addresses, and allowlists that contain only the static IP addresses do not match. Plan
+  this change with your Customer Success Manager.
+- Turn off static IP addresses. Your instance returns to shared Cloudflare IP addresses,
+  and the static IP addresses are no longer associated with your instance.
+
 ## IPv6 connectivity
 
 IPv6 connectivity lets clients reach your GitLab Dedicated instance over IPv6, in addition to IPv4.
@@ -821,6 +1094,10 @@ and confirm you want IPv6 connectivity turned on for HTTPS and SSH access to you
 After IPv6 is turned on, the public IP addresses for your instance change for both IPv4 and IPv6.
 If you've allowlisted these addresses in firewalls, DNS records, or monitoring systems, update
 those configurations after the change is applied. Turning off IPv6 changes the IP addresses again.
+
+If your GitLab Dedicated for Government instance uses [static IP addresses](#static-ip-addresses),
+your IPv4 addresses do not change when you turn IPv6 on or off. GitLab provides a pair of static
+IPv6 addresses for you to add to your allowlists.
 
 The configuration is applied during the next maintenance window.
 

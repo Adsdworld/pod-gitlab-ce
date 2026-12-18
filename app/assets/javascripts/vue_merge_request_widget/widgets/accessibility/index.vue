@@ -19,10 +19,6 @@ import {
 
 export default {
   name: 'WidgetAccessibility',
-  i18n: {
-    loading: s__('Reports|Accessibility scanning results are being parsed'),
-    error: s__('Reports|Accessibility scanning failed loading results'),
-  },
   components: {
     MrWidget,
   },
@@ -117,9 +113,9 @@ export default {
   <mr-widget
     :level="level"
     :action-buttons="actionButtons"
-    :error-text="$options.i18n.error"
+    :error-text="s__('Reports|Accessibility scanning failed loading results')"
     :status-icon-name="statusIcon"
-    :loading-text="$options.i18n.loading"
+    :loading-text="s__('Reports|Accessibility scanning results are being parsed')"
     :widget-name="$options.name"
     :summary="summary"
     :content="content"

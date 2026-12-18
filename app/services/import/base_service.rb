@@ -26,7 +26,7 @@ module Import
     end
 
     def authorized?
-      can?(current_user, :import_projects, target_namespace)
+      Ability.allowed?(current_user, :import_projects, target_namespace)
     end
 
     private

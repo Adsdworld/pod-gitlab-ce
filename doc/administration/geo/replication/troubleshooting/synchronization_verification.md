@@ -318,7 +318,20 @@ Geo::MergeRequestDiffRegistry.where("verification_failure LIKE '%excluded from v
 
 ### Failed verification of Uploads on the primary Geo site
 
-If verification of some uploads is failing on the primary Geo site with `verification_checksum = nil` and with `verification_failure` containing ``Error during verification: undefined method `underscore' for NilClass:Class`` or ``The model which owns this upload is missing.``, this is due to orphaned Uploads. The parent record owning the Upload (the upload's "model") has somehow been deleted, but the Upload record still exists. This is usually due to a bug in the application, introduced by implementing bulk delete of the "model" while forgetting to bulk delete its associated Upload records. These verification failures are therefore not failures to verify, rather, the errors are a result of bad data in Postgres.
+Verification of some uploads might fail on the primary Geo site with:
+
+- `verification_checksum = nil`
+- `verification_failure` containing either:
+  - ``Error during verification: undefined method `underscore' for NilClass:Class``
+  - A message such as `The model which owns this project_upload is missing.`
+
+This problem is caused by orphaned Uploads. The parent record owning the Upload (the upload's "model")
+has somehow been deleted, but the Upload record still exists. This usually happens because of a bug in
+the application, introduced by implementing bulk delete of the "model" while forgetting to bulk delete
+its associated Upload records.
+
+These verification failures are, therefore, not failures to verify. Rather, the errors are a result of bad
+data in the database.
 
 You can find these errors in the `geo.log` file on the primary Geo site.
 
@@ -338,7 +351,7 @@ def delete_orphaned_uploads(dry_run: true)
     p "This is NOT A DRY RUN! Upload rows will be deleted from the DB!"
   end
 
-  failure = "(verification_failure LIKE 'Error during verification: The model which owns this upload is missing.%' OR verification_failure = 'Error during verification: undefined method `underscore'' for NilClass:Class') AND verification_checksum IS NULL"
+  failure = "(verification_failure LIKE 'Error during verification: The model which owns this % is missing.%' OR verification_failure = 'Error during verification: undefined method `underscore'' for NilClass:Class') AND verification_checksum IS NULL"
   upload_models = Gitlab::Geo::REPLICATOR_CLASSES.map(&:model).select { |model| model < ::Upload }
   ids = upload_models.flat_map do |model|
     model.verification_state_table_class.where(failure).pluck(model.verification_state_model_key)
@@ -353,8 +366,8 @@ def delete_orphaned_uploads(dry_run: true)
       if dry_run
         p upload
       else
-        uploads_deleted=uploads_deleted + 1
         p upload.destroy!
+        uploads_deleted=uploads_deleted + 1
       end
     rescue => e
       puts "checking upload #{upload.id} failed with #{e.message}"
@@ -574,8 +587,8 @@ This failure happens when repositories contain invalid submodule URLs in their `
 The problem is in the repository's commit history. Submodule URLs in `.gitmodules` files contain
 invalid formats, using `:` instead of `/` in the path:
 
-- Invalid: `https://example.gitlab.com:group/project.git`
-- Valid: `https://example.gitlab.com/group/project.git`
+- Invalid: `https://gitlab.example.com:group/project.git`
+- Valid: `https://gitlab.example.com/group/project.git`
 
 **Why this breaks Geo synchronization:**
 
@@ -604,7 +617,7 @@ specific to GitLab Geo or Gitaly. For more information, see
    - Use `git fsck`: Clone the repository, then run `git fsck` to confirm the issue:
 
      ```shell
-     git clone https://example.gitlab.com/group/project.git
+     git clone https://gitlab.example.com/group/project.git
      cd project
      git fsck
      ```
@@ -613,7 +626,7 @@ specific to GitLab Geo or Gitaly. For more information, see
 
      ```plaintext
      Checking object directories: 100% (256/256), done.
-     error in blob <SHA>: gitmodulesUrl: disallowed submodule url: https://example.gitlab.com:group/project.git
+     error in blob <SHA>: gitmodulesUrl: disallowed submodule url: https://gitlab.example.com:group/project.git
      Checking objects: 100% (12/12), done.
      ```
 
@@ -630,7 +643,7 @@ specific to GitLab Geo or Gitaly. For more information, see
 
    Check the state of `.gitmodules` files in each affected repository
 
-   If the `.gitmodules` still contains invalid URLs like `https://example.gitlab.com:foo/bar.git` instead of `https://example.gitlab.com/foo/bar.git`, the customer needs to:
+   If the `.gitmodules` still contains invalid URLs like `https://gitlab.example.com:foo/bar.git` instead of `https://gitlab.example.com/foo/bar.git`, the customer needs to:
 
    - Fix the URLs in the `.gitmodules` file
    - Push a commit with valid URLs
@@ -1021,17 +1034,12 @@ To resolve these failures, follow the steps in [failed verification of uploads o
    ```ruby
    failed_artifacts = Ci::JobArtifact.verification_failed.where("verification_failure LIKE '%File is not checksummable%'")
 
-   failed_artifacts.each do |registry|
-     artifact = Ci::JobArtifact.find_by(id: registry.id)
-     if artifact
-       puts "Artifact ID: #{artifact.id}"
-       puts "Job ID: #{artifact.job_id}"
-       puts "Project ID: #{artifact.project_id}"
-       puts "File exists: #{artifact.file.exists?}"
-       puts "File path: #{artifact.file.path}"
-     else
-       puts "Artifact ID #{artifact.id} not found in database"
-     end
+   failed_artifacts.each do |artifact|
+     puts "Artifact ID: #{artifact.id}"
+     puts "Job ID: #{artifact.job_id}"
+     puts "Project ID: #{artifact.project_id}"
+     puts "File exists: #{artifact.file.exists?}"
+     puts "File path: #{artifact.file.path}"
      puts "---"
    end
    ```
@@ -1079,7 +1087,7 @@ To identify the affected package files:
 
    ```ruby
    checksummable_failures = Packages::PackageFile.verification_failed
-                                                  .where("verification_failure LIKE '%File is not checksummable%'")
+                                                  .where("packages_package_file_states.verification_failure LIKE '%File is not checksummable%'")
 
    puts "Found #{checksummable_failures.count} package files with missing files"
 
@@ -1139,19 +1147,14 @@ To remove the affected package files:
 1. Check for artifacts with missing files:
 
    ```ruby
-   failed_pipeline_artifacts = Ci::PipelineArtifact.verification_failed.where("verification_failure LIKE '%checksummable%'")
+   failed_pipeline_artifacts = Ci::PipelineArtifact.verification_failed.where("#{Ci::PipelineArtifact.verification_state_table_name}.verification_failure LIKE '%checksummable%'")
 
-   failed_pipeline_artifacts.each do |registry|
-     artifact = Ci::PipelineArtifact.find_by(id: registry.id)
-     if artifact
-       puts "Artifact ID: #{artifact.id}"
-       puts "Pipeline ID: #{artifact.pipeline_id}"
-       puts "Project ID: #{artifact.project_id}"
-       puts "File exists: #{artifact.file.exists?}"
-       puts "File path: #{artifact.file.path}"
-     else
-       puts "Artifact ID #{artifact.id} not found in database"
-     end
+   failed_pipeline_artifacts.each do |artifact|
+     puts "Artifact ID: #{artifact.id}"
+     puts "Pipeline ID: #{artifact.pipeline_id}"
+     puts "Project ID: #{artifact.project_id}"
+     puts "File exists: #{artifact.file.exists?}"
+     puts "File path: #{artifact.file.path}"
      puts "---"
    end
    ```
@@ -1166,7 +1169,7 @@ To remove the affected package files:
 
    ```ruby
    def destroy_pipeline_artifacts_not_checksummable
-     artifacts = Ci::PipelineArtifact.verification_failed.where("verification_failure like '%File is not checksummable%'")
+     artifacts = Ci::PipelineArtifact.verification_failed.where("#{Ci::PipelineArtifact.verification_state_table_name}.verification_failure like '%File is not checksummable%'")
      puts "Found #{artifacts.count} pipeline artifacts that failed verification with 'File is not checksummable'."
      puts "Enter 'y' to continue: "
      prompt = STDIN.gets.chomp
@@ -1198,16 +1201,29 @@ To resolve this issue, use the supported options first, in this order:
 
 #### Increase the blob download timeout
 
-In GitLab 18.10 and later, the blob download timeout is configurable per Geo site.
+In GitLab 18.10 and later, you can configure the blob download timeout per Geo site with the API.
+In GitLab 19.7 and later, you can set the timeout in the UI or with the API.
 
-To increase the blob download timeout, replace `<secondary_id>` with your secondary site ID
+To increase the blob download timeout in the UI:
+
+1. On the primary site, in the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Geo" >}} > {{< ui text="Sites" >}}.
+1. For the secondary site you want to change, select **Edit secondary site** ({{< icon name="pencil" >}}).
+1. Under {{< ui text="Geo|Tuning settings" >}}, set {{< ui text="Geo|Blob download timeout" >}}.
+1. Select {{< ui text="Save changes" >}}.
+
+For more information, see [Tuning Geo](../tuning.md#changing-the-syncverification-concurrency-values).
+
+To increase the blob download timeout with the API, send the request to the primary site.
+Replace `<secondary_id>` with your secondary site ID
 and `<token>` with an admin API token:
 
 ```shell
 curl --header "PRIVATE-TOKEN: <token>" \
+  --header "Content-Type: application/json" \
   --request PUT \
   --data '{"blob_download_timeout": 43200}' \
-  "https://gitlab.example.com/api/v4/geo_nodes/<secondary_id>"
+  "https://primary.example.com/api/v4/geo_sites/<secondary_id>"
 ```
 
 After you increase the timeout, wait for Geo to retry automatically, or
@@ -1295,7 +1311,7 @@ end
 
 Use this procedure only as a last resort, after the supported options
 ([increase the blob download timeout](#increase-the-blob-download-timeout),
-the [API](../../../../api/geo_nodes.md), and the
+the [API](../../../../api/geo_sites.md), and the
 [Geo replication details in the Admin area](../resync_reverify.md#from-the-ui)) have not resolved
 the failure. It runs the sync outside the Geo framework, so prefer the
 supported options whenever possible.

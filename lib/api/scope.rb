@@ -14,7 +14,7 @@ module API
     # Are the `scopes` passed in sufficient to adequately authorize the passed
     # request for the scope represented by the current instance of this class?
     def sufficient?(scopes, request)
-      scopes.include?(self.name) && applies_to?(request)
+      scopes.include?(name) && applies_to?(request)
     end
 
     def to_s

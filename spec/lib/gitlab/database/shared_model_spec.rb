@@ -39,7 +39,7 @@ RSpec.describe Gitlab::Database::SharedModel, feature_category: :database do
 
       expect_original_connection_around do
         expect do
-          described_class.using_connection(new_connection) {}
+          described_class.using_connection(new_connection) { nil }
         end.to raise_error(/Cannot set `SharedModel` to connection/)
       end
     end
@@ -87,7 +87,7 @@ RSpec.describe Gitlab::Database::SharedModel, feature_category: :database do
             expect(described_class.connection).to be(new_connection)
 
             expect do
-              described_class.using_connection(second_connection) {}
+              described_class.using_connection(second_connection) { nil }
             end.to raise_error(/Cannot change connection for Gitlab::Database::SharedModel/)
 
             expect(described_class.connection).to be(new_connection)

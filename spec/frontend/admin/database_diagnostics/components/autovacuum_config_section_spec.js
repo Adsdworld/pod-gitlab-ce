@@ -69,6 +69,9 @@ describe('AutovacuumConfigSection component', () => {
       ${'autovacuum_max_workers_low'}     | ${'warning'} | ${'autovacuum_max_workers'}       | ${'Low'}
       ${'autovacuum_cost_limit_low'}      | ${'warning'} | ${'autovacuum_vacuum_cost_limit'} | ${'Low'}
       ${'autovacuum_work_mem_inherited'}  | ${'warning'} | ${'autovacuum_work_mem'}          | ${'Inherited'}
+      ${'autovacuum_work_mem_low'}        | ${'warning'} | ${'autovacuum_work_mem'}          | ${'Low'}
+      ${'autovacuum_work_mem_low'}        | ${'warning'} | ${'maintenance_work_mem'}         | ${'Low'}
+      ${'autovacuum_logging_disabled'}    | ${'warning'} | ${'log_autovacuum_min_duration'}  | ${'Disabled'}
     `(
       'labels a $code finding "$label" on its setting row',
       async ({ code, severity, settingName, label }) => {

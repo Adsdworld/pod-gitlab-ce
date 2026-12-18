@@ -169,6 +169,118 @@ RSpec.describe PostReceiveService, feature_category: :source_code_management do
       end
     end
 
+    context 'when the project repository is already tracked' do
+      let(:project) { create(:project, :custom_repo) }
+
+      it 'does not track it again' do
+        expect(project).not_to receive(:track_project_repository)
+
+        subject
+      end
+    end
+
+    context 'when the project repository is not tracked yet' do
+      let!(:project) { create(:project, :empty_repo, object_format: Repository::FORMAT_SHA256) }
+
+      it 'tracks it with the repository object format' do
+        expect { subject }.to change { project.reload.project_repository&.object_format }
+          .from(nil).to(Repository::FORMAT_SHA256)
+      end
+
+      context 'when tracking fails' do
+        it 'tracks the exception and still enqueues the PostReceiveWorker' do
+          allow(project).to receive(:track_project_repository).and_raise(GRPC::Unavailable)
+
+          expect(Gitlab::ErrorTracking).to receive(:track_exception)
+            .with(an_instance_of(GRPC::Unavailable), project_id: project.id)
+          expect(Repositories::PostReceiveWorker).to receive(:perform_async)
+
+          expect { subject }.not_to raise_error
+        end
+      end
+
+      context 'when a concurrent push already tracked it' do
+        it 'ignores the conflict' do
+          allow(project).to receive(:track_project_repository).and_raise(ActiveRecord::RecordNotUnique)
+
+          expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+          expect(Repositories::PostReceiveWorker).to receive(:perform_async)
+
+          expect { subject }.not_to raise_error
+        end
+      end
+
+      it 'publishes the repository created event' do
+        expect(Gitlab::EventStore).to receive(:publish)
+          .with(an_instance_of(Repositories::RepositoryCreatedEvent))
+
+        subject
+      end
+
+      it 'does not publish the event when no project_repository was recorded' do
+        allow(project).to receive(:track_project_repository)
+
+        expect(Gitlab::EventStore).not_to receive(:publish)
+          .with(an_instance_of(Repositories::RepositoryCreatedEvent))
+
+        subject
+      end
+
+      context 'when deferred_repository_creation_for_push is disabled' do
+        before do
+          stub_feature_flags(deferred_repository_creation_for_push: false)
+        end
+
+        it 'still tracks it, so a flag rollback cannot leave the repository untracked' do
+          expect { subject }.to change { project.reload.project_repository.present? }.from(false).to(true)
+        end
+      end
+
+      context 'when the object format is unknown' do
+        before do
+          allow(repository).to receive(:object_format).and_return(nil)
+        end
+
+        it 'does not record the repository, so a later push can' do
+          expect { subject }.not_to change { project.reload.project_repository.present? }.from(false)
+        end
+      end
+
+      context 'when an import is in progress' do
+        before do
+          create(:import_state, :started, project: project)
+        end
+
+        it 'leaves tracking to the import' do
+          expect(project).not_to receive(:track_project_repository)
+
+          subject
+        end
+      end
+
+      context 'when the push is to a wiki repository' do
+        let(:gl_repository) { "wiki-#{project.id}" }
+        let(:repository) { project.wiki.repository }
+
+        it 'does not track the project repository' do
+          expect(project).not_to receive(:track_project_repository)
+
+          subject
+        end
+      end
+
+      context 'when the push is to a project snippet repository' do
+        let(:gl_repository) { "snippet-#{project_snippet.id}" }
+        let(:repository) { project_snippet.repository }
+
+        it 'does not track the project repository' do
+          expect(project).not_to receive(:track_project_repository)
+
+          subject
+        end
+      end
+    end
+
     context 'when printing_merge_request_link_enabled is false' do
       let(:project) { create(:project, printing_merge_request_link_enabled: false) }
 
@@ -238,194 +350,152 @@ RSpec.describe PostReceiveService, feature_category: :source_code_management do
       end
 
       context 'with pipeline creation requests', :clean_gitlab_redis_shared_state do
-        context 'when track_ref_pipeline_creation feature flag is enabled' do
+        it 'creates pipeline creation requests for each branch ref' do
+          expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref)
+            .with(project, "refs/heads/#{branch_name}")
+            .and_call_original
+
+          Sidekiq::Testing.fake! { subject }
+        end
+
+        it 'passes pipeline_creation_requests to PostReceiveWorker' do
+          expect(Repositories::PostReceiveWorker).to receive(:perform_async)
+            .with(
+              gl_repository,
+              identifier,
+              changes,
+              hash_including('merge_request' => hash_including('create' => true)),
+              hash_including('pipeline_creation_requests' => hash_including("refs/heads/#{branch_name}"))
+            )
+
+          Sidekiq::Testing.fake! { subject }
+        end
+
+        context 'when push options include merge_request.create and merge_when_pipeline_succeeds' do
+          let(:params) do
+            super().merge(push_options: ['merge_request.create', 'merge_request.merge_when_pipeline_succeeds'])
+          end
+
+          it 'makes pipeline_creating? return true on the MR before the pipeline is created (race condition guard)' do
+            merge_request = nil
+
+            allow(NewMergeRequestWorker).to receive(:perform_async) do |mr_id, _user_id, _worker_params|
+              merge_request = MergeRequest.find(mr_id)
+
+              expect(merge_request.pipeline_creating?).to be(true),
+                "Expected pipeline_creating? to be true after MR creation but before pipeline creation. " \
+                  "This prevents auto-merge from merging without waiting for CI."
+            end
+
+            Sidekiq::Testing.fake! { subject }
+
+            expect(merge_request).to be_present
+          end
+        end
+
+        context 'when a branch is deleted (blank newrev)' do
+          let(:changes) do
+            "570e7b2abdd848b95f2f578043fc23bd6f6fd24d #{Gitlab::Git::SHA1_BLANK_SHA} refs/heads/#{branch_name}"
+          end
+
+          it 'does not create a pipeline creation request for the deleted branch' do
+            expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
+
+            Sidekiq::Testing.fake! { subject }
+          end
+        end
+
+        context 'when changes include tag refs' do
+          let(:changes) do
+            "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/tags/v1.0"
+          end
+
+          it 'does not create a pipeline creation request for tag refs' do
+            expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
+
+            Sidekiq::Testing.fake! { subject }
+          end
+        end
+
+        context 'when the project skips branch pipelines for merge requests' do
           before do
-            stub_feature_flags(track_ref_pipeline_creation: true)
+            allow(project).to receive(:ci_skip_branch_pipelines_for_mrs?).and_return(true)
           end
 
-          it 'creates pipeline creation requests for each branch ref' do
-            expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref)
-              .with(project, "refs/heads/#{branch_name}")
-              .and_call_original
-
-            Sidekiq::Testing.fake! { subject }
-          end
-
-          it 'passes pipeline_creation_requests to PostReceiveWorker' do
+          it 'does not create pipeline creation requests' do
+            expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
             expect(Repositories::PostReceiveWorker).to receive(:perform_async)
-              .with(
-                gl_repository,
-                identifier,
-                changes,
-                hash_including('merge_request' => hash_including('create' => true)),
-                hash_including('pipeline_creation_requests' => hash_including("refs/heads/#{branch_name}"))
-              )
+              .with(gl_repository, identifier, changes, anything, hash_not_including('pipeline_creation_requests'))
+
+            Sidekiq::Testing.fake! { subject }
+          end
+        end
+
+        context 'when the push has more branches than git_push_pipeline_limit' do
+          let(:changes) do
+            (1..3).map do |i|
+              "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-#{i}"
+            end.join("\n")
+          end
+
+          before do
+            stub_application_setting(git_push_pipeline_limit: 2)
+          end
+
+          it 'creates pipeline creation requests only up to the limit' do
+            expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref).twice.and_call_original
 
             Sidekiq::Testing.fake! { subject }
           end
 
-          context 'when push options include merge_request.create and merge_when_pipeline_succeeds' do
-            let(:params) do
-              super().merge(push_options: ['merge_request.create', 'merge_request.merge_when_pipeline_succeeds'])
-            end
-
-            it 'makes pipeline_creating? return true on the MR before the pipeline is created (race condition guard)' do
-              merge_request = nil
-
-              allow(NewMergeRequestWorker).to receive(:perform_async) do |mr_id, _user_id, _worker_params|
-                merge_request = MergeRequest.find(mr_id)
-
-                expect(merge_request.pipeline_creating?).to be(true),
-                  "Expected pipeline_creating? to be true after MR creation but before pipeline creation. " \
-                    "This prevents auto-merge from merging without waiting for CI."
-              end
-
-              Sidekiq::Testing.fake! { subject }
-
-              expect(merge_request).to be_present
-            end
-          end
-
-          context 'when a branch is deleted (blank newrev)' do
+          context 'when a tag is pushed ahead of the branches' do
             let(:changes) do
-              "570e7b2abdd848b95f2f578043fc23bd6f6fd24d #{Gitlab::Git::SHA1_BLANK_SHA} refs/heads/#{branch_name}"
+              [
+                "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/tags/v1.0",
+                "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-1",
+                "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-2"
+              ].join("\n")
             end
 
-            it 'does not create a pipeline creation request for the deleted branch' do
-              expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
-
-              Sidekiq::Testing.fake! { subject }
-            end
-          end
-
-          context 'when changes include tag refs' do
-            let(:changes) do
-              "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/tags/v1.0"
-            end
-
-            it 'does not create a pipeline creation request for tag refs' do
-              expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
-
-              Sidekiq::Testing.fake! { subject }
-            end
-          end
-
-          context 'when the project skips branch pipelines for merge requests' do
-            before do
-              allow(project).to receive(:ci_skip_branch_pipelines_for_mrs?).and_return(true)
-            end
-
-            it 'does not create pipeline creation requests' do
-              expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
-              expect(Repositories::PostReceiveWorker).to receive(:perform_async)
-                .with(gl_repository, identifier, changes, anything, hash_not_including('pipeline_creation_requests'))
-
-              Sidekiq::Testing.fake! { subject }
-            end
-          end
-
-          context 'when the push has more branches than git_push_pipeline_limit' do
-            let(:changes) do
-              (1..3).map do |i|
-                "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-#{i}"
-              end.join("\n")
-            end
-
-            before do
-              stub_application_setting(git_push_pipeline_limit: 2)
-            end
-
-            it 'creates pipeline creation requests only up to the limit' do
-              expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref).twice.and_call_original
-
-              Sidekiq::Testing.fake! { subject }
-            end
-
-            context 'when a tag is pushed ahead of the branches' do
-              let(:changes) do
-                [
-                  "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/tags/v1.0",
-                  "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-1",
-                  "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-2"
-                ].join("\n")
-              end
-
-              it 'counts the tag towards the limit, as Git::ProcessRefChangesService does' do
-                expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref)
-                  .once.with(project, 'refs/heads/branch-1').and_call_original
-
-                Sidekiq::Testing.fake! { subject }
-              end
-            end
-          end
-
-          context 'when git_push_pipeline_limit is 0' do
-            let(:changes) do
-              (1..3).map do |i|
-                "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-#{i}"
-              end.join("\n")
-            end
-
-            before do
-              stub_application_setting(git_push_pipeline_limit: 0)
-            end
-
-            it 'creates a pipeline creation request for every branch' do
-              expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref).exactly(3).times.and_call_original
-
-              Sidekiq::Testing.fake! { subject }
-            end
-          end
-
-          context 'when Redis fails while creating a pipeline creation request' do
-            before do
-              allow(Ci::PipelineCreation::Requests).to receive(:start_for_ref).and_raise(Redis::ConnectionError)
-            end
-
-            it 'tracks the error and still schedules PostReceiveWorker' do
-              expect(Gitlab::ErrorTracking).to receive(:track_exception)
-                .with(an_instance_of(Redis::ConnectionError), project_id: project.id)
-              expect(Repositories::PostReceiveWorker).to receive(:perform_async)
-                .with(gl_repository, identifier, changes, anything, { 'gitaly_context' => gitaly_context })
+            it 'counts the tag towards the limit, as Git::ProcessRefChangesService does' do
+              expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref)
+                .once.with(project, 'refs/heads/branch-1').and_call_original
 
               Sidekiq::Testing.fake! { subject }
             end
           end
         end
 
-        context 'when track_ref_pipeline_creation feature flag is disabled' do
+        context 'when git_push_pipeline_limit is 0' do
+          let(:changes) do
+            (1..3).map do |i|
+              "#{Gitlab::Git::SHA1_BLANK_SHA} 570e7b2abdd848b95f2f578043fc23bd6f6fd24d refs/heads/branch-#{i}"
+            end.join("\n")
+          end
+
           before do
-            stub_feature_flags(track_ref_pipeline_creation: false)
+            stub_application_setting(git_push_pipeline_limit: 0)
           end
 
-          it 'does not create pipeline creation requests' do
-            expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
+          it 'creates a pipeline creation request for every branch' do
+            expect(Ci::PipelineCreation::Requests).to receive(:start_for_ref).exactly(3).times.and_call_original
 
             Sidekiq::Testing.fake! { subject }
           end
+        end
 
-          it 'does not pass pipeline_creation_requests to PostReceiveWorker' do
+        context 'when Redis fails while creating a pipeline creation request' do
+          before do
+            allow(Ci::PipelineCreation::Requests).to receive(:start_for_ref).and_raise(Redis::ConnectionError)
+          end
+
+          it 'tracks the error and still schedules PostReceiveWorker' do
+            expect(Gitlab::ErrorTracking).to receive(:track_exception)
+              .with(an_instance_of(Redis::ConnectionError), project_id: project.id)
             expect(Repositories::PostReceiveWorker).to receive(:perform_async)
-              .with(
-                gl_repository,
-                identifier,
-                changes,
-                anything,
-                hash_not_including('pipeline_creation_requests')
-              )
+              .with(gl_repository, identifier, changes, anything, { 'gitaly_context' => gitaly_context })
 
             Sidekiq::Testing.fake! { subject }
-          end
-
-          context 'when gitaly_context is nil' do
-            let(:gitaly_context) { nil }
-
-            it 'passes the same worker params as before the flag existed' do
-              expect(Repositories::PostReceiveWorker).to receive(:perform_async)
-                .with(gl_repository, identifier, changes, anything, { 'gitaly_context' => nil })
-
-              Sidekiq::Testing.fake! { subject }
-            end
           end
         end
       end
@@ -448,9 +518,8 @@ RSpec.describe PostReceiveService, feature_category: :source_code_management do
       expect(subject).to be_empty
     end
 
-    it 'does not check the track_ref_pipeline_creation feature flag' do
-      allow(Feature).to receive(:enabled?).and_call_original
-      expect(Feature).not_to receive(:enabled?).with(:track_ref_pipeline_creation, anything)
+    it 'does not create pipeline creation requests' do
+      expect(Ci::PipelineCreation::Requests).not_to receive(:start_for_ref)
 
       subject
     end

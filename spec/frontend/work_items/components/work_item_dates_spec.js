@@ -2,7 +2,7 @@ import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import { mockTracking } from 'helpers/tracking_helper';
-import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { Mousetrap } from '~/lib/mousetrap';
 import { newDate } from '~/lib/utils/datetime/date_calculation_utility';
@@ -223,7 +223,6 @@ describe('WorkItemDueDate component', () => {
                 startDate: '2022-01-01',
               },
             },
-            useWorkItemFeatures: true,
           });
         });
 
@@ -274,7 +273,7 @@ describe('WorkItemDueDate component', () => {
           await editAndApplyStartDate('2022-01-01T00:00:00.000Z');
         });
 
-        it('passes useWorkItemFeatures as true to the mutation', () => {
+        it('sends the dates to the mutation', () => {
           expect(mutationHandler).toHaveBeenCalledWith({
             input: {
               id: workItemId,
@@ -283,7 +282,6 @@ describe('WorkItemDueDate component', () => {
                 startDate: '2022-01-01',
               },
             },
-            useWorkItemFeatures: true,
           });
         });
       });
@@ -327,6 +325,50 @@ describe('WorkItemDueDate component', () => {
           ]);
         });
       });
+    });
+  });
+
+  describe('clicks in a real datepicker calendar while editing', () => {
+    beforeEach(async () => {
+      wrapper = mountExtended(WorkItemDates, {
+        apolloProvider: createMockApollo([[updateWorkItemMutation, updateWorkItemMutationHandler]]),
+        propsData: {
+          canUpdate: true,
+          dueDate: null,
+          startDate: null,
+          workItemType: 'Task',
+          workItem: updateWorkItemMutationResponse.data.workItemUpdate.workItem,
+        },
+      });
+      findEditButton().vm.$emit('click');
+      await nextTick();
+    });
+
+    it.each`
+      picker     | findPicker
+      ${'start'} | ${findStartDatePicker}
+      ${'due'}   | ${findDueDatePicker}
+    `('keeps editing after a click in the $picker calendar', async ({ findPicker }) => {
+      findPicker().vm.show();
+      const weekday = document.querySelector('.pika-single:not(.is-hidden) .pika-table th');
+
+      expect(document.body.contains(weekday)).toBe(true);
+      expect(wrapper.element.contains(weekday)).toBe(false);
+
+      weekday.click();
+      await nextTick();
+
+      expect(findDatePickersWrapper().exists()).toBe(true);
+      expect(findWorkItemSidebarWidget().emitted('stop-editing')).toBeUndefined();
+      expect(updateWorkItemMutationHandler).not.toHaveBeenCalled();
+    });
+
+    it('stops editing after a click outside the widget and the calendars', async () => {
+      document.body.click();
+      await nextTick();
+
+      expect(findDatePickersWrapper().exists()).toBe(false);
+      expect(findWorkItemSidebarWidget().emitted('stop-editing')).toHaveLength(1);
     });
   });
 });

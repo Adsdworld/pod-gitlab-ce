@@ -29,6 +29,7 @@ module Banzai
       def nodes_visible_to_user(user, nodes)
         group_attr = 'data-group'
         groups = lazy { grouped_objects_for_nodes(nodes, reference_resolver.groups, group_attr) }
+        mentioned_users = lazy { grouped_objects_for_nodes(nodes, reference_resolver.users, self.class.data_attribute) }
         visible = []
         remaining = []
 
@@ -48,7 +49,7 @@ module Banzai
         # and does not have the same project id as the current project
         # base class will check if user can read the project that contains
         # the user reference.
-        visible + super(current_user, remaining)
+        (visible + super(current_user, remaining)).select { |node| resolvable_user?(node, mentioned_users) }
       end
 
       def nodes_user_can_reference(current_user, nodes)
@@ -77,6 +78,10 @@ module Banzai
       end
 
       private
+
+      def resolvable_user?(node, mentioned_users)
+        !node.has_attribute?(self.class.data_attribute) || mentioned_users[node].present?
+      end
 
       # Check if project belongs to a group which
       # user can read.

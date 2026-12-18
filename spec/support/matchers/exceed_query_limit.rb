@@ -12,7 +12,7 @@ module ExceedQueryLimitHelpers
       return combined_counts if @show_common_queries
 
       combined_counts
-        .transform_values { select_suffixes_with_diffs(_1) }
+        .transform_values { |suffixes| select_suffixes_with_diffs(suffixes) }
         .reject { |_prefix, suffs| suffs.empty? }
     end
 

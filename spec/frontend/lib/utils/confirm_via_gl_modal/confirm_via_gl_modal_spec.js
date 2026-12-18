@@ -64,13 +64,18 @@ describe('confirmViaGlModal', () => {
     expect(confirmAction).toHaveBeenCalledWith('message', { [configKey]: value });
   });
 
-  it('uses message as modalHtmlMessage value when data-is-html-message is true', () => {
-    el = createElement(`<a data-is-html-message="true" href="#"></a>`);
+  describe('when data-is-html-message is true', () => {
     const message = 'Hola mundo!';
 
-    confirmViaGlModal(message, el);
+    beforeEach(() => {
+      el = createElement(`<a data-is-html-message="true" href="#"></a>`);
 
-    expect(confirmAction).toHaveBeenCalledWith(message, { modalHtmlMessage: message });
+      confirmViaGlModal(message, el);
+    });
+
+    it('uses message as modalHtmlMessage value', () => {
+      expect(confirmAction).toHaveBeenCalledWith(message, { modalHtmlMessage: message });
+    });
   });
 
   it('uses data-tracking-event attributes to prepare trackEventConfig', () => {

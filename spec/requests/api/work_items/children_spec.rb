@@ -5,7 +5,22 @@ require 'spec_helper'
 RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :private, reporters: user) }
+  let_it_be(:unauthorized_user) { create(:user, guest_of: project) }
+  let_it_be(:unreadable_project) { create(:project, :private) }
+  let_it_be(:cross_boundary_project) { create(:project, :private) }
+  let_it_be(:user_pat) { create(:personal_access_token, user: user) }
+  let_it_be(:unauthorized_user_pat) { create(:personal_access_token, user: unauthorized_user) }
+
+  let_it_be(:ai_workflows_token) do
+    create(:oauth_access_token, user: user, scopes: [:ai_workflows],
+      application: create(:oauth_application, owner: user))
+  end
+
   let_it_be_with_reload(:parent_work_item) { create(:work_item, :issue, project: project) }
+  # The referenced groups share this root. To check a referenced issue's work item type, Banzai loads the issue's
+  # top-level group once per request, and notes pay the same cost. Batching doesn't change that, so a new root for each
+  # added item would fail the N+1 specs on a cost this endpoint doesn't add.
+  let_it_be(:referenced_root_group) { create(:group, :private) }
 
   # Creating a note touches the noteable, which fails on a frozen record once it is over a minute old.
   let_it_be_with_reload(:first_child) { create(:work_item, :task, project: project, title: 'First child') }
@@ -24,6 +39,17 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
     stub_feature_flags(work_item_rest_api: true)
   end
 
+  def api(path, api_user = nil, **options)
+    shared_pat = { user => user_pat, unauthorized_user => unauthorized_user_pat }[api_user]
+    return super if shared_pat.nil? || options.any?
+
+    super(path, personal_access_token: shared_pat)
+  end
+
+  shared_context 'with an ai_workflows token on the shared application' do
+    let(:oauth_token) { ai_workflows_token }
+  end
+
   it_behaves_like 'work item list routes declaring cursor pagination', 'children'
 
   shared_examples 'children GET endpoint' do
@@ -36,7 +62,7 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
     end
 
     it 'returns 404 when the parent work item does not exist' do
-      get api(api_request_path.sub("/#{parent_work_item.iid}/", "/#{non_existing_record_iid}/"), user)
+      get api(work_item_path_with_iid(api_request_path, from: parent_work_item.iid), user)
 
       expect(response).to have_gitlab_http_status(:not_found)
     end
@@ -124,8 +150,7 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
     end
 
     context 'when a child is not readable by the current user' do
-      let_it_be(:other_project) { create(:project, :private) }
-      let_it_be(:hidden_child) { create(:work_item, :task, project: other_project, title: 'Hidden') }
+      let_it_be(:hidden_child) { create(:work_item, :task, project: unreadable_project, title: 'Hidden') }
       let(:unreadable_record_id) { hidden_child.id }
 
       before_all do
@@ -158,6 +183,8 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
     end
 
     it_behaves_like 'allows access with the ai_workflows scope' do
+      include_context 'with an ai_workflows token on the shared application'
+
       let(:api_request) { get api(api_request_path, oauth_access_token: oauth_token) }
 
       it 'returns the children' do
@@ -176,8 +203,9 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
     end
 
     it 'does not issue N+1 queries when more children are added' do
-      # Have the baseline already include a child in a sibling project. Adding the next child
-      # in that same sibling project then doesn't trigger any new project policy loads
+      # Have the baseline already include a child in a sibling project, so the policy preloader's fixed
+      # queries are in the baseline. The extra child is in a new project, so if the read checks on the
+      # children aren't batched, the extra child adds queries.
       sibling_project = create(:project, :private, reporters: user)
       baseline_sibling_child = create(:work_item, :task, project: sibling_project)
       create(:parent_link, work_item: baseline_sibling_child, work_item_parent: parent_work_item,
@@ -190,7 +218,7 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
         get api(api_request_path, user)
       end
 
-      extra_child = create(:work_item, :task, project: sibling_project)
+      extra_child = create(:work_item, :task, project: create(:project, :private, reporters: user))
       create(:parent_link, work_item: extra_child, work_item_parent: parent_work_item, relative_position: 400)
 
       # Settle any first-touch costs for users / preferences materialized above.
@@ -228,6 +256,54 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
       expect(json_response.filter_map { |child| child['duplicated_to_work_item_url'] }.size).to eq(2)
     end
 
+    # Each added child's description references records in a new project and group and mentions a new user. The baseline
+    # has two, because one referenced project is queried differently from several.
+    it 'does not issue N+1 queries for descriptions that reference records in other projects' do
+      description_params = { features: 'description' }
+      2.times { add_child_referencing_another_project }
+
+      get api(api_request_path, user), params: description_params
+
+      baseline = ActiveRecord::QueryRecorder.new do
+        get api(api_request_path, user), params: description_params
+      end
+      baseline_with_cached = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        get api(api_request_path, user), params: description_params
+      end
+
+      3.times { add_child_referencing_another_project }
+
+      # A batched preload (IN list or unnest array) is a query cache hit only when its IDs come back in the
+      # same order, so count those with cached queries included: that count does not depend on the order.
+      preloads = /IN \(|unnest\(/
+
+      expect { get api(api_request_path, user), params: description_params }
+        .not_to exceed_query_limit(baseline).ignoring(preloads)
+      expect { get api(api_request_path, user), params: description_params }
+        .not_to exceed_all_query_limit(baseline_with_cached).for_query(preloads)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      descriptions_linking_a_merge_request = json_response.count do |child|
+        child.dig('features', 'description', 'description_html')&.include?('gfm-merge_request')
+      end
+      # The two baseline children and the three added ones, each linking its referenced merge request.
+      expect(descriptions_linking_a_merge_request).to eq(5)
+    end
+
+    def add_child_referencing_another_project
+      referenced_group = create(:group, :private, parent: referenced_root_group)
+      referenced_project = create(:project, :private, group: referenced_group, reporters: user)
+      referenced_issue = create(:issue, project: referenced_project)
+      referenced_merge_request = create(:merge_request, source_project: referenced_project)
+
+      child = create(:work_item, :task, project: project, description: <<~MARKDOWN)
+        Blocked by #{referenced_issue.to_reference(full: true)}, fixed in #{referenced_merge_request.to_reference(full: true)}.
+        cc #{create(:user).to_reference}
+      MARKDOWN
+
+      create(:parent_link, work_item: child, work_item_parent: parent_work_item)
+    end
+
     def add_moved_and_duplicate_children
       moved_child = create(:work_item, :task, project: project,
         moved_to: create(:work_item, :task, project: create(:project, :private, reporters: user)))
@@ -256,22 +332,17 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
   end
 
   shared_context 'for attach child work item' do
-    let_it_be(:unauthorized_user) { create(:user, guest_of: project) }
-    let(:child) { create(:work_item, :task, project: project) }
+    let_it_be_with_reload(:child) { create(:work_item, :task, project: project) }
+    let_it_be(:unreadable_child_work_item) { create(:work_item, :task, project: unreadable_project) }
+
+    before_all { cross_boundary_project.add_reporter(user) }
+
     let(:already_attached_child) { first_child }
     let(:other_parent_work_item) { create(:work_item, :issue, project: project) }
     let(:invalid_hierarchy_child_work_item) { create(:work_item, :issue, project: project) }
     let(:confidential_parent_work_item) { create(:work_item, :issue, :confidential, project: project) }
 
-    let(:cross_boundary_child_work_item) do
-      other_project = create(:project, :private, reporters: user)
-      create(:work_item, :task, project: other_project)
-    end
-
-    let(:unreadable_child_work_item) do
-      other_project = create(:project, :private)
-      create(:work_item, :task, project: other_project)
-    end
+    let(:cross_boundary_child_work_item) { create(:work_item, :task, project: cross_boundary_project) }
   end
 
   describe 'POST /projects/:id/-/work_items/:work_item_iid/children/:child_id' do
@@ -281,7 +352,8 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
       ->(work_item_iid:, child_id:) { "/projects/#{project.id}/-/work_items/#{work_item_iid}/children/#{child_id}" }
     end
 
-    it_behaves_like 'authorizing granular token permissions', :update_work_item, expected_success_status: :created do
+    it_behaves_like 'authorizing granular token permissions', :update_work_item_hierarchy,
+      expected_success_status: :created do
       let(:boundary_object) { project }
       let(:api_request_path) { path_for.call(work_item_iid: parent_work_item.iid, child_id: child.id) }
       let(:request) do
@@ -291,16 +363,18 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
 
     it_behaves_like 'attach child work item endpoint'
 
-    it_behaves_like 'denies access with the ai_workflows scope' do
+    it_behaves_like 'allows access with the ai_workflows scope', :created do
+      include_context 'with an ai_workflows token on the shared application'
+
       let(:api_request) do
         post api(path_for.call(work_item_iid: parent_work_item.iid, child_id: child.id),
           oauth_access_token: oauth_token)
       end
 
-      it 'does not attach the child' do
+      it 'attaches the child' do
         api_request
 
-        expect(child.reload.work_item_parent).to be_nil
+        expect(child.reload.work_item_parent).to eq(parent_work_item)
       end
     end
   end
@@ -316,7 +390,8 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
       }
     end
 
-    it_behaves_like 'authorizing granular token permissions', :update_work_item, expected_success_status: :created do
+    it_behaves_like 'authorizing granular token permissions', :update_work_item_hierarchy,
+      expected_success_status: :created do
       let(:boundary_object) { project }
       let(:api_request_path) { path_for.call(work_item_iid: parent_work_item.iid, child_id: child.id) }
       let(:request) do
@@ -328,30 +403,26 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
   end
 
   shared_context 'for detach child work item' do
-    let_it_be(:unauthorized_user) { create(:user, guest_of: project) }
     let_it_be_with_reload(:attached_child) { create(:work_item, :task, project: project) }
-    let(:other_parent_work_item) { create(:work_item, :issue, project: project) }
 
-    let(:unreadable_child_work_item) do
-      other_project = create(:project, :private)
-      child = create(:work_item, :task, project: other_project)
+    let_it_be(:unreadable_child_work_item) do
+      child = create(:work_item, :task, project: unreadable_project)
       create(:parent_link, work_item: child, work_item_parent: parent_work_item)
       child
     end
 
-    let(:unlinked_unreadable_child_work_item) do
-      other_project = create(:project, :private)
-      create(:work_item, :task, project: other_project)
-    end
+    let(:other_parent_work_item) { create(:work_item, :issue, project: project) }
+
+    let(:unlinked_unreadable_child_work_item) { create(:work_item, :task, project: unreadable_project) }
 
     let(:cross_boundary_attached_child) do
-      other_project = create(:project, :private, reporters: user)
-      child = create(:work_item, :task, project: other_project)
+      child = create(:work_item, :task, project: cross_boundary_project)
       create(:parent_link, work_item: child, work_item_parent: parent_work_item)
       child
     end
 
     before_all do
+      cross_boundary_project.add_reporter(user)
       create(:parent_link, work_item: attached_child, work_item_parent: parent_work_item)
     end
   end
@@ -363,7 +434,8 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
       ->(work_item_iid:, child_id:) { "/projects/#{project.id}/-/work_items/#{work_item_iid}/children/#{child_id}" }
     end
 
-    it_behaves_like 'authorizing granular token permissions', :update_work_item, expected_success_status: :no_content do
+    it_behaves_like 'authorizing granular token permissions', :update_work_item_hierarchy,
+      expected_success_status: :no_content do
       let(:boundary_object) { project }
       let(:api_request_path) { path_for.call(work_item_iid: parent_work_item.iid, child_id: attached_child.id) }
       let(:request) do
@@ -373,16 +445,18 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
 
     it_behaves_like 'detach child work item endpoint'
 
-    it_behaves_like 'denies access with the ai_workflows scope' do
+    it_behaves_like 'allows access with the ai_workflows scope', :no_content do
+      include_context 'with an ai_workflows token on the shared application'
+
       let(:api_request) do
         delete api(path_for.call(work_item_iid: parent_work_item.iid, child_id: attached_child.id),
           oauth_access_token: oauth_token)
       end
 
-      it 'keeps the child attached' do
+      it 'detaches the child' do
         api_request
 
-        expect(attached_child.reload.work_item_parent).to eq(parent_work_item)
+        expect(attached_child.reload.work_item_parent).to be_nil
       end
     end
   end
@@ -398,7 +472,8 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
       }
     end
 
-    it_behaves_like 'authorizing granular token permissions', :update_work_item, expected_success_status: :no_content do
+    it_behaves_like 'authorizing granular token permissions', :update_work_item_hierarchy,
+      expected_success_status: :no_content do
       let(:boundary_object) { project }
       let(:api_request_path) { path_for.call(work_item_iid: parent_work_item.iid, child_id: attached_child.id) }
       let(:request) do
@@ -410,19 +485,18 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
   end
 
   shared_context 'for reorder child work item' do
-    let_it_be(:unauthorized_user) { create(:user, guest_of: project) }
+    before_all { cross_boundary_project.add_reporter(user) }
+
     let_it_be(:non_sibling_work_item) { create(:work_item, :task, project: project) }
 
     let_it_be(:unreadable_sibling_work_item) do
-      other_project = create(:project, :private)
-      work_item = create(:work_item, :task, project: other_project)
+      work_item = create(:work_item, :task, project: unreadable_project)
       create(:parent_link, work_item: work_item, work_item_parent: parent_work_item, relative_position: 400)
       work_item
     end
 
     let_it_be(:cross_boundary_sibling_work_item) do
-      other_project = create(:project, :private, reporters: user)
-      work_item = create(:work_item, :task, project: other_project, title: 'Cross-boundary child')
+      work_item = create(:work_item, :task, project: cross_boundary_project, title: 'Cross-boundary child')
       create(:parent_link, work_item: work_item, work_item_parent: parent_work_item, relative_position: 500)
       work_item
     end
@@ -435,7 +509,8 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
       ->(work_item_iid:, child_id:) { "/projects/#{project.id}/-/work_items/#{work_item_iid}/children/#{child_id}" }
     end
 
-    it_behaves_like 'authorizing granular token permissions', :update_work_item, expected_success_status: :ok do
+    it_behaves_like 'authorizing granular token permissions', :update_work_item_hierarchy,
+      expected_success_status: :ok do
       let(:boundary_object) { project }
       let(:api_request_path) { path_for.call(work_item_iid: parent_work_item.iid, child_id: second_child.id) }
       let(:request) do
@@ -445,14 +520,20 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
 
     it_behaves_like 'reorder child work item endpoint'
 
-    it_behaves_like 'denies access with the ai_workflows scope' do
+    it_behaves_like 'allows access with the ai_workflows scope' do
+      include_context 'with an ai_workflows token on the shared application'
+
       let(:api_request) do
         put api(path_for.call(work_item_iid: parent_work_item.iid, child_id: second_child.id),
           oauth_access_token: oauth_token), params: { move_after_id: first_child.id }
       end
 
-      it 'does not reorder the child' do
-        expect { api_request }.not_to change { second_child.reload.parent_link.relative_position }
+      it 'reorders the child', :aggregate_failures do
+        api_request
+
+        expect(json_response['id']).to eq(second_child.id)
+        expect(second_child.reload.parent_link.relative_position)
+          .to be < first_child.reload.parent_link.relative_position
       end
     end
   end
@@ -468,7 +549,8 @@ RSpec.describe API::WorkItems::Children, feature_category: :portfolio_management
       }
     end
 
-    it_behaves_like 'authorizing granular token permissions', :update_work_item, expected_success_status: :ok do
+    it_behaves_like 'authorizing granular token permissions', :update_work_item_hierarchy,
+      expected_success_status: :ok do
       let(:boundary_object) { project }
       let(:api_request_path) { path_for.call(work_item_iid: parent_work_item.iid, child_id: second_child.id) }
       let(:request) do

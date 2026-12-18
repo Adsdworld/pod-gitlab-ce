@@ -15,6 +15,8 @@ admin_roles:
 ai_catalog_item_consumers:
 - ai_catalog_item_consumers.parent_item_consumer_id
 - ai_flow_triggers.ai_catalog_item_consumer_id
+# Cascade-only until Disable removes the managed triggers first: https://gitlab.com/gitlab-org/gitlab/-/work_items/641244
+- ai_flow_triggers.factory_consumer_id
 ai_catalog_items:
 - ai_catalog_item_consumers.ai_catalog_item_id
 - ai_catalog_item_stars.ai_catalog_item_id
@@ -135,6 +137,8 @@ environments:
 - dora_daily_metrics.environment_id
 - job_environments.environment_id
 events:
+# Session link rows have no object storage, counters or audit events, so the cascade is the intended cleanup.
+- duo_workflows_workflow_activity_events.event_id
 - push_event_payloads.event_id
 external_status_checks:
 - external_status_checks_protected_branches.external_status_check_id
@@ -284,8 +288,9 @@ merge_requests:
 - duo_workflows_workflow_merge_requests.merge_request_id
 - duo_workflows_workflows.merge_request_id
 - environments.merge_request_id
-- excluded_merge_requests.merge_request_id
 - import_sync_external_objects.merge_request_id
+# Cascade-only by design: one row per merge request, holding only ids.
+- merge_request_agent_attributions.merge_request_id
 - merge_request_approval_metrics.merge_request_id
 - merge_request_assignees.merge_request_id
 - merge_request_assignment_events.merge_request_id
@@ -438,6 +443,7 @@ namespaces:
 - duo_workflow_session_artifacts.namespace_id
 - duo_workflows_checkpoint_writes.namespace_id
 - duo_workflows_events.namespace_id
+- duo_workflows_workflow_activity_events.namespace_id # cascade: sharding key, rows deleted with the namespace
 - duo_workflows_workflow_merge_requests.namespace_id
 - duo_workflows_workflow_notes.namespace_id
 - duo_workflows_workflow_pipelines.namespace_id
@@ -558,7 +564,6 @@ namespaces:
 - observability_group_o11y_settings.group_id
 - observability_metrics_issues_connections.namespace_id
 - observability_project_o11y_settings.namespace_id
-- onboarding_progresses.namespace_id
 - orbit_namespace_enrollments.namespace_id
 - p_ai_active_context_code_enabled_namespaces.namespace_id
 - packages_debian_group_architectures.group_id
@@ -606,6 +611,9 @@ namespaces:
 - scim_identities.group_id
 - scim_oauth_access_tokens.group_id
 - secrets_manager_namespace_enrollments.namespace_id
+# Cascade-only by design: CI/CD variable migration runs and items are bookkeeping rows with no cleanup of their own.
+- secrets_manager_variable_migration_items.namespace_id
+- secrets_manager_variable_migration_runs.namespace_id
 - security_orchestration_policy_configurations.namespace_id
 - security_orchestration_policy_rule_schedules.namespace_id
 - security_policy_requirements.namespace_id
@@ -810,7 +818,6 @@ organizations:
 - labels.organization_id
 - ldap_admin_role_links.organization_id
 - member_roles.organization_id
-- merge_request_diff_commit_users.organization_id
 - namespaces.organization_id
 - non_sql_service_pings.organization_id
 - notes.organization_id
@@ -834,7 +841,6 @@ organizations:
 - organization_settings.organization_id
 - organization_teams.organization_id
 - organization_user_details.organization_id
-- organization_users.organization_id
 - personal_access_token_granular_scopes.organization_id
 - personal_access_token_last_used_ips.organization_id
 - personal_access_tokens.organization_id
@@ -966,6 +972,7 @@ projects:
 - duo_workflow_session_artifacts.project_id
 - duo_workflows_checkpoint_writes.project_id
 - duo_workflows_events.project_id
+- duo_workflows_workflow_activity_events.project_id # cascade: sharding key, rows deleted with the project
 - duo_workflows_workflow_merge_requests.project_id
 - duo_workflows_workflow_notes.project_id
 - duo_workflows_workflow_pipelines.project_id
@@ -1021,6 +1028,8 @@ projects:
 - lfs_file_locks.project_id
 - lfs_objects_projects.project_id
 - lists.project_id
+# Cascade-only by design: the merge_request_id cascade removes each row as the project's merge requests are destroyed first.
+- merge_request_agent_attributions.project_id
 - merge_request_approval_metrics.target_project_id
 - merge_request_assignees.project_id
 - merge_request_assignment_events.project_id
@@ -1028,7 +1037,6 @@ projects:
 - merge_request_cleanup_schedules.project_id
 - merge_request_context_commit_diff_files.project_id
 - merge_request_context_commits.project_id
-- merge_request_diff_details.project_id
 - merge_request_diff_files.project_id
 - merge_request_diffs.project_id
 - merge_request_merge_schedules.project_id
@@ -1271,6 +1279,8 @@ protected_tags:
 releases:
 - catalog_resource_versions.release_id
 - evidences.release_id
+# Cascade-only by design: one row per release, mapping it to a GitHub object by id.
+- import_sync_external_objects.release_id
 - milestone_releases.release_id
 - release_links.release_id
 saved_views:
@@ -1474,6 +1484,9 @@ users:
 - user_callouts.user_id
 - user_credit_card_validations.user_id
 - user_custom_attributes.user_id
+# No ON DELETE action on purpose: deleting an owner fails while their personal agents exist.
+# Users::DestroyService deletes the agents first in https://gitlab.com/gitlab-org/gitlab/-/work_items/642868.
+- user_details.provisioned_by_user_id
 - user_details.user_id
 - user_follow_users.followee_id
 - user_follow_users.follower_id

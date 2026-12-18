@@ -180,7 +180,7 @@ export default {
     });
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     this.statusPoller.stopPolling();
   },
 

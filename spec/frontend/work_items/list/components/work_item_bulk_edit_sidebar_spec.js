@@ -616,7 +616,7 @@ describe('WorkItemBulkEditSidebar component', () => {
   });
 
   describe('chunked bulk edit', () => {
-    it('chunks 80 items into 3 groups of 25 and 1 group of 5', async () => {
+    it('chunks 80 items into 5 groups of 15 and 1 group of 5', async () => {
       const manyItems = Array.from({ length: 80 }, (_, i) => ({
         id: `gid://gitlab/WorkItem/${i + 1}`,
         title: `Work Item ${i + 1}`,
@@ -625,7 +625,7 @@ describe('WorkItemBulkEditSidebar component', () => {
 
       // Create a handler that works for multiple calls
       const chunkHandler = jest.fn().mockResolvedValue({
-        data: { workItemBulkUpdate: { updatedWorkItemCount: 25 } },
+        data: { workItemBulkUpdate: { updatedWorkItemCount: 15 } },
       });
 
       createComponent({
@@ -639,43 +639,28 @@ describe('WorkItemBulkEditSidebar component', () => {
       findForm().vm.$emit('submit', { preventDefault: () => {} });
       await waitForPromises();
 
-      expect(chunkHandler).toHaveBeenCalledTimes(4);
+      expect(chunkHandler).toHaveBeenCalledTimes(6);
 
-      expect(chunkHandler).toHaveBeenNthCalledWith(1, {
-        input: {
-          fullPath: 'group/project',
-          ids: manyItems.slice(0, 25).map((item) => item.id),
-          stateEvent: 'REOPEN',
-        },
-      });
-
-      expect(chunkHandler).toHaveBeenNthCalledWith(2, {
-        input: {
-          fullPath: 'group/project',
-          ids: manyItems.slice(25, 50).map((item) => item.id),
-          stateEvent: 'REOPEN',
-        },
-      });
-
-      expect(chunkHandler).toHaveBeenNthCalledWith(3, {
-        input: {
-          fullPath: 'group/project',
-          ids: manyItems.slice(50, 75).map((item) => item.id),
-          stateEvent: 'REOPEN',
-        },
-      });
-
-      expect(chunkHandler).toHaveBeenNthCalledWith(4, {
-        input: {
-          fullPath: 'group/project',
-          ids: manyItems.slice(75, 80).map((item) => item.id),
-          stateEvent: 'REOPEN',
-        },
+      [
+        [0, 15],
+        [15, 30],
+        [30, 45],
+        [45, 60],
+        [60, 75],
+        [75, 80],
+      ].forEach(([from, to], index) => {
+        expect(chunkHandler).toHaveBeenNthCalledWith(index + 1, {
+          input: {
+            fullPath: 'group/project',
+            ids: manyItems.slice(from, to).map((item) => item.id),
+            stateEvent: 'REOPEN',
+          },
+        });
       });
     });
 
     it('shows error when some chunks fail during bulk edit', async () => {
-      const manyItems = Array.from({ length: 26 }, (_, i) => ({
+      const manyItems = Array.from({ length: 16 }, (_, i) => ({
         id: `gid://gitlab/WorkItem/${i + 1}`,
         title: `Work Item ${i + 1}`,
         workItemType: { id: 'gid://gitlab/WorkItems::Type/5' },
@@ -684,7 +669,7 @@ describe('WorkItemBulkEditSidebar component', () => {
       const networkError = new Error('Network error');
       const failingHandler = jest
         .fn()
-        .mockResolvedValueOnce({ data: { workItemBulkUpdate: { updatedWorkItemCount: 25 } } })
+        .mockResolvedValueOnce({ data: { workItemBulkUpdate: { updatedWorkItemCount: 15 } } })
         .mockRejectedValueOnce(networkError);
 
       createComponent({

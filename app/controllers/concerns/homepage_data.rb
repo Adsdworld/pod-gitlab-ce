@@ -45,3 +45,5 @@ module HomepageData
     event_data
   end
 end
+
+HomepageData.prepend_mod

@@ -8,7 +8,7 @@ import {
   GlEmptyState,
   GlLoadingIcon,
 } from '@gitlab/ui';
-import FeatureLibraryUpgradeCta from 'ee_component/super_sidebar/components/feature_library/feature_library_upgrade_cta.vue';
+import FeatureLibraryUpgradeCta from 'ee_else_ce/super_sidebar/components/feature_library/feature_library_upgrade_cta.vue';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { s__, n__, sprintf } from '~/locale';
 import axios from '~/lib/utils/axios_utils';
@@ -64,12 +64,6 @@ export default {
   modalId: MODAL_ID,
   DEFAULT_DEBOUNCE_AND_THROTTLE_MS,
   searchInputDescriptionId: 'feature-library-search-input-description',
-  i18n: {
-    searchInProgress: s__('FeatureLibrary|Searching for features …'),
-    searchInputDescription: s__(
-      'FeatureLibrary|Press Enter or the down arrow key to move to the first search result.',
-    ),
-  },
   inject: {
     panelType: { default: '' },
     resourceId: { default: null },
@@ -150,6 +144,7 @@ export default {
           description: item.description,
           icon: item.library_icon || item.icon,
           tier: item.tier,
+          tierGated: item.tier_gated,
           category: section.id,
           link: item.link,
         })),
@@ -158,25 +153,32 @@ export default {
     catalogById() {
       return Object.fromEntries(this.catalog.map((item) => [item.id, item]));
     },
-    categoryOptions() {
-      return [
-        { id: ALL_CATEGORIES, title: s__('FeatureLibrary|All') },
-        ...this.catalogSections.map((section) => ({ id: section.id, title: section.title })),
-      ];
-    },
-    scopedCatalog() {
-      if (this.selectedCategory === ALL_CATEGORIES) return this.catalog;
-
-      return this.catalog.filter((item) => item.category === this.selectedCategory);
-    },
-    filteredItems() {
-      if (!this.trimmedQuery) return this.scopedCatalog;
+    searchMatches() {
+      if (!this.trimmedQuery) return this.catalog;
 
       return rankSearchResults({
-        catalog: this.scopedCatalog,
+        catalog: this.catalog,
         query: this.trimmedQuery,
         synonymIds: this.searchResultIds,
       });
+    },
+    categoryOptions() {
+      const countFor = (categoryId) =>
+        this.searchMatches.filter((item) => item.category === categoryId).length;
+
+      return [
+        { id: ALL_CATEGORIES, title: s__('FeatureLibrary|All'), count: this.searchMatches.length },
+        ...this.catalogSections.map((section) => ({
+          id: section.id,
+          title: section.title,
+          count: countFor(section.id),
+        })),
+      ];
+    },
+    filteredItems() {
+      if (this.selectedCategory === ALL_CATEGORIES) return this.searchMatches;
+
+      return this.searchMatches.filter((item) => item.category === this.selectedCategory);
     },
     // Sections with their items, honoring the progressive reveal limit.
     // Used when not searching, so each category renders under its own heading.
@@ -220,6 +222,9 @@ export default {
     showResultsGrid() {
       return Boolean(this.trimmedQuery) || this.hasActiveCategoryFilter;
     },
+    showExplorePageButtons() {
+      return this.explorePageButtons.length > 0 && !this.showResultsGrid;
+    },
     showGroupedSections() {
       return !this.showResultsGrid;
     },
@@ -242,6 +247,12 @@ export default {
     showExploreEntries() {
       return this.isLoadingExploreCatalog || this.hasExplorePages;
     },
+    explorePageButtonsGridClass() {
+      return {
+        'sm:gl-grid-cols-2': this.explorePageButtons.length === 2,
+        'sm:gl-grid-cols-3': this.explorePageButtons.length > 2,
+      };
+    },
     explorePageButtons() {
       if (this.isLoadingExploreCatalog) {
         return Array.from({ length: LOADING_PAGE_BUTTON_COUNT }, (_, index) => ({
@@ -250,10 +261,11 @@ export default {
         }));
       }
 
-      return this.explorePages.map(({ plan, title, subtitle }) => ({
+      // On CE the Registration Features card and the page it opens have different titles.
+      return this.explorePages.map(({ plan, entry_title: entryTitle, title, subtitle }) => ({
         key: plan,
         plan,
-        title,
+        title: entryTitle || title,
         subtitle,
       }));
     },
@@ -263,19 +275,15 @@ export default {
     activeExplorePage() {
       return this.explorePages.find(({ plan }) => plan === this.activeExplorePlan) || null;
     },
-    headerTitle() {
-      return this.activeExplorePage?.title || s__('FeatureLibrary|Feature catalog');
-    },
     // On the first open the page buttons replace the skeletons once the catalog loads.
-    showsExplorePageButtons() {
+    canTrackExplorePageButtons() {
       return this.isModalOpen && this.hasExplorePages;
     },
     emptyStateTitle() {
       return s__('FeatureLibrary|No features match your search');
     },
-    // An open Explore page hides the results, so their status isn't announced.
     searchStatusMessage() {
-      if (this.activeExplorePage || !this.trimmedQuery) {
+      if (!this.trimmedQuery) {
         return '';
       }
 
@@ -288,18 +296,18 @@ export default {
       }
 
       if (this.isSearching) {
-        return this.$options.i18n.searchInProgress;
+        return s__('FeatureLibrary|Searching for features …');
       }
 
       return this.emptyStateTitle;
     },
   },
   watch: {
-    showsExplorePageButtons(shown) {
+    canTrackExplorePageButtons(shown) {
       if (shown) this.trackExplorePageButtonsViewed();
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.cancelReveal();
   },
   methods: {
@@ -325,14 +333,20 @@ export default {
       this.trackEvent(EVENT_CLICK_CATEGORY_FILTER_IN_FEATURE_LIBRARY_MODAL, { label: next });
       this.$refs.searchBox?.focusInput?.();
     },
+    // Reveal during the opening transition so the rest of the catalog is in place
+    // by the time it ends. Skip a frame first, so only the first chunk mounts
+    // before the modal's first frame. A cancelled show emits no hidden, so reset here too.
     onShow() {
+      this.cancelReveal();
+      this.renderLimit = ITEMS_PER_RENDER_FRAME;
+      this.revealFrameId = window.requestAnimationFrame(() => this.revealRemainingItems());
+
       if (!this.explorePagesAvailable || !this.resourceId || this.exploreCatalogRequested) return;
 
       this.loadExploreCatalog();
     },
     onShown() {
       this.$refs.searchBox?.focusInput();
-      this.revealRemainingItems();
       this.trackEvent(EVENT_OPEN_FEATURE_LIBRARY_MODAL);
       this.isModalOpen = true;
     },
@@ -527,52 +541,55 @@ export default {
   <gl-modal
     :modal-id="$options.modalId"
     :aria-label="s__('FeatureLibrary|Feature catalog')"
+    :hide-header="!activeExplorePage"
     hide-footer
     modal-class="feature-library-modal"
-    body-class="gl-flex gl-flex-col gl-overflow-hidden !gl-pb-0"
+    content-class="!gl-bg-default"
+    :body-class="[
+      'gl-flex gl-flex-col gl-overflow-hidden !gl-px-5 !gl-pb-0',
+      { '!gl-pt-5': !activeExplorePage },
+    ]"
     size="lg"
-    hide-header
+    visible
     @show="onShow"
     @shown="onShown"
     @hidden="onHidden"
   >
-    <div
-      v-if="showExploreEntries"
-      class="gl-my-4 gl-flex gl-flex-wrap gl-items-center gl-gap-x-3 gl-gap-y-4"
-      data-testid="feature-library-header"
-    >
-      <gl-button
-        v-if="activeExplorePage"
-        category="tertiary"
-        icon="chevron-lg-left"
-        :aria-label="s__('FeatureLibrary|Back to all features')"
-        data-testid="feature-library-back"
-        @click="closeExplorePage"
-      />
-      <h2
-        ref="title"
-        tabindex="-1"
-        class="gl-heading-3 gl-m-0 gl-grow"
-        data-testid="feature-library-title"
+    <template #modal-header>
+      <div
+        class="gl-flex gl-grow gl-flex-wrap gl-items-center gl-gap-x-3 gl-gap-y-4"
+        data-testid="feature-library-header"
       >
-        {{ headerTitle }}
-      </h2>
-      <!-- The backend sends no CTA when the viewer can't purchase. -->
-      <feature-library-upgrade-cta
-        v-if="activeExplorePage && activeExplorePage.cta"
-        class="gl-ml-8 sm:gl-ml-0"
-        :cta="activeExplorePage.cta"
-        @click="onExploreCtaClick"
-      />
-    </div>
-    <div
-      v-if="!activeExplorePage"
-      :class="{ 'gl-mb-5 gl-mt-2 gl-flex gl-flex-col gl-gap-4': showExploreEntries }"
-    >
+        <gl-button
+          v-if="activeExplorePage"
+          category="tertiary"
+          icon="chevron-lg-left"
+          :aria-label="s__('FeatureLibrary|Back to all features')"
+          data-testid="feature-library-back"
+          @click="closeExplorePage"
+        />
+        <h2
+          v-if="activeExplorePage"
+          ref="title"
+          tabindex="-1"
+          class="modal-title gl-grow"
+          data-testid="feature-library-title"
+        >
+          {{ activeExplorePage.title }}
+        </h2>
+        <!-- The backend sends no CTA when the viewer can't purchase. -->
+        <feature-library-upgrade-cta
+          v-if="activeExplorePage && activeExplorePage.cta"
+          class="gl-ml-8 sm:gl-ml-0"
+          :cta="activeExplorePage.cta"
+          @click="onExploreCtaClick"
+        />
+      </div>
+    </template>
+    <div v-if="!activeExplorePage" class="gl-pb-3">
       <gl-search-box-by-type
         ref="searchBox"
         autofocus
-        :class="{ 'gl-mt-3': !showExploreEntries }"
         :value="searchQuery"
         :placeholder="searchPlaceholder"
         :aria-describedby="$options.searchInputDescriptionId"
@@ -583,38 +600,56 @@ export default {
         @keydown.down="focusFirstResult"
       />
       <span :id="$options.searchInputDescriptionId" class="gl-sr-only">
-        {{ $options.i18n.searchInputDescription }}
+        {{
+          s__(
+            'FeatureLibrary|Press Enter or the down arrow key to move to the first search result.',
+          )
+        }}
       </span>
+    </div>
+    <div v-if="!activeExplorePage" :class="{ 'gl-flex gl-flex-col gl-gap-4': showExploreEntries }">
       <div
         role="group"
         :aria-label="s__('FeatureLibrary|Filter features by category')"
         data-testid="feature-library-category-filters"
-        class="-gl-ml-2 gl-flex gl-shrink-0 gl-gap-2 gl-overflow-x-auto gl-p-2"
-        :class="{ 'gl-mb-1 gl-mt-1': !showExploreEntries }"
+        class="-gl-ml-2 gl-flex gl-shrink-0 gl-gap-2 gl-overflow-x-auto gl-px-2 gl-py-3"
       >
-        <gl-button
-          v-for="category in categoryOptions"
-          :key="category.id"
-          category="secondary"
-          size="small"
-          class="gl-shrink-0"
-          :selected="isCategorySelected(category.id)"
-          :aria-pressed="isCategorySelected(category.id) ? 'true' : 'false'"
-          data-testid="feature-library-category-filter"
-          @click="selectCategory(category.id)"
-        >
-          {{ category.title }}
-        </gl-button>
+        <template v-for="(category, index) in categoryOptions">
+          <span
+            v-if="index > 0"
+            :key="`divider-${category.id}`"
+            aria-hidden="true"
+            class="gl-border-l gl-my-2 gl-shrink-0 gl-border-l-dropdown-divider"
+            data-testid="feature-library-category-filter-divider"
+          ></span>
+          <gl-button
+            :key="category.id"
+            category="tertiary"
+            size="small"
+            class="gl-shrink-0"
+            :count="category.count"
+            :count-sr-text="
+              n__('FeatureLibrary|feature', 'FeatureLibrary|features', category.count)
+            "
+            :selected="isCategorySelected(category.id)"
+            :aria-pressed="isCategorySelected(category.id) ? 'true' : 'false'"
+            data-testid="feature-library-category-filter"
+            @click="selectCategory(category.id)"
+          >
+            {{ category.title }}
+          </gl-button>
+        </template>
       </div>
       <div
-        v-if="showExploreEntries"
-        class="gl-grid gl-shrink-0 gl-grid-cols-1 gl-gap-3"
-        :class="{ 'sm:gl-grid-cols-2': explorePageButtons.length > 1 }"
+        v-if="showExplorePageButtons"
+        class="gl-mb-3 gl-grid gl-shrink-0 gl-grid-cols-1 gl-gap-3"
+        :class="explorePageButtonsGridClass"
         data-testid="feature-library-explore-page-buttons"
       >
         <feature-library-explore-page-button
           v-for="button in explorePageButtons"
           :key="button.key"
+          :plan="button.plan"
           :title="button.title"
           :subtitle="button.subtitle"
           :loading="button.loading"
@@ -652,14 +687,14 @@ export default {
     <scroll-scrim
       v-else
       data-testid="feature-library-scroll-area"
-      class="feature-library-scroll-area feature-library-scroll-bleed gl-min-h-0 gl-grow"
+      class="feature-library-scroll-area -gl-mx-5 gl-min-h-0 gl-grow"
     >
-      <div class="feature-library-scroll-inset">
+      <div class="gl-px-5 gl-pb-3">
         <!-- Search results or a category filter: a single flat, ranked grid. -->
         <ul
           v-if="showResultsGrid && filteredItems.length > 0"
           data-testid="feature-library-grid"
-          class="gl-grid gl-list-none gl-grid-cols-1 gl-gap-3 gl-p-0 sm:gl-grid-cols-2 md:gl-grid-cols-3"
+          class="gl-mt-3 gl-grid gl-list-none gl-grid-cols-1 gl-gap-3 gl-p-0 sm:gl-grid-cols-2 md:gl-grid-cols-3"
         >
           <feature-library-item
             v-for="item in filteredItems"
@@ -678,14 +713,14 @@ export default {
             v-for="section in groupedSections"
             :key="section.id"
             data-testid="feature-library-section"
-            class="gl-mb-3"
+            class="gl-mt-4"
           >
-            <h3 class="gl-m-0">
+            <h3 class="gl-m-0 gl-flex gl-rounded-lg gl-bg-subtle">
               <gl-button
                 category="tertiary"
-                size="small"
                 block
-                button-text-classes="gl-flex gl-w-full gl-items-center gl-gap-2 gl-text-base gl-font-semibold gl-text-subtle"
+                class="!gl-rounded-lg !gl-border-subtle dark:hover:!gl-border-section"
+                button-text-classes="gl-flex gl-w-full gl-items-center gl-gap-2 gl-text-sm gl-font-bold gl-text-default"
                 :aria-expanded="isSectionExpanded(section.id) ? 'true' : 'false'"
                 :aria-controls="`feature-library-section-${section.id}`"
                 data-testid="feature-library-section-toggle"
@@ -701,7 +736,7 @@ export default {
             >
               <ul
                 data-testid="feature-library-section-grid"
-                class="gl-mt-2 gl-grid gl-list-none gl-grid-cols-1 gl-gap-3 gl-p-0 sm:gl-grid-cols-2 md:gl-grid-cols-3"
+                class="gl-mb-0 gl-mt-3 gl-grid gl-list-none gl-grid-cols-1 gl-gap-3 gl-p-0 gl-pb-4 sm:gl-grid-cols-2 md:gl-grid-cols-3"
               >
                 <feature-library-item
                   v-for="item in section.items"

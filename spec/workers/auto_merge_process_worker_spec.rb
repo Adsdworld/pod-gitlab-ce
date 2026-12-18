@@ -5,6 +5,26 @@ require 'spec_helper'
 RSpec.describe AutoMergeProcessWorker, feature_category: :continuous_delivery do
   let(:merge_request) { create(:merge_request, :unique_branches) }
 
+  # If the job inherits the link of a session and the merge user is the human of that session, the merge runs as
+  # the service account. See https://gitlab.com/gitlab-org/gitlab/-/work_items/637329.
+  describe 'composite identity of the enqueuing context', :request_store, :clean_gitlab_redis_queues_metadata do
+    let_it_be(:service_account) { create(:user, :ai_service_account) }
+    let_it_be(:user) { create(:user) }
+
+    it 'opts out of the composite identity passthrough' do
+      expect(described_class.skip_composite_identity_passthrough?).to be(true)
+    end
+
+    it 'does not give the link of a session to the job', :aggregate_failures do
+      # The link that the CI job token of a session makes.
+      ::Gitlab::Auth::Identity.link_from_scoped_user(service_account, user, context: :authentication)
+
+      expect { described_class.perform_async({ 'pipeline_id' => non_existing_record_id }) }
+        .to change { described_class.jobs.size }.by(1)
+      expect(described_class.jobs.last).not_to have_key(::Gitlab::Auth::Identity::COMPOSITE_IDENTITY_SIDEKIQ_ARG)
+    end
+  end
+
   describe '#perform' do
     subject { described_class.new.perform(args) }
 

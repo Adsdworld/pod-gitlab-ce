@@ -83,10 +83,12 @@ describe('Settings Panels', () => {
       $section = $('#js-general-settings');
     });
 
-    it('removes no-animate class when toggling', () => {
-      $section.addClass('no-animate');
-      toggleSection($section);
-      expect($section.hasClass('no-animate')).toBe(false);
+    describe('when toggling', () => {
+      it('removes no-animate class', () => {
+        $section.addClass('no-animate');
+        toggleSection($section);
+        expect($section.hasClass('no-animate')).toBe(false);
+      });
     });
 
     describe('when section is not expanded', () => {

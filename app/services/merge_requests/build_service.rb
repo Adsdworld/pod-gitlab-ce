@@ -105,18 +105,24 @@ module MergeRequests
 
     def find_source_project
       source_project = project_from_params(:source_project)
-      return source_project if source_project.present? && can?(current_user, :create_merge_request_from, source_project)
+      if source_project.present? && Ability.allowed?(current_user, :create_merge_request_from, source_project)
+        return source_project
+      end
 
       project
     end
 
     def find_target_project
       target_project = project_from_params(:target_project)
-      return target_project if target_project.present? && can?(current_user, :create_merge_request_in, target_project)
+      if target_project.present? && Ability.allowed?(current_user, :create_merge_request_in, target_project)
+        return target_project
+      end
 
       target_project = project.default_merge_request_target
 
-      return target_project if target_project.present? && can?(current_user, :create_merge_request_in, target_project)
+      if target_project.present? && Ability.allowed?(current_user, :create_merge_request_in, target_project)
+        return target_project
+      end
 
       project
     end
@@ -265,7 +271,11 @@ module MergeRequests
 
       assign_title_from_template if mr_title_template_enabled?
       assign_title_and_description_from_commits
-      merge_request.title ||= title_from_issue if target_project.issues_enabled? || target_project.external_issue_tracker
+
+      if target_project.issues_enabled? || target_project.external_issue_tracker
+        merge_request.title ||= title_from_issue
+      end
+
       merge_request.title ||= branch_name_to_title(source_branch)
 
       set_draft_title_if_needed
@@ -394,7 +404,7 @@ module MergeRequests
       return if @cherry_picked_merge_request_id.blank?
 
       picked_merge_request = MergeRequest.find_by_id(@cherry_picked_merge_request_id)
-      return unless picked_merge_request && can?(current_user, :read_merge_request, picked_merge_request)
+      return unless picked_merge_request && Ability.allowed?(current_user, :read_merge_request, picked_merge_request)
 
       picked_merge_request
     end

@@ -59,6 +59,17 @@ RSpec.describe ResourceEvents::ChangeStateService, feature_category: :team_plann
         end
       end
 
+      context 'when a SHA256 source commit is given' do
+        it_behaves_like 'a state event' do
+          let(:resource) { issue }
+          let(:source) do
+            git_commit = RepoHelpers.sample_commit.tap { |commit| commit.id = Digest::SHA256.hexdigest('commit') }
+
+            create(:commit, project: project, git_commit: git_commit)
+          end
+        end
+      end
+
       context 'when source merge request is given' do
         it_behaves_like 'a state event' do
           let(:resource) { issue }

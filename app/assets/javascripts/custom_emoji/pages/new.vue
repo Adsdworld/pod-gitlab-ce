@@ -1,10 +1,12 @@
 <!-- eslint-disable vue/multi-word-component-names -->
 <script>
+import PageHeading from '~/vue_shared/components/page_heading.vue';
 import CreateForm from '../components/form.vue';
 
 export default {
   name: 'CustomEmojiNew',
   components: {
+    PageHeading,
     CreateForm,
   },
   methods: {
@@ -17,9 +19,7 @@ export default {
 
 <template>
   <div>
-    <h5 class="gl-mt-0 gl-text-lg">
-      {{ __('Add new emoji') }}
-    </h5>
+    <page-heading :heading="__('Create new emoji')" />
     <create-form @saved="redirectToIndex" />
   </div>
 </template>

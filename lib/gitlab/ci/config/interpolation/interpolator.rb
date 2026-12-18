@@ -99,7 +99,15 @@ module Gitlab
           end
 
           def inputs
-            @inputs ||= Inputs.new(spec, args)
+            @inputs ||= Inputs.new(spec, args, interpolate_defaults: default_interpolation_enabled?)
+          end
+
+          # @note The pipeline project stays the same across includes, unlike `external_context.project`.
+          def default_interpolation_enabled?
+            project = external_context&.pipeline&.project
+            return false unless project
+
+            ::Feature.enabled?(:ci_inputs_default_interpolation, project)
           end
 
           def context

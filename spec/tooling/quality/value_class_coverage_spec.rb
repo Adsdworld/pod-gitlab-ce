@@ -43,21 +43,21 @@ RSpec.describe Quality::ValueClassCoverage, feature_category: :tooling do
     end
 
     it 'splits a column into the classes its rows cover and the ones they do not' do
-      stub_table([column('title', :string)], 0, 0, 2, 0)
+      stub_table([column('title', :string)], 0, 0, 2)
 
-      expect(finding_for('title').covered).to eq(%w[ascii])
-      expect(finding_for('title').missing).to contain_exactly('null', 'empty', 'glyphs')
+      expect(finding_for('title').covered).to eq(%w[present])
+      expect(finding_for('title').missing).to contain_exactly('null', 'empty')
     end
 
     it 'marks a column whose rows cover every class as complete' do
-      stub_table([column('title', :string)], 1, 1, 1, 1)
+      stub_table([column('title', :string)], 1, 1, 1)
 
       expect(finding_for('title')).to be_complete
     end
 
     # A NOT NULL column can never hold a null, so reporting it would be a gap nobody can close.
     it 'offers the null class only for a nullable column' do
-      stub_table([column('title', :string, null: false)], 0, 2, 0)
+      stub_table([column('title', :string, null: false)], 0, 2)
 
       expect(finding_for('title').missing).not_to include('null')
     end
@@ -72,7 +72,7 @@ RSpec.describe Quality::ValueClassCoverage, feature_category: :tooling do
     end
 
     it 'ignores check constraints that forbid no class' do
-      stub_table([column('title', :string)], 0, 0, 2, 0,
+      stub_table([column('title', :string)], 0, 0, 2,
         check_constraints: [check_constraint('char_length(title) <= 255')])
 
       expect(finding_for('title').missing).to include('null')
@@ -132,11 +132,11 @@ RSpec.describe Quality::ValueClassCoverage, feature_category: :tooling do
       expect(finding_for('partition_id').missing).to be_empty
     end
 
-    # `commit_id` holds a SHA, so its empty and multibyte shapes still matter.
+    # `commit_id` holds a SHA, so whether it is ever empty still matters.
     it 'does not treat a non-integer column as an identifier because it ends in _id' do
-      stub_table([column('commit_id', :string)], 0, 0, 2, 0)
+      stub_table([column('commit_id', :string)], 0, 0, 2)
 
-      expect(finding_for('commit_id').missing).to contain_exactly('null', 'empty', 'glyphs')
+      expect(finding_for('commit_id').missing).to contain_exactly('null', 'empty')
     end
 
     it 'applies the integer classes to a column that is not an identifier' do
@@ -152,10 +152,10 @@ RSpec.describe Quality::ValueClassCoverage, feature_category: :tooling do
     end
 
     it 'marks a table that holds no rows as unseeded rather than dropping it' do
-      stub_table([column('title', :string)], 0, 0, 0, 0, rows: 0)
+      stub_table([column('title', :string)], 0, 0, 0, rows: 0)
 
       expect(finding_for('title')).to be_unseeded
-      expect(finding_for('title').missing).to contain_exactly('null', 'empty', 'ascii', 'glyphs')
+      expect(finding_for('title').missing).to contain_exactly('null', 'empty', 'present')
     end
   end
 
@@ -173,9 +173,11 @@ RSpec.describe Quality::ValueClassCoverage, feature_category: :tooling do
       captured
     end
 
-    it 'detects multibyte text by comparing byte length against character length' do
-      expect(sql_for([column('title', :string)]))
-        .to include(%(count(*) FILTER (WHERE octet_length("title") <> char_length("title"))))
+    it 'separates an empty string from one holding a value', :aggregate_failures do
+      sql = sql_for([column('title', :string)])
+
+      expect(sql).to include(%(count(*) FILTER (WHERE "title" = '')))
+      expect(sql).to include(%(count(*) FILTER (WHERE "title" <> '')))
     end
 
     it 'measures an array by cardinality' do
@@ -200,9 +202,9 @@ RSpec.describe Quality::ValueClassCoverage, feature_category: :tooling do
 
   describe 'Finding#summary' do
     it 'lists the missing classes first so the gap is the readable part' do
-      stub_table([column('title', :string)], 1, 0, 1, 0)
+      stub_table([column('title', :string)], 1, 0, 1)
 
-      expect(finding_for('title').summary).to eq('title (string): missing empty, glyphs (covers null, ascii)')
+      expect(finding_for('title').summary).to eq('title (string): missing empty (covers null, present)')
     end
 
     it 'reports what a complete column covers' do
@@ -213,9 +215,9 @@ RSpec.describe Quality::ValueClassCoverage, feature_category: :tooling do
 
     # With no rows there is nothing to have missed, so the classes read as what to write.
     it 'reads as a specification when the table is unseeded' do
-      stub_table([column('title', :string)], 0, 0, 0, 0, rows: 0)
+      stub_table([column('title', :string)], 0, 0, 0, rows: 0)
 
-      expect(finding_for('title').summary).to eq('title (string): needs null, empty, ascii, glyphs')
+      expect(finding_for('title').summary).to eq('title (string): needs null, empty, present')
     end
   end
 end

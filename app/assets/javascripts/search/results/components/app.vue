@@ -2,7 +2,6 @@
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapGetters } from 'vuex';
 import { parseBoolean } from '@gitlab/frontend-utils';
-import { __, s__ } from '~/locale';
 import getBlobSearchQuery from '~/search/graphql/blob_search_zoekt.query.graphql';
 import { ERROR_POLICY_NONE } from '~/lib/graphql';
 import { logError } from '~/lib/logger';
@@ -17,12 +16,6 @@ import ZoektBlobResults from './zoekt_blob_results.vue';
 
 export default {
   name: 'GlobalSearchResultsApp',
-  i18n: {
-    headerText: __('Search results'),
-    blobDataFetchError: s__(
-      'GlobalSearch|Could not load search results. Refresh the page to try again.',
-    ),
-  },
   components: {
     ZoektBlobResults,
     StatusBar,

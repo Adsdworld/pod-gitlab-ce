@@ -260,5 +260,37 @@ FactoryBot.define do
         KEY
       end
     end
+
+    factory :mldsa44_ed25519_key_512 do
+      key do
+        <<~KEY.delete("\n")
+          ssh-mldsa44-ed25519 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
+          Kj8ETV0wUWWlRtmeuQCEH+dKg8FRO/ dummy@gitlab.com
+        KEY
+      end
+    end
   end
 end

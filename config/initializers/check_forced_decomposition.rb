@@ -18,5 +18,5 @@ return if ci_config.database == main_config.database &&
   ci_config.host == main_config.host
 
 raise "Separate CI database is not ready for production use!\n\n" \
-      "Did you mean to use `database: #{main_config.database}` for the `ci:` database connection?\n" \
-      "Or, use `export GITLAB_ALLOW_SEPARATE_CI_DATABASE=1` to ignore this check."
+  "Did you mean to use `database: #{main_config.database}` for the `ci:` database connection?\n" \
+  "Or, use `export GITLAB_ALLOW_SEPARATE_CI_DATABASE=1` to ignore this check."

@@ -1,7 +1,7 @@
 ---
 description: Tracks when a user views the source code of a project.
 action: view_source
-product_group: source_code
+product_group: change_record
 product_categories:
 - source_code_management
 milestone: '16.9'

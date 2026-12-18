@@ -30,6 +30,7 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(json_response['ci_needs_size_limit']).to eq(Plan.default.actual_limits.ci_needs_size_limit)
           expect(json_response['ci_registered_group_runners']).to eq(Plan.default.actual_limits.ci_registered_group_runners)
           expect(json_response['ci_registered_project_runners']).to eq(Plan.default.actual_limits.ci_registered_project_runners)
+          expect(json_response['ci_pipeline_inputs_count']).to eq(Plan.default.actual_limits.ci_pipeline_inputs_count)
           expect(json_response['dotenv_size']).to eq(Plan.default.actual_limits.dotenv_size)
           expect(json_response['dotenv_variables']).to eq(Plan.default.actual_limits.dotenv_variables)
           expect(json_response['conan_max_file_size']).to eq(Plan.default.actual_limits.conan_max_file_size)
@@ -41,6 +42,8 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(json_response['nuget_max_file_size']).to eq(Plan.default.actual_limits.nuget_max_file_size)
           expect(json_response['organization_hooks']).to eq(Plan.default.actual_limits.organization_hooks)
           expect(json_response['draft_notes_per_merge_request']).to eq(Plan.default.actual_limits.draft_notes_per_merge_request)
+          expect(json_response['git_egress_bytes_per_month']).to eq(Plan.default.actual_limits.git_egress_bytes_per_month)
+          expect(json_response['git_egress_limit_mode']).to eq(Plan.default.actual_limits.git_egress_limit_mode)
           expect(json_response['pypi_max_file_size']).to eq(Plan.default.actual_limits.pypi_max_file_size)
           expect(json_response['terraform_module_max_file_size']).to eq(Plan.default.actual_limits.terraform_module_max_file_size)
           expect(json_response['storage_size_limit']).to eq(Plan.default.actual_limits.storage_size_limit)
@@ -72,6 +75,7 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(json_response['ci_needs_size_limit']).to eq(Plan.default.actual_limits.ci_needs_size_limit)
           expect(json_response['ci_registered_group_runners']).to eq(Plan.default.actual_limits.ci_registered_group_runners)
           expect(json_response['ci_registered_project_runners']).to eq(Plan.default.actual_limits.ci_registered_project_runners)
+          expect(json_response['ci_pipeline_inputs_count']).to eq(Plan.default.actual_limits.ci_pipeline_inputs_count)
           expect(json_response['conan_max_file_size']).to eq(Plan.default.actual_limits.conan_max_file_size)
           expect(json_response['generic_packages_max_file_size']).to eq(Plan.default.actual_limits.generic_packages_max_file_size)
           expect(json_response['helm_max_file_size']).to eq(Plan.default.actual_limits.helm_max_file_size)
@@ -80,6 +84,8 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(json_response['nuget_max_file_size']).to eq(Plan.default.actual_limits.nuget_max_file_size)
           expect(json_response['organization_hooks']).to eq(Plan.default.actual_limits.organization_hooks)
           expect(json_response['draft_notes_per_merge_request']).to eq(Plan.default.actual_limits.draft_notes_per_merge_request)
+          expect(json_response['git_egress_bytes_per_month']).to eq(Plan.default.actual_limits.git_egress_bytes_per_month)
+          expect(json_response['git_egress_limit_mode']).to eq(Plan.default.actual_limits.git_egress_limit_mode)
           expect(json_response['pypi_max_file_size']).to eq(Plan.default.actual_limits.pypi_max_file_size)
           expect(json_response['terraform_module_max_file_size']).to eq(Plan.default.actual_limits.terraform_module_max_file_size)
           expect(json_response['storage_size_limit']).to eq(Plan.default.actual_limits.storage_size_limit)
@@ -157,6 +163,27 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
     context 'as an admin user', :freeze_time do
       let(:current_timestamp) { Time.current.utc.to_i }
 
+      it 'accepts zero to block CI/CD inputs', :aggregate_failures do
+        put api(path, admin, admin_mode: true), params: { plan_name: 'default', ci_pipeline_inputs_count: 0 }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['ci_pipeline_inputs_count']).to eq(0)
+      end
+
+      it 'accepts a CI/CD inputs limit of 500', :aggregate_failures do
+        put api(path, admin, admin_mode: true), params: { plan_name: 'default', ci_pipeline_inputs_count: 500 }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['ci_pipeline_inputs_count']).to eq(500)
+      end
+
+      it 'rejects a CI/CD inputs limit above 500', :aggregate_failures do
+        put api(path, admin, admin_mode: true), params: { plan_name: 'default', ci_pipeline_inputs_count: 501 }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(Plan.default.actual_limits.ci_pipeline_inputs_count).to eq(20)
+      end
+
       context 'correct params' do
         it 'updates multiple plan limits', :aggregate_failures do
           put api(path, admin, admin_mode: true), params: {
@@ -164,6 +191,7 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             ci_instance_level_variables: 103,
             ci_pipeline_size: 101,
             ci_pipeline_variables_count: 111,
+            ci_pipeline_inputs_count: 115,
             ci_variable_value_size: 112,
             ci_variable_file_value_size: 113,
             ci_active_jobs: 102,
@@ -171,6 +199,9 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             ci_pipeline_schedules: 105,
             ci_needs_size_limit: 106,
             ci_job_variables_count: 114,
+            ci_project_variables_count: 115,
+            ci_group_variables_count: 116,
+            ci_pipeline_schedule_variables_count: 117,
             ci_registered_group_runners: 107,
             ci_registered_project_runners: 108,
             dotenv_size: 109,
@@ -185,6 +216,8 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             nuget_max_file_size: 50,
             organization_hooks: 75,
             draft_notes_per_merge_request: 150,
+            git_egress_bytes_per_month: 100.gigabytes,
+            git_egress_limit_mode: 'hard',
             pypi_max_file_size: 60,
             terraform_module_max_file_size: 70,
             storage_size_limit: 80,
@@ -201,6 +234,7 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(json_response['ci_instance_level_variables']).to eq(103)
           expect(json_response['ci_pipeline_size']).to eq(101)
           expect(json_response['ci_pipeline_variables_count']).to eq(111)
+          expect(json_response['ci_pipeline_inputs_count']).to eq(115)
           expect(json_response['ci_variable_value_size']).to eq(112)
           expect(json_response['ci_variable_file_value_size']).to eq(113)
           expect(json_response['ci_active_jobs']).to eq(102)
@@ -208,6 +242,9 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(json_response['ci_pipeline_schedules']).to eq(105)
           expect(json_response['ci_needs_size_limit']).to eq(106)
           expect(json_response['ci_job_variables_count']).to eq(114)
+          expect(json_response['ci_project_variables_count']).to eq(115)
+          expect(json_response['ci_group_variables_count']).to eq(116)
+          expect(json_response['ci_pipeline_schedule_variables_count']).to eq(117)
           expect(json_response['ci_registered_group_runners']).to eq(107)
           expect(json_response['ci_registered_project_runners']).to eq(108)
           expect(json_response['dotenv_size']).to eq(109)
@@ -227,6 +264,8 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(json_response['nuget_max_file_size']).to eq(50)
           expect(json_response['organization_hooks']).to eq(75)
           expect(json_response['draft_notes_per_merge_request']).to eq(150)
+          expect(json_response['git_egress_bytes_per_month']).to eq(100.gigabytes)
+          expect(json_response['git_egress_limit_mode']).to eq('hard')
           expect(json_response['pypi_max_file_size']).to eq(60)
           expect(json_response['terraform_module_max_file_size']).to eq(70)
           expect(json_response['storage_size_limit']).to eq(80)
@@ -271,6 +310,16 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             expect(response).to have_gitlab_http_status(:ok)
             expect(plan_limits.reload.maven_max_file_size).to eq(100)
           end
+
+          it 'switches git_egress_limit_mode back to log', :aggregate_failures do
+            plan_limits.update!(git_egress_limit_mode: 'hard')
+
+            put api(path, admin, admin_mode: true), params: { plan_name: 'default', git_egress_limit_mode: 'log' }
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['git_egress_limit_mode']).to eq('log')
+            expect(plan_limits.reload).to be_git_egress_limit_log
+          end
         end
       end
 
@@ -303,6 +352,7 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           put api(path, admin, admin_mode: true), params: {
             plan_name: 'default',
             ci_instance_level_variables: 'a',
+            ci_pipeline_inputs_count: 'i',
             ci_pipeline_size: 'z',
             ci_pipeline_variables_count: 'k',
             ci_variable_value_size: 'l',
@@ -312,6 +362,9 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             ci_pipeline_schedules: 'v',
             ci_needs_size_limit: 'u',
             ci_job_variables_count: 'n',
+            ci_project_variables_count: 'p',
+            ci_group_variables_count: 'g',
+            ci_pipeline_schedule_variables_count: 'i',
             ci_registered_group_runners: 't',
             ci_registered_project_runners: 's',
             dotenv_size: 'r',
@@ -326,6 +379,8 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             nuget_max_file_size: 'e',
             organization_hooks: 'o',
             draft_notes_per_merge_request: 'p',
+            git_egress_bytes_per_month: 'q',
+            git_egress_limit_mode: 'slow',
             pypi_max_file_size: 'f',
             terraform_module_max_file_size: 'g',
             storage_size_limit: 'j',
@@ -341,6 +396,7 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
           expect(response).to have_gitlab_http_status(:bad_request)
           expect(json_response['error']).to include(
             'ci_instance_level_variables is invalid',
+            'ci_pipeline_inputs_count is invalid',
             'ci_pipeline_size is invalid',
             'ci_pipeline_variables_count is invalid',
             'ci_variable_value_size is invalid',
@@ -350,6 +406,9 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             'ci_pipeline_schedules is invalid',
             'ci_needs_size_limit is invalid',
             'ci_job_variables_count is invalid',
+            'ci_project_variables_count is invalid',
+            'ci_group_variables_count is invalid',
+            'ci_pipeline_schedule_variables_count is invalid',
             'ci_registered_group_runners is invalid',
             'ci_registered_project_runners is invalid',
             'dotenv_size is invalid',
@@ -364,6 +423,8 @@ RSpec.describe API::Admin::PlanLimits, 'PlanLimits', feature_category: :shared d
             'nuget_max_file_size is invalid',
             'organization_hooks is invalid',
             'draft_notes_per_merge_request is invalid',
+            'git_egress_bytes_per_month is invalid',
+            'git_egress_limit_mode does not have a valid value',
             'pypi_max_file_size is invalid',
             'terraform_module_max_file_size is invalid',
             'storage_size_limit is invalid',

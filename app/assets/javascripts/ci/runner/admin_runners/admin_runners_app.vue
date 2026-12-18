@@ -214,7 +214,7 @@ export default {
   mounted() {
     window.addEventListener('popstate', this.onPopState);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.onPopState);
   },
   methods: {

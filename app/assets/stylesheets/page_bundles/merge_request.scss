@@ -109,6 +109,20 @@ $merge-request-sticky-description-height: 28px;
   }
 }
 
+.merge-request-author-container {
+  @apply gl-max-w-full;
+  @apply gl-whitespace-normal;
+
+  @include gl-container-width-up(md, panel) {
+    @apply gl-whitespace-nowrap;
+
+    &.is-agent-author {
+      @apply gl-flex;
+      @apply gl-min-w-0;
+    }
+  }
+}
+
 @supports (container-type: scroll-state) {
   .merge-request-sticky-header-wrapper {
     pointer-events: none;
@@ -173,7 +187,8 @@ $merge-request-sticky-description-height: 28px;
         }
 
         time,
-        .merge-request-author-container {
+        .merge-request-author-container,
+        .merge-request-agent-session {
           @apply gl-hidden;
         }
 

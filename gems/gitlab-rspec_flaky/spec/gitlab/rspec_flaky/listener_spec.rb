@@ -136,8 +136,8 @@ RSpec.describe Gitlab::RspecFlaky::Listener, :aggregate_failures do
       it 'changes the flaky examples hash' do
         new_example = Gitlab::RspecFlaky::Example.new(rspec_example)
 
-        travel_to(Time.now + 42) do
-          the_future = Time.now
+        travel_to(Time.now.utc + 42) do
+          the_future = Time.now.utc
           expect { listener.example_passed(notification) }
             .to change { listener.flaky_examples[new_example.uid].to_h }
           expect(listener.flaky_examples[new_example.uid].to_h)
@@ -163,8 +163,8 @@ RSpec.describe Gitlab::RspecFlaky::Listener, :aggregate_failures do
       it 'changes the all flaky examples hash' do
         new_example = Gitlab::RspecFlaky::Example.new(rspec_example)
 
-        travel_to(Time.now + 42) do
-          the_future = Time.now
+        travel_to(Time.now.utc + 42) do
+          the_future = Time.now.utc
           expect { listener.example_passed(notification) }
             .to change { listener.flaky_examples[new_example.uid].to_h }
           expect(listener.flaky_examples[new_example.uid].to_h)
@@ -197,7 +197,7 @@ RSpec.describe Gitlab::RspecFlaky::Listener, :aggregate_failures do
   end
 
   describe '#dump_summary' do
-    subject { listener.dump_summary(nil) }
+    subject(:dump_summary) { listener.dump_summary(nil) }
 
     let(:listener) { described_class.new(suite_flaky_example_report.to_json) }
     let(:new_flaky_rspec_example) { double(new_example_attrs.merge(attempts: 2)) }
@@ -213,7 +213,7 @@ RSpec.describe Gitlab::RspecFlaky::Listener, :aggregate_failures do
       it 'prints a message in the console' do
         allow(Kernel).to receive(:warn).and_call_original
 
-        expect { subject }.to output(
+        expect { dump_summary }.to output(
           %r{0 known flaky example\(s\) detected\. Writing this to rspec/flaky/report\.json}
         ).to_stderr
       end
@@ -230,13 +230,13 @@ RSpec.describe Gitlab::RspecFlaky::Listener, :aggregate_failures do
         expect(Gitlab::RspecFlaky::Report).to receive(:new).with(listener.flaky_examples).and_return(report)
         expect(report).to receive(:write).with(Gitlab::RspecFlaky::Config.flaky_examples_report_path)
 
-        subject
+        dump_summary
       end
 
       it 'prints a message in the console' do
         allow(Kernel).to receive(:warn).and_call_original
 
-        expect { subject }.to output(
+        expect { dump_summary }.to output(
           %r{1 known flaky example\(s\) detected\. Writing this to rspec/flaky/report\.json}
         ).to_stderr
       end
@@ -257,7 +257,7 @@ RSpec.describe Gitlab::RspecFlaky::Listener, :aggregate_failures do
           .to receive(:new).with(listener.__send__(:new_flaky_examples)).and_return(report2)
         expect(report2).to receive(:write).with(Gitlab::RspecFlaky::Config.new_flaky_examples_report_path)
 
-        subject
+        dump_summary
       end
     end
   end

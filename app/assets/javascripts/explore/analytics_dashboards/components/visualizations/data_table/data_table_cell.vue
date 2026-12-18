@@ -1,7 +1,6 @@
 <script>
 import { defineAsyncComponent } from 'vue';
 import { GlIcon, GlLink } from '@gitlab/ui';
-import { __ } from '~/locale';
 import { isExternal } from '~/lib/utils/url_utility';
 import { formatVisualizationValue } from '../utils';
 
@@ -50,9 +49,6 @@ export default {
   methods: {
     formatVisualizationValue,
   },
-  i18n: {
-    externalLink: __('external link'),
-  },
 };
 </script>
 
@@ -64,7 +60,7 @@ export default {
       v-if="isExternalLink"
       name="external-link"
       :size="12"
-      :aria-label="$options.i18n.externalLink"
+      :aria-label="__('external link')"
       class="gl-ml-1"
     />
   </gl-link>

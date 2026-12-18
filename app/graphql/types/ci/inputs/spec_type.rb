@@ -12,6 +12,8 @@ module Types
 
         description 'Input for pipeline creation'
 
+        authorize_granular_token skip_reason: :parent_authorizes
+
         field :name, GraphQL::Types::String,
           null: false,
           description: 'Name of the input.'

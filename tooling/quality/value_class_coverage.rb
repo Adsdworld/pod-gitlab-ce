@@ -3,15 +3,14 @@
 module Quality
   # Reports which value classes each column's seeded rows actually cover. Where FixtureCoverage
   # answers "is this column ever null", this answers "does a later migration have every shape it
-  # could trip on" - an empty string, multibyte text, a negative number.
+  # could trip on" - an empty string, a negative number, an empty array.
   class ValueClassCoverage
     # The classes worth covering per column type, as SQL predicates. Deliberately hand-written
     # rather than derived: what breaks a migration is decided by people, not inferred from data.
     RULES = {
       string: {
         'empty' => "%{column} = ''",
-        'ascii' => "%{column} <> '' AND octet_length(%{column}) = char_length(%{column})",
-        'glyphs' => 'octet_length(%{column}) <> char_length(%{column})'
+        'present' => "%{column} <> ''"
       },
       integer: {
         'zero' => '%{column} = 0',
@@ -153,7 +152,7 @@ module Quality
 
     # Rails reports an array column by its element type, so `bigint[]` arrives as :integer and
     # would otherwise be compared against a scalar. Only integer keys are identifiers: a `*_id`
-    # holding a commit SHA is text, and its empty and multibyte shapes still matter.
+    # holding a commit SHA is text, and whether it is ever empty still matters.
     def rule_key(column, primary_key)
       return :array if column.array?
       return TYPE_ALIASES.fetch(column.type, column.type) unless INTEGER_TYPES.include?(column.type)

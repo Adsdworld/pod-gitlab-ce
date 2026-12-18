@@ -20,6 +20,7 @@ describe('IncidentTimelineEventItem', () => {
       },
       provide: {
         canUpdateTimelineEvent: false,
+        canDeleteTimelineEvent: false,
         ...provide,
       },
     });
@@ -96,7 +97,7 @@ describe('IncidentTimelineEventItem', () => {
         };
 
         mountComponent({
-          provide: { canUpdateTimelineEvent: true },
+          provide: { canUpdateTimelineEvent: true, canDeleteTimelineEvent: true },
           mockEvent: systemGeneratedMockEvent,
         });
 
@@ -104,15 +105,24 @@ describe('IncidentTimelineEventItem', () => {
         expect(findEditButton().exists()).toBe(false);
       });
 
-      it('shows dropdown and delete item when user has update permission', () => {
+      it('shows only the edit item when user can update but not delete', () => {
         mountComponent({ provide: { canUpdateTimelineEvent: true } });
 
         expect(findGlDropdown().exists()).toBe(true);
+        expect(findEditButton().exists()).toBe(true);
+        expect(findDeleteButton().exists()).toBe(false);
+      });
+
+      it('shows only the delete item when user can delete but not update', () => {
+        mountComponent({ provide: { canDeleteTimelineEvent: true } });
+
+        expect(findGlDropdown().exists()).toBe(true);
+        expect(findEditButton().exists()).toBe(false);
         expect(findDeleteButton().exists()).toBe(true);
       });
 
       it('triggers a delete when the delete button is clicked', async () => {
-        mountComponent({ provide: { canUpdateTimelineEvent: true } });
+        mountComponent({ provide: { canDeleteTimelineEvent: true } });
 
         findDeleteButton().trigger('click');
 

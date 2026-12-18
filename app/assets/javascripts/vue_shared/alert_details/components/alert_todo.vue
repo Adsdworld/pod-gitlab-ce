@@ -12,11 +12,6 @@ const TODO_TEXT = __('Add a to-do item');
 
 export default {
   name: 'AlertTodo',
-  i18n: {
-    UPDATE_ALERT_TODO_ERROR: s__(
-      'AlertManagement|There was an error while updating the to-do item of the alert.',
-    ),
-  },
   components: {
     GlButton,
     GlAnimatedTodoIcon,
@@ -134,7 +129,12 @@ export default {
     },
     throwError(err = '') {
       const error = err || s__('AlertManagement|Please try again.');
-      this.$emit('alert-error', `${this.$options.i18n.UPDATE_ALERT_TODO_ERROR} ${error}`);
+      this.$emit(
+        'alert-error',
+        `${s__(
+          'AlertManagement|There was an error while updating the to-do item of the alert.',
+        )} ${error}`,
+      );
     },
   },
 };

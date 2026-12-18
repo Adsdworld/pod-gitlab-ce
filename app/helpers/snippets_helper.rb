@@ -31,9 +31,7 @@ module SnippetsHelper
   end
 
   def snippet_badge_attributes(snippet)
-    if snippet.private?
-      ['lock', _('private')]
-    end
+    ['lock', _('private')] if snippet.private?
   end
 
   def snippet_report_abuse_path(snippet)
@@ -82,7 +80,7 @@ module SnippetsHelper
       icon: 'documents',
       button_options: {
         title: tooltip,
-        data: { toggle: 'tooltip', container: 'body' },
+        data: { toggle: 'tooltip' },
         aria: { label: tooltip },
         class: "file_count gl-min-h-0 gl-min-w-0 !gl-bg-transparent !gl-p-0"
       }

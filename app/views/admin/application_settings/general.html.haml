@@ -22,6 +22,14 @@
   - c.with_body do
     = render 'account_and_limit'
 
+= render ::Layouts::SettingsBlockComponent.new(s_('MlExperimentTracking|Model experiments'),
+  id: 'js-ml-experiment-tracking-settings',
+  expanded: expanded_by_default?) do |c|
+  - c.with_description do
+    = s_('MlExperimentTracking|Set how long to keep model experiment runs.')
+  - c.with_body do
+    = render 'ml_experiment_tracking'
+
 = render ::Layouts::SettingsBlockComponent.new(_('Import and export settings'),
   id: 'js-import-export-settings',
   testid: 'admin-import-export-settings',

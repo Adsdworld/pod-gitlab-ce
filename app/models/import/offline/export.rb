@@ -11,6 +11,7 @@ module Import
       ignore_column :source_hostname, remove_with: '19.4', remove_after: '2026-08-21'
 
       PURGE_CONFIGURATION_DELAY = 24.hours
+      STALE_AFTER = 24.hours
 
       belongs_to :user
       belongs_to :organization, class_name: 'Organizations::Organization'
@@ -22,13 +23,19 @@ module Import
       validates :status, presence: true
 
       scope :including_configuration, -> { includes(:configuration) }
+      scope :including_user_and_organization, -> { includes(:user, :organization) }
       scope :order_by_created_at, ->(direction) { order(created_at: direction) }
+      scope :order_by_updated_at_and_id, ->(direction) { order(updated_at: direction, id: :asc) }
+      scope :stale_candidates, ->(cutoff = STALE_AFTER.ago) do
+        with_status(%i[created started]).where(updated_at: ...cutoff)
+      end
 
       state_machine :status, initial: :created do
         state :created, value: 0
         state :started, value: 1
         state :finished, value: 2
         state :failed, value: -1
+        state :canceled, value: -2
 
         event :start do
           transition created: :started
@@ -38,11 +45,15 @@ module Import
           transition started: :finished
         end
 
+        event :cancel do
+          transition [:created, :started] => :canceled
+        end
+
         event :fail_op do
           transition any => :failed
         end
 
-        after_transition any => [:finished, :failed] do |export|
+        after_transition any => [:finished, :failed, :canceled] do |export|
           export.run_after_commit { export.schedule_configuration_purge }
         end
 
@@ -76,7 +87,13 @@ module Import
       end
 
       def completed?
-        finished? || failed?
+        finished? || failed? || canceled?
+      end
+
+      def stale?(cutoff = STALE_AFTER.ago)
+        return false if completed? || updated_at >= cutoff
+
+        !bulk_import_exports.where(updated_at: cutoff..).exists?
       end
 
       def schedule_configuration_purge

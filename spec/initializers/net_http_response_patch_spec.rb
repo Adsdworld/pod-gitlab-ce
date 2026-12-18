@@ -20,7 +20,7 @@ RSpec.describe 'Net::HTTPResponse patch header read timeout', feature_category: 
       stub_const('Gitlab::HTTP_V2::BufferedIo::HEADER_READ_TIMEOUT', 0.1)
     end
 
-    subject(:each_response_header) { Net::HTTPResponse.each_response_header(socket) { |k, v| } }
+    subject(:each_response_header) { Net::HTTPResponse.each_response_header(socket) { |_k, _v| nil } }
 
     context 'with Net::BufferedIO' do
       let(:socket) { Net::BufferedIO.new(StringIO.new(server_response)) }

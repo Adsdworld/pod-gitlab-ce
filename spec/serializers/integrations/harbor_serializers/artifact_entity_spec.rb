@@ -35,10 +35,10 @@ RSpec.describe Integrations::HarborSerializers::ArtifactEntity, feature_category
     }.deep_stringify_keys
   end
 
-  subject { described_class.new(artifact).as_json }
+  subject(:serialized_artifact) { described_class.new(artifact).as_json }
 
   it 'returns the Harbor artifact' do
-    expect(subject).to include({
+    expect(serialized_artifact).to include({
       harbor_id: 5,
       size: 774790,
       push_time: "2022-03-22T09:04:56.170Z".to_datetime,
@@ -53,7 +53,7 @@ RSpec.describe Integrations::HarborSerializers::ArtifactEntity, feature_category
     end
 
     it 'returns an empty array for tags' do
-      expect(subject[:tags]).to eq([])
+      expect(serialized_artifact[:tags]).to eq([])
     end
   end
 
@@ -69,7 +69,7 @@ RSpec.describe Integrations::HarborSerializers::ArtifactEntity, feature_category
         class: described_class.name
       )
 
-      expect(subject[:digest]).to eq('')
+      expect(serialized_artifact[:digest]).to eq('')
     end
   end
 end

@@ -31,7 +31,7 @@ module Ci
 
     def for_job(job)
       return unless job.has_exposed_artifacts?
-      return unless can?(current_user, :read_job_artifacts, job)
+      return unless Ability.allowed?(current_user, :read_job_artifacts, job)
 
       metadata_entries = first_2_metadata_entries_for_artifacts_exposed_paths(job)
       return if metadata_entries.empty?

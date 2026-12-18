@@ -130,7 +130,9 @@ RSpec.shared_context 'Debian repository access' do |visibility_level, user_type,
     let(:container) { containers[visibility_level] }
 
     before do
-      container.send("add_#{user_type}", user) if user_type != :anonymous && user_type != :not_a_member && user_type != :invalid_token
+      if user_type != :anonymous && user_type != :not_a_member && user_type != :invalid_token
+        container.send("add_#{user_type}", user)
+      end
     end
   end
 end

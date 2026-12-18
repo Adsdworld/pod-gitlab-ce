@@ -116,28 +116,27 @@ RSpec.describe Groups::RestoreService, feature_category: :groups_and_projects do
         context 'when cancel_deletion fails' do
           before do
             allow(group).to receive(:cancel_deletion).and_return(false)
-            allow(group).to receive_message_chain(:errors, :full_messages).and_return(['resource error'])
           end
 
           it 'returns error' do
             result = execute
 
             expect(result).to be_error
-            expect(result.message).to eq('resource error')
+            expect(result.message).to eq('Could not restore the group')
           end
         end
 
         context 'when deletion_schedule.destroy fails' do
           before do
-            allow(group).to receive(:update!).and_raise(ActiveRecord::RecordInvalid)
-            allow(group).to receive_message_chain(:errors, :full_messages).and_return(['destroy error'])
+            deletion_schedule = instance_double(GroupDeletionSchedule, destroy: false)
+            allow(group).to receive(:deletion_schedule).and_return(deletion_schedule)
           end
 
           it 'returns error' do
             result = execute
 
             expect(result).to be_error
-            expect(result.message).to eq('destroy error')
+            expect(result.message).to eq('Could not restore the group')
           end
         end
       end
@@ -217,6 +216,140 @@ RSpec.describe Groups::RestoreService, feature_category: :groups_and_projects do
         expect(result).to be_error
         expect(result.message).to eq('You are not authorized to perform this action')
       end
+    end
+
+    context 'when the parent was scheduled for deletion after the group' do
+      let_it_be(:owner) { create(:user) }
+      let_it_be_with_reload(:parent) { create(:group, owners: [owner]) }
+      let_it_be_with_reload(:group) { create(:group, parent: parent, path: 'subgroup', name: 'Subgroup') }
+      let_it_be_with_reload(:descendant) { create(:group, parent: group) }
+
+      subject(:execute) { described_class.new(group, owner).execute }
+
+      before do
+        allow(Namespaces::StatePropagationWorker).to receive(:perform_async) do |namespace_id|
+          Namespaces::StatePropagationWorker.new.perform(namespace_id)
+        end
+
+        group.archive!(transition_user: owner)
+        Groups::MarkForDeletionService.new(group.reload, owner).execute
+        Groups::MarkForDeletionService.new(parent, owner).execute
+        group.reload
+      end
+
+      it 'restores the group without its own deletion schedule', :aggregate_failures do
+        expect(execute).to be_success
+
+        group.reload
+        expect(group.path).to eq('subgroup')
+        expect(group.deletion_schedule).to be_nil
+        expect(group.deletion_scheduled_at).to be_nil
+        expect(group.state_metadata).not_to have_key('deletion_scheduled_by_user_id')
+        expect(group).not_to be_self_deletion_scheduled
+      end
+
+      it 'keeps the group and its descendants scheduled for deletion with the parent', :aggregate_failures do
+        execute
+
+        expect(group.reload.state_name).to eq(:deletion_scheduled)
+        expect(descendant.reload.state_name).to eq(:deletion_scheduled)
+      end
+
+      it 'moves the group and its descendants back when the parent is restored', :aggregate_failures do
+        execute
+        described_class.new(parent.reload, owner).execute
+
+        expect(group.reload.state_name).to eq(:archived)
+        expect(descendant.reload.state_name).to eq(:ancestor_inherited)
+      end
+
+      context 'when the parent is restored after the group is loaded' do
+        before do
+          group.parent
+          described_class.new(Group.find(parent.id), owner).execute
+        end
+
+        it 'restores the state the group had before deletion', :aggregate_failures do
+          expect(execute).to be_success
+
+          group.reload
+          expect(group.state_name).to eq(:archived)
+          expect(group).not_to be_self_deletion_scheduled
+        end
+      end
+
+      context 'when the state propagation outbox is disabled' do
+        before do
+          stub_feature_flags(namespace_state_propagation_outbox: false)
+        end
+
+        it 'restores the state the group had before deletion' do
+          execute
+
+          expect(group.reload.state_name).to eq(:archived)
+        end
+      end
+    end
+  end
+end
+
+# Needs real concurrent connections, so it uses the :delete strategy and no let_it_be.
+RSpec.describe Groups::RestoreService, 'state propagation lock', :delete, feature_category: :groups_and_projects do
+  let!(:user) { create(:user) }
+  let!(:group) do
+    create(:group, :deletion_scheduled, owners: [user]).tap do |g|
+      g.update!(path: "group-1-deletion_scheduled-#{g.id}", name: "Group1 Name-deletion_scheduled-#{g.id}")
+    end
+  end
+
+  it_behaves_like 'takes the state propagation lock just before commit' do
+    let(:hierarchy_namespace) { group }
+    let(:locked_namespace) { group }
+    let(:transition) do
+      service = described_class.new(group, user)
+      -> { service.execute.success? }
+    end
+  end
+
+  context 'when the parent restore commits while the subgroup restore waits for the lock' do
+    include Database::BlockedSessionHelpers
+
+    let!(:parent) { create(:group, owners: [user]) }
+    let!(:subgroup) { create(:group, parent: parent) }
+
+    before do
+      Groups::MarkForDeletionService.new(subgroup, user).execute
+      Groups::MarkForDeletionService.new(parent, user).execute
+    end
+
+    it 'reads the parent state after the parent restore commits', :aggregate_failures do
+      held = Queue.new
+      release = Queue.new
+      group_to_restore = Group.find(subgroup.id)
+      group_to_restore.parent
+
+      holder = Thread.new do
+        ApplicationRecord.transaction do
+          take_state_propagation_lock(parent)
+          held << backend_pid
+          release.pop(timeout: 10)
+          Group.find(parent.id).cancel_deletion(transition_user: user)
+        end
+      end
+      holder_pid = held.pop(timeout: 10)
+      raise 'the hierarchy lock was not taken' unless holder_pid
+
+      waiter = Thread.new { described_class.new(group_to_restore, user).execute.success? }
+      wait_until_a_session_is_blocked_by(holder_pid)
+      release << true
+      holder.join(10)
+
+      expect(waiter.value).to be(true)
+      expect(subgroup.reload.state_name).to eq(:ancestor_inherited)
+      expect(subgroup).not_to be_self_deletion_scheduled
+    ensure
+      release << true
+      [holder, waiter].compact.each { |thread| thread.join(10) }
     end
   end
 end

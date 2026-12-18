@@ -49,11 +49,11 @@ describe('recurrence', () => {
   });
 
   describe('free', () => {
-    it('returns true when the RecurInstance exists', () => {
+    it('returns true for an existing RecurInstance', () => {
       expect(free(id)).toBe(true);
     });
 
-    it("returns false when the ID doesn't refer to a known RecurInstance", () => {
+    it("returns false for an ID that doesn't refer to a known RecurInstance", () => {
       expect(free('1234')).toBe(false);
     });
 
@@ -221,7 +221,7 @@ describe('recurrence', () => {
         expect(recurInstance.handlers).toEqual({});
       });
 
-      it("succeeds (or fails gracefully) when the count provided doesn't have a handler assigned", () => {
+      it('succeeds (or fails gracefully) for a count without an assigned handler', () => {
         recurInstance.eject('abc');
         recurInstance.eject(1);
 

@@ -156,20 +156,26 @@ describe('Release block deployments', () => {
     });
 
     describe('finished date', () => {
-      it('renders when `finishedAt` value is not null', () => {
-        const element = findFinishedAt();
+      describe('when `finishedAt` value is not null', () => {
+        it('renders the finished date', () => {
+          const element = findFinishedAt();
 
-        expect(element.exists()).toBe(true);
-        expect(element.props()).toMatchObject({
-          time: mockDeployment.finishedAt,
-          enableTruncation: true,
+          expect(element.exists()).toBe(true);
+          expect(element.props()).toMatchObject({
+            time: mockDeployment.finishedAt,
+            enableTruncation: true,
+          });
         });
       });
 
-      it('does not render when `finishedAt` value is null', () => {
-        createComponent({ deployments: [{ ...mockDeployment, finishedAt: null }] });
+      describe('when `finishedAt` value is null', () => {
+        beforeEach(() => {
+          createComponent({ deployments: [{ ...mockDeployment, finishedAt: null }] });
+        });
 
-        expect(findFinishedAt().exists()).toBe(false);
+        it('does not render the finished date', () => {
+          expect(findFinishedAt().exists()).toBe(false);
+        });
       });
     });
   });

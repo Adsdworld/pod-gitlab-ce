@@ -52,6 +52,108 @@ RSpec.describe Gitlab::EventStore::Subscription, :clean_gitlab_redis_queues_meta
       consume_event
     end
 
+    describe 'IP address of the publisher' do
+      let(:ip_address) { '203.0.113.7' }
+
+      subject(:consume_event) { Gitlab::IpAddressState.with(ip_address) { subscription.consume_event(event) } }
+
+      it 'is not forwarded to a worker that does not ask for it' do
+        consume_event
+
+        expect(worker.jobs.last).not_to have_key('ip_address_state')
+      end
+
+      context 'when the worker asks for it' do
+        let(:forward) { true }
+
+        before do
+          forward_value = forward
+          worker.define_singleton_method(:forward_ip_address_state?) { |_event| forward_value }
+        end
+
+        it 'is forwarded' do
+          consume_event
+
+          expect(worker.jobs.last).to include('ip_address_state' => ip_address)
+        end
+
+        context 'with a delay' do
+          let(:delay) { 1.minute }
+
+          it 'is forwarded' do
+            consume_event
+
+            expect(worker.jobs.last).to include('ip_address_state' => ip_address)
+          end
+        end
+
+        context 'when the worker declines it for the event' do
+          let(:forward) { false }
+
+          it 'is not forwarded' do
+            consume_event
+
+            expect(worker.jobs.last).not_to have_key('ip_address_state')
+          end
+        end
+
+        context 'when the publisher has no IP' do
+          let(:ip_address) { nil }
+
+          it 'is not forwarded' do
+            consume_event
+
+            expect(worker.jobs.last).not_to have_key('ip_address_state')
+          end
+        end
+      end
+    end
+
+    it 'counts the event as enqueued for the subscriber' do
+      expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+        .with(event_class: event_klass, subscriber: worker, status: 'enqueued', events_count: 1)
+
+      consume_event
+    end
+
+    context 'when a client middleware does not push the job' do
+      before do
+        allow(worker).to receive(:perform_async).and_return(nil)
+      end
+
+      it 'counts the event as not pushed' do
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'not_pushed', events_count: 1)
+
+        consume_event
+      end
+    end
+
+    context 'when the condition is not met' do
+      let(:condition) { ->(_event) { false } }
+
+      it 'counts the event as filtered without enqueuing it', :aggregate_failures do
+        expect(worker).not_to receive(:perform_async)
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'filtered', events_count: 1)
+
+        expect(consume_event).to be_nil
+      end
+    end
+
+    context 'when enqueuing fails' do
+      before do
+        allow(worker).to receive(:perform_async).and_raise(StandardError, 'enqueue failed')
+      end
+
+      it 'counts the event as failed' do
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'failed', events_count: 1)
+
+        expect { consume_event }.to raise_error(StandardError, 'enqueue failed')
+      end
+    end
+
     context 'when event is invalid' do
       let(:event) { event_klass.new(data: { name: 'Bob' }) }
 
@@ -162,6 +264,57 @@ RSpec.describe Gitlab::EventStore::Subscription, :clean_gitlab_redis_queues_meta
 
           consume_events
         end
+      end
+    end
+
+    context 'when the condition matches some of the events' do
+      let(:condition) { ->(event) { event.data[:name] != 'Eva' } }
+
+      before do
+        allow(worker).to receive(:bulk_perform_async).and_return(['jid'])
+      end
+
+      it 'counts the matched events as enqueued and the rest as filtered' do
+        allow(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'filtered', events_count: 1)
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'enqueued', events_count: 2)
+
+        consume_events
+      end
+    end
+
+    context 'when a client middleware does not push one of the grouped jobs' do
+      let(:group_size) { 2 }
+
+      before do
+        allow(worker).to receive(:bulk_perform_async).and_return(['jid', nil])
+      end
+
+      it 'counts the events in that group as not pushed' do
+        allow(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'enqueued', events_count: 2)
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'not_pushed', events_count: 1)
+
+        consume_events
+      end
+    end
+
+    context 'when enqueuing fails' do
+      before do
+        allow(worker).to receive(:bulk_perform_async).and_raise(StandardError, 'enqueue failed')
+      end
+
+      it 'counts every event as failed' do
+        expect(Gitlab::EventStore::Metrics).to receive(:count_dispatch)
+          .with(event_class: event_klass, subscriber: worker, status: 'failed', events_count: 3)
+
+        expect { consume_events }.to raise_error(StandardError, 'enqueue failed')
       end
     end
 

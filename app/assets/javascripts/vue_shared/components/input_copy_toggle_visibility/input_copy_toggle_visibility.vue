@@ -17,10 +17,6 @@ import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 
 export default {
   name: 'InputCopyToggleVisibility',
-  i18n: {
-    toggleVisibilityLabelHide: __('Click to hide'),
-    toggleVisibilityLabelReveal: __('Click to reveal'),
-  },
   components: {
     GlFormInputGroup,
     GlFormInput,
@@ -92,9 +88,7 @@ export default {
   },
   computed: {
     toggleVisibilityLabel() {
-      return this.valueIsVisible
-        ? this.$options.i18n.toggleVisibilityLabelHide
-        : this.$options.i18n.toggleVisibilityLabelReveal;
+      return this.valueIsVisible ? __('Click to hide') : __('Click to reveal');
     },
     toggleVisibilityIcon() {
       return this.valueIsVisible ? 'eye-slash' : 'eye';
@@ -118,7 +112,7 @@ export default {
     this.mousetrap = new Mousetrap(this.$refs.input.$el);
     this.mousetrap.bind(MOUSETRAP_COPY_KEYBOARD_SHORTCUT, this.handleKeyboardCopy);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.mousetrap?.unbind(MOUSETRAP_COPY_KEYBOARD_SHORTCUT);
   },
 

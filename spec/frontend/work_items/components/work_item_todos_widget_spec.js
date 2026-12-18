@@ -42,21 +42,15 @@ describe('WorkItemTodosWidget', () => {
       .props('currentUserTodos')
       .map(({ id }) => id);
 
-  const variables = { fullPath, iid, useWorkItemFeatures: true };
+  const variables = { fullPath, iid };
 
   const createComponent = ({
     todos = [pendingTodo],
     seedDetailQuery = false,
     mutationHandler = jest
       .fn()
-      .mockResolvedValue(
-        workItemCurrentUserTodosMutationResponseFactory({ todos: [], useWorkItemFeatures: true }),
-      ),
-    queryHandler = jest
-      .fn()
-      .mockResolvedValue(
-        workItemCurrentUserTodosResponseFactory({ todos, useWorkItemFeatures: true }),
-      ),
+      .mockResolvedValue(workItemCurrentUserTodosMutationResponseFactory({ todos: [] })),
+    queryHandler = jest.fn().mockResolvedValue(workItemCurrentUserTodosResponseFactory({ todos })),
   } = {}) => {
     apolloProvider = createMockApollo(
       [
@@ -130,7 +124,6 @@ describe('WorkItemTodosWidget', () => {
         mutationHandler: jest.fn().mockResolvedValue(
           workItemCurrentUserTodosMutationResponseFactory({
             todos: [newTodo],
-            useWorkItemFeatures: true,
           }),
         ),
       });
@@ -143,7 +136,6 @@ describe('WorkItemTodosWidget', () => {
     it('adds the to-do item', () => {
       expect(handlers.mutationHandler).toHaveBeenCalledWith({
         input: { id: workItemId, currentUserTodosWidget: { action: 'ADD' } },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -182,7 +174,6 @@ describe('WorkItemTodosWidget', () => {
     it('marks them done', () => {
       expect(handlers.mutationHandler).toHaveBeenCalledWith({
         input: { id: workItemId, currentUserTodosWidget: { action: 'MARK_AS_DONE' } },
-        useWorkItemFeatures: true,
       });
     });
 

@@ -12,6 +12,7 @@ import { MWCP_MERGE_STRATEGY } from '~/vue_merge_request_widget/constants';
 import eventHub from '~/vue_merge_request_widget/event_hub';
 import MrWidgetAuthor from '~/vue_merge_request_widget/components/mr_widget_author.vue';
 import MRWidgetService from '~/vue_merge_request_widget/services/mr_widget_service';
+import { checkMrWidgetData } from 'jest/vue_merge_request_widget/mock_data';
 
 Vue.use(VueApollo);
 
@@ -105,9 +106,7 @@ describe('MRWidgetAutoMergeEnabled', () => {
 
     oldWindowGl = window.gl;
     window.gl = {
-      mrWidgetData: {
-        defaultAvatarUrl: 'no_avatar.png',
-      },
+      mrWidgetData: checkMrWidgetData({ defaultAvatarUrl: 'no_avatar.png' }),
     };
   });
 

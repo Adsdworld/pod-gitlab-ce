@@ -64,7 +64,7 @@ module Resolvers
     end
 
     def user_role
-      raise NotImplementedError
+      raise Gitlab::AbstractMethodError
     end
 
     private

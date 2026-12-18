@@ -27,11 +27,15 @@ describe('user_lists/components/user_list_form', () => {
     expect(wrapper.find('[data-testid="user-list-docs-link"]').attributes('href')).toBe('/docs');
   });
 
-  it('should emit an updated user list when save is clicked', () => {
-    input.setValue('test');
-    wrapper.find('[data-testid="save-user-list"]').trigger('click');
+  describe('when save is clicked', () => {
+    beforeEach(() => {
+      input.setValue('test');
+      wrapper.find('[data-testid="save-user-list"]').trigger('click');
+    });
 
-    expect(wrapper.emitted('submit')).toEqual([[{ ...userList, name: 'test' }]]);
+    it('should emit an updated user list', () => {
+      expect(wrapper.emitted('submit')).toEqual([[{ ...userList, name: 'test' }]]);
+    });
   });
 
   it('should set the cancel button to the passed url', () => {

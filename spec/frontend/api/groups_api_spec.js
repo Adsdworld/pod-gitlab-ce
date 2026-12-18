@@ -148,15 +148,19 @@ describe('GroupsApi', () => {
       });
     });
 
-    it('requests inherited members of a group when requested', async () => {
-      const expectedUrl = `${mockUrlRoot}/api/${mockApiVersion}/groups/${mockGroupId}/members/all`;
-
+    describe('when inherited members are requested', () => {
       const response = [{ id: 0, username: 'root' }];
 
-      mock.onGet(expectedUrl).replyOnce(HTTP_STATUS_OK, response);
+      beforeEach(() => {
+        const expectedUrl = `${mockUrlRoot}/api/${mockApiVersion}/groups/${mockGroupId}/members/all`;
 
-      await expect(getGroupMembers(mockGroupId, true)).resolves.toMatchObject({
-        data: response,
+        mock.onGet(expectedUrl).replyOnce(HTTP_STATUS_OK, response);
+      });
+
+      it('requests inherited members of a group', async () => {
+        await expect(getGroupMembers(mockGroupId, true)).resolves.toMatchObject({
+          data: response,
+        });
       });
     });
   });

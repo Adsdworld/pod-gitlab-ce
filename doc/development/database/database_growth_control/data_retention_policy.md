@@ -2,7 +2,7 @@
 stage: Data Access
 group: Database Frameworks
 info: Any user with at least the Maintainer role can merge updates to this content. For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
-description: Declare and enforce how long data stays in Gitlab OLTP.
+description: Declare and enforce how long data stays in GitLab OLTP.
 title: Data retention policy
 ---
 
@@ -167,7 +167,7 @@ Record the justification in the `work_item`.
 
 #### Large tables
 
-The hard limit for a table on GitLab.com is 100 GB. We use 50 GB as a soft limit — a buffer that leaves room to
+The hard limit for a table on GitLab.com is 100 GB. We use 50 GB as a soft limit, a buffer that leaves room to
 partition existing tables or perform actions to consistently reduce the size footprint before the hard limit is
 reached. Tables larger than this 50 GB soft limit must use partitioning. Any non-partitioning proposal for a table
 over this limit must record its justification in the `work_item`. See

@@ -86,7 +86,7 @@ export default {
   mounted() {
     this.toggleCommentsForm();
   },
-  destroyed() {
+  unmounted() {
     notesEventHub.$off('dropdown-select', this.selectFilter);
     window.removeEventListener('hashchange', this.handleLocationHash);
   },

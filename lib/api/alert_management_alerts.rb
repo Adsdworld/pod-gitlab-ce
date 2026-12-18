@@ -28,7 +28,7 @@ module API
         end
         route_setting :authorization, skip_granular_token_authorization: :workhorse_pre_authorization
         post 'authorize' do
-          authorize!(:upload_alert_management_metric_image, find_project_alert(request.params[:alert_iid]))
+          authorize!(:create_alert_metric_image, find_project_alert(request.params[:alert_iid]))
 
           require_gitlab_workhorse!
           status 200
@@ -64,7 +64,7 @@ module API
           require_gitlab_workhorse!
           bad_request!('File is too large') if max_file_size_exceeded?
 
-          authorize!(:upload_alert_management_metric_image, @alert)
+          authorize!(:create_alert_metric_image, @alert)
 
           upload = ::AlertManagement::MetricImages::UploadService.new(
             @alert,
@@ -93,7 +93,7 @@ module API
         end
         route_setting :authorization, permissions: :read_alert_metric_image, boundary_type: :project
         get do
-          if can?(current_user, :read_alert_management_metric_image, @alert)
+          if can?(current_user, :read_alert_metric_image, @alert)
             present @alert.metric_images.order_created_at_asc, with: Entities::MetricImage
           else
             render_api_error!('Alert not found', 404)
@@ -120,7 +120,7 @@ module API
         end
         route_setting :authorization, permissions: :update_alert_metric_image, boundary_type: :project
         put ':metric_image_id' do
-          authorize!(:update_alert_management_metric_image, @alert)
+          authorize!(:update_alert_metric_image, @alert)
 
           metric_image = @alert.metric_images.find_by_id(params[:metric_image_id])
 
@@ -148,7 +148,7 @@ module API
         end
         route_setting :authorization, permissions: :delete_alert_metric_image, boundary_type: :project
         delete ':metric_image_id' do
-          authorize!(:destroy_alert_management_metric_image, @alert)
+          authorize!(:delete_alert_metric_image, @alert)
 
           metric_image = @alert.metric_images.find_by_id(params[:metric_image_id])
 

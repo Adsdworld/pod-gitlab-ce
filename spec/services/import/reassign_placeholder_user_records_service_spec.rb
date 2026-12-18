@@ -611,6 +611,22 @@ RSpec.describe Import::ReassignPlaceholderUserRecordsService, feature_category: 
       end
 
       it_behaves_like 'a successful reassignment'
+
+      context 'when a record with a placeholder reference was deleted, as when an assignee is removed' do
+        before do
+          merge_request_approval_2.delete
+        end
+
+        it 'still updates the other records and removes every placeholder reference' do
+          expect { service.execute }.to change { merge_requests[0].reload.author_id }
+            .from(placeholder_user_id).to(real_user_id)
+            .and change { Import::SourceUserPlaceholderReference.where(source_user: source_user).count }.to(0)
+
+          expect(merge_request_approval.reload.user_id).to eq(placeholder_user_id)
+        end
+
+        it_behaves_like 'a successful reassignment'
+      end
     end
   end
 

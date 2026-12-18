@@ -142,14 +142,6 @@ export default {
       };
     },
   },
-  i18n: {
-    createUsingMlflowLabel: s__('MlExperimentTracking|Create an experiment using MLflow'),
-    emptyStateTitleLabel: s__('MlExperimentTracking|Get started with model experiments!'),
-    titleLabel: s__('MlExperimentTracking|Model experiments'),
-    emptyStateDescriptionLabel: s__(
-      'MlExperimentTracking|Experiments keep track of comparable model runs, and determine which parameters provides the best performance.',
-    ),
-  },
   tableFields: [
     { key: 'nameColumn', label: s__('MlExperimentTracking|Name') },
     {
@@ -166,7 +158,7 @@ export default {
 <template>
   <div>
     <model-experiments-header
-      :page-title="$options.i18n.titleLabel"
+      :page-title="s__('MlExperimentTracking|Model experiments')"
       :count="count"
       :show-create-button="!showEmptyState"
     />
@@ -181,7 +173,7 @@ export default {
         <template #cell(creatorColumn)="{ value: creator }">
           <gl-avatar-link
             v-if="creator"
-            :href="creator.webUrl"
+            :href="creator.webPath"
             :title="creator.name"
             class="js-user-link gl-text-subtle"
             :data-user-id="creator.iid"
@@ -204,10 +196,14 @@ export default {
     </template>
     <gl-empty-state
       v-if="showEmptyState"
-      :title="$options.i18n.emptyStateTitleLabel"
+      :title="s__('MlExperimentTracking|Get started with model experiments!')"
       :svg-path="emptyStateSvgPath"
       :svg-height="null"
-      :description="$options.i18n.emptyStateDescriptionLabel"
+      :description="
+        s__(
+          'MlExperimentTracking|Experiments keep track of comparable model runs, and determine which parameters provides the best performance.',
+        )
+      "
       class="gl-py-8"
     >
       <template #actions>
@@ -217,7 +213,7 @@ export default {
           class="gl-mx-2 gl-mb-3 gl-mr-3"
           category="primary"
         >
-          {{ $options.i18n.createUsingMlflowLabel }}
+          {{ s__('MlExperimentTracking|Create an experiment using MLflow') }}
         </gl-button>
       </template>
     </gl-empty-state>

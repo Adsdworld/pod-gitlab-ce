@@ -67,17 +67,18 @@ describe('k8sLogs', () => {
 
   const errorMessage = 'event error message';
   const logContent = 'Plain text log data';
-  it.each([
+  describe.each([
     [EVENT_PLAIN_TEXT, logContent, { logs: [{ content: logContent, id: 1 }] }],
     [EVENT_TIMEOUT, { message: errorMessage }, { error: { message: errorMessage } }],
     [EVENT_ERROR, { message: errorMessage }, { error: { message: errorMessage } }],
-  ])(
-    'when "%s" event is received should update logs data',
-    async (eventName, eventData, expectedData) => {
+  ])('when "%s" event is received', (eventName, eventData, expectedData) => {
+    beforeEach(async () => {
       await k8sLogs(null, { configuration, namespace, podName }, { client });
 
       watchStream.triggerEvent(eventName, eventData);
+    });
 
+    it('updates logs data', () => {
       if (eventName === EVENT_PLAIN_TEXT) {
         expect(throttle).toHaveBeenCalledTimes(1);
         expect(throttle).toHaveBeenCalledWith(expect.any(Function), 100);
@@ -96,8 +97,8 @@ describe('k8sLogs', () => {
           k8sLogs: expectedData,
         },
       });
-    },
-  );
+    });
+  });
 
   it('should update `k8sPodLogsWatcher` query with the watcher', async () => {
     await k8sLogs(null, { configuration, namespace, podName }, { client });
@@ -144,18 +145,22 @@ describe('abortK8sPodLogsStream', () => {
     });
   });
 
-  it('should abort the stream when the watcher is available', async () => {
-    client.readQuery.mockReturnValue({ k8sPodLogsWatcher: { watcher: watchStream } });
-    await abortK8sPodLogsStream(
-      null,
-      {
-        configuration,
-        namespace,
-        podName,
-      },
-      { client },
-    );
+  describe('when the watcher is available', () => {
+    beforeEach(async () => {
+      client.readQuery.mockReturnValue({ k8sPodLogsWatcher: { watcher: watchStream } });
+      await abortK8sPodLogsStream(
+        null,
+        {
+          configuration,
+          namespace,
+          podName,
+        },
+        { client },
+      );
+    });
 
-    expect(watchStream.abortStream).toHaveBeenCalledTimes(1);
+    it('should abort the stream', () => {
+      expect(watchStream.abortStream).toHaveBeenCalledTimes(1);
+    });
   });
 });

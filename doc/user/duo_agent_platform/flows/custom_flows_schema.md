@@ -36,17 +36,9 @@ For more information, see [restricted fields](#restricted-fields).
 The YAML configuration also has a maximum size. For more information, see
 [configuration size limits](../ai_catalog.md#configuration-size-limits).
 
-## Goal values by trigger type
+## Goal values
 
-When you design a custom flow, the goal value depends on which
-event type starts the flow. A flow can have multiple event
-types configured, and each event type passes a different value
-as `context:goal`. Your flow must handle the goal format for
-each event type you configure.
-
-For more information, see
-[event types](../automations/_index.md#event-types).
-
+A custom flow receives a goal as `context:goal` when it runs.
 Components access the goal through the `inputs` field:
 
 ```yaml
@@ -58,6 +50,64 @@ components:
       - from: "context:project_id"
         as: "project_id"
       - "context:goal"
+```
+
+When a flow starts from a slash command in
+[GitLab Duo Agentic Chat](../../gitlab_duo_chat/agentic_chat.md#trigger-a-flow-with-a-slash-command),
+the goal is the text after the command.
+If no text follows the command, the goal is the description of the flow.
+
+When an [automation](../automations/_index.md) runs a flow, the goal format depends on the automation's schedule or event.
+Your flow must handle each format.
+
+If the automation has instructions, GitLab changes the goal in two ways:
+
+- It adds the instructions to the start of the goal.
+- For every event except a mention, it replaces the IID or webhook payload with a context block.
+
+```plaintext
+<trigger_instructions>
+<instructions>
+</trigger_instructions>
+
+Context:
+<resource_type>: <resource_web_url>
+```
+
+For merge request and work item events, the context block also includes the action, except for {{< ui text="MergeRequest|Marked ready" >}} and {{< ui text="MergeRequest|Merge conflict" >}}.
+
+If the flow doesn't pass `context:goal` to a component, it doesn't use the instructions.
+
+### Scheduled runs
+
+{{< details >}}
+
+- Status: Beta
+
+{{< /details >}}
+
+{{< history >}}
+
+- Project URL as the goal [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/257218) in GitLab 19.5.
+- Schedule description [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/262841) from the goal in GitLab 19.6.
+
+{{< /history >}}
+
+When a [scheduled automation](../automations/_index.md#scheduled-automations) runs the flow,
+the project URL is passed as the goal:
+
+```plaintext
+Context:
+Project: <project_web_url>
+```
+
+The resource type is always `Project`.
+
+For example, if a scheduled automation runs the flow in the `my-group/my-project` project, the goal is:
+
+```plaintext
+Context:
+Project: https://gitlab.example.com/my-group/my-project
 ```
 
 ### Mention events
@@ -112,7 +162,8 @@ MergeRequest: https://gitlab.example.com/my-group/my-project/-/merge_requests/10
 Use the URL to identify the resource. Don't use the resource type, because the same issue can appear as `Issue` or `WorkItem`, depending on the event.
 
 > [!warning]
-> When the feature flag is enabled, `context:goal` contains the resource type and URL instead of the IID.
+> When the feature flag is enabled, or the automation has instructions, `context:goal` contains
+> the resource type and URL instead of the IID.
 > To keep your custom flows working, update any that read `context:goal` as an IID.
 
 ### Merge request and work item events
@@ -160,7 +211,8 @@ Action: approved
 Use the URL to identify the resource. Don't use the resource type, because the same issue can appear as `Issue` or `WorkItem`, depending on the event.
 
 > [!warning]
-> When the feature flag is enabled, `context:goal` contains the resource type and URL instead of the IID.
+> When the feature flag is enabled, or the automation has instructions, `context:goal` contains
+> the resource type and URL instead of the IID.
 > To keep your custom flows working, update any that read `context:goal` as an IID.
 
 ### Pipeline events
@@ -168,6 +220,8 @@ Use the URL to identify the resource. Don't use the resource type, because the s
 When a pipeline event triggers the flow, the full
 [pipeline event webhook payload](../../project/integrations/webhook_events.md#pipeline-events)
 is passed as the goal.
+If the automation has instructions, the goal is the instructions followed by a context block
+with the pipeline URL, instead of the payload.
 
 ## Optional top-level properties
 
@@ -185,7 +239,7 @@ environment the flow needs when a workload starts.
 | Value | Description |
 |-------|-------------|
 | `full` | Default when not provided. A repository clone, setup scripts, Git hooks, and the dependency cache. Use this for flows that read or write repository files. |
-| `none` | No repository clone. Setup scripts and the dependency cache are skipped. The flow still runs in the project's configured `image`, so that image must include `curl` or `duo` itself. The Duo session Git hook is still installed, so a flow that clones the repository itself keeps its commits attributed to Duo. Use this for API-only flows that interact only with GitLab APIs and need no local repository. Agent tools that read or write repository files have nothing to act on. The `none` value does not block repository access. A flow that has the `run_command` tool can still clone the repository itself. The property controls only what GitLab prepares before the flow starts. |
+| `none` | No repository clone. Setup scripts and the dependency cache are skipped. The flow still runs in the project's configured `image`, so that image must include `curl` or `duo` itself. For the [sandbox](../environment_sandbox.md#install-anthropic-sandbox-runtime-srt-on-a-custom-image) to apply, the image must also include `srt` and its dependencies: `bubblewrap`, `socat`, and `ripgrep`. Without them, the flow runs without the sandbox, or fails if your top-level group or instance requires the sandbox. The Duo session Git hook is still installed, so a flow that clones the repository itself keeps its commits attributed to Duo. Use this for API-only flows that interact only with GitLab APIs and need no local repository. Agent tools that read or write repository files have nothing to act on. The `none` value does not block repository access. A flow that has the `run_command` tool can still clone the repository itself. The property controls only what GitLab prepares before the flow starts. |
 
 Use the `full` value when the flow needs a checkout, so
 that the clone happens once, up front, instead of during the run.
@@ -219,6 +273,7 @@ flow:
 
 {{< details >}}
 
+- Offering: GitLab.com, GitLab Self-Managed
 - Status: Beta
 
 {{< /details >}}

@@ -8,7 +8,18 @@ module Mcp
         include Mcp::Tools::Concerns::ResourceFinder
         include Mcp::Tools::Concerns::UrlParser
 
+        def governed_containers
+          [resolve_parent[:record]]
+        end
+
         protected
+
+        def ensure_single_parent_identifier!
+          given = [:url, :project_id, :group_id].select { |key| params[key].present? }
+          return if given.length <= 1
+
+          raise ArgumentError, "Provide exactly one of url, project_id, or group_id (got #{given.join(', ')})"
+        end
 
         # Returns: { type: :project/:group, full_path: String, record: Project/Group }
         def resolve_parent
@@ -21,7 +32,19 @@ module Mcp
         end
 
         def resolve_work_item
-          @resolved_work_item ||= params[:url] ? find_work_item_from_url(params[:url]) : find_work_item_from_params
+          @resolved_work_item ||= begin
+            iid = work_item_iid
+            find_work_item_in_parent!(resolve_work_item_parent, iid)
+          end
+        end
+
+        def resolve_work_item_parent
+          @resolved_work_item_parent ||= if params[:url]
+                                           parsed = parsed_work_item_url
+                                           find_parent_by_id_or_path!(parsed[:parent_type], parsed[:parent_path])
+                                         else
+                                           resolve_parent[:record]
+                                         end
         end
 
         private
@@ -37,12 +60,14 @@ module Mcp
           { type: parent_type, full_path: parent.full_path, record: parent }
         end
 
-        def find_work_item_from_params
-          iid = params[:work_item_iid]
-          raise ArgumentError, 'Must provide work_item_iid' unless iid
+        def work_item_iid
+          return parsed_work_item_url[:work_item_iid] if params[:url]
 
-          parent_info = resolve_parent
-          find_work_item_in_parent!(parent_info[:record], iid)
+          params[:work_item_iid] || raise(ArgumentError, 'Must provide work_item_iid')
+        end
+
+        def parsed_work_item_url
+          @parsed_work_item_url ||= parse_work_item_url(params[:url])
         end
       end
     end

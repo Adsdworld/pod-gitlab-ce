@@ -54,12 +54,16 @@ describe('FilterDropdown', () => {
     expect(props.resetButtonLabel).toBe('Reset');
   });
 
-  it('renders error message when error prop is passed', async () => {
-    createComponent({ error: 'Error 1' });
-    await waitForPromises();
+  describe('when error prop is passed', () => {
+    beforeEach(async () => {
+      createComponent({ error: 'Error 1' });
+      await waitForPromises();
+    });
 
-    expect(findErrorMessage().exists()).toBe(true);
-    expect(findErrorMessage().text()).toBe('Error 1');
+    it('renders error message', () => {
+      expect(findErrorMessage().exists()).toBe(true);
+      expect(findErrorMessage().text()).toBe('Error 1');
+    });
   });
 
   it('renders error message reactively', async () => {

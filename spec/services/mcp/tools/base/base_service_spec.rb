@@ -68,6 +68,12 @@ RSpec.describe Mcp::Tools::Base::BaseService, feature_category: :mcp_server do
     end
   end
 
+  describe '#human_description' do
+    it 'returns nil' do
+      expect(service.human_description).to be_nil
+    end
+  end
+
   describe '#input_schema' do
     it 'raises NoMethodError' do
       expect { service.input_schema }.to raise_error(NoMethodError)
@@ -201,6 +207,15 @@ RSpec.describe Mcp::Tools::Base::BaseService, feature_category: :mcp_server do
     end
   end
 
+  describe '#tool_governed_containers' do
+    it 'hands the lookup the arguments execute passes to the tool' do
+      arguments = { required_field: 'a', optional_field: nil, enum_field: '', project_id: 0 }.with_indifferent_access
+
+      expect { |lookup| test_service.tool_governed_containers(arguments, &lookup) }
+        .to yield_with_args({ 'required_field' => 'a' })
+    end
+  end
+
   describe '#execute' do
     let(:access_token) { 'test_token' }
 
@@ -315,6 +330,34 @@ RSpec.describe Mcp::Tools::Base::BaseService, feature_category: :mcp_server do
         expect(result[:isError]).to be true
         expect(result[:content].first[:text]).to eq(
           'Validation error: unknown_param is invalid: unknown parameter; ' \
+            'required_field is missing; ' \
+            'Accepted parameters: required_field, optional_field, items_field, enum_field'
+        )
+      end
+    end
+
+    context 'with renamed parameter when additionalProperties is false' do
+      let(:strict_service_class) do
+        Class.new(test_service_class) do
+          def input_schema
+            Mcp::Tools::Base::SchemaDefaults.with_additional_properties(super)
+          end
+
+          def renamed_parameters
+            { 'old_param' => 'new_param' }
+          end
+        end
+      end
+
+      let(:strict_service) { strict_service_class.new(name: service_name) }
+      let(:arguments) { { arguments: { old_param: 'value' } } }
+
+      it 'names the replacement parameter in the validation error' do
+        result = strict_service.execute(request: nil, params: arguments)
+
+        expect(result[:isError]).to be true
+        expect(result[:content].first[:text]).to eq(
+          'Validation error: old_param is invalid: unknown parameter; use new_param instead; ' \
             'required_field is missing; ' \
             'Accepted parameters: required_field, optional_field, items_field, enum_field'
         )
@@ -453,6 +496,117 @@ RSpec.describe Mcp::Tools::Base::BaseService, feature_category: :mcp_server do
           .with(an_instance_of(StandardError), mcp_tool: service_name)
 
         test_service.execute(request: nil, params: arguments)
+      end
+    end
+
+    context 'when perform raises ActiveRecord::QueryCanceled' do
+      let(:arguments) { { arguments: { required_field: 'timeout' } } }
+      let(:timeout_message) { 'PG::QueryCanceled: ERROR: canceling statement due to statement timeout' }
+      let(:tool_annotations) { { readOnlyHint: true } }
+      let(:timeout_service) do
+        message = timeout_message
+        tool_annotations = self.tool_annotations
+
+        Class.new(test_service_class) do
+          define_method(:annotations) { tool_annotations }
+
+          protected
+
+          define_method(:perform) { |_arguments, _query = {}| raise ActiveRecord::QueryCanceled, message }
+        end.new(name: service_name)
+      end
+
+      it 'returns guidance instead of the database error', :aggregate_failures do
+        result = timeout_service.execute(request: nil, params: arguments)
+
+        expect(result[:isError]).to be(true)
+        expect(result[:reason]).to eq(:error)
+        expect(result[:content].first[:text]).to eq(described_class::QUERY_TIMEOUT_MESSAGE)
+      end
+
+      context 'when the tool can write' do
+        let(:tool_annotations) { { readOnlyHint: false } }
+
+        it 'tells the agent to check the state before it retries' do
+          result = timeout_service.execute(request: nil, params: arguments)
+
+          expect(result[:content].first[:text]).to eq(described_class::QUERY_TIMEOUT_WRITE_MESSAGE)
+        end
+      end
+
+      context 'when the tool has no readOnlyHint' do
+        let(:tool_annotations) { {} }
+
+        it 'treats the tool as a write tool' do
+          result = timeout_service.execute(request: nil, params: arguments)
+
+          expect(result[:content].first[:text]).to eq(described_class::QUERY_TIMEOUT_WRITE_MESSAGE)
+        end
+      end
+
+      it 'reports the exception to error tracking' do
+        expect(::Gitlab::ErrorTracking).to receive(:track_exception)
+          .with(an_instance_of(ActiveRecord::QueryCanceled), mcp_tool: service_name)
+
+        timeout_service.execute(request: nil, params: arguments)
+      end
+    end
+
+    context 'when perform raises a service rate limit error' do
+      let(:arguments) { { arguments: { required_field: 'throttled' } } }
+      let(:request) { instance_double(ActionDispatch::Request) }
+      let(:current_user) { build_stubbed(:user) }
+      let(:error) do
+        RateLimitedService::RateLimitedError.new(key: :issues_create, rate_limiter: Gitlab::ApplicationRateLimiter)
+      end
+
+      let(:throttled_service) do
+        throttle = error
+        user = current_user
+
+        Class.new(test_service_class) do
+          define_method(:current_user) { user }
+
+          protected
+
+          define_method(:perform) { |_arguments, _query = {}| raise throttle, 'Throttled' }
+        end.new(name: service_name)
+      end
+
+      it 'returns a structured rate_limited error', :aggregate_failures do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:log_request)
+
+        result = throttled_service.execute(request: request, params: arguments)
+
+        expect(result[:isError]).to be true
+        expect(result[:structuredContent]).to eq(
+          error: {
+            type: 'rate_limited',
+            limit: 'issues_create',
+            retry_after_seconds: Gitlab::ApplicationRateLimiter.period_for(:issues_create).to_i,
+            message: 'Throttled'
+          }
+        )
+      end
+
+      it 'logs the throttled request instead of reporting an exception' do
+        expect(Gitlab::ApplicationRateLimiter).to receive(:log_request)
+          .with(request, :issues_create_request_limit, current_user)
+        expect(::Gitlab::ErrorTracking).not_to receive(:track_exception)
+
+        throttled_service.execute(request: request, params: arguments)
+      end
+
+      context 'without a request' do
+        it 'returns the structured rate_limited error without logging', :aggregate_failures do
+          expect(Gitlab::ApplicationRateLimiter).not_to receive(:log_request)
+          expect(::Gitlab::ErrorTracking).not_to receive(:track_exception)
+
+          result = throttled_service.execute(request: nil, params: arguments)
+
+          expect(result[:isError]).to be true
+          expect(result.dig(:structuredContent, :error, :type)).to eq('rate_limited')
+        end
       end
     end
 

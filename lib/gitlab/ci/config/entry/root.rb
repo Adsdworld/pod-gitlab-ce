@@ -80,7 +80,7 @@ module Gitlab
 
             def reserved_nodes_names
               strong_memoize(:reserved_nodes_names) do
-                self.nodes.select do |_, node|
+                nodes.select do |_, node|
                   node.reserved?
                 end.keys
               end

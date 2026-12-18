@@ -14,6 +14,6 @@ export function createRouter({ fullPath, defaultBranch, routerPath }) {
   return new VueRouter({
     routes,
     mode: 'history',
-    base: routerPath.replace(/\/work_items$/, ''),
+    base: routerPath.replace(/\/(work_items|test_cases)$/, ''),
   });
 }

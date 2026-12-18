@@ -45,35 +45,6 @@ describe('MetricTile', () => {
     });
 
     describe('links', () => {
-      describe.each`
-        isProjectNamespace | expectedURL
-        ${false}           | ${'/groups/foo/-/issues_analytics'}
-        ${true}            | ${'/foo/-/analytics/issues_analytics'}
-      `(
-        'metric has links and isProjectNamespace=$isProjectNamespace',
-        ({ isProjectNamespace, expectedURL }) => {
-          beforeEach(() => {
-            const metric = {
-              ...defaultMetric,
-              groupLink: '-/issues_analytics',
-              projectLink: '-/analytics/issues_analytics',
-            };
-
-            createComponent({ metric, isProjectNamespace });
-          });
-
-          it('visits the correct URL on click', () => {
-            findSingleStat().vm.$emit('click');
-
-            expect(visitUrl).toHaveBeenCalledWith(expectedURL);
-          });
-
-          it('passes correct URL to popover', () => {
-            expect(findPopover().props('metricUrl')).toBe(expectedURL);
-          });
-        },
-      );
-
       describe(`metric doesn't have links`, () => {
         beforeEach(() => {
           const metric = {

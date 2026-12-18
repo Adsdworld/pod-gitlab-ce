@@ -1,10 +1,13 @@
 <script>
 import { defineAsyncComponent } from 'vue';
 import { uniqueId } from 'lodash-es';
-import { GlTooltipDirective, GlButton, GlIcon, GlLink, GlTruncate } from '@gitlab/ui';
+import { GlTooltipDirective, GlButton, GlIcon, GlLink, GlPopover, GlTruncate } from '@gitlab/ui';
+// Imported eagerly: loaded async, the popover places itself before its content renders.
+import CommitPopoverContent from 'ee_component/commit/components/commit_popover_content.vue';
 import { sprintf, __ } from '~/locale';
 import defaultAvatarUrl from 'images/no_avatar.png';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
+import { isValidDate, newDate, toISODateFormat } from '~/lib/utils/datetime_utility';
 import TimeagoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import UserAvatarImage from '~/vue_shared/components/user_avatar/user_avatar_image.vue';
 import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
@@ -17,6 +20,7 @@ export default {
     GlButton,
     GlIcon,
     GlLink,
+    GlPopover,
     GlTruncate,
     TimeagoTooltip,
     UserAvatarImage,
@@ -27,6 +31,7 @@ export default {
     AgentSessionPopover: defineAsyncComponent(
       () => import('ee_component/blob/components/agent_session_popover.vue'),
     ),
+    CommitPopoverContent,
   },
   directives: {
     GlTooltip: GlTooltipDirective,
@@ -42,13 +47,28 @@ export default {
       required: false,
       default: null,
     },
+    projectPath: {
+      type: String,
+      required: false,
+      default: '',
+    },
   },
   data() {
     return {
       popoverTargetId: uniqueId('blame-commit-popover-'),
+      isTouchTap: false,
     };
   },
   computed: {
+    commitDate() {
+      return this.commit.authoredDate || this.commit.committedDate;
+    },
+    absoluteCommitDate() {
+      if (window.gon?.time_display_relative !== false) return null;
+
+      const date = newDate(this.commitDate);
+      return isValidDate(date) ? toISODateFormat(date) : null;
+    },
     commitTitle() {
       return this.commit.title || '';
     },
@@ -64,8 +84,11 @@ export default {
     hasMessage() {
       return Boolean(this.commit.message || this.commit.title);
     },
+    showsAgentSessions() {
+      return Boolean(this.glFeatures.commitAgentSessions);
+    },
     agentSessionUrls() {
-      if (!this.glFeatures.blameAgentSessions) return [];
+      if (!this.glFeatures.blameAgentSessions || this.showsAgentSessions) return [];
       return getAgentSessionUrls(this.commit);
     },
     author() {
@@ -91,6 +114,17 @@ export default {
       };
     },
   },
+  methods: {
+    onCommitLinkPointerdown({ pointerType }) {
+      this.isTouchTap = pointerType === 'touch';
+    },
+    onCommitLinkClick(event) {
+      // Touch has no hover, so a tap only opens the popover. The links in the popover open the commit.
+      const isNonPointerClick = event.detail === 0;
+      if (this.isTouchTap && !isNonPointerClick) event.preventDefault();
+      this.isTouchTap = false;
+    },
+  },
   defaultAvatarUrl,
   i18n: {
     viewBlamePrior: __('View blame prior to this change'),
@@ -105,11 +139,13 @@ export default {
     data-testid="blame-commit-info"
   >
     <timeago-tooltip
-      :time="commit.authoredDate || commit.committedDate"
+      :time="commitDate"
       tooltip-placement="top"
       class="gl-w-12 gl-shrink-0 gl-truncate gl-text-sm gl-text-subtle"
       data-testid="commit-time"
-    />
+    >
+      <template #default="{ timeAgo }">{{ absoluteCommitDate || timeAgo }}</template>
+    </timeago-tooltip>
 
     <component :is="author ? 'a' : 'span'" v-bind="avatarWrapperProps" class="gl-pb-[0.15rem]">
       <user-avatar-image
@@ -128,10 +164,27 @@ export default {
         :class="{ 'gl-italic': !hasMessage }"
         class="gl-text-sm gl-text-default hover:gl-text-default focus-visible:gl-focus-inset"
         data-testid="commit-message-link"
+        @pointerdown="onCommitLinkPointerdown"
+        @click="onCommitLinkClick"
       >
         <gl-truncate :text="commitTitle" class="gl-pb-2" />
       </gl-link>
-      <commit-popover :popover-target-id="popoverTargetId" :commit="commit" class="gl-z-3">
+      <gl-popover
+        v-if="showsAgentSessions"
+        :target="popoverTargetId"
+        container="viewport"
+        boundary="viewport"
+        placement="top"
+        :css-classes="['gl-w-48', 'gl-max-w-[calc(100vw-10px)]']"
+        class="gl-z-3"
+      >
+        <commit-popover-content
+          :commit="commit"
+          :project-path="projectPath"
+          tracking-label="blame"
+        />
+      </gl-popover>
+      <commit-popover v-else :popover-target-id="popoverTargetId" :commit="commit" class="gl-z-3">
         <div
           v-if="agentSessionUrls.length"
           class="gl-inline-flex gl-items-center gl-gap-2"

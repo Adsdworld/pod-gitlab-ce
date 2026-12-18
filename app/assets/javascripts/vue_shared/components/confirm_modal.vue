@@ -38,7 +38,7 @@ export default {
   mounted() {
     eventHub.$on(EVENT_OPEN_CONFIRM_MODAL, this.onOpenEvent);
   },
-  destroyed() {
+  unmounted() {
     eventHub.$off(EVENT_OPEN_CONFIRM_MODAL, this.onOpenEvent);
   },
   methods: {

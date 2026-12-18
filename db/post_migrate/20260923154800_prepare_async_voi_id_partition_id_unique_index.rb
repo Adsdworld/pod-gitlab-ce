@@ -8,9 +8,7 @@ class PrepareAsyncVoiIdPartitionIdUniqueIndex < Gitlab::Database::Migration[2.3]
 
   # TODO: Index to be created synchronously in https://gitlab.com/gitlab-org/gitlab/-/work_items/627927
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/681
     prepare_async_index TABLE_NAME, %i[id partition_id], unique: true, name: INDEX_NAME
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

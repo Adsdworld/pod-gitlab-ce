@@ -3,6 +3,8 @@
 require "spec_helper"
 
 RSpec.describe Pajamas::EmptyStateComponent, feature_category: :design_system do
+  using RSpec::Parameterized::TableSyntax
+
   let(:title) { 'Empty state title' }
   let(:slot_title) { nil }
   let(:primary_button_link) { '#learn-more-primary' }
@@ -14,6 +16,7 @@ RSpec.describe Pajamas::EmptyStateComponent, feature_category: :design_system do
   let(:description) { 'Empty state description' }
   let(:svg_path) { 'illustrations/empty-state/empty-projects-deleted-md.svg' }
   let(:compact) { false }
+  let(:header_level) { nil }
   let(:empty_state_options) { { id: 'empty-state-rails-component' } }
 
   before do
@@ -27,7 +30,8 @@ RSpec.describe Pajamas::EmptyStateComponent, feature_category: :design_system do
       secondary_button_link: secondary_button_link,
       secondary_button_text: secondary_button_text,
       secondary_button_options: secondary_button_options,
-      compact: compact) do |c|
+      compact: compact,
+      header_level: header_level) do |c|
       c.with_title { slot_title } if slot_title
       c.with_description { description } if description
     end
@@ -122,5 +126,20 @@ RSpec.describe Pajamas::EmptyStateComponent, feature_category: :design_system do
 
   def find_secondary_button
     page.first('[data-testid="secondary-application-button"]', minimum: 0)
+  end
+
+  describe 'with header_level' do
+    where(:header_level, :expected_tag) do
+      2   | 'h2'
+      6   | 'h6'
+      7   | 'h1'
+      'x' | 'h1'
+    end
+
+    with_them do
+      it 'renders the title with the matching heading tag' do
+        expect(page).to have_css(expected_tag, text: title)
+      end
+    end
   end
 end

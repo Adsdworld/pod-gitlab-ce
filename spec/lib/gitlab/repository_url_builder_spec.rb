@@ -42,6 +42,20 @@ RSpec.describe Gitlab::RepositoryUrlBuilder do
 
           expect(url).to eq("#{clone_root}/#{path}.git")
         end
+
+        context 'when the request is organization-scoped' do
+          let(:organization) { build_stubbed(:organization, path: 'my-org') }
+
+          before do
+            allow(Current).to receive(:organization_resolver).and_return(
+              instance_double(Gitlab::Current::Organization, from_organization_params: organization, from_headers: nil)
+            )
+          end
+
+          it 'does not nest the URL under the organization' do
+            expect(url).to eq("#{Gitlab.config.gitlab.url}/#{path}.git")
+          end
+        end
       end
 
       context 'when passing an unsupported protocol' do
@@ -49,6 +63,29 @@ RSpec.describe Gitlab::RepositoryUrlBuilder do
 
         it 'raises an exception' do
           expect { url }.to raise_error(NotImplementedError)
+        end
+      end
+    end
+
+    context 'when the route path of the repository carries the organization prefix' do
+      let(:organization) { build_stubbed(:organization, path: 'my-org') }
+      let(:path) { 'o/my-org/flightjs/Flight' }
+
+      subject(:url) { described_class.build(path, protocol: :http) }
+
+      it 'keeps the prefix' do
+        expect(url).to eq("#{Gitlab.config.gitlab.url}/#{path}.git")
+      end
+
+      context 'when the request is organization-scoped' do
+        before do
+          allow(Current).to receive(:organization_resolver).and_return(
+            instance_double(Gitlab::Current::Organization, from_organization_params: organization, from_headers: nil)
+          )
+        end
+
+        it 'does not add the prefix a second time' do
+          expect(url).to eq("#{Gitlab.config.gitlab.url}/#{path}.git")
         end
       end
     end

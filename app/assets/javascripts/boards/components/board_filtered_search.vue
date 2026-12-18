@@ -3,7 +3,6 @@ import { pickBy, isEmpty, mapValues } from 'lodash-es';
 import { getIdFromGraphQLId, isGid } from '~/graphql_shared/utils';
 import { convertObjectPropsToCamelCase } from '~/lib/utils/common_utils';
 import { updateHistory, setUrlParams, queryToObject } from '~/lib/utils/url_utility';
-import { __ } from '~/locale';
 import {
   FILTER_ANY,
   FILTERED_SEARCH_TERM,
@@ -41,9 +40,6 @@ const negatedTokenData = (value) => {
 
 export default {
   name: 'BoardFilteredSearch',
-  i18n: {
-    search: __('Search'),
-  },
   components: { FilteredSearchBar },
   inject: ['fullPath', 'initialFilterParams', 'hasCustomFieldsFeature'],
   props: {
@@ -643,7 +639,7 @@ export default {
     terms-as-tokens
     show-friendly-text
     :tokens="tokens"
-    :search-input-placeholder="$options.i18n.search"
+    :search-input-placeholder="__('Search')"
     :initial-filter-value="getFilteredSearchValue"
     @on-filter="handleFilter"
   />

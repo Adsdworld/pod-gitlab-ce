@@ -78,7 +78,7 @@ export default {
     :label="label"
   >
     <template v-for="slot in Object.keys(glSlots())" #[slot]>
-      <slot :name="slot"></slot>
+      <slot :name="slot" />
     </template>
     <gl-form-input
       :id="name"

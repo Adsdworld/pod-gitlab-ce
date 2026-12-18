@@ -1,6 +1,10 @@
 import { mount, shallowMount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { PiniaVuePlugin } from 'pinia';
+import { createTestingPinia } from '@pinia/testing';
+import Vue, { nextTick } from 'vue';
 import { GlButton } from '@gitlab/ui';
+import { globalAccessorPlugin } from '~/pinia/plugins';
+import { useLegacyDiffs } from '~/diffs/stores/legacy_diffs';
 import { stubComponent } from 'helpers/stub_component';
 import DraftNote from '~/rapid_diffs/app/discussions/draft_note.vue';
 import NoteHeader from '~/rapid_diffs/app/discussions/note_header.vue';
@@ -16,9 +20,12 @@ jest.mock('~/lib/utils/confirm_via_gl_modal/confirm_via_gl_modal');
 jest.mock('~/alert');
 jest.mock('~/lib/utils/autosave');
 
+Vue.use(PiniaVuePlugin);
+
 describe('DraftNote', () => {
   let wrapper;
   let store;
+  let pinia;
 
   const createDraft = (overrides = {}) => ({
     id: 1,
@@ -31,12 +38,15 @@ describe('DraftNote', () => {
 
   const createComponent = (draft = createDraft()) => {
     wrapper = shallowMount(DraftNote, {
+      global: { plugins: [pinia] },
       propsData: { draft },
       provide: { store, endpoints: {} },
     });
   };
 
   beforeEach(() => {
+    pinia = createTestingPinia({ plugins: [globalAccessorPlugin] });
+    useLegacyDiffs();
     store = {
       deleteDraft: jest.fn().mockResolvedValue(),
       updateDraft: jest.fn().mockResolvedValue(),
@@ -144,6 +154,7 @@ describe('DraftNote', () => {
     it('keeps the edited text and the autosave draft when the save fails', async () => {
       store.updateDraft.mockRejectedValue({ response: null });
       wrapper = mount(DraftNote, {
+        global: { plugins: [pinia] },
         propsData: { draft: createDraft({ id: '1', isEditing: true, note: 'original text' }) },
         provide: {
           store,

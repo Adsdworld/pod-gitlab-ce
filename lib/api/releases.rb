@@ -81,6 +81,12 @@ module API
         named 'get_releases'
         is_array true
         success Entities::Release
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags releases_tags
       end
       params do
@@ -165,6 +171,7 @@ module API
           { code: 401, message: 'Unauthorized' },
           { code: 404, message: 'Not found' }
         ]
+        success code: 302
         tags releases_tags
       end
       params do
@@ -203,6 +210,7 @@ module API
           { code: 401, message: 'Unauthorized' },
           { code: 404, message: 'Not found' }
         ]
+        success code: 302
         tags releases_tags
       end
       params do
@@ -245,7 +253,9 @@ module API
           "#{RELEASE_WRITES_LIMIT_DETAIL} " \
           'When the `release_evidence_size_limit` feature flag is enabled, the response includes `warnings` if ' \
           'the release evidence would exceed the `release_evidence_max_size_bytes` application setting even ' \
-          'without its issues.'
+          'without its issues. The release is still created. For an upcoming release, the warning says that no ' \
+          'evidence is collected on the release date if the release still exceeds the limit then. The ' \
+          '`release_evidence_size_limit` feature flag is disabled by default.'
         named 'create_release'
         success Entities::Release
         failure [
@@ -338,7 +348,7 @@ module API
         requires :tag_name,    type: String, desc: 'Git tag the release is associated with.', as: :tag
         optional :name,        type: String, desc: 'Name of the release.'
         optional :description, type: String, desc: 'Description of the release. You can use [Markdown](https://docs.gitlab.com/user/markdown/).'
-        optional :released_at, type: DateTime, desc: 'Date when the release is or was ready.'
+        optional :released_at, type: DateTime, allow_blank: false, desc: 'Date when the release is or was ready.'
 
         optional :milestones,
           type: Array[String],
@@ -388,7 +398,7 @@ module API
       route_setting :authorization, permissions: :delete_release, boundary_type: :project,
         job_token_policies: :admin_releases
       delete ':id/releases/:tag_name', requirements: RELEASE_ENDPOINT_REQUIREMENTS do
-        authorize_destroy_release!
+        authorize_delete_release!
 
         result = ::Releases::DestroyService
           .new(user_project, current_user, declared_params(include_missing: false))
@@ -424,8 +434,8 @@ module API
         authorize! :update_release, release
       end
 
-      def authorize_destroy_release!
-        authorize! :destroy_release, release
+      def authorize_delete_release!
+        authorize! :delete_release, release
       end
 
       def authorize_download_code!

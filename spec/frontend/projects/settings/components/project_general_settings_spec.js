@@ -14,7 +14,7 @@ jest.mock('~/lib/utils/csrf', () => ({
 // FOSS test runs.
 const RepositorySizeLimitFieldStub = {
   name: 'RepositorySizeLimitField',
-  props: ['value', 'helpText', 'fieldNamePrefix'],
+  props: ['value', 'lfsEnabled', 'fieldNamePrefix'],
   template: '<div data-testid="repository-size-limit-field"></div>',
 };
 
@@ -36,7 +36,7 @@ describe('ProjectGeneralSettings', () => {
     organizationId: '1',
     canEditRepositorySizeLimit: false,
     repositorySizeLimitValue: null,
-    repositorySizeLimitHelpText: '',
+    repositorySizeLimitLfsEnabled: false,
     showRepositorySizeLimitCta: false,
   };
 
@@ -369,15 +369,14 @@ describe('ProjectGeneralSettings', () => {
       expect(findEeRepositorySizeLimitField().exists()).toBe(false);
     });
 
-    it('passes the help text to the EE field', () => {
-      const helpText = 'Repository size limit help <a href="#">Learn more</a>';
+    it('passes whether LFS is enabled to the EE field', () => {
       createComponent({
         canEditRepositorySizeLimit: true,
         repositorySizeLimitValue: 100,
-        repositorySizeLimitHelpText: helpText,
+        repositorySizeLimitLfsEnabled: true,
       });
 
-      expect(findEeRepositorySizeLimitField().props('helpText')).toBe(helpText);
+      expect(findEeRepositorySizeLimitField().props('lfsEnabled')).toBe(true);
     });
 
     it('updates repository size limit when value changes', async () => {

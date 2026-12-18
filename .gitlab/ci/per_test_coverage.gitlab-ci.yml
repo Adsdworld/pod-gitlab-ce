@@ -9,6 +9,8 @@ variables:
   GLCI_PER_TEST_COVERAGE_QUEUE_FOSS_PATH: "tmp/per-test-coverage-queue-foss.txt"
   GLCI_PER_TEST_COVERAGE_QUEUE_EE_PATH: "tmp/per-test-coverage-queue-ee.txt"
   GLCI_PER_TEST_COVERAGE_QUEUE_JEST_PATH: "tmp/per-test-coverage-queue-jest.txt"
+  GLCI_PER_TEST_COVERAGE_QUEUE_FOSS_CLICKHOUSE_PATH: "tmp/per-test-coverage-queue-foss-clickhouse.txt"
+  GLCI_PER_TEST_COVERAGE_QUEUE_EE_CLICKHOUSE_PATH: "tmp/per-test-coverage-queue-ee-clickhouse.txt"
   GLCI_PER_TEST_COVERAGE_CHILD_PIPELINE_TEMPLATE: ".gitlab/ci/per_test_coverage/child_pipeline_template.erb"
   GLCI_PER_TEST_COVERAGE_JEST_CHILD_PIPELINE_TEMPLATE: ".gitlab/ci/per_test_coverage/jest_child_pipeline_template.erb"
   GLCI_PER_TEST_COVERAGE_PARALLEL_NODES: "88"
@@ -55,6 +57,7 @@ per-test-coverage:pipeline-generate:
         -t "${GLCI_PER_TEST_COVERAGE_CHILD_PIPELINE_TEMPLATE}" \
         -k "${KNAPSACK_RSPEC_SUITE_REPORT_PATH}" \
         -f "${GLCI_PER_TEST_COVERAGE_QUEUE_FOSS_PATH}" \
+        -c "${GLCI_PER_TEST_COVERAGE_QUEUE_FOSS_CLICKHOUSE_PATH}" \
         -j "${DEFAULT_RSPEC_PREDICTIVE_JOB_TAGS}" \
         -n "${GLCI_PER_TEST_COVERAGE_PARALLEL_NODES}" \
         -o tmp/per-test-coverage-child-pipeline-foss.yml
@@ -64,6 +67,7 @@ per-test-coverage:pipeline-generate:
         -t "${GLCI_PER_TEST_COVERAGE_CHILD_PIPELINE_TEMPLATE}" \
         -k "${KNAPSACK_RSPEC_SUITE_REPORT_PATH}" \
         -f "${GLCI_PER_TEST_COVERAGE_QUEUE_EE_PATH}" \
+        -c "${GLCI_PER_TEST_COVERAGE_QUEUE_EE_CLICKHOUSE_PATH}" \
         -j "${DEFAULT_RSPEC_PREDICTIVE_JOB_TAGS}" \
         -n "${GLCI_PER_TEST_COVERAGE_PARALLEL_NODES}" \
         -o tmp/per-test-coverage-child-pipeline-ee.yml \
@@ -91,6 +95,8 @@ per-test-coverage:pipeline-generate:
       - tmp/per-test-coverage-queue-foss.txt
       - tmp/per-test-coverage-queue-ee.txt
       - tmp/per-test-coverage-queue-jest.txt
+      - tmp/per-test-coverage-queue-foss-clickhouse.txt
+      - tmp/per-test-coverage-queue-ee-clickhouse.txt
 
 per-test-coverage:trigger:
   extends:

@@ -13,7 +13,6 @@ RSpec.describe API::Internal::OrgMover, feature_category: :organization do
   let(:organization_id) { organization.id }
 
   before do
-    stub_feature_flags(org_mover_maintenance_api: organization)
     stub_config_cell(enabled: true, id: 2)
     stub_config(org_mover: { public_key_files: [public_key_path] })
     allow(Gitlab::OrgMover::Authenticator).to receive(:read_public_key)
@@ -86,7 +85,7 @@ RSpec.describe API::Internal::OrgMover, feature_category: :organization do
       end
     end
 
-    context 'when the org_mover_maintenance_api flag is disabled for the organization' do
+    context 'when the org_mover_maintenance_api flag is disabled' do
       it 'returns 404' do
         stub_feature_flags(org_mover_maintenance_api: false)
 

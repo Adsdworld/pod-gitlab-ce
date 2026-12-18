@@ -1,17 +1,10 @@
 <script>
 import { GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 
 import DetailsRow from '~/vue_shared/components/registry/details_row.vue';
 
 export default {
   name: 'MetadataPypi',
-  i18n: {
-    requiredPython: s__('PackageRegistry|Required Python: %{pythonVersion}'),
-    summary: s__('PackageRegistry|Summary: %{summary}'),
-    authorEmail: s__('PackageRegistry|Author email: %{authorEmail}'),
-    keywords: s__('PackageRegistry|Keywords: %{keywords}'),
-  },
   components: {
     DetailsRow,
     GlSprintf,
@@ -28,28 +21,28 @@ export default {
 <template>
   <div>
     <details-row dashed icon="information-o" padding="gl-p-4" data-testid="pypi-required-python">
-      <gl-sprintf :message="$options.i18n.requiredPython">
+      <gl-sprintf :message="s__('PackageRegistry|Required Python: %{pythonVersion}')">
         <template #pythonVersion>
           <strong>{{ packageMetadata.requiredPython }}</strong>
         </template>
       </gl-sprintf>
     </details-row>
     <details-row dashed icon="doc-text" padding="gl-p-4" data-testid="pypi-summary">
-      <gl-sprintf :message="$options.i18n.summary">
+      <gl-sprintf :message="s__('PackageRegistry|Summary: %{summary}')">
         <template #summary>
           <strong>{{ packageMetadata.summary }}</strong>
         </template>
       </gl-sprintf>
     </details-row>
     <details-row dashed icon="doc-text" padding="gl-p-4" data-testid="pypi-keywords">
-      <gl-sprintf :message="$options.i18n.keywords">
+      <gl-sprintf :message="s__('PackageRegistry|Keywords: %{keywords}')">
         <template #keywords>
           <strong>{{ packageMetadata.keywords }}</strong>
         </template>
       </gl-sprintf>
     </details-row>
     <details-row dashed icon="mail" padding="gl-p-4" data-testid="pypi-author-email">
-      <gl-sprintf :message="$options.i18n.authorEmail">
+      <gl-sprintf :message="s__('PackageRegistry|Author email: %{authorEmail}')">
         <template #authorEmail>
           <strong>{{ packageMetadata.authorEmail }}</strong>
         </template>

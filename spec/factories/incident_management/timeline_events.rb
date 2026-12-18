@@ -4,8 +4,8 @@ FactoryBot.define do
   factory :incident_management_timeline_event, class: 'IncidentManagement::TimelineEvent' do
     association :project
     association :author, factory: :user
-    association :incident
-    association :promoted_from_note, factory: :note
+    incident { association(:incident, project: project) }
+    promoted_from_note { association(:note, project: incident.project, noteable: incident) }
     occurred_at { Time.current }
     note { 'timeline created' }
     note_html { '<strong>timeline created</strong>' }

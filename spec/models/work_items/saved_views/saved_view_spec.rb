@@ -178,6 +178,35 @@ RSpec.describe WorkItems::SavedViews::SavedView, feature_category: :planning_vie
 
         expect(result.to_a.index(duplicate_view)).to be < result.to_a.index(view_alpha)
       end
+
+      context 'with numbers in names' do
+        let_it_be(:numbers_group) { create(:group) }
+        let(:names) { ['1', '2', '3', '4', '10', '11', '12', '20', 'Sprint 9', 'sprint 10', 'v1.2', 'v1.10'] }
+
+        before do
+          names.reverse_each { |name| create(:saved_view, namespace: numbers_group, name: name, author: user) }
+        end
+
+        it 'sorts numbers naturally' do
+          result = described_class.in_namespace(numbers_group).sort_by_attributes(:name_asc)
+
+          expect(result.map(&:name)).to eq(names)
+        end
+
+        it 'keeps natural order across keyset pages' do
+          ordered = described_class.in_namespace(numbers_group).sort_by_attributes(:name_asc)
+
+          page = ordered.keyset_paginate(per_page: 5)
+          paginated = page.records.to_a
+
+          while page.has_next_page? && paginated.size <= names.size
+            page = ordered.keyset_paginate(cursor: page.cursor_for_next_page, per_page: 5)
+            paginated.concat(page.records.to_a)
+          end
+
+          expect(paginated.map(&:name)).to eq(names)
+        end
+      end
     end
   end
 

@@ -62,7 +62,7 @@ describe('ApproveAccessRequestButton', () => {
     expect(findButton().attributes('aria-label')).toBe('Grant access');
   });
 
-  it('submits the form when button is clicked', () => {
+  it('renders a submit button', () => {
     expect(findButton().attributes('type')).toBe('submit');
   });
 

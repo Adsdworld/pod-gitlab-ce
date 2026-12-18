@@ -226,23 +226,24 @@ describe('Pipeline editor tabs component', () => {
   });
 
   describe('show tab content based on status', () => {
-    it.each`
+    describe.each`
       appStatus                    | editor  | viz      | validate | merged
       ${undefined}                 | ${true} | ${true}  | ${true}  | ${true}
       ${EDITOR_APP_STATUS_EMPTY}   | ${true} | ${false} | ${true}  | ${false}
       ${EDITOR_APP_STATUS_INVALID} | ${true} | ${false} | ${true}  | ${true}
       ${EDITOR_APP_STATUS_VALID}   | ${true} | ${true}  | ${true}  | ${true}
-    `(
-      'when status is $appStatus, we show - editor:$editor | viz:$viz | validate:$validate | merged:$merged',
-      ({ appStatus, editor, viz, validate, merged }) => {
+    `('when status is $appStatus', ({ appStatus, editor, viz, validate, merged }) => {
+      beforeEach(() => {
         createComponent({ appStatus });
+      });
 
+      it(`shows - editor:${editor} | viz:${viz} | validate:${validate} | merged:${merged}`, () => {
         expect(findTextEditor().exists()).toBe(editor);
         expect(findPipelineGraph().exists()).toBe(viz);
         expect(findValidateTab().exists()).toBe(validate);
         expect(findMergedPreview().exists()).toBe(merged);
-      },
-    );
+      });
+    });
   });
 
   describe('default tab based on url query param', () => {

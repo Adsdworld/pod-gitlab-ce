@@ -19,6 +19,88 @@ RSpec.describe Projects::CompareController, feature_category: :source_code_manag
     sign_in(user)
   end
 
+  describe 'repository read rate limit', :clean_gitlab_redis_rate_limiting do
+    def show_compare
+      get project_compare_path(project, from: from_ref, to: to_ref)
+    end
+
+    context 'when the limit is disabled (default 0)' do
+      before do
+        sign_out(user)
+      end
+
+      it 'does not throttle repeated requests' do
+        3.times { show_compare }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'when an anonymous per-namespace limit is configured' do
+      before do
+        stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+      end
+
+      it 'throttles anonymous requests over the limit', :aggregate_failures do
+        sign_out(user)
+
+        show_compare
+        expect(response).to have_gitlab_http_status(:ok)
+
+        show_compare
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+
+      it 'does not throttle authenticated requests over the anonymous limit' do
+        3.times { show_compare }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'on the other limited actions' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:action) { %i[diff_for_path diff_file diff_files_metadata diffs_stats] }
+
+      with_them do
+        before do
+          sign_out(user)
+          stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+          show_compare
+        end
+
+        it 'returns 429 once the limit is exhausted' do
+          get public_send(:"#{action}_project_compare_index_path", project, from: from_ref, to: to_ref)
+
+          expect(response).to have_gitlab_http_status(:too_many_requests)
+        end
+      end
+    end
+
+    context 'on the diffs_stream route' do
+      def stream_compare
+        get diffs_stream_project_compare_index_path(project, from: from_ref, to: to_ref)
+      end
+
+      context 'when a throttled request is short-circuited' do
+        before do
+          sign_out(user)
+          stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+          stream_compare
+        end
+
+        it 'returns 429 without entering diff-stream generation', :aggregate_failures do
+          expect(Gitlab::GitalyClient).not_to receive(:call)
+
+          stream_compare
+
+          expect(response).to have_gitlab_http_status(:too_many_requests)
+        end
+      end
+    end
+  end
+
   def rendered_diff_files
     Nokogiri::HTML(response.body).css('[data-testid="rd-diff-file"]').map do |node|
       Gitlab::Json::SafeParser.parse(node['data-file-data']).slice('old_path', 'new_path')

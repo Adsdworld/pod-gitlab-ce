@@ -57,6 +57,12 @@
 
     .commit-author-link {
       @apply gl-text-default;
+
+      &:hover,
+      &:focus-visible {
+        @apply gl-text-link;
+        @apply gl-underline;
+      }
     }
 
     // stylelint-disable-next-line gitlab/no-gl-class
@@ -83,8 +89,7 @@
   }
 }
 
-.commit,
-.generic-commit-status {
+.commit {
   a {
     @apply gl-text-default;
   }
@@ -120,7 +125,6 @@
 }
 
 .commit,
-.generic-commit-status,
 .branch-commit {
   .commit-sha {
     @apply gl-text-link;

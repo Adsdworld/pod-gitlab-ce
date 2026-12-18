@@ -46,7 +46,6 @@ class ApplicationController < BaseActionController
 
   before_action :authenticate_user!, except: [:route_not_found]
   before_action :set_current_organization
-  before_action :verify_organization_path!
   before_action :set_data_context
   before_action :enforce_organization_maintenance_mode
   before_action :enforce_terms!, if: :should_enforce_terms?
@@ -92,6 +91,11 @@ class ApplicationController < BaseActionController
 
   rescue_from ActiveRecord::RecordNotFound do |exception|
     log_exception(exception)
+    render_404
+  end
+
+  # Must follow the RecordNotFound handler (its superclass), so a client-controlled header skips error tracking.
+  rescue_from Gitlab::Current::Organization::UnknownOrganizationError do
     render_404
   end
 
@@ -537,11 +541,11 @@ class ApplicationController < BaseActionController
     request.session_options[:skip] = true
   end
 
-  # The remember me cookie signs these users back in once the session expires, so skipping
-  # would not log them out: each idle poll would sign in again, and the page would keep a
-  # CSRF token from the expired session.
+  # A valid remember me cookie signs these users back in once the session expires, so
+  # skipping would not log them out: each idle poll would sign in again, and the page
+  # would keep a CSRF token from the expired session.
   def remembered_sign_in_allowed?
-    Gitlab::CurrentSettings.allow_user_remember_me? && cookies[:remember_user_token].present?
+    Gitlab::Sessions::RememberMe.expires_at(current_user, cookies).present?
   end
 
   # The frontend tags requests it sends while the user is idle. Only reads honor the tag, so
@@ -589,7 +593,7 @@ class ApplicationController < BaseActionController
       version_check_enabled: false,
       skip_usage_stats_user: true
     }
-    settings = Gitlab::CurrentSettings.current_application_settings
+    settings = Gitlab::CurrentSettings.reload_current_application_settings
 
     ApplicationSettings::UpdateService
       .new(settings, current_user, application_setting_params)

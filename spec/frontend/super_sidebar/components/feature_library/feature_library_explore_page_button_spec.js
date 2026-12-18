@@ -8,7 +8,8 @@ describe('FeatureLibraryExplorePageButton', () => {
   const createWrapper = (propsData = {}) => {
     wrapper = mountExtended(FeatureLibraryExplorePageButton, {
       propsData: {
-        title: 'Explore Premium features',
+        plan: 'premium',
+        title: 'Explore GitLab Premium',
         subtitle: 'Control merges and plan work across teams',
         ...propsData,
       },
@@ -30,12 +31,12 @@ describe('FeatureLibraryExplorePageButton', () => {
     });
 
     it('renders the title and subtitle', () => {
-      expect(findTitle().text()).toBe('Explore Premium features');
+      expect(findTitle().text()).toBe('Explore GitLab Premium');
       expect(findSubtitle().text()).toBe('Control merges and plan work across teams');
     });
 
-    it('renders the license and chevron icons', () => {
-      expect(findIconNames()).toEqual(['license', 'chevron-lg-right']);
+    it('renders only the chevron icon', () => {
+      expect(findIconNames()).toEqual(['chevron-lg-right']);
     });
 
     it('emits select when clicked', async () => {

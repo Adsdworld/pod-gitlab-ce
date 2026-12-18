@@ -3,8 +3,6 @@
 module Terraform
   module StateProtectionRules
     class DeleteRuleService
-      include Gitlab::Allowable
-
       def initialize(protection_rule, current_user:)
         raise ArgumentError, 'protection_rule and current_user must be set' if protection_rule.nil? || current_user.nil?
 
@@ -13,7 +11,7 @@ module Terraform
       end
 
       def execute
-        unless can?(current_user, :delete_terraform_state_protection_rule, protection_rule.project)
+        unless Ability.allowed?(current_user, :delete_terraform_state_protection_rule, protection_rule.project)
           return service_response_error(
             message: _('Unauthorized to delete a Terraform state protection rule')
           )

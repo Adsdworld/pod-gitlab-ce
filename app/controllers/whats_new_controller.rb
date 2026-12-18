@@ -44,10 +44,9 @@ class WhatsNewController < ApplicationController
   end
 
   def highlights
-    strong_memoize(:highlights) do
-      ReleaseHighlight.paginated(page: current_page)
-    end
+    ReleaseHighlight.paginated(page: current_page)
   end
+  strong_memoize_attr :highlights
 
   def set_pagination_headers
     response.set_header('X-Next-Page', highlights.next_page)

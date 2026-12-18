@@ -55,7 +55,7 @@ RSpec.describe Gitlab::Checks::LfsIntegrity, feature_category: :source_code_mana
         allow(project).to receive(:lfs_enabled?).and_return(true)
       end
 
-      context 'nil rev' do
+      context 'with a nil rev' do
         let(:newrevs) { [nil] }
 
         it 'skips integrity check' do
@@ -65,7 +65,7 @@ RSpec.describe Gitlab::Checks::LfsIntegrity, feature_category: :source_code_mana
         end
       end
 
-      context 'deletion' do
+      context 'when the change is a deletion' do
         let(:newrevs) { [Gitlab::Git::SHA1_BLANK_SHA] }
 
         it 'skips integrity check' do
@@ -75,7 +75,7 @@ RSpec.describe Gitlab::Checks::LfsIntegrity, feature_category: :source_code_mana
         end
       end
 
-      context 'no changes' do
+      context 'with no changes' do
         let(:newrevs) { [] }
 
         it 'skips integrity check' do

@@ -138,15 +138,13 @@ RSpec.shared_examples 'job token for package uploads' do |authorize_endpoint: fa
     context 'valid token' do
       it_behaves_like 'returning response status', :success
 
-      unless authorize_endpoint
-        it 'creates a package with build info' do
-          expect { subject }.to change { Packages::Package.count }.by(1)
+      it 'creates a package with build info', unless: authorize_endpoint do
+        expect { subject }.to change { Packages::Package.count }.by(1)
 
-          pkg = ::Packages::Package.order_created
-                                   .last
+        pkg = ::Packages::Package.order_created
+                                 .last
 
-          expect(pkg.build_infos).to be_present
-        end
+        expect(pkg.build_infos).to be_present
       end
     end
 

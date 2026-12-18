@@ -946,10 +946,6 @@ export const convertToSearchQuery = (filterTokens) =>
     .map((token) => token.value.data)
     .join(' ') || undefined;
 
-export function findWidget(type, workItem) {
-  return workItem?.widgets?.find((widget) => widget.type === type);
-}
-
 export function mapWorkItemWidgetsToIssuableFields({
   list,
   workItem,
@@ -971,8 +967,7 @@ export function mapWorkItemWidgetsToIssuableFields({
     );
 
     Object.keys(WORK_ITEM_TO_ISSUABLE_MAP).forEach((widgetType) => {
-      const currentWidget =
-        workItem.features?.[camelCase(widgetType)] || findWidget(widgetType, workItem);
+      const currentWidget = workItem.features?.[camelCase(widgetType)];
       if (!currentWidget) {
         return;
       }
@@ -1066,7 +1061,9 @@ const updateSavedViewsQueryCache = ({
     }
 
     if (sort === SAVED_VIEW_SORT_NAME_ASC) {
-      savedViews.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      savedViews.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }),
+      );
     }
   });
 

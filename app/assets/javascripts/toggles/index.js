@@ -18,6 +18,7 @@ export const initToggle = (el) => {
   return new Vue({
     el,
     name: 'ToggleFromHtml',
+    emits: ['change'],
 
     data() {
       return {

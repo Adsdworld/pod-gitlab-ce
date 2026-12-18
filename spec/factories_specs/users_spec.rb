@@ -46,8 +46,26 @@ RSpec.describe 'User factory', feature_category: :organization do
         expect(created_factory.organizations).to match_array(member_organizations)
         expect(created_factory.organization).to eq(assigned_organization)
 
-        expect(owner_of.owner?(created_factory)).to be(true) if owner_of.is_a?(Organizations::Organization)
+        if owner_of.is_a?(Organizations::Organization)
+          expect(Organizations::OrganizationUser.owner?(owner_of, created_factory)).to be(true)
+        end
       end
+    end
+  end
+
+  describe 'queries for the unsaved user' do
+    let_it_be(:organization) { create(:organization) }
+
+    def organization_user_queries(&block)
+      ActiveRecord::QueryRecorder.new(skip_cached: false, &block).log.grep(/FROM "organization_users"/)
+    end
+
+    it 'does not query organization_users when the user owns the organization' do
+      expect(organization_user_queries { build(:user, owner_of: organization) }).to be_empty
+    end
+
+    it 'queries organization_users at most once to add the organization' do
+      expect(organization_user_queries { build(:user, organization: organization) }.size).to be <= 1
     end
   end
 

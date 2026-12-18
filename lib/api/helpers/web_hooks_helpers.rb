@@ -14,7 +14,10 @@ module API
       end
 
       params :url_variables do
-        optional :url_variables, type: Array, desc: 'URL variables for interpolation.' do
+        optional :url_variables, type: Array,
+          desc: 'URL variables for the hook. Each item has a `key` and a `value`. Reference a variable in `url` ' \
+            'with `{key}`. On update, merged with the existing URL variables. If the hook has URL variables and ' \
+            'an update changes the resulting URL, GitLab clears all URL variables, even the ones in the request.' do
           requires :key, type: String, desc: 'Name of the variable.', documentation: { example: 'token' }
           requires :value, type: String, desc: 'Value of the variable.', documentation: { example: '123' }
         end
@@ -51,16 +54,20 @@ module API
         hook_params = declared_params(include_missing: false)
         validate_duo_flow_callback_param!(hook_params)
 
+        if hook_params[:log_successful_deliveries].nil?
+          hook_params[:log_successful_deliveries] = ::WebHooks::Hook::NEW_HOOK_LOG_SUCCESSFUL_DELIVERIES
+        end
+
         url_variables = hook_params.delete(:url_variables)
 
         if url_variables.present?
-          hook_params[:url_variables] = url_variables.to_h { [_1[:key], _1[:value]] }
+          hook_params[:url_variables] = url_variables.to_h { |variable| [variable[:key], variable[:value]] }
         end
 
         custom_headers = hook_params.delete(:custom_headers)
 
         if custom_headers.present?
-          hook_params[:custom_headers] = custom_headers.to_h { [_1[:key], _1[:value]] }
+          hook_params[:custom_headers] = custom_headers.to_h { |header| [header[:key], header[:value]] }
         end
 
         hook_params
@@ -86,11 +93,11 @@ module API
         validate_duo_flow_callback_param!(update_params, current_value: hook.duo_flow_callback_enabled)
 
         url_variables = update_params.delete(:url_variables) || []
-        url_variables = url_variables.to_h { [_1[:key], _1[:value]] }
+        url_variables = url_variables.to_h { |variable| [variable[:key], variable[:value]] }
         update_params[:url_variables] = hook.url_variables.merge(url_variables) if url_variables.present?
 
         custom_headers = update_params.delete(:custom_headers) || []
-        custom_headers = custom_headers.to_h { [_1[:key], _1[:value]] }
+        custom_headers = custom_headers.to_h { |header| [header[:key], header[:value]] }
         update_params[:custom_headers] = hook.custom_headers.merge(custom_headers) if custom_headers.present?
 
         error!('No parameters provided', :bad_request) if update_params.empty?

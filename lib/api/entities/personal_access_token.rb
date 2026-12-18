@@ -24,7 +24,11 @@ module API
       end
       expose :granular_scopes, using: ::API::Entities::GranularScope,
         if: ->(token, options) { token.granular? && options[:with_granular_scopes] },
-        documentation: { is_array: true }
+        documentation: {
+          type: '::API::Entities::GranularScope', is_array: true,
+          desc: 'Granular scopes of the token, each with `access`, `permissions`, `group_id`, and `project_id`. ' \
+            'Returned only for tokens created with granular scopes.'
+        }
       expose :active?, as: :active, documentation: { type: 'Boolean' }
       expose :granular, documentation: { type: 'Boolean' }
       expose :expires_at, documentation:

@@ -34,12 +34,20 @@ describe('Snippet Description Edit component', () => {
   });
 
   describe('functionality', () => {
-    it('emits "input" event when description is changed', () => {
+    it('does not emit "input" event by default', () => {
       expect(wrapper.emitted('input')).toBeUndefined();
-      const newDescription = 'dummy';
-      findMarkdownEditor().vm.$emit('input', newDescription);
+    });
 
-      expect(wrapper.emitted('input')[0]).toEqual([newDescription]);
+    describe('when description is changed', () => {
+      const newDescription = 'dummy';
+
+      beforeEach(() => {
+        findMarkdownEditor().vm.$emit('input', newDescription);
+      });
+
+      it('emits "input" event', () => {
+        expect(wrapper.emitted('input')[0]).toEqual([newDescription]);
+      });
     });
   });
 
@@ -54,11 +62,15 @@ describe('Snippet Description Edit component', () => {
     });
   });
 
-  it('emits input event when MarkdownEditor emits input event', () => {
+  describe('when MarkdownEditor emits input event', () => {
     const markdown = 'markdown';
 
-    findMarkdownEditor().vm.$emit('input', markdown);
+    beforeEach(() => {
+      findMarkdownEditor().vm.$emit('input', markdown);
+    });
 
-    expect(wrapper.emitted('input')).toEqual([[markdown]]);
+    it('emits input event', () => {
+      expect(wrapper.emitted('input')).toEqual([[markdown]]);
+    });
   });
 });

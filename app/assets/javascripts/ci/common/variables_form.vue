@@ -5,9 +5,12 @@ import {
   GlFormGroup,
   GlFormInput,
   GlFormTextarea,
+  GlLink,
   GlLoadingIcon,
+  GlSprintf,
 } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
+import { helpPagePath } from '~/helpers/help_page_helper';
 import { s__, __ } from '~/locale';
 import Markdown from '~/vue_shared/components/markdown/non_gfm_markdown.vue';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
@@ -16,6 +19,9 @@ import VariableValuesListbox from '../pipeline_new/components/variable_values_li
 
 export default {
   name: 'VariablesForm',
+  prefillVariablesHelpPath: helpPagePath('ci/pipelines/_index', {
+    anchor: 'prefill-variables-in-manual-pipelines',
+  }),
   formElementClasses: 'gl-mb-0 gl-basis-1/4 gl-shrink-0 gl-flex-grow-0',
   textAreaStyle: { height: '32px' },
   typeOptions: [
@@ -34,7 +40,9 @@ export default {
     GlFormGroup,
     GlFormInput,
     GlFormTextarea,
+    GlLink,
     GlLoadingIcon,
+    GlSprintf,
     Markdown,
     VariableValuesListbox,
   },
@@ -89,7 +97,9 @@ export default {
     },
     initialVariables: {
       handler(newValue) {
-        this.variables = [...newValue];
+        // Copy each variable: @vue/compat watches arrays deeply (WATCH_ARRAY), so edits
+        // to objects shared with the parent would re-run this watcher and drop added rows.
+        this.variables = newValue.map((variable) => ({ ...variable }));
         this.addEmptyVariable();
       },
       immediate: true,
@@ -191,7 +201,6 @@ export default {
   },
   i18n: {
     loadingText: s__('Pipeline|Loading CI/CD variables from the pipeline configuration.'),
-    loadingHint: s__('Pipeline|This might take a few seconds.'),
     keyErrorCannotStartWithNumber: s__('CIVariablesForm|Variable key cannot start with a number.'),
     keyErrorCannotHaveNonAlphanumericOrUnderscore: s__(
       'CIVariablesForm|Variable key can only contain letters, numbers, and underscores.',
@@ -210,7 +219,22 @@ export default {
     >
       <gl-loading-icon size="md" class="gl-mb-3" :label="$options.i18n.loadingText" />
       <span class="gl-font-bold">{{ $options.i18n.loadingText }}</span>
-      <span class="gl-text-subtle">{{ $options.i18n.loadingHint }}</span>
+      <span class="gl-text-subtle">{{ s__('Pipeline|This might take a few seconds.') }}</span>
+      <span class="gl-text-subtle">
+        <gl-sprintf
+          :message="
+            s__(
+              'Pipeline|Wait for loading to complete to use %{linkStart}prefilled variables%{linkEnd} in the pipeline.',
+            )
+          "
+        >
+          <template #link="{ content }">
+            <gl-link :href="$options.prefillVariablesHelpPath" target="_blank">{{
+              content
+            }}</gl-link>
+          </template>
+        </gl-sprintf>
+      </span>
     </div>
     <template v-else>
       <gl-form-group class="gl-mb-0">
@@ -330,7 +354,7 @@ export default {
           </div>
         </template>
         <template v-if="glSlots().description" #description>
-          <slot name="description"></slot>
+          <slot name="description" />
         </template>
       </gl-form-group>
       <gl-button

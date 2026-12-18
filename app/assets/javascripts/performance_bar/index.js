@@ -49,7 +49,7 @@ const initPerformanceBar = (el) => {
       );
       this.loadRequestDetails(this.requestId);
     },
-    beforeDestroy() {
+    beforeUnmount() {
       PerformanceBarService.removeInterceptor();
     },
     methods: {

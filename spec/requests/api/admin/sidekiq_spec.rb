@@ -74,6 +74,20 @@ RSpec.describe API::Admin::Sidekiq, :clean_gitlab_redis_queues, feature_category
         expect(json_response['override_ttl']).to be_between(1, 1800)
       end
 
+      it 'presents the shared status without its source field', :aggregate_failures do
+        expect_next_instance_of(Gitlab::SidekiqMiddleware::ConcurrencyLimit::LimitManager) do |limit_manager|
+          expect(limit_manager).to receive(:status).and_call_original
+        end
+
+        get api(path, admin, admin_mode: true)
+
+        expect(response).to match_response_schema('public_api/v4/sidekiq_concurrency_limit')
+        expect(json_response.keys).to match_array(%w[
+          worker_class class_limit effective_limit adaptive_limit default_limit_requires_shard_context
+          middleware_enabled disabled_for_worker override_limit override_ttl running_jobs deferred_jobs
+        ])
+      end
+
       it 'falls back to the class limit when Redis holds no adaptive or override value', :aggregate_failures do
         get api(path, admin, admin_mode: true)
 
@@ -176,14 +190,20 @@ RSpec.describe API::Admin::Sidekiq, :clean_gitlab_redis_queues, feature_category
         expect(manager.override_active?).to be(false)
       end
 
-      it 'sets an override with a default TTL and logs the change', :aggregate_failures do
+      it 'sets an override with a default TTL and logs the change with the Sidekiq override fields',
+        :aggregate_failures do
         allow(Gitlab::AppLogger).to receive(:info).and_call_original
-        expect(Gitlab::AppLogger).to receive(:info).with(hash_including(
+        expect(Gitlab::AppLogger).to receive(:info).with(
+          Labkit::Fields::CLASS_NAME => 'API::Admin::Sidekiq',
+          Labkit::Fields::LOG_MESSAGE => 'Sidekiq concurrency limit override changed',
           Labkit::Fields::GL_USER_ID => admin.id,
-          action: 'set',
-          previous_override: { limit: nil, ttl: nil },
-          override: { limit: 20, ttl: a_value_between(1, 1800) }
-        )).and_call_original
+          worker_class: worker.name,
+          concurrency_limit_override_action: 'set',
+          concurrency_limit_override: 20,
+          concurrency_limit_override_ttl: a_value_between(1, 1800),
+          previous_concurrency_limit_override: nil,
+          previous_concurrency_limit_override_ttl: nil
+        ).and_call_original
 
         put api(path, admin, admin_mode: true), params: params
 
@@ -191,6 +211,23 @@ RSpec.describe API::Admin::Sidekiq, :clean_gitlab_redis_queues, feature_category
         expect(response).to match_response_schema('public_api/v4/sidekiq_concurrency_limit')
         expect(manager.current_limit).to eq(20)
         expect(manager.override_status[:ttl]).to be_between(1, 1800)
+      end
+
+      it 'logs the replaced override with the same field types as the new one', :aggregate_failures do
+        manager.set_override_limit!(5, ttl: 60)
+        allow(Gitlab::AppLogger).to receive(:info).and_call_original
+        expect(Gitlab::AppLogger).to receive(:info).with(hash_including(
+          concurrency_limit_override_action: 'set',
+          concurrency_limit_override: 20,
+          concurrency_limit_override_ttl: a_kind_of(Integer),
+          previous_concurrency_limit_override: 5,
+          previous_concurrency_limit_override_ttl: a_value_between(1, 60)
+        )).and_call_original
+
+        put api(path, admin, admin_mode: true), params: params
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(manager.override_status[:limit]).to eq(20)
       end
 
       it 'accepts an unlimited worker and a one-day TTL', :aggregate_failures do
@@ -292,16 +329,22 @@ RSpec.describe API::Admin::Sidekiq, :clean_gitlab_redis_queues, feature_category
         let(:success_status_code) { :ok }
       end
 
-      it 'clears the override, restores the adaptive limit and logs the change', :aggregate_failures do
+      it 'clears the override, restores the adaptive limit and logs the change with the Sidekiq override fields',
+        :aggregate_failures do
         manager.set_current_limit!(5)
         manager.set_override_limit!(20)
         allow(Gitlab::AppLogger).to receive(:info).and_call_original
-        expect(Gitlab::AppLogger).to receive(:info).with(hash_including(
+        expect(Gitlab::AppLogger).to receive(:info).with(
+          Labkit::Fields::CLASS_NAME => 'API::Admin::Sidekiq',
+          Labkit::Fields::LOG_MESSAGE => 'Sidekiq concurrency limit override changed',
           Labkit::Fields::GL_USER_ID => admin.id,
-          action: 'reset',
-          previous_override: { limit: 20, ttl: a_value_between(1, 1800) },
-          override: { limit: nil, ttl: nil }
-        )).and_call_original
+          worker_class: worker.name,
+          concurrency_limit_override_action: 'reset',
+          concurrency_limit_override: nil,
+          concurrency_limit_override_ttl: nil,
+          previous_concurrency_limit_override: 20,
+          previous_concurrency_limit_override_ttl: a_value_between(1, 1800)
+        ).and_call_original
 
         delete api(path, admin, admin_mode: true)
 

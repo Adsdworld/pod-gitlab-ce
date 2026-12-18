@@ -3,6 +3,8 @@
 module Gitlab
   module Ci
     class DecompressedGzipSizeValidator
+      include Gitlab::Utils::StrongMemoize
+
       DEFAULT_MAX_BYTES = 4.gigabytes.freeze
       TIMEOUT_LIMIT = 210.seconds
 
@@ -14,7 +16,11 @@ module Gitlab
       end
 
       def valid?
-        validate
+        validate.first
+      end
+
+      def decompressed_size
+        validate.last
       end
 
       private
@@ -22,6 +28,7 @@ module Gitlab
       def validate
         pgrps = nil
         valid_archive = true
+        size = nil
 
         validate_archive_path
 
@@ -42,9 +49,11 @@ module Gitlab
           status = wait_threads.last.value
 
           if status.success?
-            result = stdout.readline
+            result = stdout.readline.to_i
 
-            valid_archive = false if result.to_i > max_bytes
+            valid_archive = false if result > max_bytes
+            # When gzip fails part way, the count is not the size of the archive.
+            size = result if valid_archive && wait_threads.first.value.success?
           else
             valid_archive = false
           end
@@ -55,12 +64,13 @@ module Gitlab
           stderr_r.close
         end
 
-        valid_archive
+        [valid_archive, size]
       rescue StandardError
         pgrps.each { |pgrp| Process.kill(-1, pgrp) } if pgrps
 
-        false
+        [false, nil]
       end
+      strong_memoize_attr :validate
 
       def validate_archive_path
         Gitlab::PathTraversal.check_path_traversal!(archive_path)

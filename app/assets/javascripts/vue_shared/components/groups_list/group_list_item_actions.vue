@@ -6,7 +6,7 @@ import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { createAlert } from '~/alert';
 import ListActions from '~/vue_shared/components/list_actions/list_actions.vue';
-import GroupListItemLeaveModal from '~/vue_shared/components/groups_list/group_list_item_leave_modal.vue';
+import LeaveModal from '~/groups_projects/components/leave_modal.vue';
 import GroupDeleteModal from '~/groups/components/delete_modal.vue';
 import GroupListItemPreventDeleteModal from '~/vue_shared/components/groups_list/group_list_item_prevent_delete_modal.vue';
 import TransferModal from '~/groups/components/transfer_modal.vue';
@@ -38,10 +38,11 @@ import {
 
 export default {
   name: 'GroupListItemActions',
+  RESOURCE_TYPES,
   components: {
     GlLoadingIcon,
     ListActions,
-    GroupListItemLeaveModal,
+    LeaveModal,
     GroupListItemPreventDeleteModal,
     GroupDeleteModal,
     TransferModal,
@@ -62,7 +63,6 @@ export default {
       isDeleteModalLoading: false,
       isLeaveModalVisible: false,
       isTransferModalVisible: false,
-      leaveModalId: uniqueId('groups-list-item-leave-modal-id-'),
       deleteModalId: uniqueId('groups-list-item-delete-modal-id-'),
     };
   },
@@ -298,10 +298,10 @@ export default {
     </template>
 
     <template v-if="hasActionLeave">
-      <group-list-item-leave-modal
+      <leave-modal
         v-model="isLeaveModalVisible"
-        :modal-id="leaveModalId"
-        :group="group"
+        :resource-type="$options.RESOURCE_TYPES.GROUP"
+        :resource="group"
         @success="onLeaveSuccess"
       />
     </template>

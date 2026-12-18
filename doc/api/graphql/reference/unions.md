@@ -28,35 +28,42 @@ An AI catalog item, which is either a custom or foundational item.
 - [`AiCatalogAgent`](objects.md#aicatalogagent)
 - [`AiCatalogFlow`](objects.md#aicatalogflow)
 - [`AiCatalogSkill`](objects.md#aicatalogskill)
+- [`AiCatalogSoftwareFactory`](objects.md#aicatalogsoftwarefactory)
 - [`AiCatalogThirdPartyFlow`](objects.md#aicatalogthirdpartyflow)
 - [`AiFoundationalChatAgent`](objects.md#aifoundationalchatagent)
 
-## `ArtifactRegistryPackage`
+## `ArtifactCentralPackage`
 
-Package in an Artifact Registry repository, by package format.
+Package in an Artifact Central repository, by package format.
 
-### `ArtifactRegistryPackage` member types {.no_toc}
+### `ArtifactCentralPackage` member types {.no_toc}
 
-- [`ArtifactRegistryMavenPackage`](objects.md#artifactregistrymavenpackage)
-- [`ArtifactRegistryNpmPackage`](objects.md#artifactregistrynpmpackage)
+- [`ArtifactCentralDebianPackage`](objects.md#artifactcentraldebianpackage)
+- [`ArtifactCentralGoPackage`](objects.md#artifactcentralgopackage)
+- [`ArtifactCentralMavenPackage`](objects.md#artifactcentralmavenpackage)
+- [`ArtifactCentralNpmPackage`](objects.md#artifactcentralnpmpackage)
+- [`ArtifactCentralRpmPackage`](objects.md#artifactcentralrpmpackage)
 
-## `ArtifactRegistryPackageDetails`
+## `ArtifactCentralPackageDetails`
 
-Single package in an Artifact Registry repository, by package format.
+Single package in an Artifact Central repository, by package format.
 
-### `ArtifactRegistryPackageDetails` member types {.no_toc}
+### `ArtifactCentralPackageDetails` member types {.no_toc}
 
-- [`ArtifactRegistryMavenPackageDetails`](objects.md#artifactregistrymavenpackagedetails)
-- [`ArtifactRegistryNpmPackageDetails`](objects.md#artifactregistrynpmpackagedetails)
+- [`ArtifactCentralDebianPackageDetails`](objects.md#artifactcentraldebianpackagedetails)
+- [`ArtifactCentralGoPackageDetails`](objects.md#artifactcentralgopackagedetails)
+- [`ArtifactCentralMavenPackageDetails`](objects.md#artifactcentralmavenpackagedetails)
+- [`ArtifactCentralNpmPackageDetails`](objects.md#artifactcentralnpmpackagedetails)
+- [`ArtifactCentralRpmPackageDetails`](objects.md#artifactcentralrpmpackagedetails)
 
-## `ArtifactRegistryVersionFile`
+## `ArtifactCentralVersionFile`
 
-File of a version in an Artifact Registry repository, by package format.
+File of a version in an Artifact Central repository, by package format.
 
-### `ArtifactRegistryVersionFile` member types {.no_toc}
+### `ArtifactCentralVersionFile` member types {.no_toc}
 
-- [`ArtifactRegistryMavenVersionFile`](objects.md#artifactregistrymavenversionfile)
-- [`ArtifactRegistryNpmVersionFile`](objects.md#artifactregistrynpmversionfile)
+- [`ArtifactCentralMavenVersionFile`](objects.md#artifactcentralmavenversionfile)
+- [`ArtifactCentralNpmVersionFile`](objects.md#artifactcentralnpmversionfile)
 
 ## `CiJobTokenScopeTarget`
 

@@ -21,7 +21,10 @@ RSpec.describe Milestone, 'Milestoneish', factory_default: :keep do
   let_it_be_with_reload(:closed_incident) { create(:work_item, :incident, :closed, milestone: milestone) }
   let_it_be_with_reload(:closed_security_issue_1) { create(:work_item, :confidential, :closed, author: author, milestone: milestone) }
   let_it_be_with_reload(:closed_security_issue_2) { create(:work_item, :confidential, :closed, assignees: [assignee], milestone: milestone) }
-  let_it_be(:merge_request, freeze: false) { create(:merge_request, source_project: project, target_project: project, milestone: milestone) }
+  let_it_be(:merge_request, freeze: false) do
+    create(:merge_request, :skip_diff_creation, source_project: project, target_project: project, milestone: milestone)
+  end
+
   let_it_be(:label_1, freeze: false) { create(:label, title: 'label_1', priority: 1) }
   let_it_be(:label_2, freeze: false) { create(:label, title: 'label_2', priority: 2) }
   let_it_be(:label_3, freeze: false) { create(:label, title: 'label_3') }
@@ -196,7 +199,9 @@ RSpec.describe Milestone, 'Milestoneish', factory_default: :keep do
       let_it_be(:group, freeze: false) { create(:group, parent: parent_group) }
       let_it_be(:project, freeze: false) { create(:project, :empty_repo, namespace: group) }
       let_it_be(:milestone, freeze: false) { create(:milestone, group: parent_group) }
-      let_it_be(:merge_request, freeze: false) { create(:merge_request, source_project: project, milestone: milestone) }
+      let_it_be(:merge_request, freeze: false) do
+        create(:merge_request, :skip_diff_creation, source_project: project, milestone: milestone)
+      end
 
       it 'does not return any merge request for a non member' do
         merge_requests = milestone.merge_requests_visible_to_user(non_member)
@@ -224,9 +229,9 @@ RSpec.describe Milestone, 'Milestoneish', factory_default: :keep do
     it 'caps the count at DISPLAY_MERGE_REQUESTS_LIMIT + 1' do
       stub_const('Milestoneish::DISPLAY_MERGE_REQUESTS_LIMIT', 1)
 
-      create(:merge_request, source_project: project, target_project: project,
+      create(:merge_request, :skip_diff_creation, source_project: project, target_project: project,
         source_branch: 'fix-1', milestone: milestone)
-      create(:merge_request, source_project: project, target_project: project,
+      create(:merge_request, :skip_diff_creation, source_project: project, target_project: project,
         source_branch: 'fix-2', milestone: milestone)
 
       expect(milestone.merge_requests_visible_to_user(member).count).to eq(3)

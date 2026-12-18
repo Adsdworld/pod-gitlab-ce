@@ -55,21 +55,29 @@ describe('CliCommand', () => {
     });
   });
 
-  it('displays an empty element when command is missing', () => {
-    createComponent({
-      command: null,
+  describe('when command is missing', () => {
+    beforeEach(() => {
+      createComponent({
+        command: null,
+      });
     });
 
-    expect(getPreTextContent()).toBe('');
-    expect(findCopyBtn().props('text')).toBe('');
+    it('displays an empty element', () => {
+      expect(getPreTextContent()).toBe('');
+      expect(findCopyBtn().props('text')).toBe('');
+    });
   });
 
-  it('does not render a highlighted code block when no language is set', () => {
-    createComponent({
-      command: 'echo hi',
+  describe('when no language is set', () => {
+    beforeEach(() => {
+      createComponent({
+        command: 'echo hi',
+      });
     });
 
-    expect(findCodeBlock().exists()).toBe(false);
+    it('does not render a highlighted code block', () => {
+      expect(findCodeBlock().exists()).toBe(false);
+    });
   });
 
   describe('when a language is set', () => {

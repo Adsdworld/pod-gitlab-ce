@@ -27,7 +27,7 @@ describe('Metric images tab', () => {
       MetricImagesTab,
       merge(
         {
-          pinia,
+          global: { plugins: [pinia] },
           provide: {
             canUpdate: true,
             iid: initialData.issueIid,
@@ -59,12 +59,12 @@ describe('Metric images tab', () => {
     });
   });
 
-  describe('permissions', () => {
+  describe('when the user cannot update', () => {
     beforeEach(() => {
       mountComponent({ provide: { canUpdate: false } });
     });
 
-    it('hides the upload component when disallowed', () => {
+    it('hides the upload component', () => {
       expect(findUploadDropzone().exists()).toBe(false);
     });
   });
@@ -82,28 +82,36 @@ describe('Metric images tab', () => {
   });
 
   describe('metric image details dialog', () => {
-    it('should open when clicked', async () => {
-      mountComponent();
+    describe('when the upload dropzone changes', () => {
+      beforeEach(async () => {
+        mountComponent();
 
-      findUploadDropzone().vm.$emit('change');
+        findUploadDropzone().vm.$emit('change');
 
-      await waitForPromises();
-
-      expect(findImageDetailsModal().attributes('visible')).toBe('true');
-    });
-
-    it('should close when cancelled', async () => {
-      mountComponent({
-        data() {
-          return { modalVisible: true };
-        },
+        await waitForPromises();
       });
 
-      cancelModal();
+      it('should open', () => {
+        expect(findImageDetailsModal().attributes('visible')).toBe('true');
+      });
+    });
 
-      await waitForPromises();
+    describe('when cancelled', () => {
+      beforeEach(async () => {
+        mountComponent({
+          data() {
+            return { modalVisible: true };
+          },
+        });
 
-      expect(findImageDetailsModal().attributes('visible')).toBeUndefined();
+        cancelModal();
+
+        await waitForPromises();
+      });
+
+      it('should close', () => {
+        expect(findImageDetailsModal().attributes('visible')).toBeUndefined();
+      });
     });
   });
 });

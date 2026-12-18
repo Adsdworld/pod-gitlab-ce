@@ -41,6 +41,17 @@ func TestWsManager_ReadClientEvent(t *testing.T) {
 		assert.True(t, event.GetStartRequest().GetFetchFlowConfig())
 	})
 
+	t.Run("keeps agent_mode on the start request", func(t *testing.T) {
+		msg := []byte(`{"startRequest": {"workflowID": "wf-1", "agent_mode": "AGENT_MODE_AUTO"}}`)
+		ws := newWsManager(&mockWebSocketConn{readMessages: [][]byte{msg}})
+
+		event, err := ws.ReadClientEvent()
+
+		require.NoError(t, err)
+		require.NotNil(t, event.GetStartRequest().AgentMode)
+		assert.Equal(t, pb.AgentMode_AGENT_MODE_AUTO, event.GetStartRequest().GetAgentMode())
+	})
+
 	t.Run("returns error and marks closed on read failure", func(t *testing.T) {
 		readErr := errors.New("connection reset")
 		ws := newWsManager(&mockWebSocketConn{readError: readErr})
@@ -364,6 +375,12 @@ func TestWsManager_ReadError(t *testing.T) {
 			name:           "CloseGoingAway",
 			err:            &websocket.CloseError{Code: websocket.CloseGoingAway},
 			expectedReason: "WORKHORSE_WEBSOCKET_CLOSE_1001",
+			expectedOk:     true,
+		},
+		{
+			name:           "CloseNoStatusReceived",
+			err:            &websocket.CloseError{Code: websocket.CloseNoStatusReceived},
+			expectedReason: "WORKHORSE_WEBSOCKET_CLOSE_1005",
 			expectedOk:     true,
 		},
 		{

@@ -124,19 +124,17 @@ RSpec.shared_examples 'set up an integration' do |endpoint:, integration:, paren
     end
   end
 
-  if parent_resource_name == 'project'
-    context 'when an integration is disabled at the parent_resource-level' do
-      before do
-        allow_next_found_instance_of(parent_resource.class) do |instance|
-          allow(instance).to receive(:disabled_integrations).and_return([integration])
-        end
+  context 'when an integration is disabled at the parent_resource-level', if: parent_resource_name == 'project' do
+    before do
+      allow_next_found_instance_of(parent_resource.class) do |instance|
+        allow(instance).to receive(:disabled_integrations).and_return([integration])
       end
+    end
 
-      it 'returns bad request' do
-        put url, params: integration_attrs
+    it 'returns bad request' do
+      put url, params: integration_attrs
 
-        expect(response).to have_gitlab_http_status(:bad_request)
-      end
+      expect(response).to have_gitlab_http_status(:bad_request)
     end
   end
 end
@@ -244,17 +242,16 @@ RSpec.shared_examples 'get an integration settings' do |endpoint:, integration:,
     expect(json_response['message']).to eq('404 Integration Not Found')
   end
 
-  if parent_resource_name == 'project'
-    it "returns not found if integration exists but is in `#{parent_resource_name}#disabled_integrations`" do
-      allow_next_found_instance_of(parent_resource.class) do |instance|
-        allow(instance).to receive(:disabled_integrations).and_return([integration])
-      end
-
-      get api("/#{parent_resource_name.pluralize}/#{parent_resource.id}/#{endpoint}/#{dashed_integration}", user)
-
-      expect(response).to have_gitlab_http_status(:not_found)
-      expect(json_response['message']).to eq('404 Integration Not Found')
+  it "returns not found if integration exists but is in `#{parent_resource_name}#disabled_integrations`",
+    if: parent_resource_name == 'project' do
+    allow_next_found_instance_of(parent_resource.class) do |instance|
+      allow(instance).to receive(:disabled_integrations).and_return([integration])
     end
+
+    get api("/#{parent_resource_name.pluralize}/#{parent_resource.id}/#{endpoint}/#{dashed_integration}", user)
+
+    expect(response).to have_gitlab_http_status(:not_found)
+    expect(json_response['message']).to eq('404 Integration Not Found')
   end
 
   it "returns error when authenticated but not a project owner" do

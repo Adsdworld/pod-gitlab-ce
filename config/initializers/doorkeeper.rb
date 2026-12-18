@@ -171,10 +171,25 @@ Doorkeeper.configure do
       ::Doorkeeper::OpenidConnect::Request.create!(
         access_grant: access_grant,
         nonce: pre_auth.nonce,
-        organization_id: access_grant.organization_id
+        organization_id: resource_owner.organization_id
       )
     end
   end
+
+  Doorkeeper::OAuth::AuthorizationCodeRequest.prepend(
+    Module.new do
+      private
+
+      # @note Grants have no foreign key to users, so the owner can be deleted while the code is still valid.
+      def validate_grant
+        super && grant.resource_owner.present?
+      end
+
+      def custom_token_attributes_with_data
+        super.merge(organization_id: grant.resource_owner_organization_id)
+      end
+    end
+  )
 
   Doorkeeper::OAuth::ClientCredentialsRequest.prepend(
     Module.new do

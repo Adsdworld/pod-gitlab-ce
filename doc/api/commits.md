@@ -199,10 +199,10 @@ POST /projects/:id/repository/commits
 |-----------------------|---------|----------|-------------|
 | `action`              | string  | Yes      | The action to perform: `create`, `delete`, `move`, `update`, or `chmod`. |
 | `file_path`           | string  | Yes      | Full path to the file. For example: `lib/class.rb`. |
-| `content`             | string  | No       | File content, required for all except `delete`, `chmod`, and `move`. Move actions that do not specify `content` preserve the existing file content, and any other value of `content` overwrites the file content. |
+| `content`             | string  | No       | File content, required for `update`. Create actions that do not specify `content` create an empty file. Move actions that do not specify `content` preserve the existing file content, and any other value of `content` overwrites the file content. |
 | `encoding`            | string  | No       | `text` or `base64`. `text` is default. |
-| `execute_filemode`    | boolean | No       | If `true`, enables the execute flag on the file. If `false`, disables it. Only considered for `chmod` action. |
-| `last_commit_id`      | string  | No       | Last known file commit ID. Only considered in update, move, and delete actions. |
+| `execute_filemode`    | boolean | No       | If `true`, enables the execute flag on the file. If `false`, disables it. Required for `chmod` actions. For `create` actions, `true` creates an executable file. |
+| `last_commit_id`      | string  | No       | Last known file commit ID. Only considered in update, move, delete, and chmod actions. |
 | `previous_path`       | string  | No       | Original full path to the file being moved. For example `lib/class1.rb`. Only considered for `move` action. |
 {.sortable}
 
@@ -722,6 +722,7 @@ response attributes:
 | `collapsed`    | boolean | File diffs are excluded but can be fetched on request. |
 | `deleted_file` | boolean | File has been removed. |
 | `diff`         | string  | Diff representation of the changes made to the file. |
+| `generated_file` | boolean | Always `null`. This endpoint does not check whether files are [marked as generated](../user/project/merge_requests/changes.md#collapse-generated-files). |
 | `new_file`     | boolean | File has been added. |
 | `new_path`     | string  | New path of the file. |
 | `old_path`     | string  | Old path of the file. |
@@ -748,7 +749,8 @@ Example response:
     "b_mode": "100644",
     "new_file": false,
     "renamed_file": false,
-    "deleted_file": false
+    "deleted_file": false,
+    "generated_file": null
   }
 ]
 ```
@@ -1150,7 +1152,16 @@ Example response:
 
 {{< /history >}}
 
-Returns information about the merge request that originally introduced a specific commit.
+Lists all merge requests associated with a specified commit.
+A merge request is associated with a commit when one of the following is true:
+
+- The commit is in the latest diff version of the merge request.
+- The commit is the merge commit or squash commit of the merge request.
+- GitLab created the commit by rebasing the merge request before the merge.
+
+The response can include more than one merge request and does not identify which one first
+introduced the commit.
+To return only merged merge requests, set `state` to `merged`.
 
 ```plaintext
 GET /projects/:id/repository/commits/:sha/merge_requests

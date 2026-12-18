@@ -7,8 +7,8 @@ module API
         ->(obj, opts) { Ability.allowed?(opts[:user], :"read_#{attr}", yield(obj)) }
       end
 
-      def can_destroy(attr, &block)
-        ->(obj, opts) { Ability.allowed?(opts[:user], :"destroy_#{attr}", yield(obj)) }
+      def can_delete(attr, &block)
+        ->(obj, opts) { Ability.allowed?(opts[:user], :"delete_#{attr}", yield(obj)) }
       end
 
       def expose_restricted(attr, documentation: {}, &block)

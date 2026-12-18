@@ -9,6 +9,8 @@ module Ci
     DEFAULT_PARTITION_VALUES = (INITIAL_PARTITION_VALUE..LAST_STATIC_PARTITION_VALUE).to_a.freeze
 
     RECENT_PARTITIONS_COUNT = 3
+    CURRENT_ID_CACHE_KEY = 'ci:partition:current_id'
+    CURRENT_ID_CACHE_TTL = 1.minute
 
     validates :id, :status, presence: true
     validates :status, uniqueness: { if: ->(partition) { partition.status_changed? && partition.current? } }
@@ -54,6 +56,13 @@ module Ci
 
       def current
         with_status(:current).first
+      end
+
+      # Per process, so other processes see a partition switch up to CURRENT_ID_CACHE_TTL late.
+      def cached_current_id
+        Gitlab::ProcessMemoryCache.cache_backend.fetch(
+          CURRENT_ID_CACHE_KEY, expires_in: CURRENT_ID_CACHE_TTL, skip_nil: true
+        ) { current&.id }
       end
 
       def recent_ids

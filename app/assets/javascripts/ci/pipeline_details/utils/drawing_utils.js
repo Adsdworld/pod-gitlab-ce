@@ -1,4 +1,4 @@
-import * as d3 from 'd3';
+import { path as d3Path } from 'd3-path';
 import { sankey, sankeyLeft } from 'd3-sankey';
 
 /*
@@ -46,7 +46,7 @@ export const generateLinksData = (links, containerID, modifier = '') => {
   const containerEl = document.getElementById(containerID);
 
   return links.map((link) => {
-    const path = d3.path();
+    const path = d3Path();
 
     const sourceId = link.source;
     const targetId = link.target;

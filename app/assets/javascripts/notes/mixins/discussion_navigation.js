@@ -25,7 +25,7 @@ function getAllDiscussionElements() {
   const containerEl = getDiffsContainer();
   return Array.from(
     document.querySelectorAll(
-      `${containerEl} [data-discussion-id][data-discussion-resolvable]:not([data-discussion-resolved])`,
+      `${containerEl} [data-discussion-id][data-discussion-resolvable="true"]:not([data-discussion-resolved="true"])`,
     ),
   );
 }

@@ -6,7 +6,7 @@ module Banzai
       self.reference_type = :milestone
 
       def references_relation
-        Milestone
+        reference_resolver.records(Milestone)
       end
 
       private

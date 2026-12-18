@@ -6,4 +6,8 @@
     = sprite_icon('bitbucket', css_class: 'gl-mr-3', size: 48)
   = _('Import projects from Bitbucket')
 
-= render 'import/githubish_status', provider: 'bitbucket', default_namespace: @namespace, paginatable: true
+- json_params = { namespace_id: @namespace&.id, format: :json }.compact
+= render 'import/githubish_status', provider: 'bitbucket', default_namespace: @namespace, paginatable: true,
+  extra_data: { repos_path: status_import_bitbucket_path(json_params),
+                jobs_path: realtime_changes_import_bitbucket_path(json_params),
+                import_path: import_bitbucket_path(json_params) }

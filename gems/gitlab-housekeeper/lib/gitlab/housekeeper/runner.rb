@@ -81,9 +81,21 @@ module Gitlab
 
         diff = git.diff(branch_name, change.changed_files)
         printer.change_details(change, branch_name, diff)
-        merge_request_manager.create_or_update(change, branch_name, keep) unless dry_run
+
+        unless dry_run
+          merge_request_manager.create_or_update(change, branch_name, keep)
+          after_merge_request(change, branch_name, keep)
+        end
 
         true
+      end
+
+      # @note The MR already exists, so a failure here must not stop the other changes.
+      def after_merge_request(change, branch_name, keep)
+        merge_request = merge_request_manager.existing_merge_request(branch_name)
+        keep.after_merge_request(change, merge_request) if merge_request
+      rescue StandardError => e
+        logger.warn("#{keep.class.name}#after_merge_request failed: #{e.class}: #{e.message}")
       end
 
       def allowed_change?(change, branch_name, keep)

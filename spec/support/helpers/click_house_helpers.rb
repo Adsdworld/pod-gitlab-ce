@@ -293,6 +293,47 @@ module ClickHouseHelpers
     expect(clickhouse_fixture(:siphon_namespace_bans, data)).to be(true)
   end
 
+  def insert_project_group_links_to_click_house(project_group_links)
+    row_counts_by_id = count_rows(:siphon_project_group_links, project_group_links)
+
+    data = project_group_links.map do |link|
+      link.attributes.merge({
+        'traversal_path' => link.project.project_namespace.traversal_path(with_organization: true),
+        '_siphon_replicated_at' => Time.current + row_counts_by_id.fetch(link.id, 0),
+        '_siphon_deleted' => link.destroyed?
+      })
+    end
+
+    expect(clickhouse_fixture(:siphon_project_group_links, data)).to be(true)
+  end
+
+  def insert_group_group_links_to_click_house(group_group_links)
+    row_counts_by_id = count_rows(:siphon_group_group_links, group_group_links)
+
+    data = group_group_links.map do |link|
+      link.attributes.merge({
+        'traversal_path' => link.shared_group.traversal_path(with_organization: true),
+        '_siphon_replicated_at' => Time.current + row_counts_by_id.fetch(link.id, 0),
+        '_siphon_deleted' => link.destroyed?
+      })
+    end
+
+    expect(clickhouse_fixture(:siphon_group_group_links, data)).to be(true)
+  end
+
+  def insert_namespace_traversal_paths_to_click_house(namespaces)
+    data = namespaces.map do |namespace|
+      {
+        'id' => namespace.id,
+        'traversal_path' => namespace.traversal_path(with_organization: true),
+        'version' => Time.current,
+        'deleted' => namespace.destroyed?
+      }
+    end
+
+    expect(clickhouse_fixture(:namespace_traversal_paths, data)).to be(true)
+  end
+
   def count_rows(table, objects)
     query = ::ClickHouse::Client::Query.new(
       raw_query: "SELECT id, COUNT(*) AS count FROM #{table} WHERE id IN ({ids:Array(Int64)}) GROUP BY id",

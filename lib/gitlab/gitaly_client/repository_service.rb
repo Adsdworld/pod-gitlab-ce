@@ -93,13 +93,9 @@ module Gitlab
         )
 
         if ssh_auth&.ssh_mirror_url?
-          if ssh_auth.ssh_key_auth? && ssh_auth.ssh_private_key.present?
-            request.ssh_key = ssh_auth.ssh_private_key
-          end
+          request.ssh_key = ssh_auth.ssh_private_key if ssh_auth.ssh_key_auth? && ssh_auth.ssh_private_key.present?
 
-          if ssh_auth.ssh_known_hosts.present?
-            request.known_hosts = ssh_auth.ssh_known_hosts
-          end
+          request.known_hosts = ssh_auth.ssh_known_hosts if ssh_auth.ssh_known_hosts.present?
         end
 
         gitaly_client_call(@storage, :repository_service, :fetch_remote, request, timeout: GitalyClient.long_timeout)
@@ -251,7 +247,14 @@ module Gitlab
       end
 
       def search_files_by_content(ref, query, options = {})
-        request = Gitaly::SearchFilesByContentRequest.new(repository: @gitaly_repo, ref: encode_binary(ref), query: query)
+        request = Gitaly::SearchFilesByContentRequest.new(
+          repository: @gitaly_repo,
+          ref: encode_binary(ref),
+          query: query,
+          limit: options[:gitaly_limit].to_i,
+          max_match_bytes: options[:max_match_bytes].to_i,
+          pathspecs: Array(options[:pathspecs]).map { |pathspec| encode_binary(pathspec) }
+        )
         response = gitaly_client_call(@storage, :repository_service, :search_files_by_content, request, timeout: GitalyClient.default_timeout)
         search_results_from_response(response, options)
       end

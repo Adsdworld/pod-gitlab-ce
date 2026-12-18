@@ -124,15 +124,4 @@ describe('WorkItemRelationshipIcons', () => {
       expect(workItemLinkedItemsSuccessHandler).toHaveBeenCalled();
     });
   });
-
-  it('passes useWorkItemFeatures to the query', async () => {
-    createComponent();
-
-    await findBlockedIcon().vm.$emit('mouseenter');
-    await waitForPromises();
-
-    expect(workItemLinkedItemsSuccessHandler).toHaveBeenCalledWith(
-      expect.objectContaining({ useWorkItemFeatures: true }),
-    );
-  });
 });

@@ -64,9 +64,12 @@ RSpec.describe 'getting a package list for a group', feature_category: :package_
 
     let(:a_packages_names) { graphql_data_at(:a, :packages, :nodes, :name) }
 
-    before do
+    before_all do
       resource.add_reporter(current_user)
       group_two.add_reporter(current_user)
+    end
+
+    before do
       post_graphql(batch_query, current_user: current_user)
     end
 
@@ -127,7 +130,7 @@ RSpec.describe 'getting a package list for a group', feature_category: :package_
 
     subject(:send_graphql_request) { post_graphql(query, current_user: current_user) }
 
-    before do
+    before_all do
       resource.add_reporter(current_user)
     end
 
@@ -153,6 +156,8 @@ RSpec.describe 'getting a package list for a group', feature_category: :package_
       let_it_be(:projects) { create_list(:project, 5, :private, group: resource) }
 
       before_all do
+        resource.add_reporter(current_user)
+
         projects.each do |project|
           package = create_list(:npm_package, 5, project: project)
           create(:package_protection_rule, project: project, package_name_pattern: package.first.name,

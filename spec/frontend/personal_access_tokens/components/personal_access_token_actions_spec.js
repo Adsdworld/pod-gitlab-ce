@@ -90,33 +90,51 @@ describe('PersonalAccessTokenActions', () => {
     createComponent();
   });
 
-  it('shows modal when token is provided', () => {
-    expect(findModal().props('visible')).toBe(true);
+  describe('when token is provided', () => {
+    it('shows modal', () => {
+      expect(findModal().props('visible')).toBe(true);
+    });
   });
 
-  it('does not show modal when no token is provided', () => {
-    createComponent({ token: null });
+  describe('when no token is provided', () => {
+    beforeEach(() => {
+      createComponent({ token: null });
+    });
 
-    expect(findModal().props('visible')).toBe(false);
+    it('does not show modal', () => {
+      expect(findModal().props('visible')).toBe(false);
+    });
   });
 
-  it('emits close event when modal is canceled', async () => {
-    await findModal().vm.$emit('canceled');
+  describe('when modal is canceled', () => {
+    beforeEach(async () => {
+      await findModal().vm.$emit('canceled');
+    });
 
-    expect(wrapper.emitted('close')).toEqual([[]]);
+    it('emits close event', () => {
+      expect(wrapper.emitted('close')).toEqual([[]]);
+    });
   });
 
-  it('emits close event when modal is hidden', async () => {
-    await findModal().vm.$emit('hidden');
+  describe('when modal is hidden', () => {
+    beforeEach(async () => {
+      await findModal().vm.$emit('hidden');
+    });
 
-    expect(wrapper.emitted('close')).toEqual([[]]);
+    it('emits close event', () => {
+      expect(wrapper.emitted('close')).toEqual([[]]);
+    });
   });
 
-  it('shows loading state when primary button is clicked', async () => {
-    await findModal().vm.$emit('primary', { preventDefault: jest.fn() });
+  describe('when primary button is clicked', () => {
+    beforeEach(async () => {
+      await findModal().vm.$emit('primary', { preventDefault: jest.fn() });
+    });
 
-    expect(findModalActionPrimary()).toMatchObject({
-      attributes: { loading: true },
+    it('shows loading state', () => {
+      expect(findModalActionPrimary()).toMatchObject({
+        attributes: { loading: true },
+      });
     });
   });
 
@@ -244,14 +262,18 @@ describe('PersonalAccessTokenActions', () => {
         expect(findExpirationDate().props('value')).toEqual(new Date('2020-10-05'));
       });
 
-      it('defaults to the max date when the token lifetime ends after it', () => {
-        createComponent({
-          action: 'rotate',
-          token: { ...mockToken, expiresAt: '2026-10-01' },
-          provide,
+      describe('when the token lifetime ends after the max date', () => {
+        beforeEach(() => {
+          createComponent({
+            action: 'rotate',
+            token: { ...mockToken, expiresAt: '2026-10-01' },
+            provide,
+          });
         });
 
-        expect(findExpirationDate().props('value')).toEqual(new Date('2020-12-31'));
+        it('defaults to the max date', () => {
+          expect(findExpirationDate().props('value')).toEqual(new Date('2020-12-31'));
+        });
       });
 
       it('rotates the token with the selected date', async () => {
@@ -266,14 +288,18 @@ describe('PersonalAccessTokenActions', () => {
         });
       });
 
-      it('rotates the token without a date when cleared', async () => {
-        await findExpirationDate().vm.$emit('input', null);
-        await findModal().vm.$emit('primary', { preventDefault: jest.fn() });
-        await waitForPromises();
+      describe('when cleared', () => {
+        beforeEach(async () => {
+          await findExpirationDate().vm.$emit('input', null);
+          await findModal().vm.$emit('primary', { preventDefault: jest.fn() });
+          await waitForPromises();
+        });
 
-        expect(mockRotateHandler).toHaveBeenCalledWith({
-          id: 'gid://gitlab/PersonalAccessToken/1',
-          expiresAt: null,
+        it('rotates the token without a date', () => {
+          expect(mockRotateHandler).toHaveBeenCalledWith({
+            id: 'gid://gitlab/PersonalAccessToken/1',
+            expiresAt: null,
+          });
         });
       });
     });

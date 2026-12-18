@@ -32,7 +32,8 @@ module QA
         group = create(:group)
 
         Git::Repository.perform do |repository|
-          repository.init_repository
+          # Push to create always makes a SHA-1 repository
+          repository.init_repository(sha256: false)
           repository.uri = "#{Runtime::Scenario.gitlab_address}/#{group.full_path}/#{project_name}"
           repository.use_default_credentials
           repository.use_default_identity

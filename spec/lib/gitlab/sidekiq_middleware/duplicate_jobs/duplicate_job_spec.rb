@@ -205,6 +205,57 @@ RSpec.describe Gitlab::SidekiqMiddleware::DuplicateJobs::DuplicateJob,
       end
     end
 
+    describe '#read_and_delete_latest_wal_locations!' do
+      subject(:read_and_delete) { duplicate_job.read_and_delete_latest_wal_locations! }
+
+      let(:persisted_wal_locations) { { 'main' => 'abc', 'ci' => 'def' } }
+
+      context 'when the cookie exists' do
+        before do
+          set_idempotency_key(cookie_key, { 'wal_locations' => persisted_wal_locations }.to_msgpack)
+        end
+
+        it 'returns the persisted wal locations and deletes the cookie in one pipeline' do
+          Gitlab::Redis::QueuesMetadata.with do |redis|
+            expect(redis).to receive(:pipelined).once.and_call_original
+            expect(redis).not_to receive(:get)
+            expect(redis).not_to receive(:del)
+          end
+
+          expect(read_and_delete).to eq(persisted_wal_locations)
+          expect(with_redis { |r| r.exists?(cookie_key) }).to be(false)
+        end
+
+        context 'when the persisted wal locations are an empty Lua array' do
+          let(:persisted_wal_locations) { [] }
+
+          it 'returns an empty hash' do
+            expect(read_and_delete).to eq({})
+          end
+        end
+
+        context 'when the job has no wal locations' do
+          let(:wal_locations) { {} }
+
+          it 'deletes the cookie without reading it' do
+            Gitlab::Redis::QueuesMetadata.with do |redis|
+              expect(redis).not_to receive(:pipelined)
+              expect(redis).not_to receive(:get)
+            end
+
+            expect(read_and_delete).to eq({})
+            expect(with_redis { |r| r.exists?(cookie_key) }).to be(false)
+          end
+        end
+      end
+
+      context 'when the cookie does not exist' do
+        it 'returns an empty hash' do
+          expect(read_and_delete).to eq({})
+        end
+      end
+    end
+
     describe '#delete!' do
       context "when we didn't track the definition" do
         it { expect { duplicate_job.delete! }.not_to raise_error }

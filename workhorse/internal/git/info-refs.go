@@ -58,6 +58,9 @@ func handleGetInfoRefs(rw http.ResponseWriter, r *http.Request, a *api.Response)
 	}
 
 	if err := handleGetInfoRefsWithGitaly(ctx, responseWriter, a, rpc, gitProtocol, encoding); err != nil {
+		// http.Error keeps Content-Encoding, so a gzip header set before the Gitaly read would label the plain-text error.
+		responseWriter.Header().Del("Content-Encoding")
+
 		status := grpcstatus.Convert(err)
 		err = fmt.Errorf("handleGetInfoRefs: %v", err)
 

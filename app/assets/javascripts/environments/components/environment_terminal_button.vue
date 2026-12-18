@@ -25,7 +25,11 @@ export default {
   },
   data() {
     return {
-      item: { text: __('Terminal'), href: this.terminalPath },
+      item: {
+        text: __('Terminal'),
+        href: this.terminalPath,
+        extraAttrs: { 'data-testid': 'environment-terminal-button' },
+      },
     };
   },
 };

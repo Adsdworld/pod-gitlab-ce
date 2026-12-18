@@ -30,4 +30,26 @@ RSpec.describe API::Validations::Validators::Limit do
       expect_no_validation_error('test' => nil)
     end
   end
+
+  context 'when value does not respond to size' do
+    it 'does not raise a validation error' do
+      expect_no_validation_error('test' => true)
+      expect_no_validation_error('test' => false)
+      expect_no_validation_error('test' => 1.5)
+    end
+  end
+
+  context 'when value is an array' do
+    subject do
+      described_class.new(['test'], 2, false, scope.new, {})
+    end
+
+    it 'does not raise a validation error when within limit' do
+      expect_no_validation_error('test' => %w[a b])
+    end
+
+    it 'raises a validation error when exceeding limit' do
+      expect_validation_error('test' => %w[a b c])
+    end
+  end
 end

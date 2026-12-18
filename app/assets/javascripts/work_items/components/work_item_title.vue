@@ -15,10 +15,6 @@ export default {
   directives: {
     SafeHtml,
   },
-  i18n: {
-    titleLabel: __('Title (required)'),
-    requiredFieldFeedback: __('A title is required'),
-  },
   props: {
     title: {
       type: String,
@@ -53,7 +49,7 @@ export default {
   },
   computed: {
     invalidFeedback() {
-      return this.title ? '' : this.$options.i18n.requiredFieldFeedback;
+      return this.title ? '' : __('A title is required');
     },
   },
   safeHtmlConfig: {
@@ -74,7 +70,7 @@ export default {
 <template>
   <gl-form-group
     v-if="isEditing"
-    :label="$options.i18n.titleLabel"
+    :label="__('Title (required)')"
     :label-for="inputId"
     :invalid-feedback="invalidFeedback"
     :state="isValid"

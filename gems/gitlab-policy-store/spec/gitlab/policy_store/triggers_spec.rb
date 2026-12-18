@@ -12,7 +12,8 @@ RSpec.describe Gitlab::PolicyStore::Triggers do
           { id: 'deployment_promoted', name: 'Deployment promoted', kind: 'gate' },
           { id: 'project.before_settings_update', name: 'Project settings change requested', kind: 'gate' },
           { id: 'project.after_create', name: 'Project created', kind: 'event' },
-          { id: 'project.after_transfer', name: 'Project transferred', kind: 'event' }
+          { id: 'project.after_transfer', name: 'Project transferred', kind: 'event' },
+          { id: 'ai_agent.before_tool_call', name: 'AI agent tool call requested', kind: 'gate' }
         ]
       )
     end
@@ -61,7 +62,7 @@ RSpec.describe Gitlab::PolicyStore::Triggers do
         %w[
           deployment_requested environment_advanced deployment_promoted
           project.before_settings_update project.scheduled_settings_drift_check
-          project.after_create project.after_transfer
+          project.after_create project.after_transfer ai_agent.before_tool_call
         ]
       )
     end

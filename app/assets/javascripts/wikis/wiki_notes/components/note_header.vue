@@ -55,10 +55,6 @@ export default {
     authorId() {
       return getIdFromGid(this.author?.id);
     },
-    authorHref() {
-      const { author } = this;
-      return author.path || author.webUrl;
-    },
     authorName() {
       return this.isServiceDeskEmailParticipant ? this.emailParticipant : this.author.name;
     },
@@ -109,7 +105,7 @@ export default {
       <a
         v-else
         ref="authorNameLink"
-        :href="authorHref"
+        :href="author.webPath"
         :class="dynamicClasses.authorLink"
         class="author-name-link js-user-link gl-overflow-hidden gl-break-words"
         data-testid="wiki-note-author-name-link"
@@ -127,7 +123,7 @@ export default {
           ref="authorUsernameLink"
           class="author-username-link"
           data-testid="wiki-note-author-username-link"
-          :href="authorHref"
+          :href="author.webPath"
           @mouseenter="handleUsernameMouseEnter"
           @mouseleave="handleUsernameMouseLeave"
         >
@@ -149,7 +145,7 @@ export default {
           v-if="noteTimestampLink"
           ref="noteTimestampLink"
           :href="noteTimestampLink"
-          class="note-timestamp system-note-separator"
+          class="note-timestamp"
           data-testid="wiki-note-timestamp-link"
           :time="createdAt"
           tooltip-placement="bottom"
@@ -159,7 +155,7 @@ export default {
 
       <gl-badge
         v-if="isInternalNote"
-        v-gl-tooltip:tooltipcontainer.bottom
+        v-gl-tooltip.bottom
         data-testid="internal-note-indicator"
         variant="warning"
         class="gl-ml-2"

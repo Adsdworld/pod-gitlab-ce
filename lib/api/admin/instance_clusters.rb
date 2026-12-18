@@ -90,8 +90,9 @@ module API
         end
 
         desc 'Update an instance cluster' do
-          detail 'Updates an existing instance cluster.'
-          success Entities::Cluster
+          detail 'Updates an existing instance cluster. The `name`, `api_url`, `ca_cert`, and `token` attributes ' \
+            'can be updated only if the cluster was added as an existing Kubernetes cluster.'
+          success Entities::ClusterProject
           failure [
             { code: 400, message: 'Validation error' },
             { code: 403, message: 'Forbidden' },

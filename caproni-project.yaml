@@ -34,7 +34,6 @@ reloaders:
           - "^/etc/gitlab/.*"
         mapping:
           "^(?<path>/.*/config/)gitlab.yml": "${path}/gitlab-sidekiq.yml"
-      # Premailer fetches mailer stylesheets from the local Vite dev server.
       network:
         outgoing:
           ignore_localhost: true
@@ -43,19 +42,17 @@ reloaders:
           # mirrord copies prometheus_multiproc_dir=/metrics from the pod env,
           # but that path (an emptyDir) only exists inside the pod, not on the
           # host machine, so metrics are silently disabled without this override.
-          # VITE_ENABLED: without it, mailer layouts fall back to Sprockets,
-          # which can't compile SCSS and fails with "cannot load such file -- sass".
           #
-          # VITE_RUBY_PORT: must match the vite process below; 3036 if unset.
           # Sidekiq reads config/gitlab-sidekiq.yml (mapped above) and binds
           # sidekiq_exporter (3807) and sidekiq_health_checks (3808) locally on
           # every run. Both ports come from monitoring.* there. No port-specific
           # env var moves them.
           command: mise exec -- bin/background_jobs start_foreground
           env:
+            # The pod's CA bundle, which mirrord reads from the pod; without it
+            # host OpenSSL rejects in-cluster TLS peers such as iam-data-access.
+            SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
             prometheus_multiproc_dir: tmp/prometheus_multiproc_dir/sidekiq
-            VITE_ENABLED: "true"
-            VITE_RUBY_PORT: "3036"
   gitlab:
     type: mirror
     repository: gitlab
@@ -111,23 +108,31 @@ reloaders:
           #   Edit-mode workhorse still targets localhost:8081, so leave workhorse
           #   off or adjust its -authBackend when moving it.
           # - PUMA_CONTROL_PORT: Puma control app, same file; 9293 if unset.
-          # - VITE_RUBY_PORT: dev server port, shared with vite and sidekiq; 3036 if unset.
           # The web exporter (8083) binds locally on every run; its port comes from
           # monitoring.web_exporter.port in gitlab.yml. No port-specific env var.
           command: bundle exec puma --config config/puma.rb
           env:
+            # The pod's CA bundle, which mirrord reads from the pod; without it
+            # host OpenSSL rejects in-cluster TLS peers such as iam-data-access.
+            SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
             WORKER_PROCESSES: "0"
             prometheus_multiproc_dir: tmp/prometheus_multiproc_dir/puma
             RAILS_ENV: development
             RAILS_HOSTS: gitlab-webservice-default.gitlab.svc,gitlab-webservice-default.gitlab.svc.cluster.local
-            VITE_ENABLED: "true"
-            VITE_HMR_HOST: 127.0.0.1
-            VITE_RUBY_PORT: "3036"
-        vite:
-          command: bundle exec vite dev
+            ENABLE_RSPACK: "true"
+            FE_DEV_SERVER_ENABLED: "true"
+            FE_DEV_SERVER_HOST: &dev_server_host 127.0.0.1
+            FE_DEV_SERVER_PORT: &dev_server_port "3809"
+        rspack:
+          # Workhorse serves this build from FE_DEV_SERVER_WRITE_TO_DISK_DIR, so
+          # the workhorse reloader has to be in edit mode too. Sidekiq's health
+          # checks hold the default port 3808.
+          command: yarn run dev-server
           env:
-            VITE_RUBY_HOST: 127.0.0.1
-            VITE_RUBY_PORT: "3036"
+            ENABLE_RSPACK: "true"
+            DEV_SERVER_HOST: *dev_server_host
+            DEV_SERVER_PORT: *dev_server_port
+            FE_DEV_SERVER_WRITE_TO_DISK_DIR: &fe_dev_server_write_to_disk_dir tmp/frontend-dev-server
           context: local
   workhorse:
     type: mirror
@@ -153,8 +158,12 @@ reloaders:
           # values/gitlab.yaml (moved off 8080 to coexist with other edit-mode
           # services). secretPath points at the file that
           # .gitlab/caproni/setup.sh actually copies from the pod.
-          command: workhorse/gitlab-workhorse -logFile stdout -logFormat json -authBackend http://localhost:8081 -developmentMode -documentRoot /srv/gitlab/public -secretPath .gitlab_workhorse_secret -config workhorse/workhorse-config.toml
+          # -developmentMode passes /assets files missing from -documentRoot, such
+          # as asset pipeline images and fonts, to Rails. \$ stops Caproni from
+          # substituting the variable with one of its own before bash sees it.
+          command: bash -c 'exec workhorse/gitlab-workhorse -logFile stdout -logFormat json -authBackend http://localhost:8081 -developmentMode -documentRoot "\$FE_DEV_SERVER_WRITE_TO_DISK_DIR" -secretPath .gitlab_workhorse_secret -config workhorse/workhorse-config.toml'
           env:
+            FE_DEV_SERVER_WRITE_TO_DISK_DIR: *fe_dev_server_write_to_disk_dir
             WORKHORSE_DEV_KIT: "caproni"
       lifecycle_hooks:
         - type: edit_mode_start

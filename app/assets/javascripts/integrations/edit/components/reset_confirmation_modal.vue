@@ -8,6 +8,13 @@ export default {
   components: {
     GlModal,
   },
+  props: {
+    propagatable: {
+      type: Boolean,
+      required: false,
+      default: true,
+    },
+  },
   emits: ['reset'],
   primaryProps: {
     text: __('Reset'),
@@ -33,19 +40,21 @@ export default {
     :action-cancel="$options.cancelProps"
     @primary="onReset"
   >
-    <p>
+    <p :class="{ 'gl-mb-0': !propagatable }">
       {{
         s__(
           'Integrations|Resetting this integration will clear the settings and deactivate this integration.',
         )
       }}
     </p>
-    <p>
-      {{ s__('Integrations|All projects inheriting these settings will also be reset.') }}
-    </p>
+    <template v-if="propagatable">
+      <p>
+        {{ s__('Integrations|All projects inheriting these settings will also be reset.') }}
+      </p>
 
-    <p class="gl-mb-0">
-      {{ s__('Integrations|Projects using custom settings will not be affected.') }}
-    </p>
+      <p class="gl-mb-0">
+        {{ s__('Integrations|Projects using custom settings will not be affected.') }}
+      </p>
+    </template>
   </gl-modal>
 </template>

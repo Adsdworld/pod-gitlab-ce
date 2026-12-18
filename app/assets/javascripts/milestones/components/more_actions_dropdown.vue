@@ -55,11 +55,11 @@ export default {
       return this.size === 'small' ? 'gl-min-w-6' : 'gl-min-w-7';
     },
     copiedToClipboard() {
-      return this.$options.i18n.copiedToClipboard;
+      return s__('Milestone|Milestone ID copied to clipboard.');
     },
     editItem() {
       return {
-        text: this.$options.i18n.edit,
+        text: __('Edit'),
         href: this.editUrl,
         extraAttrs: {
           'data-testid': 'milestone-edit-item',
@@ -68,7 +68,7 @@ export default {
     },
     promoteItem() {
       return {
-        text: this.$options.i18n.promote,
+        text: __('Promote'),
         extraAttrs: {
           'data-testid': 'milestone-promote-item',
         },
@@ -76,7 +76,7 @@ export default {
     },
     closeItem() {
       return {
-        text: this.$options.i18n.close,
+        text: __('Close'),
         href: this.closeUrl,
         extraAttrs: {
           class: { '@sm/panel:!gl-hidden': this.isDetailPage },
@@ -88,7 +88,7 @@ export default {
     },
     reopenItem() {
       return {
-        text: this.$options.i18n.reopen,
+        text: __('Reopen'),
         href: this.reopenUrl,
         extraAttrs: {
           class: { '@sm/panel:!gl-hidden': this.isDetailPage },
@@ -100,7 +100,7 @@ export default {
     },
     deleteItem() {
       return {
-        text: this.$options.i18n.delete,
+        text: __('Delete'),
         variant: 'danger',
         extraAttrs: {
           'data-testid': 'milestone-delete-item',
@@ -109,7 +109,7 @@ export default {
     },
     copyIdItem() {
       return {
-        text: sprintf(this.$options.i18n.copyTitle, { id: this.id }),
+        text: sprintf(s__('Milestone|Copy milestone ID: %{id}'), { id: this.id }),
         action: () => {
           this.$toast.show(this.copiedToClipboard);
         },
@@ -153,13 +153,6 @@ export default {
   },
   i18n: {
     actionsLabel: s__('Milestone|Milestone actions'),
-    close: __('Close'),
-    delete: __('Delete'),
-    edit: __('Edit'),
-    promote: __('Promote'),
-    reopen: __('Reopen'),
-    copyTitle: s__('Milestone|Copy milestone ID: %{id}'),
-    copiedToClipboard: s__('Milestone|Milestone ID copied to clipboard.'),
   },
 };
 </script>

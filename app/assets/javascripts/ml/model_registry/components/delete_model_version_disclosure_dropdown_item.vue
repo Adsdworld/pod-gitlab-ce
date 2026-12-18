@@ -45,14 +45,6 @@ export default {
       text: __('Cancel'),
     },
   },
-  i18n: {
-    deleteConfirmationText: s__(
-      'MlModelRegistry|Are you sure you want to delete this model version?',
-    ),
-    deleteConfirmationNote: s__(
-      'MlModelRegistry|Deleting this version also deletes all of its imported or uploaded artifacts and its settings.',
-    ),
-  },
 };
 </script>
 
@@ -75,11 +67,15 @@ export default {
         @primary="deleteModelVersion"
       >
         <p>
-          {{ $options.i18n.deleteConfirmationText }}
+          {{ s__('MlModelRegistry|Are you sure you want to delete this model version?') }}
         </p>
         <p>
           <b>{{ __('Note:') }}</b>
-          {{ $options.i18n.deleteConfirmationNote }}
+          {{
+            s__(
+              'MlModelRegistry|Deleting this version also deletes all of its imported or uploaded artifacts and its settings.',
+            )
+          }}
         </p>
       </gl-modal>
     </template>

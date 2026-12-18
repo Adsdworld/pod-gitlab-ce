@@ -67,40 +67,10 @@ RSpec.describe Projects::CommitController, feature_category: :source_code_manage
       expect(response).to be_successful
     end
 
-    shared_examples "export as" do |format|
-      it "does generally work" do
-        go(id: commit.id, format: format)
-
-        expect(response).to be_successful
-      end
-
-      it "generates it" do
-        expect_any_instance_of(Commit).to receive(:"to_#{format}")
-
-        go(id: commit.id, format: format)
-      end
-
-      it "renders it" do
-        go(id: commit.id, format: format)
-
-        expect(response.body).to eq(commit.send(:"to_#{format}"))
-      end
-
-      it "does not escape Html" do
-        allow_any_instance_of(Commit).to receive(:"to_#{format}")
-          .and_return('HTML entities &<>" ')
-
-        go(id: commit.id, format: format)
-
-        expect(response.body).not_to include('&amp;')
-        expect(response.body).not_to include('&gt;')
-        expect(response.body).not_to include('&lt;')
-        expect(response.body).not_to include('&quot;')
-      end
-    end
-
     describe "as diff" do
       it "triggers workhorse to serve the request" do
+        expect(Environments::EnvironmentsByDeploymentsFinder).not_to receive(:new)
+
         go(id: commit.id, format: :diff)
 
         expect(response.headers[Gitlab::Workhorse::SEND_DATA_HEADER]).to start_with("git-diff:")
@@ -109,13 +79,15 @@ RSpec.describe Projects::CommitController, feature_category: :source_code_manage
 
     describe "as patch" do
       it "contains a git diff" do
+        expect(Environments::EnvironmentsByDeploymentsFinder).not_to receive(:new)
+
         go(id: commit.id, format: :patch)
 
         expect(response.headers[Gitlab::Workhorse::SEND_DATA_HEADER]).to start_with("git-format-patch:")
       end
     end
 
-    context 'commit that removes a submodule' do
+    context 'with commit that removes a submodule' do
       render_views
 
       let(:fork_project) { create(:forked_project_with_submodules, visibility_level: 20) }
@@ -456,13 +428,17 @@ RSpec.describe Projects::CommitController, feature_category: :source_code_manage
         end
 
         context 'when rendering a JSON format' do
-          it 'responds with serialized pipelines', :aggregate_failures do
+          it 'responds with serialized pipelines without loading HTML-only data', :aggregate_failures do
+            expect(StageSerializer).not_to receive(:new)
+            expect(Environments::EnvironmentsByDeploymentsFinder).not_to receive(:new)
+
             get_pipelines(id: commit.id, format: :json)
 
             expect(response).to be_ok
             expect(json_response['pipelines']).not_to be_empty
             expect(json_response['count']['all']).to eq 1
             expect(response).to include_pagination_headers
+            expect(assigns(:last_pipeline)).to be_nil
           end
 
           context 'with pagination' do
@@ -484,7 +460,7 @@ RSpec.describe Projects::CommitController, feature_category: :source_code_manage
               expect(json_response['pipelines'].count).to eq(1)
             end
 
-            context 'while being on last page' do
+            context 'when on last page' do
               it 'paginates the result when ref is present' do
                 allow(Ci::Pipeline).to receive(:default_per_page).and_return(1)
 

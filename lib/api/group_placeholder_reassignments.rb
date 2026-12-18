@@ -24,6 +24,12 @@ module API
           '`GitLab username`, and `GitLab public email`. This feature was introduced in GitLab 17.10.'
         produces %w[text/csv]
         success code: 200
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' },
+          { code: 422, message: 'Unprocessable entity' }
+        ]
         tags ['groups']
       end
       route_setting :authorization, permissions: :read_placeholder_reassignment, boundary_type: :group
@@ -48,6 +54,12 @@ module API
       desc 'Workhorse authorization for the reassignment CSV file' do
         detail 'Authorizes Workhorse to handle CSV file uploads for placeholder reassignments.
           This feature was introduced in GitLab 17.10'
+        success code: 200
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['groups']
       end
       route_setting :authorization, skip_granular_token_authorization: :workhorse_pre_authorization
@@ -67,12 +79,21 @@ module API
 
       desc 'Reassign placeholders' do
         detail 'Reassigns placeholder users with an uploaded CSV file.'
+        success code: 201
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' },
+          { code: 422, message: 'Unprocessable entity' },
+          { code: 429, message: 'Too many requests' }
+        ]
         tags ['groups']
       end
       params do
         requires :file,
           type: ::API::Validations::Types::WorkhorseFile,
-          desc: 'The CSV file containing the reassignments',
+          desc: 'CSV file that contains the reassignments. The file must have a `.csv` extension.',
           documentation: { type: 'file' }
       end
       route_setting :authorization, permissions: :create_placeholder_reassignment, boundary_type: :group

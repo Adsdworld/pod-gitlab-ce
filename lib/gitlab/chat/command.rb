@@ -76,8 +76,16 @@ module Gitlab
         pipeline.build_chat_data(
           project_id: project.id,
           chat_name_id: chat_name.id,
-          response_url: response_url
+          response_url: response_url,
+          channel_xid: channel,
+          chat_input: chat_input
         )
+      end
+
+      def chat_input
+        return unless Feature.enabled?(:chatops_slack_threaded_replies, project)
+
+        arguments&.truncate(::Ci::PipelineChatData::CHAT_INPUT_LIMIT)
       end
 
       def valid?

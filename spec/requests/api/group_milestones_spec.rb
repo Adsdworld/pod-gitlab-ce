@@ -156,6 +156,39 @@ RSpec.describe API::GroupMilestones, feature_category: :team_planning do
     end
   end
 
+  describe 'milestone write permissions' do
+    def deny_permission(permission, subject = group)
+      allow(Ability).to receive(:allowed?).and_call_original
+      allow(Ability).to receive(:allowed?).with(user, permission, subject).and_return(false)
+    end
+
+    it 'checks create_milestone to create a milestone' do
+      deny_permission(:create_milestone)
+
+      post api("/groups/#{group.id}/milestones", user), params: { title: 'New milestone' }
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+    end
+
+    it 'checks update_milestone to update a milestone' do
+      deny_permission(:update_milestone)
+
+      put api("/groups/#{group.id}/milestones/#{milestone.id}", user), params: { title: 'Updated title' }
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(milestone.reload.title).not_to eq('Updated title')
+    end
+
+    it 'checks delete_milestone to delete a milestone' do
+      deny_permission(:delete_milestone)
+
+      delete api("/groups/#{group.id}/milestones/#{milestone.id}", user)
+
+      expect(response).to have_gitlab_http_status(:forbidden)
+      expect(Milestone.exists?(milestone.id)).to be(true)
+    end
+  end
+
   def setup_for_group
     context_group.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC)
     context_group.add_reporter(user)

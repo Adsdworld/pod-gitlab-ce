@@ -32,9 +32,7 @@ namespace :gitlab do
         [
           %w[make make_necessary_dirs build]
         ].each do |cmd|
-          unless Kernel.system(*cmd)
-            raise "command failed: #{cmd.join(' ')}"
-          end
+          raise "command failed: #{cmd.join(' ')}" unless Kernel.system(*cmd)
         end
       end
 

@@ -1,6 +1,6 @@
 ---
-source_checksum: f98faec52598cb90
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: 19ff9a8da3719210
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -38,6 +38,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - For large tables, use `prepare_async_index_removal` to schedule index removal asynchronously, then add a synchronous follow-up migration after verifying removal in production
 - When dropping an index on a partitioned table, drop only the parent index (with `remove_concurrent_partitioned_index_by_name`) after verifying all child indexes are unused; DO NOT try to drop child indexes independently
 - When an automated `CleanupUnusedIndexes` MR is received, verify the index is truly unused on both GitLab.com and Self-Managed (including infrequent cron jobs) before merging; if the index must stay, add it to the keep list and close the MR
+- Index a frequently changing column such as `updated_at` or `status` only if a query needs the index. Changes to columns referenced by an index, including in its expression or `WHERE` clause, prevent HOT updates. A non-HOT update adds entries to the indexes except partial indexes whose predicate the new row does not match.
 
 ### Index Removal
 
@@ -66,6 +67,8 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - For FK validation on very large tables, use `prepare_async_foreign_key_validation` / `prepare_partitioned_async_foreign_key_validation` to schedule validation during low-traffic windows
 - When adding two foreign keys to a new table, split them into different migrations to avoid locking more than one table at a time
 - When using a FK as a primary key (for `has_one` associations), consider using a regular `id` column if the table is relevant for Service Ping, as FK-as-primary-key can make batch counting less efficient
+- When adding a FK to a table that a destroy service deletes (such as `projects` or `namespaces`), declare how the service removes the dependent rows: `handles_removal_of :table, by: :method_name` for a service method, `handles_removal_of :table, by: :dependent` for a `dependent:` option on the owner model's association, or add the key to `spec/support/database/destroy_service_foreign_keys_todo.yml` with an explanatory comment when the cascade is the intended cleanup
+- For each `handles_removal_of` declaration, create rows in each declared table in the service's spec and add `it_behaves_like 'a service that removes its handles_removal_of rows'`, defining `removal_service` and `removal_parent` (plus `removal_execute_args` when `execute` takes arguments and `finish_removal` when a later step deletes the record)
 
 ### NOT NULL Constraints
 

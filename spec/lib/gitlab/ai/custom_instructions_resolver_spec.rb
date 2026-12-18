@@ -3,13 +3,11 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Ai::CustomInstructionsResolver, feature_category: :ai_abstraction_layer do
-  # rubocop:disable RSpec/FactoryBot/AvoidCreate -- ancestor traversal and settings need persisted records
   let_it_be(:top_group, freeze: false) { create(:group, name: 'top') }
   let(:top_text) { nil }
   let(:sub_text) { nil }
   let_it_be(:sub_group, freeze: false) { create(:group, name: 'sub', parent: top_group) }
   let_it_be(:project, freeze: false) { create(:project, group: sub_group) }
-  # rubocop:enable RSpec/FactoryBot/AvoidCreate
 
   subject(:entries) { described_class.new(resource.class.find(resource.id)).resolve }
 
@@ -62,7 +60,7 @@ RSpec.describe Gitlab::Ai::CustomInstructionsResolver, feature_category: :ai_abs
   end
 
   context 'for a project in a user namespace (no group)' do
-    let_it_be(:user_project, freeze: false) { create(:project) } # rubocop:disable RSpec/FactoryBot/AvoidCreate -- needs a persisted project without a group
+    let_it_be(:user_project, freeze: false) { create(:project) }
     let(:resource) { user_project }
 
     it 'returns no entries without raising' do

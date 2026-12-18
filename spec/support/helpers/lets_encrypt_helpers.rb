@@ -53,7 +53,11 @@ module LetsEncryptHelpers
   def acme_order_double(attributes = {})
     acme_order = instance_double(Acme::Client::Resources::Order)
     allow(acme_order).to receive_messages(ACME_ORDER_METHODS.merge(attributes))
-    allow(acme_order).to receive(:authorizations).and_return([acme_authorization_double]) unless attributes[:authorizations]
+
+    unless attributes[:authorizations]
+      allow(acme_order).to receive(:authorizations).and_return([acme_authorization_double])
+    end
+
     allow(acme_order).to receive(:finalize)
     acme_order
   end

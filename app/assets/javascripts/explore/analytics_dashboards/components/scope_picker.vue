@@ -1,6 +1,6 @@
 <script>
-import { GlButton, GlCollapsibleListbox } from '@gitlab/ui';
-import { debounce, uniq, xor } from 'lodash-es';
+import { GlCollapsibleListbox } from '@gitlab/ui';
+import { debounce, uniq } from 'lodash-es';
 import { n__, s__, sprintf } from '~/locale';
 import {
   TYPENAME_GROUP,
@@ -26,15 +26,23 @@ import getTopLevelGroupsQuery from '../graphql/get_top_level_groups.query.graphq
 import searchNamespacesGlobalQuery from '../graphql/search_namespaces_global.query.graphql';
 import getScopeNamespaceQuery from '../graphql/get_scope_namespace.query.graphql';
 import { markLoadStep } from '../load_performance';
+import DashboardFilterToggle from './dashboard_filter_toggle.vue';
+import dashboardFilterThemeMixin from './dashboard_filter_theme_mixin';
 import {
   ORGANIZATION_SCOPE_PATH,
   SCOPE_PICKER_ITEM_TYPE_GROUP,
   SCOPE_PICKER_ITEM_TYPE_PROJECT,
   SCOPE_PICKER_ITEM_TYPE_LOAD_MORE,
   SCOPE_PICKER_ITEM_TYPE_ORGANIZATION,
-  SCOPE_PICKER_SELECTED_ITEM_SUFFIX,
+  SELECTED_ITEM_SUFFIX,
 } from './constants';
-import { scopePickerIndentClass } from './utils';
+import {
+  getToggledValue,
+  hasSelectionChanged,
+  scopePickerIndentClass,
+  stripSelectedItemSuffix,
+} from './utils';
+import PickerFooter from './picker_footer.vue';
 import ScopePickerItem from './scope_picker_item.vue';
 
 // The rows are typed in the picker's own terms, so a namespace's typename maps onto one.
@@ -56,10 +64,12 @@ const SCOPE_NAMESPACE_BATCH_KEY = 'analyticsDashboardScopeNamespace';
 export default {
   name: 'AnalyticsDashboardScopePicker',
   components: {
-    GlButton,
     GlCollapsibleListbox,
+    DashboardFilterToggle,
+    PickerFooter,
     ScopePickerItem,
   },
+  mixins: [dashboardFilterThemeMixin],
   inject: {
     // The page provides a computed ref; inject unwraps it, so this is a plain boolean.
     isLoadTimed: { default: false },
@@ -284,7 +294,7 @@ export default {
     selectedItems() {
       return this.selectedNamespaces.map((namespace) => ({
         ...this.asItem(namespace),
-        value: `${namespace.fullPath}${SCOPE_PICKER_SELECTED_ITEM_SUFFIX}`,
+        value: `${namespace.fullPath}${SELECTED_ITEM_SUFFIX}`,
         parentName: namespace.fullName?.split(' / ').at(-2) ?? null,
         expanded: false,
         expanding: false,
@@ -375,7 +385,7 @@ export default {
       this.isLoadingMoreSearchResults = false;
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.onSearch.cancel();
   },
   created() {
@@ -584,13 +594,19 @@ export default {
     isSelected(fullPath) {
       return this.selectedPaths.includes(fullPath);
     },
-    // The organization is the ancestor of everything else, so selecting it covers every row.
+    // In multi-select a selected namespace covers everything beneath it, the organization being
+    // the ancestor of every row. In single-select a pick replaces the selection, so nothing is
+    // covered or partly covered and every row stays open to choose.
     hasSelectedAncestor(fullPath) {
+      if (!this.multiSelect) return false;
+
       if (fullPath !== ORGANIZATION_SCOPE_PATH && this.isOrganizationSelected) return true;
 
       return this.selectedPaths.some((path) => fullPath.startsWith(`${path}/`));
     },
     hasSelectedDescendant(fullPath) {
+      if (!this.multiSelect) return false;
+
       if (fullPath === ORGANIZATION_SCOPE_PATH) {
         return this.selectedPaths.some((path) => path !== ORGANIZATION_SCOPE_PATH);
       }
@@ -798,13 +814,13 @@ export default {
 
       // The listbox reports the whole selection, but only one item can change per click.
       // Determine what changed and update its value.
-      const [value] = xor(paths, this.listboxSelectedPaths);
+      const value = getToggledValue(paths, this.listboxSelectedPaths);
       if (!value) return;
 
-      // Remove the selected suffix if necessary
-      const fullPath = value.endsWith(SCOPE_PICKER_SELECTED_ITEM_SUFFIX)
-        ? value.slice(0, -SCOPE_PICKER_SELECTED_ITEM_SUFFIX.length)
-        : value;
+      const fullPath = stripSelectedItemSuffix(value);
+
+      // A single selection can only be replaced, never cleared.
+      if (!this.multiSelect && this.isSelected(fullPath)) return;
 
       const selected = this.isSelected(fullPath)
         ? this.selectedNamespaces.filter((namespace) => namespace.fullPath !== fullPath)
@@ -821,7 +837,7 @@ export default {
         this.selectedNamespaces = [this.organizationNamespace];
       }
 
-      if (xor(this.selectedPaths, this.committedPaths).length) {
+      if (hasSelectionChanged(this.selectedPaths, this.committedPaths)) {
         this.commitChange(this.selectedNamespaces);
       }
     },
@@ -933,7 +949,7 @@ export default {
 <template>
   <gl-collapsible-listbox
     ref="listbox"
-    class="analytics-scope-picker"
+    class="analytics-dashboards-picker"
     multiple
     fluid-width
     :items="items"
@@ -949,10 +965,19 @@ export default {
     @select="onSelect"
     @hidden="onHidden"
   >
+    <template v-if="softChrome" #toggle="{ accessibilityAttributes }">
+      <dashboard-filter-toggle
+        :label="s__('AnalyticsDashboards|Scope')"
+        :value="toggleText"
+        :accessibility-attributes="accessibilityAttributes"
+        :loading="isLoading"
+      />
+    </template>
+
     <template #list-item="{ item }">
       <span
         v-if="item.placeholder"
-        class="-gl-m-2 gl-flex gl-items-center gl-gap-2 gl-text-subtle"
+        class="gl-flex gl-min-h-6 gl-items-center gl-gap-2 gl-text-subtle"
         :class="placeholderIndentClass(item)"
         data-testid="scope-picker-empty-item"
       >
@@ -974,40 +999,9 @@ export default {
     </template>
 
     <template #footer>
-      <div
-        class="gl-border-t gl-flex gl-items-center gl-justify-end gl-border-t-dropdown gl-px-4 gl-py-3"
-      >
-        <span
-          v-if="multiSelect"
-          class="gl-mr-auto gl-text-sm gl-text-subtle"
-          data-testid="scope-picker-slots-left"
-        >
-          {{ slotsLeft }}
-        </span>
-        <gl-button category="primary" variant="confirm" size="small" @click="onDone">
-          {{ __('Done') }}
-        </gl-button>
-      </div>
+      <picker-footer @done="onDone">
+        <span v-if="multiSelect" data-testid="scope-picker-slots-left">{{ slotsLeft }}</span>
+      </picker-footer>
     </template>
   </gl-collapsible-listbox>
 </template>
-
-<style>
-/* Each item draws its own checkbox, so the listbox's built-in check indicator is redundant. */
-.analytics-scope-picker .gl-new-dropdown-item-check-icon {
-  display: none;
-}
-
-/* 1.5x the listbox's 19.5rem default. Groups expand in place rather than into a second panel,
-   so the default cap leaves too little room to see a group and its projects at once. */
-.analytics-scope-picker .gl-new-dropdown-inner {
-  max-height: 29.25rem;
-}
-
-/* `fluid-width` sizes the panel to its rows, between 15.5rem and 28.5rem, so switching to the
-   shorter search rows visibly narrows it. Raising the floor to the ceiling holds the width
-   steady while the rows change underneath. */
-.analytics-scope-picker .gl-new-dropdown-panel-fluid-width {
-  min-width: 28.5rem;
-}
-</style>

@@ -83,45 +83,58 @@ describe('RunnerShow', () => {
     });
   });
 
-  it('redirects to runners path when runner is deleted', async () => {
-    await createComponent();
-
+  describe('when runner is deleted', () => {
     const message = 'Runner deleted successfully';
 
-    findRunnerHeaderActions().vm.$emit('deleted', { message });
+    beforeEach(async () => {
+      await createComponent();
 
-    expect(saveAlertToLocalStorage).toHaveBeenCalledWith({
-      message,
-      variant: 'success',
+      findRunnerHeaderActions().vm.$emit('deleted', { message });
     });
-    expect(visitUrl).toHaveBeenCalledWith(mockRunnersPath);
+
+    it('redirects to runners path', () => {
+      expect(saveAlertToLocalStorage).toHaveBeenCalledWith({
+        message,
+        variant: 'success',
+      });
+      expect(visitUrl).toHaveBeenCalledWith(mockRunnersPath);
+    });
   });
 
-  it('shows an alert when fetching runner data fails', async () => {
+  describe('when fetching runner data fails', () => {
     const error = new Error('Network error');
-    runnerQueryHandler.mockRejectedValue(error);
 
-    await createComponent();
+    beforeEach(async () => {
+      runnerQueryHandler.mockRejectedValue(error);
 
-    expect(findRunnerHeader().exists()).toEqual(false);
-    expect(createAlert).toHaveBeenCalledWith({
-      message: 'Something went wrong while fetching runner data.',
+      await createComponent();
     });
-    expect(captureException).toHaveBeenCalledWith(error);
+
+    it('shows an alert', () => {
+      expect(findRunnerHeader().exists()).toEqual(false);
+      expect(createAlert).toHaveBeenCalledWith({
+        message: 'Something went wrong while fetching runner data.',
+      });
+      expect(captureException).toHaveBeenCalledWith(error);
+    });
   });
 
-  it('does not redirect when runnersPath is not provided', async () => {
-    await createComponent({
-      props: {
-        runnersPath: '',
-      },
+  describe('when runnersPath is not provided', () => {
+    beforeEach(async () => {
+      await createComponent({
+        props: {
+          runnersPath: '',
+        },
+      });
+
+      const message = 'Runner deleted successfully';
+      wrapper.findComponent(RunnerHeaderActions).vm.$emit('deleted', { message });
     });
 
-    const message = 'Runner deleted successfully';
-    wrapper.findComponent(RunnerHeaderActions).vm.$emit('deleted', { message });
-
-    expect(saveAlertToLocalStorage).not.toHaveBeenCalled();
-    expect(visitUrl).not.toHaveBeenCalled();
+    it('does not redirect', () => {
+      expect(saveAlertToLocalStorage).not.toHaveBeenCalled();
+      expect(visitUrl).not.toHaveBeenCalled();
+    });
   });
 
   it('shows basic runner details', async () => {

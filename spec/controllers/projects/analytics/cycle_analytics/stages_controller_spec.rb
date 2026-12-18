@@ -218,6 +218,35 @@ RSpec.describe Projects::Analytics::CycleAnalytics::StagesController do
       end
     end
 
+    context 'when the page is past the maximum' do
+      before do
+        project.add_developer(user)
+      end
+
+      it 'returns an empty page without querying records' do
+        expect(Gitlab::Analytics::CycleAnalytics::DataCollector).not_to receive(:new)
+
+        get action, params: params.merge(page: described_class::MAX_RECORDS_PAGE + 1)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response).to eq([])
+      end
+
+      it 'queries records on the maximum page without offering a next page' do
+        relation = Issue.none.page(described_class::MAX_RECORDS_PAGE)
+        allow(relation).to receive(:next_page).and_return(described_class::MAX_RECORDS_PAGE + 1)
+
+        expect_next_instance_of(Gitlab::Analytics::CycleAnalytics::RecordsFetcher) do |instance|
+          expect(instance).to receive(:serialized_records).and_yield(relation).and_return([])
+        end
+
+        get action, params: params.merge(page: described_class::MAX_RECORDS_PAGE)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.headers['X-Next-Page']).to be_blank
+      end
+    end
+
     it_behaves_like 'project-level value stream analytics request error examples'
 
     it_behaves_like 'project-level value stream analytics with guest user'

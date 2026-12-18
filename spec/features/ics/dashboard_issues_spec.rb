@@ -114,8 +114,7 @@ RSpec.describe 'Dashboard Issues Calendar Feed', feature_category: :planning_vie
         )
       end
 
-      it 'renders issue fields',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/26027' do
+      it 'renders issue fields' do
         visit issues_dashboard_path(
           :ics,
           due_date: Issue::DueNextMonthAndPreviousTwoWeeks.name,
@@ -123,13 +122,14 @@ RSpec.describe 'Dashboard Issues Calendar Feed', feature_category: :planning_vie
           feed_token: user.feed_token
         )
 
-        expect(body).to have_text("SUMMARY:test title (in #{project.full_path})")
-        # line length for ics is 75 chars
-        expected_description = "DESCRIPTION:Find out more at #{issue_url(issue)}".insert(75, ' ')
-        expect(body).to have_text(expected_description)
-        expect(body).to have_text("DTSTART;VALUE=DATE:#{Date.tomorrow.strftime('%Y%m%d')}")
-        expect(body).to have_text("URI:#{issue_url(issue)}")
-        expect(body).to have_text('TRANSP:TRANSPARENT')
+        # ICS folds lines longer than 75 characters, so unfold before matching values that can wrap.
+        calendar = body.gsub(/\r?\n[ \t]/, '')
+
+        expect(calendar).to include("SUMMARY:test title (in #{project.full_path})")
+        expect(calendar).to include("DESCRIPTION:Find out more at #{issue_url(issue)}")
+        expect(calendar).to include("DTSTART;VALUE=DATE:#{Date.tomorrow.strftime('%Y%m%d')}")
+        expect(calendar).to include("URI:#{issue_url(issue)}")
+        expect(calendar).to include('TRANSP:TRANSPARENT')
       end
     end
   end

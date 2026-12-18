@@ -18,7 +18,7 @@ Learn how to use the [Google Cloud Run component](https://gitlab.com/google-gitl
 1. To run the commands on this page, set up the `gcloud` CLI in one of the following development environments:
 
    - [Cloud Shell](https://docs.cloud.google.com/shell/docs/using-cloud-shell)
-   - [Local shell](https://cloud.google.com/sdk/docs/install)
+   - [Local shell](https://docs.cloud.google.com/sdk/docs/install-sdk)
 
 1. Set your default Google Cloud project by running the following command:
 
@@ -61,7 +61,7 @@ reuse the integration in new projects in that organization or group:
    - **Project ID**: the Google Cloud project ID for your workload identity pool
    - **Project number**: the Google Cloud project number for the same project
 
-   To find the Google Cloud project ID and number, see [Identifying projects](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects).
+   To find the Google Cloud project ID and number, see [Identifying projects](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers).
 
 1. In the **Workload identity federation** section, enter the following:
 
@@ -265,13 +265,14 @@ Replace the following:
 
 ### Delete your Google Cloud project
 
-**Caution**: Deleting a project has the following effects:
-
-- Everything in the project is deleted. If you used an existing project for the tasks in this document, when
-  you delete it, you also delete any other work you've done in the project.
-- Custom project IDs are lost. When you created this project, you might have created a custom project ID that
-  you want to use in the future. To preserve the URLs that use the project ID, such as an appspot.com URL, delete selected
-  resources inside the project instead of deleting the whole project.
+> [!warning]
+> Deleting a project has the following effects:
+>
+> - Everything in the project is deleted. If you used an existing project for the tasks in this document, when
+>   you delete it, you also delete any other work you've done in the project.
+> - Custom project IDs are lost. When you created this project, you might have created a custom project ID that
+>   you want to use in the future. To preserve the URLs that use the project ID, such as an appspot.com URL, delete selected
+>   resources inside the project instead of deleting the whole project.
 
 If you plan to explore multiple architectures, tutorials, or quick start tutorials on Google Cloud, reusing projects can help you
 avoid exceeding project quota limits.

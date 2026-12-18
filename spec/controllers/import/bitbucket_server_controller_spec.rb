@@ -249,5 +249,27 @@ RSpec.describe Import::BitbucketServerController, feature_category: :importers d
         get :status, format: :json
       end
     end
+
+    context 'with the bitbucket_server_import_limit setting', :freeze_time do
+      before do
+        allow(client).to receive(:repos).and_return([])
+      end
+
+      it 'returns 429 once the limit is reached' do
+        stub_application_setting(bitbucket_server_import_limit: 2)
+
+        3.times { get :status, format: :json }
+
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+
+      it 'does not limit requests when the limit is 0' do
+        stub_application_setting(bitbucket_server_import_limit: 0)
+
+        7.times { get :status, format: :json }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
   end
 end

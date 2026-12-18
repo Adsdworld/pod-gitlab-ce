@@ -1,12 +1,8 @@
 <script>
 import { GlButton, GlTooltipDirective } from '@gitlab/ui';
-import { createAlert } from '~/alert';
-import { TYPENAME_COMMIT_STATUS } from '~/graphql_shared/constants';
-import { convertToGraphQLId } from '~/graphql_shared/utils';
 import { __, s__ } from '~/locale';
-import { JOB_GRAPHQL_ERRORS, forwardDeploymentFailureModalId, PASSED_STATUS } from '~/ci/constants';
+import { forwardDeploymentFailureModalId, PASSED_STATUS } from '~/ci/constants';
 import { getRetryButtonVariant } from '../../utils';
-import GetJob from '../../graphql/queries/get_job.query.graphql';
 import JobSidebarRetryButton from './job_sidebar_retry_button.vue';
 
 export default {
@@ -15,14 +11,7 @@ export default {
     cancelJobButtonLabel: s__('Job|Cancel'),
     debug: __('Debug'),
     eraseLogButtonLabel: s__('Job|Erase job log and artifacts'),
-    eraseLogConfirmText: s__('Job|Are you sure you want to erase this job log and artifacts?'),
-    retryJobLabel: s__('Job|Retry'),
-    runAgainJobButtonLabel: s__('Job|Run again'),
     forceCancelJobButtonLabel: s__('Job|Force cancel'),
-    forceCancelJobButtonTooltip: s__('Job|Force cancel a job stuck in canceling state'),
-    forceCancelJobConfirmText: s__(
-      'Job|Are you sure you want to force cancel this job? This will immediately mark the job as canceled, even if the job is still running.',
-    ),
   },
   forwardDeploymentFailureModalId,
   directives: {
@@ -32,62 +21,35 @@ export default {
     GlButton,
     JobSidebarRetryButton,
   },
-  inject: ['projectPath'],
-  apollo: {
-    job: {
-      query: GetJob,
-      variables() {
-        return {
-          fullPath: this.projectPath,
-          id: convertToGraphQLId(TYPENAME_COMMIT_STATUS, this.jobId),
-        };
-      },
-      update(data) {
-        const { name, manualJob, inputsSpec } = data?.project?.job || {};
-        return {
-          name,
-          manualJob,
-          inputsSpec,
-        };
-      },
-      error() {
-        createAlert({ message: JOB_GRAPHQL_ERRORS.jobQueryErrorText });
-      },
-    },
-  },
   props: {
-    jobId: {
-      type: Number,
-      required: true,
-    },
     restJob: {
       type: Object,
       required: true,
     },
+    manualJob: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    inputsSpec: {
+      type: Array,
+      required: false,
+      default: () => [],
+    },
   },
   emits: ['update-variables'],
-  data() {
-    return {
-      job: {},
-    };
-  },
   computed: {
     buttonTitle() {
-      return this.restJob.status?.text === PASSED_STATUS
-        ? this.$options.i18n.runAgainJobButtonLabel
-        : this.$options.i18n.retryJobLabel;
-    },
-    canShowJobRetryButton() {
-      return this.restJob.retry_path && !this.$apollo.queries.job.loading;
+      return this.restJob.status?.text === PASSED_STATUS ? s__('Job|Run again') : s__('Job|Retry');
     },
     jobConfirmationMessage() {
       return this.restJob.status.action.confirmation_message;
     },
     isManualJob() {
-      return Boolean(this.job?.manualJob);
+      return Boolean(this.manualJob);
     },
     hasInputs() {
-      return this.job?.inputsSpec?.length > 0;
+      return this.inputsSpec?.length > 0;
     },
     retryButtonVariant() {
       return getRetryButtonVariant(this.restJob);
@@ -108,7 +70,7 @@ export default {
 <template>
   <div v-if="jobHasPath" class="gl-flex gl-gap-3">
     <job-sidebar-retry-button
-      v-if="canShowJobRetryButton"
+      v-if="restJob.retry_path"
       v-gl-tooltip.bottom
       :retry-button-title="buttonTitle"
       :is-manual-job="isManualJob"
@@ -128,6 +90,7 @@ export default {
       :aria-label="$options.i18n.cancelJobButtonLabel"
       :href="restJob.cancel_path"
       variant="danger"
+      size="small"
       data-method="post"
       data-testid="cancel-button"
       rel="nofollow"
@@ -137,12 +100,17 @@ export default {
     <gl-button
       v-if="restJob.force_cancel_path"
       v-gl-tooltip.bottom
-      :title="$options.i18n.forceCancelJobButtonTooltip"
+      :title="s__('Job|Force cancel a job stuck in canceling state')"
       :aria-label="$options.i18n.forceCancelJobButtonLabel"
       :href="restJob.force_cancel_path"
-      :data-confirm="$options.i18n.forceCancelJobConfirmText"
+      :data-confirm="
+        s__(
+          'Job|Are you sure you want to force cancel this job? This will immediately mark the job as canceled, even if the job is still running.',
+        )
+      "
       data-confirm-btn-variant="danger"
       variant="danger"
+      size="small"
       data-method="post"
       data-testid="force-cancel-button"
       rel="nofollow"
@@ -155,7 +123,7 @@ export default {
       :title="$options.i18n.eraseLogButtonLabel"
       :aria-label="$options.i18n.eraseLogButtonLabel"
       :href="restJob.erase_path"
-      :data-confirm="$options.i18n.eraseLogConfirmText"
+      :data-confirm="s__('Job|Are you sure you want to erase this job log and artifacts?')"
       data-testid="job-log-erase-link"
       data-confirm-btn-variant="danger"
       data-method="post"

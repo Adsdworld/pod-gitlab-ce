@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'rspec-parameterized'
 require 'fast_spec_helper'
 require 'gitlab/dangerfiles/spec_helper'
 
@@ -12,6 +13,7 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
   let(:fake_danger) { DangerSpecHelper.fake_danger.include(described_class) }
   let(:changed_files) { [file_path] }
   let(:changed_lines) { [] }
+  let(:added_files) { [] }
   let(:file_path) { 'app/services/widgets/create_service.rb' }
   let(:draft_mr?) { false }
   let(:ci?) { false }
@@ -22,7 +24,7 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
 
   before do
     allow(fake_helper).to receive_messages(
-      all_changed_files: changed_files, changed_lines: [], draft_mr?: draft_mr?, ci?: ci?
+      all_changed_files: changed_files, added_files: added_files, changed_lines: [], draft_mr?: draft_mr?, ci?: ci?
     )
     allow(fake_helper).to receive(:changed_lines).with(file_path).and_return(changed_lines)
     allow(fake_helper).to receive(:markdown_list) { |items| items.join("\n") }
@@ -40,9 +42,8 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
     end
 
     shared_examples 'a comment' do
-      it 'posts markdown and warns once', :aggregate_failures do
+      it 'posts markdown once' do
         expect(authz_cop_bypass).to receive(:markdown).once
-        expect(authz_cop_bypass).to receive(:warn).with(described_class::WARNING).once
 
         authz_cop_bypass.add_comment_for_authz_cop_bypass
       end
@@ -68,7 +69,6 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
           expect(authz_cop_bypass).to receive(:markdown)
             .with(a_string_including(described_class::LINE_COMMENT), file: file_path, line: 2)
           expect(authz_cop_bypass).to receive(:markdown).with(a_string_including('## Authorization review'))
-          allow(authz_cop_bypass).to receive(:warn)
 
           authz_cop_bypass.add_comment_for_authz_cop_bypass
         end
@@ -135,6 +135,20 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
       it_behaves_like 'a comment'
     end
 
+    context 'when an authz rubocop_todo file is new' do
+      let(:file_path) { '.rubocop_todo/gitlab/authz/read_all_resources.yml' }
+      let(:added_files) { [file_path] }
+      let(:changed_lines) { ["+    - 'app/services/widgets/create_service.rb'"] }
+      let(:file_lines) { ['---', changed_lines.first.delete_prefix('+')] }
+
+      it 'posts the summary without line comments', :aggregate_failures do
+        expect(authz_cop_bypass).not_to receive(:markdown).with(anything, hash_including(:file))
+        expect(authz_cop_bypass).to receive(:markdown).with(a_string_including('## Authorization review')).once
+
+        authz_cop_bypass.add_comment_for_authz_cop_bypass
+      end
+    end
+
     context 'when an exclusion is added to a non-authz rubocop_todo file' do
       let(:file_path) { '.rubocop_todo/style/documentation.yml' }
       let(:changed_lines) { ["+    - 'app/services/widgets/create_service.rb'"] }
@@ -145,6 +159,76 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
     context 'when an exclusion is only removed from an authz rubocop_todo file' do
       let(:file_path) { '.rubocop_todo/gitlab/authz/permission_check.yml' }
       let(:changed_lines) { ["-    - 'app/services/widgets/create_service.rb'"] }
+
+      it_behaves_like 'no comment'
+    end
+
+    context 'when an added line in a REST API file defers granular token authorization' do
+      let(:file_path) { 'ee/lib/api/widgets.rb' }
+      let(:changed_lines) do
+        ['+        route_setting :authorization, todo: true # rubocop:disable Gitlab/Authz/AvoidGranularTokenTodo -- ' \
+          'https://gitlab.com/gitlab-org/gitlab/-/work_items/1']
+      end
+
+      it_behaves_like 'a comment'
+
+      context 'when the line is found in the file' do
+        let(:file_lines) { ['class Widgets', changed_lines.first.delete_prefix('+'), 'end'] }
+
+        it 'comments on that line once, with the todo explanation', :aggregate_failures do
+          expect(authz_cop_bypass).to receive(:markdown)
+            .with(a_string_including(described_class::TODO_LINE_COMMENT), file: file_path, line: 2).once
+          expect(authz_cop_bypass).not_to receive(:markdown)
+            .with(a_string_including(described_class::LINE_COMMENT), anything)
+          expect(authz_cop_bypass).to receive(:markdown).with(a_string_including('## Authorization review'))
+
+          authz_cop_bypass.add_comment_for_authz_cop_bypass
+        end
+      end
+
+      context 'when the marker is on its own line' do
+        let(:changed_lines) { ['+          todo: true'] }
+
+        it_behaves_like 'a comment'
+      end
+
+      context 'when the file is in another REST API directory' do
+        where(file_path: %w[
+          lib/api/widgets.rb
+          ee/lib/ee/api/widgets.rb
+          ee/lib/gitlab_subscriptions/api/internal/widgets.rb
+        ])
+
+        with_them do
+          it_behaves_like 'a comment'
+        end
+      end
+
+      context 'when another authz cop is disabled in the file' do
+        let(:changed_lines) { ['+        foo # rubocop:disable Gitlab/Authz/PermissionCheck -- reason'] }
+        let(:file_lines) { ['class Widgets', changed_lines.first.delete_prefix('+'), 'end'] }
+
+        it 'comments on that line with the cop explanation' do
+          expect(authz_cop_bypass).to receive(:markdown)
+            .with(a_string_including(described_class::LINE_COMMENT), file: file_path, line: 2)
+          expect(authz_cop_bypass).to receive(:markdown).with(a_string_including('## Authorization review'))
+
+          authz_cop_bypass.add_comment_for_authz_cop_bypass
+        end
+      end
+
+      context 'when the marker only appears on a removed line' do
+        let(:changed_lines) do
+          ['-        route_setting :authorization, todo: true # rubocop:disable Gitlab/Authz/AvoidGranularTokenTodo -- ' \
+            'https://gitlab.com/gitlab-org/gitlab/-/work_items/1']
+        end
+
+        it_behaves_like 'no comment'
+      end
+    end
+
+    context 'when an added line outside a REST API file passes a todo key' do
+      let(:changed_lines) { ['+    create(:todo, todo: true)'] }
 
       it_behaves_like 'no comment'
     end
@@ -174,10 +258,8 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
 
     before do
       allow(authz_cop_bypass).to receive_message_chain(:gitlab, :api).and_return(fake_api)
-      allow(authz_cop_bypass).to receive_message_chain(:gitlab, :mr_json).and_return({ 'project_id' => 1, 'iid' => 2 })
       allow(fake_api).to receive(:group_members).with(described_class::APPROVERS_GROUP)
         .and_return(double(auto_paginate: approvers)) # rubocop:disable RSpec/VerifiedDoubles -- type is not relevant
-      allow(fake_api).to receive(:update_merge_request)
       allow(fake_helper).to receive_messages(
         mr_reviewers: reviewers, mr_author: 'author', mr_source_branch: 'some-branch'
       )
@@ -196,12 +278,8 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
       username
     end
 
-    it 'adds one available approver as a reviewer and names them', :aggregate_failures do
-      username = picked_username
-      picked = approvers.find { |approver| approver['username'] == username }
-
-      expect(picked).not_to be_nil
-      expect(fake_api).to have_received(:update_merge_request).with(1, 2, reviewer_ids: [9, picked['id']])
+    it 'names one available approver' do
+      expect(picked_username).to be_in(%w[alice bob carol])
     end
 
     it 'picks from a shuffle seeded by the source branch' do
@@ -213,9 +291,8 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
     context 'when an approver is already a reviewer' do
       let(:reviewers) { [{ 'id' => 2, 'username' => 'bob' }] }
 
-      it 'names that approver without changing reviewers', :aggregate_failures do
+      it 'names that approver' do
         expect(picked_username).to eq('bob')
-        expect(fake_api).not_to have_received(:update_merge_request)
       end
     end
 
@@ -241,13 +318,11 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
     context 'when no approver is available' do
       let(:available) { [] }
 
-      it 'does not add a reviewer and says nobody is available', :aggregate_failures do
+      it 'says nobody is available and mentions the approvers group' do
         expect(authz_cop_bypass).to receive(:markdown)
-          .with(a_string_including(described_class::NO_ACCOUNTABLE_REVIEWER))
+          .with(a_string_including('@gitlab-org/software-supply-chain-security/authorization/approvers'))
 
         authz_cop_bypass.add_comment_for_authz_cop_bypass
-
-        expect(fake_api).not_to have_received(:update_merge_request)
       end
     end
 
@@ -278,20 +353,6 @@ RSpec.describe Tooling::Danger::AuthzCopBypass, feature_category: :tooling do
         authz_cop_bypass.add_comment_for_authz_cop_bypass
 
         expect(authz_cop_bypass).to have_received(:warn).with(a_string_including('execution expired'))
-      end
-    end
-
-    context 'when adding the reviewer fails' do
-      before do
-        allow(fake_api).to receive(:update_merge_request).and_raise(StandardError, 'forbidden')
-      end
-
-      it 'warns and still posts the comment', :aggregate_failures do
-        expect(authz_cop_bypass).to receive(:markdown).once
-
-        authz_cop_bypass.add_comment_for_authz_cop_bypass
-
-        expect(authz_cop_bypass).to have_received(:warn).with(a_string_including('forbidden'))
       end
     end
   end

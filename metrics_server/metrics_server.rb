@@ -110,7 +110,7 @@ class MetricsServer # rubocop:disable Gitlab/NamespacedClass
       config.pid_provider = proc { name }
     end
 
-    FileUtils.mkdir_p(@metrics_dir, mode: 0700)
+    FileUtils.mkdir_p(@metrics_dir, mode: 0o700)
     ::Prometheus::CleanupMultiprocDirService.new(@metrics_dir).execute if @wipe_metrics_dir
 
     # We need to `warmup: true` since otherwise the sampler and exporter threads enter

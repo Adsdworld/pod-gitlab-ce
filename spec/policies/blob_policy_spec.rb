@@ -2,40 +2,25 @@
 
 require 'spec_helper'
 
-RSpec.describe BlobPolicy do
-  include_context 'ProjectPolicyTable context'
-  include ProjectHelpers
-  include UserHelpers
+RSpec.describe BlobPolicy, feature_category: :source_code_management do
+  let_it_be(:project) { create(:project, :repository) }
+  let_it_be(:user) { create(:user, developer_of: project) }
 
-  let_it_be_with_reload(:project) { create(:project, :repository) }
-
-  let(:user) { create_user_from_membership(project, membership) }
   let(:blob) { project.repository.blob_at(SeedRepo::FirstCommit::ID, 'README.md') }
 
   subject(:policy) { described_class.new(user, blob) }
 
-  where(:project_level, :feature_access_level, :membership, :admin_mode, :expected_count) do
-    permission_table_for_guest_feature_access_and_non_private_project_only
-  end
-
-  with_them do
-    it 'grants permission' do
-      enable_admin_mode!(user) if admin_mode
-      update_feature_access_level(
-        project,
-        feature_access_level,
-        visibility_level: Gitlab::VisibilityLevel.level_value(project_level.to_s)
-      )
-
-      if expected_count == 1
-        expect(policy).to be_allowed(:read_blob)
-      else
-        expect(policy).to be_disallowed(:read_blob)
-      end
-    end
-  end
-
   it 'delegates to the project policy' do
     expect(described_class.new(nil, blob)).to delegate_to(ProjectPolicy)
+  end
+
+  it { expect_allowed(:read_blob) }
+
+  context 'when the user cannot read code' do
+    before do
+      stub_permissions(read_code: false)
+    end
+
+    it { expect_disallowed(:read_blob) }
   end
 end

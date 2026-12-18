@@ -422,11 +422,193 @@ RSpec.describe Ci::PipelinesFinder, feature_category: :continuous_integration do
         is_expected.to contain_exactly(pipeline)
       end
 
+      it 'supports a bounded count without a username' do
+        expect(execute.page.total_count_with_limit(:all, limit: 1)).to eq(1)
+      end
+
+      it 'uses the metadata lookup' do
+        expect(execute.to_sql).to include('INNER JOIN LATERAL')
+      end
+
+      context 'when the feature flag is enabled for another project' do
+        before do
+          stub_feature_flags(pipeline_name_filter: empty_project)
+        end
+
+        it 'uses the original lookup for this project', :aggregate_failures do
+          expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+          expect(execute).to contain_exactly(pipeline)
+        end
+      end
+
+      context 'when a selective filter is also specified' do
+        let_it_be(:push_pipeline) do
+          create(:ci_pipeline, project: project, name: 'Push build', source: 'push', ref: 'feature')
+        end
+
+        where(selective_params: [
+          { source: 'push' },
+          { ref: 'feature' }
+        ])
+
+        with_them do
+          let(:params) { { name: 'Push build', **selective_params } }
+
+          it 'uses the original lookup and keeps the filter', :aggregate_failures do
+            expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+            expect(execute).to contain_exactly(push_pipeline)
+          end
+        end
+
+        context 'when filtering by sha' do
+          let(:params) { { name: 'Push build', sha: push_pipeline.sha } }
+
+          it 'uses the original lookup and keeps the filter', :aggregate_failures do
+            expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+            expect(execute).to contain_exactly(push_pipeline)
+          end
+        end
+
+        context 'when the source filter matches nothing' do
+          let(:params) { { name: 'Push build', source: 'schedule' } }
+
+          it 'returns empty' do
+            is_expected.to be_empty
+          end
+        end
+
+        context 'when an unmeasured scope is also specified' do
+          let(:params) { { name: 'Push build', scope: 'pending' } }
+
+          it 'uses the original lookup and keeps the filter', :aggregate_failures do
+            expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+            expect(execute).to contain_exactly(push_pipeline)
+          end
+        end
+
+        context 'when a running scope is also specified' do
+          let(:params) { { name: 'Push build', scope: 'running' } }
+
+          it 'uses the original lookup and returns no pipelines', :aggregate_failures do
+            expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+            expect(execute).to be_empty
+          end
+        end
+      end
+
+      context 'when a status filter is also specified' do
+        let_it_be(:running_pipeline) do
+          create(:ci_pipeline, :running, project: project, name: 'Build pipeline')
+        end
+
+        where(:status) { %w[running pending failed canceled] }
+
+        with_them do
+          let(:params) { { name: 'Build pipeline', status: status } }
+
+          it 'uses the original lookup' do
+            expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+          end
+        end
+
+        it 'keeps the status filter result on the original lookup', :aggregate_failures do
+          status_params = { name: 'Build pipeline', status: 'running' }
+          status_finder = described_class.new(project, current_user, status_params)
+
+          expect(status_finder.execute.to_sql).not_to include('INNER JOIN LATERAL')
+          expect(status_finder.execute).to contain_exactly(running_pipeline)
+        end
+      end
+
       context 'when name does not exist' do
         let(:params) { { name: 'absent-name' } }
 
         it 'returns empty' do
           is_expected.to be_empty
+        end
+      end
+
+      context 'when username is also specified' do
+        let_it_be(:user) { create(:user) }
+        let_it_be(:matching_pipeline) do
+          create(:ci_pipeline, :success, project: project, user: user, name: 'Build pipeline', ref: 'master',
+            source: 'web')
+        end
+
+        let_it_be(:failed_pipeline) do
+          create(:ci_pipeline, :failed, project: project, user: user, name: 'Build pipeline', ref: 'feature',
+            source: 'push')
+        end
+
+        let(:params) { super().merge(username: user.username) }
+
+        it 'returns matching pipelines for the selected user' do
+          expect(execute).to eq([failed_pipeline, matching_pipeline])
+        end
+
+        it 'retains the other filters on the metadata lookup', :aggregate_failures do
+          params.merge!(status: 'success', scope: 'finished')
+
+          expect(execute.to_sql).to include('INNER JOIN LATERAL')
+          expect(execute).to contain_exactly(matching_pipeline)
+        end
+
+        it 'retains requested ordering' do
+          params.merge!(order_by: 'ref', sort: 'desc')
+
+          expect(execute).to eq([matching_pipeline, failed_pipeline])
+        end
+
+        context 'when the feature flag is disabled' do
+          before do
+            stub_feature_flags(pipeline_name_filter: false)
+          end
+
+          it 'uses the original lookup and retains the filters', :aggregate_failures do
+            params.merge!(status: 'success', ref: 'master', source: 'web')
+
+            expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+            expect(execute).to contain_exactly(matching_pipeline)
+          end
+        end
+
+        context 'when the username does not exist' do
+          let(:params) { super().merge(username: 'invalid-username') }
+
+          it 'returns no pipelines' do
+            expect(execute).to be_empty
+          end
+        end
+
+        context 'when scope is branches or tags' do
+          using RSpec::Parameterized::TableSyntax
+
+          where(:scope, :ref, :tag) do
+            'branches' | 'master' | false
+            'tags' | 'v1.0.0' | true
+          end
+
+          let(:params) { super().merge(scope: scope, ref: ref) }
+
+          with_them do
+            before do
+              create(:ci_pipeline, project: project, user: user, name: 'Build pipeline', ref: ref, tag: tag)
+              create(:ci_pipeline, project: project, user: user, ref: ref, tag: tag)
+            end
+
+            it 'excludes the lookup and filters the latest pipeline per ref before applying the name',
+              :aggregate_failures do
+              expect(execute.to_sql).not_to include('INNER JOIN LATERAL')
+              expect(execute).to be_empty
+            end
+
+            it 'excludes the lookup when no ref filter is given' do
+              scope_only_params = { name: 'Build pipeline', username: user.username, scope: scope }
+              scope_only = described_class.new(project, current_user, scope_only_params)
+
+              expect(scope_only.execute.to_sql).not_to include('INNER JOIN LATERAL')
+            end
+          end
         end
       end
     end

@@ -121,6 +121,23 @@ describe('app/assets/javascripts/blob/csv/csv_viewer.vue', () => {
     });
   });
 
+  describe('when the first row is wider than the rows below it', () => {
+    beforeEach(async () => {
+      const rows = [Array(200).fill('1'), ...Array.from({ length: 999 }, () => ['1'])];
+      jest.spyOn(Papa, 'parse').mockReturnValue({ data: rows, errors: [] });
+      createComponent();
+      await nextTick();
+    });
+
+    it('limits the rows by the width of the first row', () => {
+      expect(findCsvTable().props('items')).toHaveLength(200);
+    });
+
+    it('renders large csv text', () => {
+      expect(findLargeCsvText().exists()).toBe(true);
+    });
+  });
+
   describe('when the first row alone has more cells than the render limit', () => {
     beforeEach(async () => {
       jest.spyOn(Papa, 'parse').mockReturnValue({ data: [Array(40001).fill('1')], errors: [] });

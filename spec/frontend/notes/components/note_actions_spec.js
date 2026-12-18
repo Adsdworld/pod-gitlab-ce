@@ -24,11 +24,16 @@ import { useLegacyDiffs } from '~/diffs/stores/legacy_diffs';
 import { useNotes } from '~/notes/store/legacy_notes';
 import { useDiscussions } from '~/notes/store/discussions';
 import { globalAccessorPlugin } from '~/pinia/plugins';
+import { isLoggedIn } from '~/lib/utils/common_utils';
 import { userDataMock, noteableDataMock } from '../mock_data';
 
 Vue.use(PiniaVuePlugin);
 
 jest.mock('~/alert');
+jest.mock('~/lib/utils/common_utils', () => ({
+  ...jest.requireActual('~/lib/utils/common_utils'),
+  isLoggedIn: jest.fn(),
+}));
 
 describe('noteActions', () => {
   let wrapper;
@@ -75,12 +80,12 @@ describe('noteActions', () => {
 
   const mountNoteActions = (propsData) => {
     return shallowMount(noteActions, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData,
       stubs: {
-        DuoCodeReviewDepthBadge: stubComponent({
-          name: 'DuoCodeReviewDepthBadge',
-          props: { depth: { type: String, required: true } },
+        DuoCodeReviewLevelBadge: stubComponent({
+          name: 'DuoCodeReviewLevelBadge',
+          props: { level: { type: String, required: true } },
         }),
         ViewSessionButton: stubComponent({
           name: 'ViewSessionButton',
@@ -622,6 +627,20 @@ describe('noteActions', () => {
         expect(ariaLabel).toContain('Test comment with HTML');
       });
 
+      it('should only use the first line of the note', async () => {
+        wrapper = mountNoteActions({
+          ...props,
+          notePreview: '<p dir="auto">First line</p>\n<p dir="auto">Second paragraph</p>',
+          canEdit: true,
+        });
+
+        await nextTick();
+
+        expect(findEditButton().attributes('aria-label')).toBe(
+          `Edit comment, @${props.author.username}: 'First line'`,
+        );
+      });
+
       it('should truncate long note preview to 7 words', async () => {
         wrapper = mountNoteActions({
           ...props,
@@ -681,7 +700,7 @@ describe('noteActions', () => {
 
       const mountWithEmojiPicker = (propsData) => {
         return shallowMount(noteActions, {
-          pinia,
+          global: { plugins: [pinia] },
           propsData,
           stubs: {
             EmojiPicker,
@@ -775,6 +794,7 @@ describe('noteActions', () => {
         await findReportAbuseButton().vm.$emit('action');
 
         expect(findAbuseCategorySelector().props('showDrawer')).toEqual(true);
+        expect(findAbuseCategorySelector().props('reportedUserId')).toBe(props.authorId);
       });
 
       it('closes the drawer', async () => {
@@ -786,21 +806,34 @@ describe('noteActions', () => {
         expect(findAbuseCategorySelector().exists()).toEqual(false);
       });
     });
+
+    describe('when a posting user is given', () => {
+      beforeEach(() => {
+        useNotes().setUserData(userDataMock);
+        wrapper = mountNoteActions({ ...props, canReportAsAbuse: true, reportedUserId: 99 });
+      });
+
+      it('reports the posting user', async () => {
+        await findReportAbuseButton().vm.$emit('action');
+
+        expect(findAbuseCategorySelector().props('reportedUserId')).toBe(99);
+      });
+    });
   });
 
-  describe('Duo Code Review depth badge', () => {
-    const findDepthBadge = () => wrapper.findComponent({ name: 'DuoCodeReviewDepthBadge' });
+  describe('Duo Code Review level badge', () => {
+    const findLevelBadge = () => wrapper.findComponent({ name: 'DuoCodeReviewLevelBadge' });
 
-    it('does not render without a review depth', () => {
+    it('does not render without a review level', () => {
       wrapper = mountNoteActions(props);
 
-      expect(findDepthBadge().exists()).toBe(false);
+      expect(findLevelBadge().exists()).toBe(false);
     });
 
-    it('renders the review depth', () => {
-      wrapper = mountNoteActions({ ...props, duoCodeReviewDepth: 'standard' });
+    it('renders the review level', () => {
+      wrapper = mountNoteActions({ ...props, duoCodeReviewLevel: 'standard' });
 
-      expect(findDepthBadge().props('depth')).toBe('standard');
+      expect(findLevelBadge().props('level')).toBe('standard');
     });
   });
 
@@ -909,7 +942,7 @@ describe('noteActions', () => {
     const mountWithTodo = ({ todoForComment = true, ...todoProps } = {}) => {
       wrapper = extendedWrapper(
         shallowMount(noteActions, {
-          pinia,
+          global: { plugins: [pinia] },
           propsData: { ...props, ...todoProps },
           provide: { glFeatures: { todoForComment } },
           stubs: {
@@ -924,8 +957,9 @@ describe('noteActions', () => {
     };
 
     beforeEach(() => {
+      isLoggedIn.mockReturnValue(true);
       useNotes().setUserData(userDataMock);
-      useNotes().noteableData = noteableDataMock;
+      useNotes().noteableData = { ...noteableDataMock, noteableType: 'MergeRequest' };
     });
 
     it('does not render the to-do items until the menu opens', () => {
@@ -940,6 +974,29 @@ describe('noteActions', () => {
       await openMoreActions();
 
       expect(wrapper.emitted('more-actions-shown')).toHaveLength(1);
+    });
+
+    it.each(['mouseover', 'focusin'])(
+      'emits more-actions-shown once on %s, before the menu opens',
+      async (eventName) => {
+        mountWithTodo();
+        await findMoreActionsDropdown().trigger(eventName);
+
+        expect(wrapper.emitted('more-actions-shown')).toHaveLength(1);
+        expect(findAddCommentTodoItem().exists()).toBe(false);
+
+        await openMoreActions();
+
+        expect(wrapper.emitted('more-actions-shown')).toHaveLength(1);
+        expect(findAddCommentTodoItem().exists()).toBe(true);
+      },
+    );
+
+    it('does not emit more-actions-shown on mouseover when todoForComment is disabled', async () => {
+      mountWithTodo({ todoForComment: false });
+      await findMoreActionsDropdown().trigger('mouseover');
+
+      expect(wrapper.emitted('more-actions-shown')).toBeUndefined();
     });
 
     it('renders the add to-do item when the comment has no to-do', async () => {
@@ -999,13 +1056,36 @@ describe('noteActions', () => {
       expect(findAddCommentTodoItem().exists()).toBe(true);
     });
 
-    it('hides both to-do items while the to-do state loads', async () => {
-      mountWithTodo({ isCommentTodoLoading: true });
-      await openMoreActions();
+    it.each`
+      hasCommentTodo | findItem                               | testId                                | item
+      ${false}       | ${() => findAddCommentTodoItem()}      | ${'comment-todo-action-loading'}      | ${'add'}
+      ${true}        | ${() => findMarkCommentTodoDoneItem()} | ${'comment-todo-done-action-loading'} | ${'mark done'}
+    `(
+      'enables the $item item with no spinner when the to-do state is loaded',
+      async ({ hasCommentTodo, findItem, testId }) => {
+        mountWithTodo({ hasCommentTodo });
+        await openMoreActions();
 
-      expect(findAddCommentTodoItem().exists()).toBe(false);
-      expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
-    });
+        expect(findItem().props('disabled')).toBe(false);
+        expect(wrapper.findByTestId(testId).exists()).toBe(false);
+      },
+    );
+
+    it.each`
+      hasCommentTodo | findItem                               | testId                                | item
+      ${false}       | ${() => findAddCommentTodoItem()}      | ${'comment-todo-action-loading'}      | ${'add'}
+      ${true}        | ${() => findMarkCommentTodoDoneItem()} | ${'comment-todo-done-action-loading'} | ${'mark done'}
+    `(
+      'keeps the $item item visible and disabled with a spinner while the to-do state loads or changes',
+      async ({ hasCommentTodo, findItem, testId }) => {
+        mountWithTodo({ hasCommentTodo, isCommentTodoLoading: true });
+        await openMoreActions();
+
+        expect(findItem().exists()).toBe(true);
+        expect(findItem().props('disabled')).toBe(true);
+        expect(wrapper.findByTestId(testId).exists()).toBe(true);
+      },
+    );
 
     it('hides both to-do items when todoForComment is disabled', async () => {
       mountWithTodo({ todoForComment: false });
@@ -1013,6 +1093,42 @@ describe('noteActions', () => {
 
       expect(findAddCommentTodoItem().exists()).toBe(false);
       expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+    });
+
+    it('hides both to-do items when the user is signed out', async () => {
+      isLoggedIn.mockReturnValue(false);
+      mountWithTodo({ hasCommentTodo: true });
+      await openMoreActions();
+
+      expect(findAddCommentTodoItem().exists()).toBe(false);
+      expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+    });
+
+    it('does not emit more-actions-shown on mouseover when the user is signed out', async () => {
+      isLoggedIn.mockReturnValue(false);
+      mountWithTodo();
+      await findMoreActionsDropdown().trigger('mouseover');
+
+      expect(wrapper.emitted('more-actions-shown')).toBeUndefined();
+    });
+
+    it.each`
+      noteableType      | exists   | description
+      ${'MergeRequest'} | ${true}  | ${'renders the add to-do item for a note on the merge request'}
+      ${'Commit'}       | ${false} | ${'hides the add to-do item for a commit note on a merge request page'}
+    `('$description', async ({ noteableType, exists }) => {
+      mountWithTodo({ noteableType });
+      await openMoreActions();
+
+      expect(findAddCommentTodoItem().exists()).toBe(exists);
+    });
+
+    it('does not emit more-actions-shown for a commit note on a merge request page', async () => {
+      mountWithTodo({ noteableType: 'Commit' });
+      await findMoreActionsDropdown().trigger('mouseover');
+      await openMoreActions();
+
+      expect(wrapper.emitted('more-actions-shown')).toBeUndefined();
     });
 
     it('emits create-comment-todo when the add to-do item is actioned', async () => {

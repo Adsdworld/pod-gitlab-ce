@@ -157,6 +157,15 @@ To check database health:
    | **Search path** | An error reports that more than one schema in the search path contains GitLab objects. Migrations can change objects in the wrong schema. | Before you upgrade, make sure only the main schema in the search path contains GitLab objects. For help, contact GitLab Support. For more information, see [search path check](../administration/admin_area.md#search-path-check). |
 
 1. In the left sidebar, select **Monitoring** > **Database diagnostics**.
+1. In the **Loose foreign keys cleanup backlog** section, select **Run backlog check**. The check
+   runs as a background job, so Sidekiq must be running. Review the results and take action before
+   you upgrade:
+
+   | Problem   | Action   |
+   |-----------|----------|
+   | A warning reports that cleanup of deleted records is more than a day behind. | Before you upgrade, contact GitLab Support. |
+   | A warning reports that the result is incomplete because backlog queries timed out. | Run the check again. If the queries keep timing out, contact GitLab Support. |
+
 1. In the **Vacuum information** section, look for a vacuum with the **Anti-wraparound** badge.
    This vacuum does not cancel itself, so migrations can wait for its locks and fail.
    If you find one, do not start the upgrade, and do not stop the vacuum. Wait for the vacuum to finish.

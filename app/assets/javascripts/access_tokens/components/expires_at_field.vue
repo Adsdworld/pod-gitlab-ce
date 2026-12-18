@@ -2,14 +2,10 @@
 import { defineAsyncComponent } from 'vue';
 import { GlDatepicker, GlFormGroup } from '@gitlab/ui';
 
-import { __ } from '~/locale';
 import { getDateInFuture } from '~/lib/utils/datetime_utility';
 
 export default {
   name: 'ExpiresAtField',
-  i18n: {
-    label: __('Expiration date'),
-  },
   components: {
     GlDatepicker,
     GlFormGroup,
@@ -61,7 +57,7 @@ export default {
 </script>
 
 <template>
-  <gl-form-group :label="$options.i18n.label" :label-for="inputAttrs.id" class="gl-relative">
+  <gl-form-group :label="__('Expiration date')" :label-for="inputAttrs.id" class="gl-relative">
     <gl-datepicker
       :target="null"
       :min-date="minDate"

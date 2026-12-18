@@ -106,8 +106,8 @@ RSpec.describe Groups::Settings::ApplicationsController, feature_category: :syst
 
         expect(response.body).to include('Fine-grained permissions')
         expect(response.body).to include('User permissions')
-        expect(response.body).to include('execute_mcp_tool')
-        expect(response.body).to include('Grants the ability to execute tools through the MCP server')
+        expect(response.body).to include('MCP tool: Execute')
+        expect(response.body).to include('Member Role: Read')
       end
 
       it 'has no fine-grained permissions row for a legacy application' do
@@ -127,7 +127,7 @@ RSpec.describe Groups::Settings::ApplicationsController, feature_category: :syst
         expect { get group_settings_application_path(group, multi_scope_application) }
           .to issue_same_number_of_queries_as(control).ignoring_cached_queries
 
-        expect(response.body).to include(project.full_path, subgroup.full_path, 'execute_mcp_tool')
+        expect(response.body).to include(project.full_path, subgroup.full_path, 'MCP tool: Execute')
       end
 
       context 'when the feature flag is disabled' do
@@ -272,6 +272,27 @@ RSpec.describe Groups::Settings::ApplicationsController, feature_category: :syst
         end
       end
 
+      context 'when comparing a group ID that does not exist with a group outside the owning group' do
+        def form_errors_for(group_global_id)
+          params = create_params.merge(
+            granular_scopes: { '0' => { access: 'SELECTED_MEMBERSHIPS', permissions: ['read_member_role'],
+                                        resource_ids: [group_global_id] } }
+          )
+          post create_path, params: { authn_oauth_application: params }
+
+          Nokogiri::HTML(response.body).css('#error_explanation li').map(&:text)
+        end
+
+        it 'renders the same errors for both, so the form does not reveal which IDs exist', :aggregate_failures do
+          missing = form_errors_for(Gitlab::GlobalId.build(model_name: 'Group', id: non_existing_record_id).to_s)
+
+          expect(missing).to include(
+            s_('OAuthApplication|A selected group or project cannot be a boundary for this application.')
+          )
+          expect(form_errors_for(other_group.to_global_id.to_s)).to eq(missing)
+        end
+      end
+
       context 'when the application is invalid' do
         let(:create_params) { attributes_for(:application, name: '', confidential: false, scopes: ['api']) }
 
@@ -338,6 +359,220 @@ RSpec.describe Groups::Settings::ApplicationsController, feature_category: :syst
           expect { create_application }.not_to change { Authn::OauthApplication.count }
 
           expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
+    end
+
+    describe 'GET #edit' do
+      let_it_be(:project) { create(:project, group: subgroup) }
+      let_it_be(:more_subgroups) { create_list(:group, 2, parent: group) }
+
+      def application_declaring(permissions_by_boundary)
+        create(:oauth_application, owner_id: group.id, owner_type: 'Namespace', scopes: 'api').tap do |app|
+          permissions_by_boundary.each do |boundary, permissions|
+            scope = create(:granular_scope, boundary: Authz::Boundary.for(boundary), permissions: permissions)
+            create(:oauth_application_granular_scope, application: app, granular_scope: scope)
+          end
+        end
+      end
+
+      def picker_scopes
+        Gitlab::Json::SafeParser.parse(picker_element['data-initial-scopes'])
+      end
+
+      it 'prefills the picker with the declared set', :aggregate_failures do
+        application = application_declaring(
+          :user => ['execute_mcp_tool'], subgroup => ['read_member_role'], project => ['read_member_role']
+        )
+
+        get edit_group_settings_application_path(group, application)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(picker_scopes).to contain_exactly(
+          { 'access' => 'USER', 'permissions' => ['execute_mcp_tool'], 'namespaces' => [] },
+          {
+            'access' => 'SELECTED_MEMBERSHIPS',
+            'permissions' => ['read_member_role'],
+            'namespaces' => contain_exactly(
+              { 'id' => subgroup.to_global_id.to_s, '__typename' => 'Group', 'name' => subgroup.name,
+                'fullPath' => subgroup.full_path },
+              { 'id' => project.to_global_id.to_s, '__typename' => 'Project', 'name' => project.name,
+                'fullPath' => project.full_path }
+            )
+          }
+        )
+      end
+
+      it 'leaves out a declared group that is no longer inside the owning group, with its permissions' do
+        application = application_declaring(subgroup => ['read_member_role'], other_group => ['read_achievement'])
+
+        get edit_group_settings_application_path(group, application)
+
+        expect(picker_scopes).to match([a_hash_including(
+          'permissions' => ['read_member_role'], 'namespaces' => [a_hash_including('id' => subgroup.to_global_id.to_s)]
+        )])
+      end
+
+      it 'mounts an empty picker for a legacy application' do
+        get edit_group_settings_application_path(group, application)
+
+        expect(picker_element['data-initial-scopes']).to eq('[]')
+      end
+
+      it 'loads the declared namespaces without a query per namespace', :aggregate_failures do
+        other_project = create(:project, group: more_subgroups.first)
+        few_namespaces = application_declaring(subgroup => ['read_member_role'], project => ['read_member_role'])
+        many_namespaces = application_declaring(
+          subgroup => ['read_member_role'], more_subgroups.first => ['read_member_role'],
+          more_subgroups.second => ['read_member_role'], project => ['read_member_role'],
+          other_project => ['read_member_role']
+        )
+
+        # Warm up the caches a first request fills regardless of the application
+        get edit_group_settings_application_path(group, few_namespaces)
+
+        control = ActiveRecord::QueryRecorder.new { get edit_group_settings_application_path(group, few_namespaces) }
+
+        expect { get edit_group_settings_application_path(group, many_namespaces) }
+          .to issue_same_number_of_queries_as(control).ignoring_cached_queries
+        expect(response.body).to include(more_subgroups.second.full_path, other_project.full_path)
+      end
+
+      context 'when the feature flag is disabled' do
+        before do
+          stub_feature_flags(granular_oauth_tokens: false)
+        end
+
+        it 'does not mount the picker' do
+          get edit_group_settings_application_path(group, application)
+
+          expect(picker_element).to be_nil
+        end
+      end
+    end
+
+    describe 'PATCH #update' do
+      let_it_be_with_reload(:granular_application) do
+        create(:oauth_application, :granular, owner_id: group.id, owner_type: 'Namespace', name: 'Original',
+          scopes: 'api', boundary: Authz::Boundary.for(subgroup), permissions: ['read_member_role'])
+      end
+
+      let(:update_params) { { name: 'Renamed', scopes: ['read_user'] } }
+
+      subject(:update_application) do
+        patch group_settings_application_path(group, granular_application),
+          params: { authn_oauth_application: update_params.merge(granular_scope_params) }
+      end
+
+      it 'keeps the application mixed with both kinds posted', :aggregate_failures do
+        update_application
+
+        expect(response).to redirect_to(group_settings_application_path(group, granular_application))
+        expect(granular_application.reload.name).to eq('Renamed')
+        expect(granular_application.scopes.to_a).to contain_exactly('read_user', 'granular')
+        expect(declared(granular_application)).to contain_exactly(['user', nil], ['selected_memberships', subgroup.id])
+      end
+
+      context 'without legacy scopes' do
+        let(:update_params) { { name: 'Renamed' } }
+
+        it 'keeps only the granular scope', :aggregate_failures do
+          update_application
+
+          expect(response).to redirect_to(group_settings_application_path(group, granular_application))
+          expect(granular_application.reload.scopes.to_a).to eq(['granular'])
+          expect(declared(granular_application))
+            .to contain_exactly(['user', nil], ['selected_memberships', subgroup.id])
+        end
+      end
+
+      context 'without fine-grained permissions' do
+        let(:granular_scope_params) { {} }
+
+        it 'clears the declared set and makes the application legacy', :aggregate_failures do
+          update_application
+
+          expect(response).to redirect_to(group_settings_application_path(group, granular_application))
+          expect(granular_application.reload.scopes.to_a).to eq(['read_user'])
+          expect(declared(granular_application)).to be_empty
+        end
+
+        context 'without legacy scopes either' do
+          let(:update_params) { { name: 'Renamed' } }
+
+          it 'changes nothing and renders the form as it was submitted', :aggregate_failures do
+            update_application
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(response.body).to include('Scopes can&#39;t be blank')
+            expect(picker_element['data-initial-scopes']).to eq('[]')
+            expect(granular_application.reload.name).to eq('Original')
+            expect(declared(granular_application)).to contain_exactly(['selected_memberships', subgroup.id])
+          end
+        end
+      end
+
+      context 'when the application has no scopes' do
+        let_it_be_with_reload(:scopeless_application) do
+          create(:oauth_application, owner_id: group.id, owner_type: 'Namespace', name: 'Original', scopes: '')
+        end
+
+        it 'renames it when the form posts no scopes or permissions', :aggregate_failures do
+          patch group_settings_application_path(group, scopeless_application),
+            params: { authn_oauth_application: { name: 'Renamed' } }
+
+          expect(response).to redirect_to(group_settings_application_path(group, scopeless_application))
+          expect(scopeless_application.reload.name).to eq('Renamed')
+        end
+      end
+
+      context 'when the declaration is refused' do
+        let(:granular_scope_params) do
+          { granular_scopes: { '0' => { access: 'SELECTED_MEMBERSHIPS', permissions: ['read_member_role'],
+                                        resource_ids: [other_group.to_global_id.to_s] } } }
+        end
+
+        it 'changes nothing and renders the form with the reason', :aggregate_failures do
+          update_application
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.body).to include('A selected group or project cannot be a boundary for this application.')
+          expect(response.body).to include('Renamed')
+          expect(granular_application.reload).to have_attributes(name: 'Original')
+          expect(granular_application.scopes.to_a).to contain_exactly('api', 'granular')
+          expect(declared(granular_application)).to contain_exactly(['selected_memberships', subgroup.id])
+        end
+      end
+
+      context 'when the feature flag is disabled' do
+        let(:update_params) { { name: 'Renamed' } }
+
+        before do
+          stub_feature_flags(granular_oauth_tokens: false)
+        end
+
+        it 'ignores the posted set and keeps the scopes', :aggregate_failures do
+          update_application
+
+          expect(response).to redirect_to(group_settings_application_path(group, granular_application))
+          expect(granular_application.reload.name).to eq('Renamed')
+          expect(granular_application.scopes.to_a).to contain_exactly('api', 'granular')
+          expect(declared(granular_application)).to contain_exactly(['selected_memberships', subgroup.id])
+        end
+      end
+
+      context 'when the user is not an owner' do
+        let_it_be(:maintainer) { create(:user, maintainer_of: group) }
+
+        before do
+          sign_in(maintainer)
+        end
+
+        it 'returns 404 and changes nothing', :aggregate_failures do
+          update_application
+
+          expect(response).to have_gitlab_http_status(:not_found)
+          expect(granular_application.reload.name).to eq('Original')
         end
       end
     end

@@ -8,7 +8,15 @@ RSpec.describe Gitlab::UsageDataCounters::CiTemplateUniqueCounter, feature_categ
     let_it_be(:user) { create(:user) }
 
     shared_examples 'tracks template' do
-      let(:subject) { described_class.track_unique_project_event(project: project, template: template_path, config_source: config_source, user: user) }
+      subject do
+        described_class.track_unique_project_event(
+          project: project,
+          template: template_path,
+          config_source: config_source,
+          user: user
+        )
+      end
+
       let(:template_name) do
         expanded_template_name = described_class.expand_template_name(template_path)
         described_class.ci_template_event_name(expanded_template_name, config_source)

@@ -8,6 +8,8 @@ module Types
     graphql_name 'TaskCompletionStatus'
     description 'Completion status of tasks'
 
+    authorize_granular_token skip_reason: :parent_authorizes
+
     field :completed_count, GraphQL::Types::Int, null: false,
       description: 'Number of completed tasks.'
     field :count, GraphQL::Types::Int, null: false,

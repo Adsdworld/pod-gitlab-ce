@@ -7,7 +7,6 @@ import {
   baseName,
   collapseToPreferredTone,
   isOtherToneOfSameEmoji,
-  isSkinTonePreferenceEnabled,
   pickerGridNames,
   preferredVariant,
   setUserSkinTone,
@@ -22,16 +21,14 @@ const UNMAPPED = 'man_in_tuxedo_dark_skin_tone';
 
 describe('emoji skin tone helpers', () => {
   describe('userSkinTone', () => {
-    it('is null without a preference in gon', () => {
-      expect(userSkinTone()).toBe(null);
-      expect(isSkinTonePreferenceEnabled()).toBe(false);
+    it('is the default tone without a preference in gon', () => {
+      expect(userSkinTone()).toBe(DEFAULT_SKIN_TONE);
     });
 
     it('returns the preference from gon', () => {
-      window.gon = { emoji_skin_tone: 'default' };
+      window.gon = { emoji_skin_tone: 'medium' };
 
-      expect(userSkinTone()).toBe('default');
-      expect(isSkinTonePreferenceEnabled()).toBe(true);
+      expect(userSkinTone()).toBe('medium');
     });
   });
 
@@ -158,10 +155,6 @@ describe('emoji skin tone helpers', () => {
       UNMAPPED,
     ];
 
-    it('returns the names as they are without a preference', () => {
-      expect(pickerGridNames(names)).toBe(names);
-    });
-
     it('shows one tile per emoji in the preferred tone and hides two-tone and unmapped names', () => {
       window.gon = { emoji_skin_tone: 'medium' };
 
@@ -184,8 +177,8 @@ describe('emoji skin tone helpers', () => {
   describe('collapseToPreferredTone', () => {
     const names = ['thumbsup_tone5', 'thumbsup', 'rocket', UNMAPPED, 'thumbsup_tone1', MIXED];
 
-    it('returns the names as they are without a preference', () => {
-      expect(collapseToPreferredTone(names)).toBe(names);
+    it('folds every tone into the plain emoji without a preference', () => {
+      expect(collapseToPreferredTone(names)).toEqual(['thumbsup', 'rocket', UNMAPPED, MIXED]);
     });
 
     it('folds every tone into the preferred one at its first position and keeps the other names', () => {
@@ -226,27 +219,17 @@ describe('emoji skin tone helpers', () => {
   });
 
   describe('isOtherToneOfSameEmoji', () => {
-    it('is false without a preference', () => {
-      expect(isOtherToneOfSameEmoji('thumbsup_tone3', 'thumbsup')).toBe(false);
-    });
-
-    describe('with a preference', () => {
-      beforeEach(() => {
-        window.gon = { emoji_skin_tone: 'medium' };
-      });
-
-      it.each`
-        name                | other               | result
-        ${'thumbsup_tone3'} | ${'thumbsup'}       | ${true}
-        ${'thumbsup_tone3'} | ${'thumbsup_tone1'} | ${true}
-        ${'thumbsup'}       | ${'thumbsup_tone5'} | ${true}
-        ${'thumbsup_tone3'} | ${'thumbsup_tone3'} | ${false}
-        ${'thumbsup_tone3'} | ${'thumbsdown'}     | ${false}
-        ${'rocket'}         | ${'rocket'}         | ${false}
-        ${UNMAPPED}         | ${'man_in_tuxedo'}  | ${false}
-      `('is $result for $name and $other', ({ name, other, result }) => {
-        expect(isOtherToneOfSameEmoji(name, other)).toBe(result);
-      });
+    it.each`
+      name                | other               | result
+      ${'thumbsup_tone3'} | ${'thumbsup'}       | ${true}
+      ${'thumbsup_tone3'} | ${'thumbsup_tone1'} | ${true}
+      ${'thumbsup'}       | ${'thumbsup_tone5'} | ${true}
+      ${'thumbsup_tone3'} | ${'thumbsup_tone3'} | ${false}
+      ${'thumbsup_tone3'} | ${'thumbsdown'}     | ${false}
+      ${'rocket'}         | ${'rocket'}         | ${false}
+      ${UNMAPPED}         | ${'man_in_tuxedo'}  | ${false}
+    `('is $result for $name and $other', ({ name, other, result }) => {
+      expect(isOtherToneOfSameEmoji(name, other)).toBe(result);
     });
   });
 });

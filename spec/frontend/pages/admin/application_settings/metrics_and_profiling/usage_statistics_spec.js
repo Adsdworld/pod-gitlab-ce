@@ -18,116 +18,132 @@ describe('Optional Metrics Tests for EE', () => {
   });
 
   describe('setHelperText Functionality', () => {
-    it('should enable helper text when optional metrics are enabled', () => {
-      const optionalMetricsServicePingCheckbox = document.getElementById(
-        'application_setting_include_optional_metrics_in_service_ping',
-      );
-      optionalMetricsServicePingCheckbox.checked = true;
-      setHelperText(optionalMetricsServicePingCheckbox);
+    describe('when optional metrics are enabled', () => {
+      beforeEach(() => {
+        const optionalMetricsServicePingCheckbox = document.getElementById(
+          'application_setting_include_optional_metrics_in_service_ping',
+        );
+        optionalMetricsServicePingCheckbox.checked = true;
+        setHelperText(optionalMetricsServicePingCheckbox);
+      });
 
-      const helperText = document.getElementById('service_ping_features_helper_text').textContent;
-      expect(helperText).toBe(
-        'You can enable Registration Features because optional data in Service Ping is enabled.',
-      );
+      it('should enable helper text', () => {
+        const helperText = document.getElementById('service_ping_features_helper_text').textContent;
+        expect(helperText).toBe(
+          'You can enable Registration Features because optional data in Service Ping is enabled.',
+        );
+      });
     });
 
-    it('should disable helper text when optional metrics are disabled', () => {
-      const optionalMetricsServicePingCheckbox = document.getElementById(
-        'application_setting_include_optional_metrics_in_service_ping',
-      );
-      optionalMetricsServicePingCheckbox.checked = false;
-      setHelperText(optionalMetricsServicePingCheckbox);
+    describe('when optional metrics are disabled', () => {
+      beforeEach(() => {
+        const optionalMetricsServicePingCheckbox = document.getElementById(
+          'application_setting_include_optional_metrics_in_service_ping',
+        );
+        optionalMetricsServicePingCheckbox.checked = false;
+        setHelperText(optionalMetricsServicePingCheckbox);
+      });
 
-      const helperText = document.getElementById('service_ping_features_helper_text').textContent;
-      expect(helperText).toBe(
-        'To enable Registration Features, first enable optional data in Service Ping.',
-      );
+      it('should disable helper text', () => {
+        const helperText = document.getElementById('service_ping_features_helper_text').textContent;
+        expect(helperText).toBe(
+          'To enable Registration Features, first enable optional data in Service Ping.',
+        );
+      });
     });
   });
 
   describe('checkOptionalMetrics Functionality', () => {
-    it('should disable optional metrics when service ping is disabled', () => {
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      servicePingCheckbox.checked = false;
-      checkOptionalMetrics(servicePingCheckbox);
+    let optionalMetricsCheckbox;
+    let servicePingCheckbox;
+    let generationCheckbox;
 
-      const optionalMetricsCheckbox = document.getElementById(
-        'application_setting_include_optional_metrics_in_service_ping',
-      );
-      expect(optionalMetricsCheckbox.disabled).toBe(true);
-      expect(optionalMetricsCheckbox.checked).toBe(false);
-    });
-
-    it('should enable optional metrics when generation is enabled but service ping is disabled', () => {
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      const generationCheckbox = document.getElementById(
+    beforeEach(() => {
+      servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
+      generationCheckbox = document.getElementById(
         'application_setting_usage_ping_generation_enabled',
       );
-      const optionalMetricsCheckbox = document.getElementById(
+      optionalMetricsCheckbox = document.getElementById(
         'application_setting_include_optional_metrics_in_service_ping',
       );
-
-      servicePingCheckbox.checked = false;
-      generationCheckbox.checked = true;
-      checkOptionalMetrics(servicePingCheckbox);
-
-      expect(optionalMetricsCheckbox.disabled).toBe(false);
     });
 
-    it('should enable optional metrics when service ping is enabled', () => {
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      const generationCheckbox = document.getElementById(
-        'application_setting_usage_ping_generation_enabled',
-      );
-      const optionalMetricsCheckbox = document.getElementById(
-        'application_setting_include_optional_metrics_in_service_ping',
-      );
+    describe('when service ping is disabled', () => {
+      beforeEach(() => {
+        servicePingCheckbox.checked = false;
+        checkOptionalMetrics(servicePingCheckbox);
+      });
 
-      servicePingCheckbox.checked = true;
-      generationCheckbox.checked = false;
-      checkOptionalMetrics(servicePingCheckbox);
-
-      expect(optionalMetricsCheckbox.disabled).toBe(false);
+      it('should disable optional metrics', () => {
+        expect(optionalMetricsCheckbox.disabled).toBe(true);
+        expect(optionalMetricsCheckbox.checked).toBe(false);
+      });
     });
 
-    it('should disable optional metrics when both service ping and generation are disabled', () => {
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      const generationCheckbox = document.getElementById(
-        'application_setting_usage_ping_generation_enabled',
-      );
-      const optionalMetricsCheckbox = document.getElementById(
-        'application_setting_include_optional_metrics_in_service_ping',
-      );
+    describe('when generation is enabled but service ping is disabled', () => {
+      beforeEach(() => {
+        servicePingCheckbox.checked = false;
+        generationCheckbox.checked = true;
+        checkOptionalMetrics(servicePingCheckbox);
+      });
 
-      servicePingCheckbox.checked = false;
-      generationCheckbox.checked = false;
-      checkOptionalMetrics(servicePingCheckbox);
+      it('should enable optional metrics', () => {
+        expect(optionalMetricsCheckbox.disabled).toBe(false);
+      });
+    });
 
-      expect(optionalMetricsCheckbox.disabled).toBe(true);
-      expect(optionalMetricsCheckbox.checked).toBe(false);
+    describe('when service ping is enabled', () => {
+      beforeEach(() => {
+        servicePingCheckbox.checked = true;
+        generationCheckbox.checked = false;
+        checkOptionalMetrics(servicePingCheckbox);
+      });
+
+      it('should enable optional metrics', () => {
+        expect(optionalMetricsCheckbox.disabled).toBe(false);
+      });
+    });
+
+    describe('when both service ping and generation are disabled', () => {
+      beforeEach(() => {
+        servicePingCheckbox.checked = false;
+        generationCheckbox.checked = false;
+        checkOptionalMetrics(servicePingCheckbox);
+      });
+
+      it('should disable optional metrics', () => {
+        expect(optionalMetricsCheckbox.disabled).toBe(true);
+        expect(optionalMetricsCheckbox.checked).toBe(false);
+      });
     });
   });
 
   describe('Features checkbox state', () => {
-    it('should enable/disable features checkbox when optional metrics checkbox is enabled or disabled', () => {
-      initSetHelperText();
+    let optionalMetricsServicePingCheckbox;
 
-      const optionalMetricsServicePingCheckbox = document.getElementById(
-        'application_setting_include_optional_metrics_in_service_ping',
-      );
-      optionalMetricsServicePingCheckbox.checked = true;
-      optionalMetricsServicePingCheckbox.dispatchEvent(new Event('change'));
+    describe('when the optional metrics checkbox is checked', () => {
+      beforeEach(() => {
+        initSetHelperText();
 
-      const servicePingFeaturesCheckbox = document.getElementById(
-        'application_setting_usage_ping_features_enabled',
-      );
+        optionalMetricsServicePingCheckbox = document.getElementById(
+          'application_setting_include_optional_metrics_in_service_ping',
+        );
+        optionalMetricsServicePingCheckbox.checked = true;
+        optionalMetricsServicePingCheckbox.dispatchEvent(new Event('change'));
+      });
 
-      expect(servicePingFeaturesCheckbox.disabled).toBe(false);
+      it('should enable/disable features checkbox', () => {
+        const servicePingFeaturesCheckbox = document.getElementById(
+          'application_setting_usage_ping_features_enabled',
+        );
 
-      optionalMetricsServicePingCheckbox.checked = false;
-      optionalMetricsServicePingCheckbox.dispatchEvent(new Event('change'));
+        expect(servicePingFeaturesCheckbox.disabled).toBe(false);
 
-      expect(servicePingFeaturesCheckbox.disabled).toBe(true);
+        optionalMetricsServicePingCheckbox.checked = false;
+        optionalMetricsServicePingCheckbox.dispatchEvent(new Event('change'));
+
+        expect(servicePingFeaturesCheckbox.disabled).toBe(true);
+      });
     });
   });
 });
@@ -144,41 +160,42 @@ describe('Without Optional Metrics Checkbox for CE', () => {
   });
 
   describe('initSetHelperText Functionality Without Optional Metrics Checkbox for CE', () => {
-    it('should set helper text for service ping when optional metrics checkbox is missing', () => {
-      initSetHelperText();
+    describe('when the service ping checkbox is checked', () => {
+      let servicePingCheckbox;
 
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      servicePingCheckbox.checked = true;
-      servicePingCheckbox.dispatchEvent(new Event('change'));
+      beforeEach(() => {
+        initSetHelperText();
 
-      let helperText = document.getElementById('service_ping_features_helper_text').textContent;
-      expect(helperText).toBe(
-        'You can enable Registration Features because Service Ping is enabled.',
-      );
+        servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
+        servicePingCheckbox.checked = true;
+        servicePingCheckbox.dispatchEvent(new Event('change'));
+      });
 
-      servicePingCheckbox.checked = false;
-      servicePingCheckbox.dispatchEvent(new Event('change'));
+      it('should set helper text for service ping', () => {
+        let helperText = document.getElementById('service_ping_features_helper_text').textContent;
+        expect(helperText).toBe(
+          'You can enable Registration Features because Service Ping is enabled.',
+        );
 
-      helperText = document.getElementById('service_ping_features_helper_text').textContent;
-      expect(helperText).toBe('To enable Registration Features, first enable Service Ping.');
-    });
-    it('should enable/disable features checkbox when enable service ping checkbox is enabled or disabled', () => {
-      initSetHelperText();
+        servicePingCheckbox.checked = false;
+        servicePingCheckbox.dispatchEvent(new Event('change'));
 
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      servicePingCheckbox.checked = true;
-      servicePingCheckbox.dispatchEvent(new Event('change'));
+        helperText = document.getElementById('service_ping_features_helper_text').textContent;
+        expect(helperText).toBe('To enable Registration Features, first enable Service Ping.');
+      });
 
-      const servicePingFeaturesCheckbox = document.getElementById(
-        'application_setting_usage_ping_features_enabled',
-      );
+      it('should enable/disable features checkbox', () => {
+        const servicePingFeaturesCheckbox = document.getElementById(
+          'application_setting_usage_ping_features_enabled',
+        );
 
-      expect(servicePingFeaturesCheckbox.disabled).toBe(false);
+        expect(servicePingFeaturesCheckbox.disabled).toBe(false);
 
-      servicePingCheckbox.checked = false;
-      servicePingCheckbox.dispatchEvent(new Event('change'));
+        servicePingCheckbox.checked = false;
+        servicePingCheckbox.dispatchEvent(new Event('change'));
 
-      expect(servicePingFeaturesCheckbox.disabled).toBe(true);
+        expect(servicePingFeaturesCheckbox.disabled).toBe(true);
+      });
     });
   });
 });
@@ -196,31 +213,39 @@ describe('Usage Ping Generation Functionality', () => {
   });
 
   describe('checkUsagePingGeneration', () => {
-    it('should check and disable generation checkbox when service ping is enabled', () => {
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      const generationCheckbox = document.getElementById(
+    let servicePingCheckbox;
+    let generationCheckbox;
+
+    beforeEach(() => {
+      servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
+      generationCheckbox = document.getElementById(
         'application_setting_usage_ping_generation_enabled',
       );
-
-      servicePingCheckbox.checked = true;
-      checkUsagePingGeneration(servicePingCheckbox);
-
-      expect(generationCheckbox.checked).toBe(true);
-      expect(generationCheckbox.disabled).toBe(true);
     });
 
-    it('should enable generation checkbox when service ping is disabled', () => {
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
-      const generationCheckbox = document.getElementById(
-        'application_setting_usage_ping_generation_enabled',
-      );
+    describe('when service ping is enabled', () => {
+      beforeEach(() => {
+        servicePingCheckbox.checked = true;
+        checkUsagePingGeneration(servicePingCheckbox);
+      });
 
-      generationCheckbox.checked = false;
-      servicePingCheckbox.checked = false;
-      checkUsagePingGeneration(servicePingCheckbox);
+      it('should check and disable generation checkbox', () => {
+        expect(generationCheckbox.checked).toBe(true);
+        expect(generationCheckbox.disabled).toBe(true);
+      });
+    });
 
-      expect(generationCheckbox.disabled).toBe(false);
-      expect(generationCheckbox.checked).toBe(false); // original state
+    describe('when service ping is disabled', () => {
+      beforeEach(() => {
+        generationCheckbox.checked = false;
+        servicePingCheckbox.checked = false;
+        checkUsagePingGeneration(servicePingCheckbox);
+      });
+
+      it('should enable generation checkbox', () => {
+        expect(generationCheckbox.disabled).toBe(false);
+        expect(generationCheckbox.checked).toBe(false); // original state
+      });
     });
 
     it('should handle missing generation checkbox gracefully', () => {
@@ -228,7 +253,7 @@ describe('Usage Ping Generation Functionality', () => {
         <input type="checkbox" id="application_setting_usage_ping_enabled" />
       `;
 
-      const servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
+      servicePingCheckbox = document.getElementById('application_setting_usage_ping_enabled');
       servicePingCheckbox.checked = true;
 
       expect(() => checkUsagePingGeneration(servicePingCheckbox)).not.toThrow();
@@ -270,35 +295,46 @@ describe('Usage Ping Generation Functionality', () => {
       expect(generationCheckbox.disabled).toBe(false);
     });
 
-    it('should update optional metrics when generation checkbox changes', () => {
-      document.body.innerHTML = `
+    describe('when the generation checkbox is unchecked', () => {
+      let generationCheckbox;
+      let optionalMetricsCheckbox;
+
+      beforeEach(() => {
+        document.body.innerHTML = `
         <input type="checkbox" id="application_setting_usage_ping_enabled" />
         <input type="checkbox" id="application_setting_usage_ping_generation_enabled" checked />
         <input type="checkbox" id="application_setting_include_optional_metrics_in_service_ping" />
         <input type="checkbox" id="application_setting_usage_ping_features_enabled" />
       `;
 
-      const generationCheckbox = document.getElementById(
-        'application_setting_usage_ping_generation_enabled',
-      );
-      const optionalMetricsCheckbox = document.getElementById(
-        'application_setting_include_optional_metrics_in_service_ping',
-      );
+        generationCheckbox = document.getElementById(
+          'application_setting_usage_ping_generation_enabled',
+        );
+        optionalMetricsCheckbox = document.getElementById(
+          'application_setting_include_optional_metrics_in_service_ping',
+        );
 
-      initUsagePingGenerationState();
+        initUsagePingGenerationState();
 
-      // When generation is unchecked and service ping is disabled, optional metrics should be disabled
-      generationCheckbox.checked = false;
-      generationCheckbox.dispatchEvent(new Event('change'));
+        generationCheckbox.checked = false;
+        generationCheckbox.dispatchEvent(new Event('change'));
+      });
 
-      expect(optionalMetricsCheckbox.disabled).toBe(true);
-      expect(optionalMetricsCheckbox.checked).toBe(false);
+      it('disables and unchecks optional metrics', () => {
+        expect(optionalMetricsCheckbox.disabled).toBe(true);
+        expect(optionalMetricsCheckbox.checked).toBe(false);
+      });
 
-      // When generation is checked again, optional metrics should be enabled (even with service ping disabled)
-      generationCheckbox.checked = true;
-      generationCheckbox.dispatchEvent(new Event('change'));
+      describe('when the generation checkbox is checked again', () => {
+        beforeEach(() => {
+          generationCheckbox.checked = true;
+          generationCheckbox.dispatchEvent(new Event('change'));
+        });
 
-      expect(optionalMetricsCheckbox.disabled).toBe(false);
+        it('enables optional metrics while service ping is disabled', () => {
+          expect(optionalMetricsCheckbox.disabled).toBe(false);
+        });
+      });
     });
 
     it('should handle missing checkboxes gracefully', () => {

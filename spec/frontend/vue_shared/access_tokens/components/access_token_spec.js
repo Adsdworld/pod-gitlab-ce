@@ -19,7 +19,7 @@ describe('AccessToken', () => {
 
   const createComponent = () => {
     wrapper = shallowMountExtended(AccessToken, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

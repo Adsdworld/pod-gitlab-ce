@@ -22,6 +22,16 @@ RSpec.shared_examples 'todos actions' do
       expect(json_response['count']).to eq 1
       expect(json_response['delete_path']).to match(%r{/dashboard/todos/\d{1}})
     end
+
+    it 'does not count snoozed pending todos' do
+      create(:todo, :pending, user: user, author: user, project: nil, target: create(:key, user: user),
+        action: Todo::SSH_KEY_EXPIRING_SOON, snoozed_until: 1.hour.from_now)
+
+      post_create
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['count']).to eq 1
+    end
   end
 
   context 'when not authorized for project/group' do

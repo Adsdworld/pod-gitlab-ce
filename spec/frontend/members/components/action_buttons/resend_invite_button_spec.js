@@ -56,7 +56,7 @@ describe('ResendInviteButton', () => {
     expect(findButton().attributes('title')).toBe('Resend invite');
   });
 
-  it('submits the form when button is clicked', () => {
+  it('renders a submit button', () => {
     expect(findButton().attributes('type')).toBe('submit');
   });
 

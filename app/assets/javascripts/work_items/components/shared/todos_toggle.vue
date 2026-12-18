@@ -6,10 +6,6 @@ import { TODO_ADD_ICON, TODO_DONE_ICON } from '../../constants';
 
 export default {
   name: 'TodosToggle',
-  i18n: {
-    addATodo: s__('WorkItem|Add to To-Do List'),
-    markAsDone: s__('WorkItem|Mark as done'),
-  },
   directives: {
     GlTooltip: GlTooltipDirective,
   },
@@ -45,7 +41,7 @@ export default {
       return this.currentUserTodos.length > 0;
     },
     buttonLabel() {
-      return this.pendingTodo ? this.$options.i18n.markAsDone : this.$options.i18n.addATodo;
+      return this.pendingTodo ? s__('WorkItem|Mark as done') : s__('WorkItem|Add to To-Do List');
     },
     buttonIcon() {
       return this.pendingTodo ? TODO_DONE_ICON : TODO_ADD_ICON;

@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import {
   GlButton,
-  GlLoadingIcon,
   GlLink,
   GlBadge,
   GlTab,
@@ -10,10 +9,10 @@ import {
   GlTooltipDirective,
   GlFormCheckbox,
   GlSegmentedControl,
+  hideGlTooltip,
 } from '@gitlab/ui';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { createAlert } from '~/alert';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { getStorageValue, saveStorageValue } from '~/lib/utils/local_storage';
 import { s__ } from '~/locale';
 import Tracking, { InternalEvents } from '~/tracking';
@@ -31,6 +30,7 @@ import {
   TABS_INDICES,
 } from '~/todos/constants';
 import IndexLayout from '~/vue_shared/components/index_layout.vue';
+import BaseLayoutSkeleton from '~/vue_shared/components/base_layout_skeleton.vue';
 import { groupTodosByTarget, orderGroups } from '../utils/group_todos';
 import getTodosQuery from './queries/get_todos.query.graphql';
 import getPendingTodosCount from './queries/get_pending_todos_count.query.graphql';
@@ -51,13 +51,13 @@ export default {
   components: {
     GlLink,
     GlButton,
-    GlLoadingIcon,
     GlBadge,
     GlTabs,
     GlTab,
     GlFormCheckbox,
     GlSegmentedControl,
     IndexLayout,
+    BaseLayoutSkeleton,
     TodosEmptyState,
     TodosFilterBar,
     TodoItem,
@@ -259,7 +259,7 @@ export default {
       this.currentTime = new Date();
     }, 60 * 1000);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('visibilitychange', this.handleVisibilityChanged);
     clearInterval(this.currentTimeInterval);
   },
@@ -361,7 +361,7 @@ export default {
       return this.$apollo.queries.pendingTodosCount.refetch();
     },
     async updateAllQueries(showLoading = true) {
-      hideGlTooltip(this, 'todo-refresh-btn');
+      hideGlTooltip('todo-refresh-btn');
       this.showSpinnerWhileLoading = showLoading;
 
       await Promise.all([this.updateCounts(), this.$apollo.queries.todos.refetch()]);
@@ -474,20 +474,22 @@ export default {
         <div
           v-show="showSelectAll"
           data-testid="todos-bulk-bar-container"
-          class="todos-bulk-bar gl-border-b gl-z-2 gl-flex gl-items-baseline gl-gap-2 gl-bg-default gl-px-5 gl-py-3"
+          class="todos-bulk-bar gl-border-b gl-z-2 gl-flex gl-items-center gl-gap-2 gl-bg-default gl-px-5 gl-py-3"
           :class="{ 'is-sticky': selectedIds.length }"
         >
-          <gl-form-checkbox
-            v-model="selectAllChecked"
-            data-testid="todos-select-all"
-            class="gl-mb-2 gl-mt-3"
-            :indeterminate="hasIndeterminateSelectAll"
-            @change="handleSelectAllChange"
-            >{{
-              selectAllChecked ? s__('Todos|Clear all') : s__('Todos|Select all')
-            }}</gl-form-checkbox
-          >
-          <span v-show="selectedIds.length">|</span>
+          <div class="gl-flex gl-min-h-7 gl-items-center">
+            <gl-form-checkbox
+              v-model="selectAllChecked"
+              data-testid="todos-select-all"
+              class="gl-mb-0 gl-mt-3"
+              :indeterminate="hasIndeterminateSelectAll"
+              @change="handleSelectAllChange"
+              >{{
+                selectAllChecked ? s__('Todos|Clear all') : s__('Todos|Select all')
+              }}</gl-form-checkbox
+            >
+          </div>
+          <span v-show="selectedIds.length" aria-hidden="true">·</span>
           <todos-bulk-bar
             v-show="selectedIds.length"
             :ids="selectedIds"
@@ -496,7 +498,20 @@ export default {
           />
         </div>
 
-        <gl-loading-icon v-if="isLoading && showSpinnerWhileLoading" size="lg" class="gl-mt-5" />
+        <div v-if="isLoadingWithSpinner" role="status">
+          <span class="gl-sr-only">{{ __('Loading') }}</span>
+          <div
+            v-if="!isOnAllTab"
+            aria-hidden="true"
+            class="gl-border-b gl-px-5 gl-py-3"
+            data-testid="todos-select-all-skeleton"
+          >
+            <div class="gl-flex gl-h-7 gl-items-center">
+              <div class="gl-animate-skeleton-loader gl-h-4 gl-w-12 gl-rounded-base"></div>
+            </div>
+          </div>
+          <base-layout-skeleton />
+        </div>
         <div
           v-else
           data-testid="todo-item-list-container"
@@ -535,6 +550,7 @@ export default {
               v-for="todo in todos"
               :key="todo.id"
               :todo="todo"
+              class="last:gl-border-b-0"
               selectable
               :selected="selectedIds.includes(todo.id)"
               @change="handleItemChanged"

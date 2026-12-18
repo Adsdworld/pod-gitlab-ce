@@ -42,13 +42,13 @@ describe('feature flag form', () => {
     Api.fetchFeatureFlagUserLists.mockResolvedValue({ data: [] });
   });
 
-  it('should render provided submitText', () => {
+  it('renders the provided submitText', () => {
     factory(requiredProps);
 
     expect(wrapper.find('.js-ff-submit').text()).toEqual(requiredProps.submitText);
   });
 
-  it('should render provided cancelPath', () => {
+  it('renders the provided cancelPath', () => {
     factory(requiredProps);
 
     expect(wrapper.find('.js-ff-cancel').attributes('href')).toEqual(requiredProps.cancelPath);
@@ -60,28 +60,59 @@ describe('feature flag form', () => {
     expect(wrapper.findComponent(RelatedIssuesRoot).exists()).toBe(false);
   });
 
-  it('renders the related issues widget when the featureFlagIssuesEndpoint is provided', () => {
-    factory(
-      {},
-      {
-        ...requiredInjections,
-        featureFlagIssuesEndpoint: '/some/endpoint',
-      },
-    );
+  describe('when the featureFlagIssuesEndpoint is provided', () => {
+    beforeEach(() => {
+      factory(
+        {},
+        {
+          ...requiredInjections,
+          featureFlagIssuesEndpoint: '/some/endpoint',
+        },
+      );
+    });
 
-    expect(wrapper.findComponent(RelatedIssuesRoot).exists()).toBe(true);
+    it('renders the related issues widget', () => {
+      expect(wrapper.findComponent(RelatedIssuesRoot).exists()).toBe(true);
+    });
   });
+
+  describe.each`
+    canCreate | canDelete | canAdmin
+    ${true}   | ${true}   | ${true}
+    ${true}   | ${false}  | ${false}
+    ${false}  | ${true}   | ${false}
+    ${false}  | ${false}  | ${false}
+  `(
+    'when canCreate is $canCreate and canDelete is $canDelete',
+    ({ canCreate, canDelete, canAdmin }) => {
+      beforeEach(() => {
+        factory(
+          {},
+          {
+            ...requiredInjections,
+            featureFlagIssuesEndpoint: '/some/endpoint',
+            canCreateFeatureFlagIssueLink: canCreate,
+            canDeleteFeatureFlagIssueLink: canDelete,
+          },
+        );
+      });
+
+      it(`sets canAdmin to ${canAdmin} on the related issues widget`, () => {
+        expect(wrapper.findComponent(RelatedIssuesRoot).props('canAdmin')).toBe(canAdmin);
+      });
+    },
+  );
 
   describe('without provided data', () => {
     beforeEach(() => {
       factory(requiredProps);
     });
 
-    it('should render name input text', () => {
+    it('renders the name input text', () => {
       expect(wrapper.find('#feature-flag-name').exists()).toBe(true);
     });
 
-    it('should render description textarea', () => {
+    it('renders the description textarea', () => {
       expect(wrapper.find('#feature-flag-description').exists()).toBe(true);
     });
   });
@@ -109,7 +140,7 @@ describe('feature flag form', () => {
       });
     });
 
-    it('should show the strategy component', () => {
+    it('shows the strategy component', () => {
       const strategy = wrapper.findComponent(Strategy);
       expect(strategy.exists()).toBe(true);
       expect(strategy.props('strategy')).toEqual({
@@ -119,21 +150,26 @@ describe('feature flag form', () => {
       });
     });
 
-    it('should show one strategy component per strategy', () => {
+    it('shows one strategy component per strategy', () => {
       expect(wrapper.findAllComponents(Strategy)).toHaveLength(2);
     });
 
-    it('adds an all users strategy when clicking the Add button', async () => {
-      wrapper.findComponent(GlButton).vm.$emit('click');
+    describe('when clicking the Add button', () => {
+      beforeEach(async () => {
+        wrapper.findComponent(GlButton).vm.$emit('click');
 
-      await nextTick();
-      const strategies = wrapper.findAllComponents(Strategy);
+        await nextTick();
+      });
 
-      expect(strategies).toHaveLength(3);
-      expect(strategies.at(2).props('strategy')).toEqual(allUsersStrategy);
+      it('adds an all users strategy', () => {
+        const strategies = wrapper.findAllComponents(Strategy);
+
+        expect(strategies).toHaveLength(3);
+        expect(strategies.at(2).props('strategy')).toEqual(allUsersStrategy);
+      });
     });
 
-    it('should remove a strategy on delete', async () => {
+    it('removes a strategy on delete', async () => {
       const strategy = {
         type: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
         parameters: { percentage: '30' },
@@ -145,7 +181,7 @@ describe('feature flag form', () => {
       expect(wrapper.findComponent(Strategy).props('strategy')).not.toEqual(strategy);
     });
 
-    it('should remove a strategy on delete with numbered id', async () => {
+    it('removes a strategy on delete with numbered id', async () => {
       factory({
         strategies: [
           {

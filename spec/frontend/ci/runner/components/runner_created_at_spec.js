@@ -33,10 +33,12 @@ describe('RunnerCreatedAt', () => {
   const findLink = () => wrapper.findComponent(GlLink);
 
   const expectUserLink = (createdBy) => {
-    const { id, name, avatarUrl, webUrl, username } = createdBy;
+    const { id, name, avatarUrl, webPath, username } = createdBy;
+
+    expect(webPath).toMatch(/^\//);
 
     expect(findLink().text()).toBe(name);
-    expect(findLink().attributes('href')).toBe(webUrl);
+    expect(findLink().attributes('href')).toBe(webPath);
     expect({ ...findLink().element.dataset }).toEqual({
       avatarUrl,
       name,

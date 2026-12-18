@@ -11,6 +11,14 @@ class GitRefsFinder
     @next_cursor = nil
   end
 
+  def per_page
+    return if params[:per_page].blank?
+
+    Gitlab::PaginationDelegate.new(
+      per_page: params[:per_page].presence, page: nil, count: nil
+    ).limit_value
+  end
+
   protected
 
   attr_reader :repository, :params
@@ -35,14 +43,6 @@ class GitRefsFinder
 
   def pagination_params
     { limit: per_page, page_token: page_token }
-  end
-
-  def per_page
-    return if params[:per_page].blank?
-
-    Gitlab::PaginationDelegate.new(
-      per_page: params[:per_page].presence, page: nil, count: nil
-    ).limit_value
   end
 
   def filter_refs(refs, term)

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Packages::PackageFileFinder do
+RSpec.describe Packages::PackageFileFinder, feature_category: :package_registry do
   let_it_be_with_reload(:package) { create(:maven_package) }
   let_it_be(:package_file) { package.package_files.first }
 
@@ -33,7 +33,7 @@ RSpec.describe Packages::PackageFileFinder do
   end
 
   describe '#execute' do
-    subject { described_class.new(package, package_file_name, params).execute }
+    subject(:result) { described_class.new(package, package_file_name, params).execute }
 
     it_behaves_like 'package file finder examples'
 
@@ -42,12 +42,12 @@ RSpec.describe Packages::PackageFileFinder do
     context 'with unknown file_name' do
       let(:package_file_name) { 'unknown.jpg' }
 
-      it { expect(subject).to be_nil }
+      it { expect(result).to be_nil }
     end
   end
 
   describe '#execute!' do
-    subject { described_class.new(package, package_file_name, params).execute! }
+    subject(:result) { described_class.new(package, package_file_name, params).execute! }
 
     it_behaves_like 'package file finder examples'
 
@@ -56,7 +56,7 @@ RSpec.describe Packages::PackageFileFinder do
     context 'with unknown file_name' do
       let(:package_file_name) { 'unknown.jpg' }
 
-      it { expect { subject }.to raise_error(ActiveRecord::RecordNotFound) }
+      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
     end
   end
 end

@@ -224,6 +224,23 @@ RSpec.describe API::Labels, feature_category: :team_planning do
           expect(json_response[0]['subscribed']).to be false
         end
       end
+
+      context 'and a label title matches exactly' do
+        before_all do
+          %w[S_TOAST_1 S_TOAST_2 Toast].each { |title| create(:label, title: title, project: project) }
+        end
+
+        it 'returns the exact match first, then the rest by title, across pages' do
+          get api("/projects/#{project.id}/labels", user), params: { search: 'toast', per_page: 2 }
+
+          expect(json_response.pluck('name')).to eq(%w[Toast S_TOAST_1])
+          expect(response.headers['X-Total']).to eq('3')
+
+          get api("/projects/#{project.id}/labels", user), params: { search: 'toast', per_page: 2, page: 2 }
+
+          expect(json_response.pluck('name')).to eq(%w[S_TOAST_2])
+        end
+      end
     end
 
     context 'when the with_counts parameter is set' do
@@ -814,8 +831,7 @@ RSpec.describe API::Labels, feature_category: :team_planning do
     end
 
     it 'returns 403 if guest promotes label' do
-      guest = create(:user)
-      project.add_guest(guest)
+      guest = create(:user, guest_of: project)
 
       put api("/projects/#{project.id}/labels/promote", guest), params: { name: label1.name }
 
@@ -823,8 +839,7 @@ RSpec.describe API::Labels, feature_category: :team_planning do
     end
 
     it 'returns 403 if reporter promotes label' do
-      reporter = create(:user)
-      project.add_reporter(reporter)
+      reporter = create(:user, reporter_of: project)
 
       put api("/projects/#{project.id}/labels/promote", reporter), params: { name: label1.name }
 

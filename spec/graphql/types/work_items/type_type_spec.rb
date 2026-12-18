@@ -46,14 +46,6 @@ RSpec.describe Types::WorkItems::TypeType, feature_category: :team_planning do
     end
 
     it { is_expected.to be false }
-
-    context 'when work_item_ticket_migration feature flag is disabled' do
-      before do
-        stub_feature_flags(work_item_ticket_migration: false)
-      end
-
-      it { is_expected.to be true }
-    end
   end
 
   describe '.authorization_scopes' do

@@ -148,7 +148,7 @@ RSpec.describe WorkItems::Callbacks::Hierarchy, feature_category: :portfolio_man
 
           it_behaves_like 'raises a callback error' do
             let(:message) do
-              "#{child_issue.to_reference} cannot be added: it's not allowed to add this type of parent item"
+              "#{child_issue.to_reference} cannot be added: Issue items cannot have Issue items as children"
             end
           end
         end
@@ -299,7 +299,7 @@ RSpec.describe WorkItems::Callbacks::Hierarchy, feature_category: :portfolio_man
 
           it_behaves_like 'raises a callback error' do
             let(:message) do
-              "#{parent_task.to_reference} cannot be added: it's not allowed to add this type of parent item"
+              "#{parent_task.to_reference} cannot be added: Task items cannot have Task items as children"
             end
           end
         end

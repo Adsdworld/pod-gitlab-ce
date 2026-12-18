@@ -26,28 +26,28 @@ module Types
 
       field_class GroupBaseField
 
-      field :id, GraphQL::Types::ID, null: true,
-        scopes: [:api, :read_api, :ai_workflows],
-        description: 'ID of the group.'
+      field :avatar_url,
+        type: GraphQL::Types::String,
+        null: true,
+        description: 'Avatar URL of the group.'
       field :full_name, GraphQL::Types::String, null: true,
         description: 'Full name of the group.'
       field :full_path, GraphQL::Types::ID, null: false,
         scopes: [:api, :read_api, :ai_workflows],
         description: 'Full path of the group.'
+      field :id, GraphQL::Types::ID, null: true,
+        scopes: [:api, :read_api, :ai_workflows],
+        description: 'ID of the group.'
       field :name, GraphQL::Types::String, null: true,
         scopes: [:api, :read_api, :ai_workflows],
         description: 'Name of the group.'
+      field :user_permissions, Types::PermissionTypes::Group,
+        description: 'Permissions for the current user on the group.',
+        method: :itself
       field :web_url,
         type: GraphQL::Types::String,
         null: true,
         description: 'Web URL of the group.'
-      field :avatar_url,
-        type: GraphQL::Types::String,
-        null: true,
-        description: 'Avatar URL of the group.'
-      field :user_permissions, Types::PermissionTypes::Group,
-        description: 'Permissions for the current user on the group.',
-        method: :itself
 
       def self.resolve_type(_object, _context)
         ::Types::GroupType

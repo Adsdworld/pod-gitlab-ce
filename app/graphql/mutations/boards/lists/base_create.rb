@@ -35,8 +35,8 @@ module Mutations
 
         private
 
-        def create_list(board, params)
-          raise NotImplementedError
+        def create_list(_board, _params)
+          raise Gitlab::AbstractMethodError
         end
 
         def create_list_params(args)

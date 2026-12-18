@@ -110,13 +110,9 @@ RSpec.describe API::API, feature_category: :system_access do
     # to represent any API endpoint
 
     context 'when personal access token has only read_api scope' do
-      let_it_be(:user) { create(:user) }
       let_it_be(:group) { create(:group) }
+      let_it_be(:user) { create(:user, owner_of: group) }
       let_it_be(:token) { create(:personal_access_token, user: user, scopes: [:read_api]) }
-
-      before_all do
-        group.add_owner(user)
-      end
 
       it 'does authorize user for get request' do
         get api('/groups', personal_access_token: token)
@@ -496,6 +492,44 @@ RSpec.describe API::API, feature_category: :system_access do
           expect(subject.log.last).to include("#{component}:#{value}")
         end
       end
+    end
+  end
+
+  describe 'mount point' do
+    before do
+      allow(described_class).to receive(:call).and_call_original
+    end
+
+    it 'is not dispatched for a request outside /api/' do
+      get '/dashboard/todos'
+
+      expect(described_class).not_to have_received(:call)
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'is dispatched for a request under /api/' do
+      get '/api/v4/version'
+
+      expect(described_class).to have_received(:call)
+    end
+
+    it 'is dispatched for a request with repeated leading slashes' do
+      get '//api/v4/version'
+
+      expect(described_class).to have_received(:call)
+    end
+
+    it 'is dispatched when GitLab is served from a relative URL root' do
+      get '/api/v4/version', headers: { 'SCRIPT_NAME' => '/gitlab' }
+
+      expect(described_class).to have_received(:call)
+    end
+
+    # recognize_path builds a synthetic request, so the constraint must not read
+    # session or warden state. Gitlab::Middleware::ReadOnly and Admin::SessionsController call it.
+    it 'still recognizes a non-API path without a real request' do
+      expect(Rails.application.routes.recognize_path('/dashboard/todos'))
+        .to eq({ controller: 'dashboard/todos', action: 'index' })
     end
   end
 

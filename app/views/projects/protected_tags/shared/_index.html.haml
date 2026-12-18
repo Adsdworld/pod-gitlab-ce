@@ -19,7 +19,7 @@
       - c.with_body do
         = yield :tag_list
       - c.with_form do
-        - if can? current_user, :admin_project, @project
+        - if can?(current_user, :create_protected_tag, @project)
           %h4.gl-mt-0
             = _('Protect a tag')
           = yield :create_protected_tag

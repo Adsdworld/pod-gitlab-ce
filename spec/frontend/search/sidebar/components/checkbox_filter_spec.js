@@ -103,7 +103,7 @@ describe('CheckboxFilter', () => {
       });
     });
 
-    it('sends tracking information when setQuery', () => {
+    it('sends tracking information on setQuery', () => {
       findFormCheckboxGroup().vm.$emit('input', checkedLanguageName);
       expect(trackingSpy).toHaveBeenCalledWith(defaultProps.trackingNamespace, 'checkbox', {
         label: 'set',

@@ -14,7 +14,7 @@ export default () => {
     return false;
   }
 
-  const { activityPath, lastPushEvent, showUseGitlabLocallyWidget } = el.dataset;
+  const { activityPath, lastPushEvent, showUseGitlabLocallyWidget, showRebasedPromo } = el.dataset;
 
   // Parse lastPushEvent - it's already JSON string from backend
   const parsedLastPushEvent = lastPushEvent ? JSON.parse(lastPushEvent) : null;
@@ -30,6 +30,7 @@ export default () => {
       activityPath,
       lastPushEvent: parsedLastPushEvent,
       showUseGitlabLocallyWidget: parseBoolean(showUseGitlabLocallyWidget),
+      showRebasedPromo: parseBoolean(showRebasedPromo),
     },
   });
 };

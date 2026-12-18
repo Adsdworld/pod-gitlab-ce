@@ -49,6 +49,14 @@ module Gitlab
         client = GithubImport.new_client_for(project)
 
         try_import(client, project)
+      rescue Gitlab::HTTP_V2::UrlBlocker::BlockedUrlError => e
+        Gitlab::Import::ImportFailureService.track(
+          project_id: project_id,
+          exception: StandardError.new("Blocked import URL: #{e.message}"),
+          error_source: self.class.name,
+          fail_import: true,
+          metrics: true
+        )
       rescue StandardError => e
         Gitlab::Import::ImportFailureService.track(
           project_id: project_id,

@@ -8,11 +8,11 @@ module Banzai
     # Must run in the post-process pipeline, as it does an access check on
     # context[:current_user].
     #
-    # Only permalinks with full commit SHA1s are embedded.
+    # Only permalinks with full commit SHAs (SHA1 or SHA256) are embedded.
     class RepositoryBlobEmbedFilter < HTML::Pipeline::Filter
       prepend Concerns::PipelineTimingCheck
       include Concerns::ContextAccessors
-      include Concerns::ReferenceResolving
+      prepend Concerns::ReferenceScoping
       include Gitlab::InternalEventsTracking
 
       CSS = 'a[href]'

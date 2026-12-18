@@ -9,7 +9,7 @@ module API
         requires :name, type: String, desc: 'The name of the label to be created'
         requires :color, type: String, desc: 'Color of the label in 6-digit hex notation with a leading `#` sign, for example `#FFAABB`, or one of the [CSS color names](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value#Color_keywords).'
         optional :description, type: String, desc: 'Description of the label.'
-        optional :archived, type: Boolean, desc: 'Whether the label is archived'
+        optional :archived, type: Boolean, desc: 'Whether the label is archived. Default is `false`.'
       end
 
       params :label_update_params do
@@ -21,7 +21,9 @@ module API
 
       params :project_label_update_params do
         use :label_update_params
-        optional :priority, type: Integer, desc: 'The priority of the label', allow_blank: true
+        optional :priority, type: Integer,
+          desc: 'The priority of the label. Must be `0` or greater, or `null` to remove the priority.',
+          allow_blank: true
         at_least_one_of :new_name, :color, :description, :priority, :archived
       end
 
@@ -120,9 +122,7 @@ module API
       end
 
       def promote_label(parent)
-        unless parent.group
-          render_api_error!('Failed to promote project label to group label', 400)
-        end
+        render_api_error!('Failed to promote project label to group label', 400) unless parent.group
 
         authorize! :promote_label, parent.group
 

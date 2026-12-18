@@ -36,10 +36,14 @@ module API
         optional :sort, type: String, values: %w[asc desc], default: 'asc', desc: 'Sort results in ascending or descending order.'
         optional :min_access_level, type: Integer, values: Gitlab::Access.all_values, desc: 'Return groups where the current user has at least the specified access level. For a list of values, see [roles](https://docs.gitlab.com/user/permissions/#default-roles).' # rubocop:disable API/AccessLevelStringType -- Introduced before the cop
         optional :top_level_only, type: Boolean, desc: 'If `true`, returns only top-level groups, excluding subgroups.'
-        optional :marked_for_deletion_on, type: Date, desc: 'Return groups that are marked for deletion on this date. Premium and Ultimate only. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/429315) in GitLab 17.1.'
+        optional :marked_for_deletion_on, type: Date, desc: 'Return groups that are marked for deletion on this date. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/429315) in GitLab 17.1.'
         optional :active, type: Boolean, desc: 'If `true`, returns only groups that are not archived and not marked for deletion.'
         use :optional_group_list_params_ee
         use :pagination
+      end
+
+      def check_group_link_rate_limit!
+        check_rate_limit!(:group_link_mutation, scope: { user: current_user })
       end
 
       def find_groups(params, parent_id = nil)
@@ -114,8 +118,13 @@ module API
         temp_params
       end
 
-      def find_group_projects(params, finder_options)
+      def find_group_projects(params, finder_options, cache_count: false, keyset: false)
         group = find_group!(params[:id])
+        # This endpoint used to ignore `pagination=keyset`, so requests keyset can't serve keep getting offset
+        # pages instead of an error or a page that ignores `page`.
+        keyset &&= keyset_pagination_enabled? && keyset_page_request? &&
+          Feature.enabled?(:keyset_pagination_on_group_projects_api, group)
+        finder_options = finder_options.merge(keyset_page: group_projects_keyset_page) if keyset
 
         projects = GroupProjectsFinder.new(
           group: group,
@@ -127,7 +136,35 @@ module API
         order_by = params[:order_by]
         projects = reorder_projects_with_order_support(projects, group, order_by)
 
-        paginate(projects)
+        # Keyset pages start after the last id and never count. The block returns an array so the
+        # paginator reads the page as one value instead of unpacking it.
+        return paginate_with_strategies(projects, use_cursor: false) { |page| [page] }.first if keyset
+
+        paginate(projects, count_cache_key: group_projects_count_cache_key(group, cache_count))
+      end
+
+      def group_projects_keyset_page
+        page = Gitlab::Pagination::Keyset::RequestContext.new(self).page
+
+        { size: page.per_page, direction: page.order_by[:id] }
+      end
+
+      # @note Keyset pages need `order_by=id` and ignore `page`. Their next links carry `page=1` with a cursor, so
+      #   only that combination comes from following a link; a higher page means the client counts pages.
+      #   `params[:page]` always has a default, so the query string shows whether the client sent it.
+      def keyset_page_request?
+        return false unless params[:order_by] == 'id'
+
+        query = request.GET
+        cursor = query.key?('id_after') || query.key?('id_before')
+
+        !query.key?('page') || (cursor && params[:page] == 1)
+      end
+
+      def group_projects_count_cache_key(group, cache_count)
+        return unless cache_count && Feature.enabled?(:cache_total_count_on_group_projects_api, group)
+
+        [:group_projects, group.id, current_user&.id]
       end
 
       def present_projects(params, projects)
@@ -152,7 +189,9 @@ module API
         groups, options = with_custom_attributes(groups, options)
         groups = paginate(groups).to_a
         # EE's group entity checks admin_group on every group, so load what those checks read once for the page.
-        Preloaders::GroupPolicyPreloader.new(groups, current_user).execute if current_user && serializer <= Entities::Group
+        if current_user && serializer <= Entities::Group
+          Preloaders::GroupPolicyPreloader.new(groups, current_user).execute
+        end
 
         present groups, **options
       end
@@ -279,12 +318,52 @@ module API
         authorize! :create_group
       end
 
+      def check_namespace_update_rate_limit!
+        return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+        check_rate_limit!(:namespace_update, scope: { user: current_user })
+      end
+
+      def check_namespace_restore_rate_limit!
+        return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+        check_rate_limit!(:namespace_restore, scope: { user: current_user })
+      end
+
       def check_subscription!(group)
-        render_api_error!("This group can't be removed because it is linked to a subscription.", :bad_request) if group.linked_to_subscription?
+        return unless group.linked_to_subscription?
+
+        render_api_error!("This group can't be removed because it is linked to a subscription.", :bad_request)
       end
 
       def check_query_limit
         ::Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/586401', new_threshold: 110)
+      end
+
+      def check_group_tree_rate_limit!
+        return unless Feature.enabled?(:group_hierarchy_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(:group_tree_api)
+      end
+
+      def check_namespace_relations_rate_limit!
+        return unless Feature.enabled?(:group_hierarchy_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(:namespace_relations_api)
+      end
+
+      def check_transfer_locations_rate_limit!
+        return unless Feature.enabled?(:group_hierarchy_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(:transfer_locations_api)
+      end
+
+      def check_group_transfer_rate_limit!
+        check_rate_limit!(:group_transfer, scope: { user: current_user })
+      end
+
+      def check_project_transfer_rate_limit!
+        check_rate_limit!(:project_transfer, scope: { user: current_user })
       end
 
       def enqueue_async_transfer(group, new_parent_group)
@@ -327,7 +406,7 @@ module API
       desc 'Create a group' do
         detail 'Creates a project group. Available only for users who can create groups. On GitLab.com, top-level ' \
           'groups cannot be created with the API.'
-        success Entities::Group
+        success Entities::GroupDetail
         tags %w[groups]
       end
       params do
@@ -395,8 +474,12 @@ module API
         group = find_group!(params[:id])
         group.preload_shared_group_links
 
-        mark_throttle! :update_namespace_name, scope: { namespace: group } if params.key?(:name) && params[:name].present?
+        if params.key?(:name) && params[:name].present?
+          mark_throttle! :update_namespace_name, scope: { namespace: group }
+        end
+
         authorize_any! [:admin_group, :update_runners_setting], group
+        check_namespace_update_rate_limit!
 
         group.remove_avatar! if params.key?(:avatar) && params[:avatar].nil?
 
@@ -488,7 +571,9 @@ module API
           'by default). Use the `permanently_remove` param to override the retention period. On GitLab.com, ' \
           'groups are retained for 30 days. On GitLab Self-Managed, the retention period is set in the instance ' \
           'settings. A group that is linked to a subscription cannot be deleted. You must be an administrator ' \
-          'or have the Owner role for the group.'
+          'or have the Owner role for the group. If an ancestor of the group is already scheduled for deletion, ' \
+          'a request without `permanently_remove` returns `202 Accepted` without scheduling the group, which is ' \
+          'deleted with that ancestor.'
         success code: 202, message: 'Accepted'
         tags %w[groups]
       end
@@ -508,11 +593,13 @@ module API
       desc 'Restore a group' do
         detail 'Restores a specified group that was previously scheduled for deletion. Can not restore groups ' \
         'outside of the retention period (30 days by default).'
+        success code: 201, model: ::API::Entities::GroupDetail
         tags %w[groups]
       end
       route_setting :authorization, permissions: :restore_group, boundary_type: :group
       post ':id/restore', feature_category: :groups_and_projects do
         authorize! :remove_group, user_group
+        check_namespace_restore_rate_limit!
 
         result = ::Groups::RestoreService.new(user_group, current_user).execute
         user_group.preload_shared_group_links
@@ -604,6 +691,8 @@ module API
         optional :include_subgroups, type: Boolean, default: false, desc: 'If `true`, includes projects in subgroups of this group.'
         optional :include_ancestor_groups, type: Boolean, default: false, desc: 'If `true`, includes projects in the ancestors of this group.'
         optional :min_access_level, type: Integer, values: Gitlab::Access.all_values, desc: 'Return projects where the current user has at least the specified access level. For a list of values, see [roles](https://docs.gitlab.com/user/permissions/#default-roles).' # rubocop:disable API/AccessLevelStringType -- Introduced before the cop
+        optional :id_after, type: Integer, desc: 'Return projects with IDs greater than the specified ID.'
+        optional :id_before, type: Integer, desc: 'Return projects with IDs less than the specified ID.'
 
         use :pagination
         use :with_custom_attributes
@@ -620,7 +709,7 @@ module API
           include_ancestor_groups: params[:include_ancestor_groups]
         }
 
-        projects = find_group_projects(params, finder_options)
+        projects = find_group_projects(params, finder_options, cache_count: true, keyset: true)
 
         present_projects(params, projects)
       end
@@ -653,6 +742,8 @@ module API
       end
       route_setting :authorization, permissions: :read_shared_project, boundary_type: :group
       get ":id/projects/shared", feature_category: :groups_and_projects do
+        check_namespace_relations_rate_limit!
+
         projects = find_group_projects(params, { only_shared: true })
 
         present_projects(params, projects)
@@ -670,6 +761,8 @@ module API
       end
       route_setting :authorization, permissions: :read_subgroup, boundary_type: :group
       get ":id/subgroups", feature_category: :groups_and_projects, urgency: :low do
+        check_group_tree_rate_limit!
+
         groups = find_groups(declared_params(include_missing: false), params[:id])
         present_groups params, groups
       end
@@ -686,6 +779,8 @@ module API
       end
       route_setting :authorization, permissions: :read_descendant_group, boundary_type: :group
       get ":id/descendant_groups", feature_category: :groups_and_projects, urgency: :low do
+        check_group_tree_rate_limit!
+
         finder_params = declared_params(include_missing: false).merge(include_parent_descendants: true)
         groups = find_groups(finder_params, params[:id])
         present_groups params, groups
@@ -704,6 +799,7 @@ module API
       route_setting :authorization, permissions: :transfer_project, boundary_type: :instance, assignable_when: [:admin]
       post ":id/projects/:project_id", requirements: { project_id: /.+/ }, feature_category: :groups_and_projects do
         authenticated_as_admin!
+        check_project_transfer_rate_limit!
         group = find_group!(params[:id])
         group.preload_shared_group_links
         project = find_project!(params[:project_id])
@@ -728,6 +824,8 @@ module API
       end
       route_setting :authorization, permissions: :read_group_transfer_location, boundary_type: :group
       get ':id/transfer_locations', feature_category: :groups_and_projects do
+        check_transfer_locations_rate_limit!
+
         authorize! :admin_group, user_group
         args = declared_params(include_missing: false)
 
@@ -745,6 +843,7 @@ module API
           'the group until its `parent_id` matches the ID of the new parent group, or is `null` for a top-level ' \
           'group. If the transfer fails, the user who requested it gets a to-do item with the `transfer_failed` ' \
           'action.'
+        success code: 201, model: Entities::GroupDetail
         tags %w[groups]
       end
       params do
@@ -756,6 +855,7 @@ module API
       post ':id/transfer', feature_category: :groups_and_projects do
         group = find_group!(params[:id])
         authorize! :change_group, group
+        check_group_transfer_rate_limit!
 
         new_parent_group = find_group!(params[:group_id]) if params[:group_id].present?
 
@@ -787,6 +887,7 @@ module API
         not_found!('Organization') unless organization
 
         authorize! :admin_group, group
+        check_group_transfer_rate_limit!
 
         service = ::Organizations::Transfer::GroupsService.new(
           group: group,
@@ -818,6 +919,7 @@ module API
       route_setting :authorization, permissions: :share_group, boundary_type: :group
       post ":id/share", feature_category: :groups_and_projects, urgency: :low do
         shared_with_group = find_group!(params[:group_id])
+        check_group_link_rate_limit!
 
         group_link_create_params = {
           shared_group_access: params[:group_access],
@@ -847,6 +949,7 @@ module API
       route_setting :authorization, permissions: :unshare_group, boundary_type: :group
       delete ":id/share/:group_id", feature_category: :groups_and_projects do
         shared_group = find_group!(params[:id])
+        check_group_link_rate_limit!
 
         link = shared_group.shared_with_group_links.find_by(shared_with_group_id: params[:group_id])
         not_found!('Group Link') unless link
@@ -880,6 +983,7 @@ module API
       route_setting :authorization, permissions: :unshare_project, boundary_type: :group
       delete ":id/shared_projects/:project_id", feature_category: :groups_and_projects do
         authorize! :delete_group_link, user_group
+        check_group_link_rate_limit!
 
         link = user_group.project_group_links.find_by(project_id: params[:project_id])
         not_found!('Project Group Link') unless link
@@ -887,9 +991,7 @@ module API
         destroy_conditionally!(link) do
           result = ::Projects::GroupLinks::DestroyService.new(link.project, current_user).execute(link)
 
-          if result.error?
-            render_api_error!(result.message, result.reason)
-          end
+          render_api_error!(result.message, result.reason) if result.error?
         end
       end
       # rubocop: enable CodeReuse/ActiveRecord

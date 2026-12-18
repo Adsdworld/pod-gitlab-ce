@@ -20,8 +20,9 @@ RSpec.describe 'Incident details', :js, feature_category: :incident_management d
     }
   end
 
-  let_it_be(:project, freeze: false) { create(:project) }
-  let_it_be(:developer) { create(:user, developer_of: project) }
+  let_it_be(:group) { create(:group) }
+  let_it_be(:project, freeze: false) { create(:project, group: group) }
+  let_it_be(:developer) { create(:user, developer_of: group) }
 
   let_it_be(:alert, freeze: false) do
     create(:alert_management_alert, project: project, payload: payload)
@@ -36,6 +37,8 @@ RSpec.describe 'Incident details', :js, feature_category: :incident_management d
   end
 
   let_it_be(:escalation_status) { create(:incident_management_issuable_escalation_status, issue: incident) }
+  let_it_be(:contact) { create(:contact, group: group, first_name: 'Ada', last_name: 'Lovelace') }
+  let_it_be(:incident_contact) { create(:issue_customer_relations_contact, issue: incident, contact: contact) }
 
   let_it_be_with_reload(:issue) do
     create(:issue, project: project, author: developer, description: 'Issue description')
@@ -62,6 +65,12 @@ RSpec.describe 'Incident details', :js, feature_category: :incident_management d
       # does not show design management
       expect(page).not_to have_selector('.js-design-management')
 
+      aggregate_failures 'shows the edit button in the header actions on the Summary tab' do
+        within_testid('issue-header') do
+          expect(page).to have_button('Edit title and description')
+        end
+      end
+
       # shows the incident tabs
       page.within('.issuable-details') do
         incident_tabs = find_by_testid('incident-tabs')
@@ -83,9 +92,6 @@ RSpec.describe 'Incident details', :js, feature_category: :incident_management d
           # Linked Issues/MRs + comment box + emoji block
           expect(hidden_items.count).to eq(3)
           expect(hidden_items).to all(be_visible)
-
-          edit_button = find_all('[aria-label="Edit title and description"]')
-          expect(edit_button).to all(be_visible)
         end
 
         aggregate_failures 'shows the Alert details tab' do
@@ -111,19 +117,29 @@ RSpec.describe 'Incident details', :js, feature_category: :incident_management d
         end
       end
 
+      aggregate_failures 'hides the edit button on the Timeline tab' do
+        within_testid('issue-header') do
+          expect(page).not_to have_button('Edit title and description')
+        end
+      end
+
       # shows the right sidebar mounted with type issue
       page.within('.layout-page') do
-        sidebar = find('.right-sidebar')
+        sidebar = find_by_testid('issuable-sidebar')
 
-        expect(page).to have_selector('.right-sidebar[data-issuable-type="issue"]')
+        expect(page).to have_selector('[data-testid="issuable-sidebar"][data-issuable-type="issue"]')
         expect(sidebar).to have_selector('.incident-severity')
         expect(sidebar).to have_selector('.milestone')
         expect(sidebar).to have_selector('[data-testid="escalation_status_container"]')
+        expect(sidebar).to have_link(
+          'Ada Lovelace',
+          href: "#{group_work_items_path(group)}?crm_contact_id=#{contact.id}"
+        )
       end
     end
 
     describe 'escalation status' do
-      let(:sidebar) { page.find('.right-sidebar') }
+      let(:sidebar) { find_by_testid('issuable-sidebar') }
       let(:widget) do
         within sidebar do
           find_by_testid('escalation_status_container')
@@ -133,8 +149,6 @@ RSpec.describe 'Incident details', :js, feature_category: :incident_management d
       let(:expected_dropdown_options) { escalation_status.class::STATUSES.keys.take(3).map { |key| key.to_s.titleize } }
 
       it 'has an interactable escalation status widget', :aggregate_failures do
-        expand_sidebar
-
         expect(current_status).to have_text(escalation_status.status_name.to_s.titleize)
 
         # list the available statuses
@@ -212,16 +226,6 @@ RSpec.describe 'Incident details', :js, feature_category: :incident_management d
 
     page.within(sticky_header) do
       expect(page).to have_text 'Confidential'
-    end
-  end
-
-  private
-
-  def expand_sidebar
-    return unless page.has_css?('.right-sidebar.right-sidebar-collapsed', wait: 0) # rubocop: disable RSpec/AvoidConditionalStatements -- We need this to support both FOSS and EE runs of this spec
-
-    within '.right-sidebar' do
-      click_button "Expand sidebar"
     end
   end
 end

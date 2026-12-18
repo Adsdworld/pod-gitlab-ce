@@ -6,14 +6,19 @@ module Gitlab
       class Normalizer
         include Gitlab::Utils::StrongMemoize
 
-        def initialize(jobs_config)
+        NeedsSizeLimitError = Class.new(StandardError)
+
+        def initialize(jobs_config, context: nil, needs_size_limit: nil)
           @jobs_config = jobs_config
+          @context = context
+          @needs_size_limit = needs_size_limit
           @errors = []
+          @expanded_needs = {}
         end
 
         def normalize_jobs
           return {} unless @jobs_config
-          return @jobs_config if parallelized_jobs.empty?
+          return @jobs_config if parallelized_jobs.empty? && !@needs_size_limit
 
           @jobs_config.each_with_object({}) do |(job_name, config), normalized_jobs|
             if parallelized_jobs.key?(job_name)
@@ -25,6 +30,10 @@ module Gitlab
               normalized_jobs[job_name] = normalize_job(job_name, config)
             end
           end
+        rescue NeedsSizeLimitError => e
+          @errors << e.message
+
+          {}
         end
 
         # Deduplicate errors since multiple matrix jobs may generate identical errors
@@ -48,6 +57,8 @@ module Gitlab
         attr_reader :project
 
         def normalize_job(job_name, config)
+          @context&.check_execution_time!
+
           if interpolated_needs = apply_matrix_interpolation(job_name, config)
             config[:needs] = interpolated_needs
           end
@@ -55,10 +66,30 @@ module Gitlab
           config[:dependencies] = expand_parallelized_job_names(config[:dependencies]) if config[:dependencies]
 
           if job_needs = config.dig(:needs, :job)
-            config[:needs][:job] = expand_parallelized_needs(job_needs)
+            config[:needs] = config[:needs].merge(job: expanded_needs(job_needs))
+
+            check_needs_size!(config)
           end
 
           config
+        end
+
+        def check_needs_size!(config)
+          return unless @needs_size_limit
+
+          needs_size = config.dig(:needs, :job).size
+
+          return if needs_size <= @needs_size_limit
+
+          raise NeedsSizeLimitError,
+            "#{config[:name]}: one job can only need #{@needs_size_limit} others, " \
+              "but you have listed #{needs_size}. See needs keyword documentation for more details"
+        end
+
+        # Jobs with equal needs, like the jobs of one matrix, share one frozen list
+        # instead of each building its own copy of every expanded need.
+        def expanded_needs(job_needs)
+          @expanded_needs[job_needs] ||= expand_parallelized_needs(job_needs).each(&:freeze).freeze
         end
 
         def apply_matrix_interpolation(job_name, config)
@@ -90,7 +121,7 @@ module Gitlab
 
             if all_jobs = parallelized_jobs[job_need_name]
               if job_need.key?(:parallel)
-                all_jobs = parallelize_job_config(job_need_name, job_need[:parallel])
+                all_jobs = matched_parallelized_needs(job_need_name, job_need[:parallel], all_jobs)
               end
 
               all_jobs.map { |job| job_need.except(:parallel).merge(name: job.name) }
@@ -98,6 +129,36 @@ module Gitlab
               job_need
             end
           end
+        end
+
+        # Resolves a `needs:parallel` subset (which never has value aliases) against
+        # the target job's actually generated parallel jobs, matching either the
+        # real value or its alias, so needs keep working when the target uses aliases.
+        def matched_parallelized_needs(job_need_name, needs_parallel_config, all_jobs)
+          needed = parallelize_job_config(job_need_name, needs_parallel_config)
+          return needed unless aliased_jobs?(all_jobs)
+
+          # A need can list both the alias and the full value of the same job.
+          needed.map { |need| find_matching_job(need, all_jobs) || need }.uniq(&:name)
+        end
+
+        def aliased_jobs?(all_jobs)
+          all_jobs.any? { |job| job.respond_to?(:labels) && job.labels != job.resolved_variables }
+        end
+
+        # A real value wins over an alias, as an alias can equal another entry's value.
+        def find_matching_job(need, all_jobs)
+          candidates = all_jobs.select do |job|
+            job.respond_to?(:resolved_variables) &&
+              job.resolved_variables.keys.sort == need.resolved_variables.keys.sort
+          end
+
+          candidates.find { |job| job.resolved_variables == need.resolved_variables } ||
+            candidates.find do |job|
+              need.resolved_variables.all? do |key, value|
+                job.resolved_variables[key] == value || job.labels[key] == value
+              end
+            end
         end
 
         def parallelized_jobs

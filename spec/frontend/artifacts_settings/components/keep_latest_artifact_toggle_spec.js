@@ -116,7 +116,7 @@ describe('Keep latest artifact toggle', () => {
       );
     });
 
-    it('toggle is enabled when application setting is enabled', () => {
+    it('toggle is enabled', () => {
       expect(findToggle().attributes('disabled')).toBeUndefined();
     });
   });

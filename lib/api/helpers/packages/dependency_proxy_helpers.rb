@@ -45,7 +45,9 @@ module API
         def redirect_registry_request_available?(package_type, target)
           application_setting_name = APPLICATION_SETTING_NAMES[package_type]
 
-          raise ArgumentError, "Can't find application setting for package_type #{package_type}" unless application_setting_name
+          unless application_setting_name
+            raise ArgumentError, "Can't find application setting for package_type #{package_type}"
+          end
 
           if target.present?
             target.public_send(application_setting_name) # rubocop:disable GitlabSecurity/PublicSend

@@ -80,5 +80,21 @@ RSpec.describe TestidHelpers, feature_category: :tooling do
 
       expect(node).to have_no_testid('missing')
     end
+
+    it 'names the testid in the failure message' do
+      node = Capybara.string('<div data-testid="foo">hello</div>')
+
+      expect { expect(node).to have_no_testid('foo') }
+        .to raise_error(RSpec::Expectations::ExpectationNotMetError,
+          "expected not to find element with data-testid='foo'")
+    end
+
+    it 'names the text filter in the failure message' do
+      node = Capybara.string('<div data-testid="foo">hello</div>')
+
+      expect { expect(node).to have_no_testid('foo', text: 'hello') }
+        .to raise_error(RSpec::Expectations::ExpectationNotMetError,
+          "expected not to find element with data-testid='foo' containing text 'hello'")
+    end
   end
 end

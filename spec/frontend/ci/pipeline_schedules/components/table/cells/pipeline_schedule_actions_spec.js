@@ -31,19 +31,27 @@ describe('Pipeline schedule actions', () => {
   const findPlayScheduleBtn = () => wrapper.findComponentByTestId('play-pipeline-schedule-btn');
   const findEditScheduleBtn = () => wrapper.findByTestId('edit-pipeline-schedule-btn');
 
-  it('displays buttons when user is the owner of schedule and has adminPipelineSchedule permissions', () => {
-    createComponent();
-
-    expect(findAllButtons()).toHaveLength(3);
-  });
-
-  it('does not display action buttons when user is not owner and does not have adminPipelineSchedule permission', () => {
-    createComponent({
-      schedule: mockPipelineScheduleAsGuestNodes[0],
-      currentUser: mockPipelineScheduleCurrentUser,
+  describe('when user is the owner of schedule and has adminPipelineSchedule permissions', () => {
+    beforeEach(() => {
+      createComponent();
     });
 
-    expect(findAllButtons()).toHaveLength(0);
+    it('displays buttons', () => {
+      expect(findAllButtons()).toHaveLength(3);
+    });
+  });
+
+  describe('when user is not owner and does not have adminPipelineSchedule permission', () => {
+    beforeEach(() => {
+      createComponent({
+        schedule: mockPipelineScheduleAsGuestNodes[0],
+        currentUser: mockPipelineScheduleCurrentUser,
+      });
+    });
+
+    it('does not display action buttons', () => {
+      expect(findAllButtons()).toHaveLength(0);
+    });
   });
 
   it('delete button emits show-delete-modal event and schedule id', () => {

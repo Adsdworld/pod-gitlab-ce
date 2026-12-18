@@ -214,6 +214,24 @@ RSpec.describe Clusters::Platforms::Kubernetes, feature_category: :deployment_ma
 
     it { is_expected.to be_an_instance_of(Gitlab::Kubernetes::KubeClient) }
 
+    it 'raises without an API URL' do
+      kubernetes.api_url = nil
+
+      expect { subject }.to raise_error('Incomplete settings')
+    end
+
+    it 'raises without a token or username' do
+      kubernetes.assign_attributes(token: nil, username: nil)
+
+      expect { subject }.to raise_error('Either username/password or token is required to access API')
+    end
+
+    it 'raises with a username but without a password or token' do
+      kubernetes.assign_attributes(token: nil, password: nil)
+
+      expect { subject }.to raise_error('Either username/password or token is required to access API')
+    end
+
     context 'ca_pem is a single certificate' do
       let(:ca_pem) { File.read(Rails.root.join('spec/fixtures/clusters/root_certificate.pem')) }
       let(:kubernetes) do

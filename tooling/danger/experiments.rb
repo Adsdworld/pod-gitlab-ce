@@ -4,7 +4,12 @@ module Tooling
   module Danger
     module Experiments
       EXPERIMENTS_YML_REGEX = %r{\A(ee/)?config/feature_flags/experiment/}
-      CLASS_FILES_DIR = %w[app/experiments/ ee/app/experiments/].freeze
+      CLASS_FILES_DIR = %w[
+        app/experiments/
+        ee/app/experiments/
+        domains/*/app/experiments/
+        domains/*/ee/app/experiments/
+      ].freeze
 
       def class_files_removed?
         (removed_experiments & current_experiments_with_class_files).empty?

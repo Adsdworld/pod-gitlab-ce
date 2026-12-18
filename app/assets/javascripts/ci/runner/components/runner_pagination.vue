@@ -6,7 +6,6 @@ export default {
   components: {
     GlKeysetPagination,
   },
-  inheritAttrs: false,
   props: {
     pageInfo: {
       required: false,
@@ -16,9 +15,6 @@ export default {
   },
   emits: ['input'],
   computed: {
-    paginationProps() {
-      return { ...this.pageInfo, ...this.$attrs };
-    },
     isShown() {
       const { hasPreviousPage, hasNextPage } = this.pageInfo;
       return hasPreviousPage || hasNextPage;
@@ -43,7 +39,7 @@ export default {
   <gl-keyset-pagination
     v-if="isShown"
     class="gl-text-center"
-    v-bind="paginationProps"
+    v-bind="pageInfo"
     @prev="prevPage"
     @next="nextPage"
   />

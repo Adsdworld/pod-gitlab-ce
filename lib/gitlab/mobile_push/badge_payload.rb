@@ -50,6 +50,10 @@ module Gitlab
         { version: 1, type: 'badge', user_id: user.id }
       end
 
+      def gitlab_data_for(_subscription)
+        gitlab_data
+      end
+
       private
 
       attr_reader :user

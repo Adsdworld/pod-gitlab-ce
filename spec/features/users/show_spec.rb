@@ -361,7 +361,8 @@ RSpec.describe 'User page', feature_category: :user_profile do
 
     subject
 
-    expect(page).to have_css('[data-testid="user-profile-header"]', text: "#{user.name} (they/them)")
+    expect(page).to have_css('[data-testid="page-heading"]', exact_text: user.name)
+    expect(page).to have_css('[data-testid="user-profile-header"]', text: '(they/them)')
   end
 
   it 'shows the pronunctiation of the user if there was one' do

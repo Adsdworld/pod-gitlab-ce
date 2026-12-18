@@ -140,11 +140,13 @@ RSpec.describe API::WorkItems::Discussions, feature_category: :portfolio_managem
       end
     end
 
-    it_behaves_like 'denies access with the ai_workflows scope' do
+    it_behaves_like 'allows access with the ai_workflows scope', :created do
       let(:api_request) { post api(api_request_path, oauth_access_token: oauth_token), params: { body: 'hi!' } }
 
-      it 'does not create the discussion' do
-        expect { api_request }.not_to change { work_item.notes.count }
+      it 'creates the discussion' do
+        expect { api_request }.to change { work_item.notes.count }.by(1)
+
+        expect(json_response['notes'][0]['body']).to eq('hi!')
       end
     end
   end
@@ -165,11 +167,13 @@ RSpec.describe API::WorkItems::Discussions, feature_category: :portfolio_managem
       end
     end
 
-    it_behaves_like 'denies access with the ai_workflows scope' do
+    it_behaves_like 'allows access with the ai_workflows scope', :created do
       let(:api_request) { post api(api_request_path, oauth_access_token: oauth_token), params: { body: 'hi!' } }
 
-      it 'does not create the discussion' do
-        expect { api_request }.not_to change { work_item.notes.count }
+      it 'creates the discussion' do
+        expect { api_request }.to change { work_item.notes.count }.by(1)
+
+        expect(json_response['notes'][0]['body']).to eq('hi!')
       end
     end
 
@@ -197,12 +201,28 @@ RSpec.describe API::WorkItems::Discussions, feature_category: :portfolio_managem
       end
     end
 
-    it_behaves_like 'denies access with the ai_workflows scope' do
+    it_behaves_like 'allows access with the ai_workflows scope' do
       let(:api_request) { put api(api_request_path, oauth_access_token: oauth_token), params: { resolved: true } }
 
-      it 'does not resolve the discussion' do
+      it 'resolves the discussion' do
         api_request
 
+        expect(json_response['resolved']).to be(true)
+        expect(discussion_note.reload).to be_resolved
+      end
+    end
+
+    it_behaves_like 'allows access with the ai_workflows scope' do
+      let(:api_request) { put api(api_request_path, oauth_access_token: oauth_token), params: { resolved: false } }
+
+      before do
+        discussion_note.resolve!(user)
+      end
+
+      it 'unresolves the discussion' do
+        api_request
+
+        expect(json_response['resolved']).to be(false)
         expect(discussion_note.reload).not_to be_resolved
       end
     end
@@ -231,12 +251,28 @@ RSpec.describe API::WorkItems::Discussions, feature_category: :portfolio_managem
       end
     end
 
-    it_behaves_like 'denies access with the ai_workflows scope' do
+    it_behaves_like 'allows access with the ai_workflows scope' do
       let(:api_request) { put api(api_request_path, oauth_access_token: oauth_token), params: { resolved: true } }
 
-      it 'does not resolve the discussion' do
+      it 'resolves the discussion' do
         api_request
 
+        expect(json_response['resolved']).to be(true)
+        expect(discussion_note.reload).to be_resolved
+      end
+    end
+
+    it_behaves_like 'allows access with the ai_workflows scope' do
+      let(:api_request) { put api(api_request_path, oauth_access_token: oauth_token), params: { resolved: false } }
+
+      before do
+        discussion_note.resolve!(user)
+      end
+
+      it 'unresolves the discussion' do
+        api_request
+
+        expect(json_response['resolved']).to be(false)
         expect(discussion_note.reload).not_to be_resolved
       end
     end

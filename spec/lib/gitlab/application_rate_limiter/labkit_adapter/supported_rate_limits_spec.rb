@@ -9,10 +9,15 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
       main_db_duration_limit_per_worker
       ci_db_duration_limit_per_worker
       sec_db_duration_limit_per_worker
+      pm_db_duration_limit_per_worker
       glql_db_seconds_by_query_sha
       glql_db_seconds_by_user
       glql_db_seconds_by_ip
       glql_duo_db_seconds_by_user
+      click_house_read_bytes_by_user
+      click_house_read_rows_by_user
+      click_house_duration_s_by_user
+      participant_walk_seconds
     ]
   end
 
@@ -26,6 +31,7 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
       integration_executions_datadog
       service_desk_outbound_emails_per_hour
       service_desk_outbound_emails_per_day
+      service_desk_external_participants_per_day
     ]
   end
 
@@ -71,6 +77,17 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
         expect(rule.period).to be_present,
           "#{key} must define a period unless it is an explicit special case"
       end
+    end
+  end
+
+  describe 'limiter names' do
+    # The contract names each key applimiter_<key>, so the key has to leave room
+    # for the prefix under the schema's 64-character cap.
+    it 'gives every key a limiter name the contract schema accepts' do
+      rejected = described_class.rules.keys.map { |key| described_class.limiter_name(key) }
+        .grep_v(Labkit::RateLimit::Config::Schema::NAME)
+
+      expect(rejected).to be_empty
     end
   end
 
@@ -213,13 +230,14 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
     describe '.limiter_for' do
       let(:limiter) { described_class.limiter_for(:staged_key) }
 
-      it 'builds the bypass rule, the :limit rule, then the :log twin' do
+      it 'builds the bypass guard, then the :limit rule and the :log twin' do
         allow(::Labkit::RateLimit::Limiter).to receive(:new).and_call_original
 
         limiter
 
         expect(::Labkit::RateLimit::Limiter).to have_received(:new).with(hash_including(
-          rules: [an_object_having_attributes(name: 'staged_key_bypass'), staged.rule, staged.log_rule]
+          guard_rules: [an_object_having_attributes(name: 'staged_key_bypass')],
+          rules: [staged.rule, staged.log_rule]
         ))
       end
 
@@ -374,6 +392,8 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
 
     before do
       allow(described_class).to receive(:rule_for).with(:configured_limit).and_return(rule)
+      allow(described_class).to receive(:limiter_for).with(:configured_limit)
+        .and_return(instance_double(::Labkit::RateLimit::Limiter, rules: [rule]))
     end
 
     it 'resolves registry callables' do
@@ -395,7 +415,13 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
 
     it 'is a staged key with the threshold', :aggregate_failures do
       expect(described_class.staged?(:project_value_stream_analytics)).to be(true)
-      expect(described_class.limit_for(:project_value_stream_analytics)).to eq(60)
+      expect(described_class.limit_for(:project_value_stream_analytics)).to eq(0)
+    end
+
+    it 'reads the threshold from the application setting' do
+      stub_application_setting(project_value_stream_analytics_limit: 5)
+
+      expect(described_class.limit_for(:project_value_stream_analytics)).to eq(5)
     end
 
     it 'is enforced for projects with the flag enabled', :aggregate_failures do
@@ -422,7 +448,13 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
 
     it 'is a staged key with the threshold', :aggregate_failures do
       expect(described_class.staged?(:value_stream_stage_metrics)).to be(true)
-      expect(described_class.limit_for(:value_stream_stage_metrics)).to eq(150)
+      expect(described_class.limit_for(:value_stream_stage_metrics)).to eq(0)
+    end
+
+    it 'reads the threshold from the application setting' do
+      stub_application_setting(value_stream_stage_metrics_limit: 5)
+
+      expect(described_class.limit_for(:value_stream_stage_metrics)).to eq(5)
     end
 
     it 'is enforced for users with the flag enabled', :aggregate_failures do
@@ -450,6 +482,32 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
     end
   end
 
+  describe 'repository_read enforce flag actors' do
+    let(:user) { build_stubbed(:user) }
+    let(:other_user) { build_stubbed(:user) }
+    let(:namespace) { build_stubbed(:group) }
+    let(:other_namespace) { build_stubbed(:group) }
+
+    { repository_read: :user, repository_read_unauthenticated_namespace: :namespace }.each do |key, actor|
+      it "checks the #{key} flag against the #{actor} in scope", :aggregate_failures do
+        stub_feature_flags(enforce_repository_read_rate_limit: public_send(actor))
+
+        expect(described_class.enforced?(key, { actor => public_send(actor) })).to be(true)
+        expect(described_class.enforced?(key, { actor => public_send(:"other_#{actor}") })).to be(false)
+      end
+    end
+
+    it 'checks the repository_read_unauthenticated flag against :instance', :aggregate_failures do
+      scope = { ip: '1.2.3.4', user: user, namespace: namespace }
+
+      stub_feature_flags(enforce_repository_read_rate_limit: [user, namespace])
+      expect(described_class.enforced?(:repository_read_unauthenticated, scope)).to be(false)
+
+      stub_feature_flags(enforce_repository_read_rate_limit: true)
+      expect(described_class.enforced?(:repository_read_unauthenticated, scope)).to be(true)
+    end
+  end
+
   describe '.limit_for the caller-threshold rules' do
     %i[
       emails_on_push_outbound_emails_per_hour
@@ -459,11 +517,43 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
       organization_web_hook_calls
       integration_executions
       integration_executions_datadog
+      service_desk_external_participants_per_day
     ].each do |key|
       it "resolves #{key} from the caller threshold, defaulting to 0", :aggregate_failures do
         expect(described_class.limit_for(key, context: { threshold: 7 })).to eq(7)
         expect(described_class.limit_for(key)).to eq(0)
       end
+    end
+
+    it 'resolves repository_read_unauthenticated_namespace from the setting' do
+      stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 600)
+
+      expect(described_class.limit_for(:repository_read_unauthenticated_namespace)).to eq(600)
+    end
+  end
+
+  describe 'the Sidekiq database duration rules' do
+    %i[
+      main_db_duration_limit_per_worker
+      ci_db_duration_limit_per_worker
+      sec_db_duration_limit_per_worker
+      pm_db_duration_limit_per_worker
+    ].each do |key|
+      it "resolves #{key} from the caller threshold and interval, defaulting to 0", :aggregate_failures do
+        expect(described_class.limit_for(key, context: { threshold: 7 })).to eq(7)
+        expect(described_class.limit_for(key)).to eq(0)
+        expect(described_class.period_for(key, context: { interval: 60 })).to eq(60)
+        expect(described_class.period_for(key)).to eq(0)
+      end
+    end
+  end
+
+  describe 'the Service Desk external participants rule' do
+    subject(:rule) { described_class.rule_for(:service_desk_external_participants_per_day) }
+
+    it 'counts distinct email digests and admits emails already counted', :aggregate_failures do
+      expect(rule.count_distinct).to eq(:email_digest)
+      expect(rule.admit_counted_values).to be(true)
     end
   end
 
@@ -484,6 +574,21 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
       it "stages #{key}" do
         expect(described_class.staged?(key)).to be(true)
       end
+    end
+  end
+
+  describe 'badge_write' do
+    let_it_be(:user) { create(:user) }
+
+    it 'is staged' do
+      expect(described_class.staged?(:badge_write)).to be(true)
+    end
+
+    it 'is enforced only when the flag is enabled for the user', :aggregate_failures do
+      stub_feature_flags(badge_write_rate_limit: user)
+
+      expect(described_class.enforced?(:badge_write, { user: user })).to be(true)
+      expect(described_class.enforced?(:badge_write, { user: create(:user) })).to be(false)
     end
   end
 
@@ -535,6 +640,80 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
     end
   end
 
+  describe 'the merge_request_diff_download rule' do
+    let(:key) { :merge_request_diff_download }
+    let(:user) { build_stubbed(:user) }
+    let(:other_user) { build_stubbed(:user) }
+    let(:ip_scope) { { ip: '127.0.0.1' } }
+
+    before do
+      stub_application_setting(merge_request_diff_download_request_limit: 7)
+    end
+
+    it 'resolves the limit from the application setting whatever the flag state', :aggregate_failures do
+      expect(described_class.limit_for(key)).to eq(7)
+
+      stub_feature_flags(merge_request_diff_download_rate_limit: false)
+
+      expect(described_class.limit_for(key)).to eq(7)
+    end
+
+    it 'is a staged key keyed by user or IP', :aggregate_failures do
+      expect(described_class.staged?(key)).to be(true)
+      expect(described_class.rule_for(key).characteristics).to eq(%i[user ip])
+    end
+
+    it 'is enforced for a signed-in user the flag is enabled for', :aggregate_failures do
+      stub_feature_flags(merge_request_diff_download_rate_limit: user)
+
+      expect(described_class.enforced?(key, { user: user })).to be(true)
+      expect(described_class.enforced?(key, { user: other_user })).to be(false)
+      expect(described_class.enforced?(key, ip_scope)).to be(false)
+    end
+
+    it 'is enforced for an IP address when the flag is enabled for the instance' do
+      stub_feature_flags(merge_request_diff_download_rate_limit: true)
+
+      expect(described_class.enforced?(key, ip_scope)).to be(true)
+    end
+
+    context 'when the merge_request_diff_download_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(merge_request_diff_download_rate_limit: false)
+      end
+
+      it 'is not enforced', :aggregate_failures do
+        expect(described_class.enforced?(key, { user: user })).to be(false)
+        expect(described_class.enforced?(key, ip_scope)).to be(false)
+      end
+    end
+  end
+
+  describe 'the merge_request_branches_autocomplete_unauthenticated rule' do
+    let(:key) { :merge_request_branches_autocomplete_unauthenticated }
+    let(:scope) { { ip: '127.0.0.1' } }
+
+    it 'is a staged key keyed by IP address', :aggregate_failures do
+      expect(described_class.staged?(key)).to be(true)
+      expect(described_class.rule_for(key).characteristics).to eq(%i[ip])
+      expect(described_class.period_for(key)).to eq(1.minute)
+    end
+
+    it 'reads the limit from the application setting' do
+      stub_application_setting(merge_request_branches_autocomplete_unauthenticated_request_limit: 7)
+
+      expect(described_class.limit_for(key)).to eq(7)
+    end
+
+    it 'follows the instance-wide state of the flag', :aggregate_failures do
+      expect(described_class.enforced?(key, scope)).to be(true)
+
+      stub_feature_flags(merge_request_branches_autocomplete_rate_limit: false)
+
+      expect(described_class.enforced?(key, scope)).to be(false)
+    end
+  end
+
   describe 'the merge_request_diffs_page rule' do
     let(:key) { :merge_request_diffs_page }
     let(:user) { build_stubbed(:user) }
@@ -570,6 +749,92 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
 
     it 'is not enforced when the flag is disabled', :aggregate_failures do
       stub_feature_flags(merge_request_diffs_page_rate_limit: false)
+
+      expect(described_class.enforced?(key, { user: user })).to be(false)
+      expect(described_class.enforced?(key, ip_scope)).to be(false)
+    end
+  end
+
+  describe 'the graphql_participant_fields rule' do
+    let(:key) { :graphql_participant_fields }
+    let(:user) { build_stubbed(:user) }
+    let(:other_user) { build_stubbed(:user) }
+    let(:ip_scope) { { ip: '127.0.0.1' } }
+
+    it 'is a staged key keyed by user or IP', :aggregate_failures do
+      expect(described_class.staged?(key)).to be(true)
+      expect(described_class.rule_for(key).characteristics).to eq(%i[user ip])
+    end
+
+    it 'resolves the limit from the application setting whatever the flag state', :aggregate_failures do
+      stub_application_setting(graphql_participant_fields_request_limit: 7)
+
+      expect(described_class.limit_for(key)).to eq(7)
+
+      stub_feature_flags(graphql_participant_fields_rate_limit: false)
+
+      expect(described_class.limit_for(key)).to eq(7)
+    end
+
+    it 'is enforced for a signed-in user the flag is enabled for', :aggregate_failures do
+      stub_feature_flags(graphql_participant_fields_rate_limit: user)
+
+      expect(described_class.enforced?(key, { user: user })).to be(true)
+      expect(described_class.enforced?(key, { user: other_user })).to be(false)
+      expect(described_class.enforced?(key, ip_scope)).to be(false)
+    end
+
+    it 'is enforced for an IP address when the flag is enabled for the instance' do
+      expect(described_class.enforced?(key, ip_scope)).to be(true)
+    end
+
+    it 'is not enforced when the flag is disabled', :aggregate_failures do
+      stub_feature_flags(graphql_participant_fields_rate_limit: false)
+
+      expect(described_class.enforced?(key, { user: user })).to be(false)
+      expect(described_class.enforced?(key, ip_scope)).to be(false)
+    end
+  end
+
+  describe 'the participant_walk_seconds rule' do
+    let(:key) { :participant_walk_seconds }
+    let(:user) { build_stubbed(:user) }
+    let(:other_user) { build_stubbed(:user) }
+    let(:ip_scope) { { ip: '127.0.0.1' } }
+
+    it 'is a staged cost-mode key keyed by user or IP', :aggregate_failures do
+      expect(described_class.staged?(key)).to be(true)
+      expect(described_class.cost_mode?(key)).to be(true)
+      expect(described_class.rule_for(key).characteristics).to eq(%i[user ip])
+      expect(described_class.period_for(key)).to eq(1.minute)
+    end
+
+    it 'resolves the limit from the application setting whatever the flag state', :aggregate_failures do
+      stub_application_setting(participant_walk_seconds_limit: 7)
+
+      expect(described_class.limit_for(key)).to eq(7)
+
+      stub_feature_flags(participant_walk_rate_limit: false)
+
+      expect(described_class.limit_for(key)).to eq(7)
+    end
+
+    it 'is enforced for a signed-in user the flag is enabled for', :aggregate_failures do
+      stub_feature_flags(participant_walk_rate_limit: user)
+
+      expect(described_class.enforced?(key, { user: user })).to be(true)
+      expect(described_class.enforced?(key, { user: other_user })).to be(false)
+      expect(described_class.enforced?(key, ip_scope)).to be(false)
+    end
+
+    it 'is enforced for an IP address when the flag is enabled for the instance' do
+      stub_feature_flags(participant_walk_rate_limit: true)
+
+      expect(described_class.enforced?(key, ip_scope)).to be(true)
+    end
+
+    it 'is not enforced when the flag is disabled', :aggregate_failures do
+      stub_feature_flags(participant_walk_rate_limit: false)
 
       expect(described_class.enforced?(key, { user: user })).to be(false)
       expect(described_class.enforced?(key, ip_scope)).to be(false)
@@ -614,6 +879,32 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
 
       expect(described_class.enforced?(key, { user: user })).to be(false)
       expect(described_class.enforced?(key, ip_scope)).to be(false)
+    end
+  end
+
+  describe '.limit_for the delete_merged_branches rule' do
+    before do
+      stub_application_setting(delete_merged_branches_limit: 42)
+    end
+
+    it 'resolves the limit from the application setting whatever the flag state', :aggregate_failures do
+      expect(described_class.limit_for(:delete_merged_branches)).to eq(42)
+
+      stub_feature_flags(delete_merged_branches_rate_limit: false)
+
+      expect(described_class.limit_for(:delete_merged_branches)).to eq(42)
+    end
+
+    it 'stages delete_merged_branches' do
+      expect(described_class.staged?(:delete_merged_branches)).to be(true)
+    end
+  end
+
+  describe '.limit_for the notes_update rule' do
+    it 'resolves the limit from the application setting' do
+      stub_application_setting(notes_update_limit: 42)
+
+      expect(described_class.limit_for(:notes_update)).to eq(42)
     end
   end
 
@@ -675,6 +966,29 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
     end
   end
 
+  describe 'project_export_by_root_namespace' do
+    it 'keys on the namespace and reads the per-root-namespace setting', :aggregate_failures do
+      stub_application_setting(project_export_limit_per_root_namespace: 3)
+
+      expect(described_class.rule_for(:project_export_by_root_namespace).characteristics).to eq(%i[namespace])
+      expect(described_class.limit_for(:project_export_by_root_namespace)).to eq(3)
+      expect(described_class.period_for(:project_export_by_root_namespace)).to eq(10.minutes)
+    end
+
+    it 'defaults to no limit and is staged behind the flag', :aggregate_failures do
+      expect(described_class.staged?(:project_export_by_root_namespace)).to be(true)
+      expect(described_class.limit_for(:project_export_by_root_namespace)).to eq(0)
+    end
+
+    it 'enforces only while the flag is enabled' do
+      stub_feature_flags(project_export_by_root_namespace_rate_limit: false)
+      expect(described_class.enforced?(:project_export_by_root_namespace, { namespace: 1 })).to be(false)
+
+      stub_feature_flags(project_export_by_root_namespace_rate_limit: true)
+      expect(described_class.enforced?(:project_export_by_root_namespace, { namespace: 1 })).to be(true)
+    end
+  end
+
   describe '.period_for' do
     let(:configured_period_rule) do
       ::Labkit::RateLimit::Rule.new(
@@ -697,8 +1011,11 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimit
     end
 
     before do
-      allow(described_class).to receive(:rule_for).with(:configured_period).and_return(configured_period_rule)
-      allow(described_class).to receive(:rule_for).with(:caller_period).and_return(caller_period_rule)
+      { configured_period: configured_period_rule, caller_period: caller_period_rule }.each do |key, rule|
+        allow(described_class).to receive(:rule_for).with(key).and_return(rule)
+        allow(described_class).to receive(:limiter_for).with(key)
+          .and_return(instance_double(::Labkit::RateLimit::Limiter, rules: [rule]))
+      end
     end
 
     it 'resolves registry callables' do

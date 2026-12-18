@@ -13,7 +13,10 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
   let_it_be(:latest_package) { create(:npm_package, version: '2.0.11', project: project, name: package_name) }
 
   let(:packages) { ::Packages::Npm::Package.for_projects(project).with_name(package_name) }
-  let(:metadata) { described_class.new(package_name, packages, include_time: false).execute }
+  let(:include_integrity) { false }
+  let(:metadata) do
+    described_class.new(package_name, packages, include_time: false, include_integrity: include_integrity).execute
+  end
 
   describe '#versions' do
     let_it_be(:version_schema) { 'public_api/v4/packages/npm_package_version' }
@@ -35,7 +38,7 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
       }
     end
 
-    subject { metadata[:versions] }
+    subject(:versions) { metadata[:versions] }
 
     where(:has_dependencies, :has_metadatum) do
       true  | true
@@ -58,19 +61,19 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
       end
 
       it { is_expected.to be_a(Hash) }
-      it { expect(subject[package1.version].with_indifferent_access).to match_schema(version_schema) }
-      it { expect(subject[package2.version].with_indifferent_access).to match_schema(version_schema) }
-      it { expect(subject[package1.version]['custom_field']).to be_blank }
+      it { expect(versions[package1.version].with_indifferent_access).to match_schema(version_schema) }
+      it { expect(versions[package2.version].with_indifferent_access).to match_schema(version_schema) }
+      it { expect(versions[package1.version]['custom_field']).to be_blank }
 
       context 'for dependencies' do
         ::Packages::DependencyLink.dependency_types.each_key do |dependency_type|
           if params[:has_dependencies]
-            it { expect(subject.dig(package1.version, dependency_type.to_s)).to be_any }
+            it { expect(versions.dig(package1.version, dependency_type.to_s)).to be_any }
           else
-            it { expect(subject.dig(package1.version, dependency_type)).to be_nil }
+            it { expect(versions.dig(package1.version, dependency_type)).to be_nil }
           end
 
-          it { expect(subject.dig(package2.version, dependency_type)).to be_nil }
+          it { expect(versions.dig(package2.version, dependency_type)).to be_nil }
         end
 
         context 'when generate dependencies' do
@@ -80,7 +83,7 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
             expect(::Packages::DependencyLink).to receive(:dependency_ids_grouped_by_type).and_call_original
             expect(::Packages::Package).not_to receive(:including_dependency_links)
 
-            subject
+            versions
           end
         end
       end
@@ -88,16 +91,16 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
       context 'for metadatum' do
         ::Packages::Npm::GenerateMetadataService::PACKAGE_JSON_ALLOWED_FIELDS.each do |metadata_field|
           if params[:has_metadatum]
-            it { expect(subject.dig(package1.version, metadata_field)).not_to be_nil }
+            it { expect(versions.dig(package1.version, metadata_field)).not_to be_nil }
           else
-            it { expect(subject.dig(package1.version, metadata_field)).to be_nil }
+            it { expect(versions.dig(package1.version, metadata_field)).to be_nil }
           end
 
-          it { expect(subject.dig(package2.version, metadata_field)).to be_nil }
+          it { expect(versions.dig(package2.version, metadata_field)).to be_nil }
         end
       end
 
-      it 'avoids N+1 database queries' do
+      it 'avoids N+1 database queries' do # rubocop:disable RSpec/NoExpectationExample -- expectation is in check_n_plus_one
         check_n_plus_one do
           create_list(:npm_package, 5, project: project, name: package_name).each do |npm_package|
             next unless has_dependencies
@@ -115,22 +118,47 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
         create(:package_file, :pending_destruction, package: package2, file_sha1: 'pending_destruction_sha1')
       end
 
-      let(:shasums) { subject.values.map { |v| v.dig(:dist, :shasum) } }
+      let(:shasums) { versions.values.map { |v| v.dig(:dist, :shasum) } }
 
       it 'does not return them' do
         expect(shasums).not_to include(package_file_pending_destruction.file_sha1)
       end
     end
+
+    context 'for dist integrity' do
+      let(:include_integrity) { true }
+      let_it_be(:integrity) { 'sha512-loy16p+Dtw2S43lBmD3Nye+t+Vwv7Tbhv143UN2mwcjaHJyBfGZdNCTXnma3g==' }
+
+      before_all do
+        create(:npm_metadatum, package: package1, package_json: package_json.deep_merge(dist: { integrity: integrity }))
+      end
+
+      it 'returns the integrity recorded at publish time' do
+        expect(versions.dig(package1.version, :dist, :integrity)).to eq(integrity)
+      end
+
+      it 'omits the integrity when none was recorded' do
+        expect(versions.dig(package2.version, :dist)).not_to have_key(:integrity)
+      end
+
+      context 'when include_integrity is false' do
+        let(:include_integrity) { false }
+
+        it 'omits the integrity' do
+          expect(versions.dig(package1.version, :dist)).not_to have_key(:integrity)
+        end
+      end
+    end
   end
 
   describe '#dist_tags' do
-    subject { metadata[:dist_tags] }
+    subject(:dist_tags) { metadata[:dist_tags] }
 
     context 'for packages without tags' do
       it { is_expected.to be_a(Hash) }
-      it { expect(subject['latest']).to eq(latest_package.version) }
+      it { expect(dist_tags['latest']).to eq(latest_package.version) }
 
-      it 'avoids N+1 database queries' do
+      it 'avoids N+1 database queries' do # rubocop:disable RSpec/NoExpectationExample -- expectation is in check_n_plus_one
         check_n_plus_one(only_dist_tags: true) do
           create_list(:npm_package, 5, project: project, name: package_name)
         end
@@ -145,13 +173,13 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
       let_it_be(:package_tag5) { create(:packages_tag, package: latest_package, name: 'latest') }
 
       it { is_expected.to be_a(Hash) }
-      it { expect(subject[package_tag1.name]).to eq(package1.version) }
-      it { expect(subject[package_tag2.name]).to eq(package1.version) }
-      it { expect(subject[package_tag3.name]).to eq(package2.version) }
-      it { expect(subject[package_tag4.name]).to eq(latest_package.version) }
-      it { expect(subject[package_tag5.name]).to eq(latest_package.version) }
+      it { expect(dist_tags[package_tag1.name]).to eq(package1.version) }
+      it { expect(dist_tags[package_tag2.name]).to eq(package1.version) }
+      it { expect(dist_tags[package_tag3.name]).to eq(package2.version) }
+      it { expect(dist_tags[package_tag4.name]).to eq(latest_package.version) }
+      it { expect(dist_tags[package_tag5.name]).to eq(latest_package.version) }
 
-      it 'avoids N+1 database queries' do
+      it 'avoids N+1 database queries' do # rubocop:disable RSpec/NoExpectationExample -- expectation is in check_n_plus_one
         check_n_plus_one(only_dist_tags: true) do
           create_list(:npm_package, 5, project: project, name: package_name).each_with_index do |npm_package, index|
             create(:packages_tag, package: npm_package, name: "tag_#{index}")
@@ -169,7 +197,7 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
           let(:packages) { ::Packages::Npm::Package.for_projects([project.id, project2.id]).with_name(package_name) }
 
           it "returns the tag of the latest package's version" do
-            expect(subject['latest']).to eq(package2.version)
+            expect(dist_tags['latest']).to eq(package2.version)
           end
         end
 
@@ -180,7 +208,7 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
           let_it_be(:package_tag_b) { create(:packages_tag, package: package_b, name: 'tag') }
 
           it "returns the most recent tagged package's version" do
-            expect(subject['tag']).to eq(package_b.version)
+            expect(dist_tags['tag']).to eq(package_b.version)
           end
         end
       end
@@ -195,14 +223,14 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
         it 'returns all tags' do
           expect(::Packages::Npm::Package).to receive(:preload_tags).and_call_original
 
-          expect(subject.size).to eq(Packages::Tag.count)
+          expect(dist_tags.size).to eq(Packages::Tag.count)
         end
       end
     end
   end
 
   describe '#time' do
-    let(:metadata) { described_class.new(package_name, packages, include_time: true).execute }
+    let(:metadata) { described_class.new(package_name, packages, include_time: true, include_integrity: false).execute }
 
     subject(:time) { metadata[:time] }
 
@@ -238,7 +266,9 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
     end
 
     context 'when include_time is false' do
-      let(:metadata) { described_class.new(package_name, packages, include_time: false).execute }
+      let(:metadata) do
+        described_class.new(package_name, packages, include_time: false, include_integrity: false).execute
+      end
 
       it 'does not return time' do
         expect(metadata.payload).not_to have_key(:time)
@@ -247,17 +277,21 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
   end
 
   context 'when passing only_dist_tags: true' do
-    subject { described_class.new(package_name, packages, include_time: true).execute(only_dist_tags: true) }
+    subject(:response) do
+      described_class.new(package_name, packages, include_time: true, include_integrity: false)
+        .execute(only_dist_tags: true)
+    end
 
     it 'returns only dist tags' do
-      expect(subject.payload.keys).to contain_exactly(:dist_tags)
+      expect(response.payload.keys).to contain_exactly(:dist_tags)
     end
   end
 
   def check_n_plus_one(only_dist_tags: false)
     pkgs = ::Packages::Npm::Package.for_projects(project).with_name(package_name).preload_files
     control = ActiveRecord::QueryRecorder.new do
-      described_class.new(package_name, pkgs, include_time: false).execute(only_dist_tags: only_dist_tags)
+      described_class.new(package_name, pkgs, include_time: false, include_integrity: false)
+        .execute(only_dist_tags: only_dist_tags)
     end
 
     yield
@@ -265,7 +299,8 @@ RSpec.describe ::Packages::Npm::GenerateMetadataService, feature_category: :pack
     pkgs = ::Packages::Npm::Package.for_projects(project).with_name(package_name).preload_files
 
     expect do
-      described_class.new(package_name, pkgs, include_time: false).execute(only_dist_tags: only_dist_tags)
+      described_class.new(package_name, pkgs, include_time: false, include_integrity: false)
+        .execute(only_dist_tags: only_dist_tags)
     end.not_to exceed_query_limit(control)
   end
 end

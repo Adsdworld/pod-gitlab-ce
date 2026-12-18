@@ -20,7 +20,8 @@ module Gitlab
 
               Gitlab::Ci::Tags::Parser.new(config).parse.then do |parsed_tags|
                 if parsed_tags.size >= TAGS_LIMIT
-                  errors.add(:config, _("must be less than the limit of %{tag_limit} tags") % { tag_limit: TAGS_LIMIT })
+                  errors.add(:config,
+                    format(_("must be less than the limit of %{tag_limit} tags"), tag_limit: TAGS_LIMIT))
                 end
               end
             end

@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Gitlab
-      # This cop checks for `UploadedFile.from_params` usage.
+      # Checks for `UploadedFile.from_params` usage.
       # See https://docs.gitlab.com/development/uploads/working_with_uploads/
       #
       # @example

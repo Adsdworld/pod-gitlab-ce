@@ -116,13 +116,13 @@ RSpec.describe Integrations::Propagation::BulkUpdateService, feature_category: :
               { 'field' => 'user.id', 'operator' => 'eq', 'value' => 1 }
             ]
           },
-          'push' => {
+          'merge_request' => {
             'rules' => [
-              { 'field' => 'object_kind', 'operator' => 'eq', 'value' => 'work_item' }
+              { 'field' => 'user.username', 'operator' => 'eq', 'value' => 'alice' }
             ]
           }
         }
-        subgroup_integration.update!(filter: filter)
+        subgroup_integration.update_column(:filter, filter)
 
         described_class.new(subgroup_integration, batch).execute
 
@@ -158,6 +158,22 @@ RSpec.describe Integrations::Propagation::BulkUpdateService, feature_category: :
       expect do
         described_class.new(group_integration, [integration]).execute
       end.to change { integration.reload.url }.to(group_integration.url)
+    end
+  end
+
+  context 'with an integration that delivers through a webhook' do
+    let(:instance_integration) { create(:jenkins_integration, :instance, project_name: 'instance-project') }
+    let(:integration) { create(:jenkins_integration, inherit_from_id: instance_integration.id) }
+
+    it 'keeps the delivery logging settings of the hook', :aggregate_failures do
+      hook = integration.service_hook
+      hook.update!(log_successful_deliveries: true, log_failed_deliveries: false)
+
+      expect do
+        described_class.new(instance_integration, [integration]).execute
+      end.to change { integration.reload.project_name }.to('instance-project')
+
+      expect(hook.reload).to have_attributes(log_successful_deliveries: true, log_failed_deliveries: false)
     end
   end
 

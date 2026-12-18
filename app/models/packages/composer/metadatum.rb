@@ -13,10 +13,19 @@ module Packages
 
       validates :package, :target_sha, :composer_json, presence: true
       validates :target_sha, bytesize: { maximum: -> { TARGET_SHA_MAX_LENGTH } }, if: :target_sha_changed?
-      validates :version_cache_sha, bytesize: { maximum: -> { VERSION_CACHE_SHA_MAX_LENGTH } }, if: :version_cache_sha_changed?
+      validates :version_cache_sha, bytesize: { maximum: -> {
+        VERSION_CACHE_SHA_MAX_LENGTH
+      } }, if: :version_cache_sha_changed?
 
-      scope :for_package, ->(name, project_id) { joins(:package).where(packages_packages: { name: name, project_id: project_id, package_type: Packages::Package.package_types[:composer] }) }
-      scope :locked_for_update, -> { lock('FOR UPDATE') }
+      scope :for_package, ->(name, project_id) {
+        joins(:package).where(
+          packages_packages: {
+            name: name,
+            project_id: project_id,
+            package_type: Packages::Package.package_types[:composer]
+          }
+        )
+      }
     end
   end
 end

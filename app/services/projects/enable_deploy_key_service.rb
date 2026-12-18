@@ -9,9 +9,7 @@ module Projects
       return unless key
       return unless within_organization_boundary?(key)
 
-      unless project.deploy_keys.include?(key)
-        project.deploy_keys << key
-      end
+      project.deploy_keys << key unless project.deploy_keys.include?(key)
 
       key
     end
@@ -21,7 +19,7 @@ module Projects
     def find_accessible_key(key_id)
       key = DeployKey.find_by_id(key_id)
 
-      key if key && can?(current_user, :enable_deploy_key, key)
+      key if key && Ability.allowed?(current_user, :enable_deploy_key, key)
     end
 
     # Comparing ids first avoids loading the project's organization in the common case.

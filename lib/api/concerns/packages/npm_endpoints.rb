@@ -49,8 +49,10 @@ module API
               end
             end
 
-            def generate_metadata_service(packages, include_time:)
-              ::Packages::Npm::GenerateMetadataService.new(params[:package_name], packages, include_time: include_time)
+            def generate_metadata_service(packages, include_time:, include_integrity:)
+              ::Packages::Npm::GenerateMetadataService.new(
+                params[:package_name], packages, include_time: include_time, include_integrity: include_integrity
+              )
             end
 
             def bad_request_missing_attribute!(attribute)
@@ -96,7 +98,8 @@ module API
 
               track_package_event(:list_tags, :npm, project: project, namespace: project.namespace)
 
-              metadata = generate_metadata_service(packages, include_time: false).execute(only_dist_tags: true).payload
+              metadata = generate_metadata_service(packages, include_time: false, include_integrity: false)
+                .execute(only_dist_tags: true).payload
               present metadata, with: ::API::Entities::NpmPackageTag
             end
 
@@ -168,7 +171,7 @@ module API
                 bad_request_missing_attribute!('Package Name') if package_name.blank?
                 bad_request_missing_attribute!('Tag') if tag.blank?
 
-                authorize_destroy_package!(project)
+                authorize_delete_package!(project)
                 protect_package!(package_name, :npm, project: project)
 
                 package_tag = ::Packages::TagsFinder
@@ -199,7 +202,6 @@ module API
               { code: 403, message: 'Forbidden' },
               { code: 404, message: 'Not Found' }
             ]
-            is_array true
             tags %w[packages_npm]
           end
           route_setting :authentication, job_token_allowed: true, deploy_token_allowed: true
@@ -224,7 +226,6 @@ module API
               { code: 403, message: 'Forbidden' },
               { code: 404, message: 'Not Found' }
             ]
-            is_array true
             tags %w[packages_npm]
           end
           route_setting :authentication, job_token_allowed: true, deploy_token_allowed: true

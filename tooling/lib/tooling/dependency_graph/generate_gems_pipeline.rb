@@ -53,9 +53,14 @@ module Tooling
         File.read(changed_files_path).split
       end
 
+      # @note `needs: []` starts the gem pipelines right away. Jobs added to the child pipeline
+      #   outside this config, like dependency scanning in `.pre`, would delay them otherwise.
+      # @param dir [String] gem directory relative to the root
+      # @return [Hash] the trigger job definition
       def trigger_job(dir)
         {
           'trigger' => { 'include' => "#{dir}/.gitlab-ci.yml", 'strategy' => 'depend' },
+          'needs' => [],
           'inherit' => { 'variables' => false },
           'variables' => {
             'FF_NETWORK_PER_BUILD' => 'true',

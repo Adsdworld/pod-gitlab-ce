@@ -77,6 +77,20 @@ RSpec.shared_examples 'wiki controller actions' do
       }x)
     end
 
+    context 'when a back_url param is given' do
+      let(:back_url) { '/some/wiki/-/wikis/pages?page=2' }
+
+      subject(:request) { get :new, params: routing_params.merge(back_url: back_url) }
+
+      it 'forwards it to the create form' do
+        request
+
+        expect(response).to be_redirect
+        expect(Rack::Utils.parse_query(URI.parse(response.redirect_url).query))
+          .to include('back_url' => back_url, 'view' => 'create', 'random_title' => 'true')
+      end
+    end
+
     context 'when the wiki repository cannot be created' do
       before do
         expect(Wiki).to receive(:for_container).and_return(wiki)
@@ -92,23 +106,30 @@ RSpec.shared_examples 'wiki controller actions' do
     end
   end
 
+  %i[show pages templates history].each do |action|
+    describe "GET ##{action}" do
+      it_behaves_like 'pushes frontend feature flag', :wiki_vue_pages do
+        let(:feature_args) { [container.root_ancestor] }
+        let(:make_request) { get action, params: routing_params.merge(id: wiki_title) }
+      end
+    end
+  end
+
   describe 'GET #pages' do
-    before do
-      get :pages, params: routing_params.merge(id: wiki_title)
-    end
+    subject(:request) { get :pages, params: routing_params.merge(id: wiki_title) }
 
-    it_behaves_like 'recovers from git errors' do
-      subject(:request) { get :pages, params: routing_params.merge(id: wiki_title) }
+    it 'renders the pages view without loading the page collections' do
+      request
 
-      let(:method_name) { :pages_list }
-    end
-
-    it 'assigns the page collections' do
-      expect(assigns(:pages_list)).to contain_exactly(an_instance_of(WikiPage))
-      expect(assigns(:wiki_entries)).to contain_exactly(an_instance_of(WikiPage))
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(response).to render_template('shared/wikis/pages')
+      expect(assigns(:pages_list)).to be_nil
+      expect(assigns(:wiki_entries)).to be_nil
     end
 
     it 'does not load the page content' do
+      request
+
       expect(assigns(:page)).to be_nil
     end
 
@@ -120,19 +141,64 @@ RSpec.shared_examples 'wiki controller actions' do
       end
     end
 
-    context 'when wiki contains upload pages' do
-      let!(:file_in_uploads_directory) do
-        create(:wiki_page, wiki: wiki, title: 'uploads/image')
-      end
-
+    context 'when wiki_vue_pages is disabled' do
       before do
-        get :pages, params: routing_params.merge(id: wiki_title)
+        stub_feature_flags(wiki_vue_pages: false)
       end
 
-      it 'excludes upload pages from pages_list' do
-        titles = assigns(:pages_list).map(&:title)
+      it_behaves_like 'recovers from git errors' do
+        let(:method_name) { :pages_list }
+      end
 
-        expect(titles).to contain_exactly('page title test')
+      it 'assigns the page collections' do
+        request
+
+        expect(assigns(:pages_list)).to contain_exactly(an_instance_of(WikiPage))
+        expect(assigns(:wiki_entries)).to contain_exactly(an_instance_of(WikiPage))
+      end
+
+      context 'when wiki contains upload pages' do
+        let!(:file_in_uploads_directory) do
+          create(:wiki_page, wiki: wiki, title: 'uploads/image')
+        end
+
+        it 'excludes upload pages from pages_list' do
+          request
+
+          titles = assigns(:pages_list).map(&:title)
+
+          expect(titles).to contain_exactly('page title test')
+        end
+      end
+    end
+  end
+
+  describe 'GET #templates' do
+    subject(:request) { get :templates, params: routing_params }
+
+    let!(:template) { create(:wiki_page, wiki: wiki, title: 'templates/bug') }
+
+    it 'renders the templates view without loading the template collections' do
+      request
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(response).to render_template('shared/wikis/templates')
+      expect(assigns(:templates_list)).to be_nil
+      expect(assigns(:wiki_entries)).to be_nil
+      expect(assigns(:wiki_entries_count)).to be_nil
+    end
+
+    context 'when wiki_vue_pages is disabled' do
+      before do
+        stub_feature_flags(wiki_vue_pages: false)
+      end
+
+      it 'assigns the template collections' do
+        request
+
+        expect(assigns(:templates_list)).to contain_exactly(an_object_having_attributes(slug: 'templates/bug'))
+        expect(assigns(:wiki_entries)).to contain_exactly(an_object_having_attributes(slug: 'templates/bug'))
+        expect(assigns(:wiki_entries_count)).to eq(1)
       end
     end
   end
@@ -174,8 +240,10 @@ RSpec.shared_examples 'wiki controller actions' do
     it_behaves_like 'fetching history', :ok do
       let(:allow_read_wiki)   { true }
 
-      it 'assigns @commits' do
-        expect(assigns(:commits)).to be_present
+      it 'renders the history view without loading the versions', :aggregate_failures do
+        expect(response).to render_template('shared/wikis/history')
+        expect(assigns(:commits)).to be_nil
+        expect(assigns(:commits_count)).to be_nil
       end
     end
 
@@ -183,17 +251,42 @@ RSpec.shared_examples 'wiki controller actions' do
       let(:allow_read_wiki)   { false }
     end
 
-    context 'when the page was renamed' do
-      include_context 'when the page was renamed'
-
+    context 'when the page does not exist' do
       let(:allow_read_wiki) { true }
 
-      it 'counts and lists the commits from before the rename', :aggregate_failures do
-        get :history, params: routing_params.merge(id: 'renamed')
+      it 'redirects to the wiki with a notice', :aggregate_failures do
+        get :history, params: routing_params.merge(id: 'does-not-exist')
 
-        expect(assigns(:commits_count)).to eq(3)
-        expect(assigns(:commits).size).to eq(3)
-        expect(assigns(:commits).last.message).to match(/created page: #{wiki_title}/)
+        expect(response).to redirect_to(controller.wiki_path(wiki))
+        expect(flash[:notice]).to eq('Page not found')
+      end
+    end
+
+    context 'when wiki_vue_pages is disabled' do
+      before do
+        stub_feature_flags(wiki_vue_pages: false)
+      end
+
+      it_behaves_like 'fetching history', :ok do
+        let(:allow_read_wiki)   { true }
+
+        it 'assigns @commits' do
+          expect(assigns(:commits)).to be_present
+        end
+      end
+
+      context 'when the page was renamed' do
+        include_context 'when the page was renamed'
+
+        let(:allow_read_wiki) { true }
+
+        it 'counts and lists the commits from before the rename', :aggregate_failures do
+          get :history, params: routing_params.merge(id: 'renamed')
+
+          expect(assigns(:commits_count)).to eq(3)
+          expect(assigns(:commits).size).to eq(3)
+          expect(assigns(:commits).last.message).to match(/created page: #{wiki_title}/)
+        end
       end
     end
   end
@@ -697,6 +790,28 @@ RSpec.shared_examples 'wiki controller actions' do
 
     it_behaves_like 'edit action'
 
+    context 'with web collaboration fields' do
+      [true, false].each do |enabled|
+        it "selects collaborative continuation only with the flag enabled (#{enabled})" do
+          stub_feature_flags(wiki_collaborative_editing: enabled)
+          service_class = enabled ? Wikis::CollaborativeUpdateService : WikiPages::UpdateService
+          allow_next_instance_of(service_class) do |service|
+            if enabled
+              expect(service).to receive(:execute).with(instance_of(WikiPage), session_id: 'session', save_id: 'save')
+                .and_call_original
+            else
+              expect(service).to receive(:execute).with(instance_of(WikiPage)).and_call_original
+            end
+          end
+
+          patch(:update, params: routing_params.merge(id: id_param, wiki: { content: new_content },
+            collaboration_session_id: 'session', collaboration_save_id: 'save'))
+
+          expect(response).to have_gitlab_http_status(:redirect)
+        end
+      end
+    end
+
     context 'when page content encoding is valid' do
       render_views
 
@@ -718,10 +833,13 @@ RSpec.shared_examples 'wiki controller actions' do
 
         expect(response).to redirect_to_wiki(wiki, wiki.list_pages.first, edit: 'true')
         expect(flash[:error]).to be_present
+        expect(flash[:wiki_page_changed]).to be_nil
       end
     end
 
     context 'when the page was changed concurrently' do
+      render_views
+
       let(:wiki_params) do
         routing_params.merge(
           id: id_param,
@@ -731,16 +849,42 @@ RSpec.shared_examples 'wiki controller actions' do
 
       subject(:request) { patch(:update, params: wiki_params) }
 
-      it 'redirects to the edit form and surfaces the conflict message on show' do
+      it 'redirects to the edit form with a conflict flag instead of a flash error' do
         request
 
         expect(response).to redirect_to_wiki(wiki, wiki.list_pages.first, edit: 'true')
-        expect(flash[:error]).to include('%{wikiLinkStart}')
+        expect(flash[:error]).to be_nil
+        expect(flash[:wiki_page_changed]).to be(true)
+      end
+
+      it 'passes the conflict flag to the wiki app once, on the following show' do
+        request
 
         get(:show, params: routing_params.merge(id: id_param, edit: 'true'))
 
-        expect(assigns(:error)).to include('%{wikiLinkStart}')
-        expect(flash[:error]).to be_nil
+        expect(response.body).to include('data-page-changed="true"')
+        expect(flash[:wiki_page_changed]).to be_nil
+
+        get(:show, params: routing_params.merge(id: id_param, edit: 'true'))
+
+        expect(response.body).to include('data-page-changed="false"')
+      end
+
+      it 'does not render the conflict flag as a flash alert when the page lookup fails' do
+        request
+
+        allow(controller).to receive(:page).and_raise(::Gitlab::Git::CommandTimedOut, 'Deadline Exceeded')
+        get(:show, params: routing_params.merge(id: id_param, edit: 'true'))
+
+        expect(response).to render_template('shared/wikis/git_error')
+        expect(response.body).not_to include('flash-wiki_page_changed')
+        expect(flash[:wiki_page_changed]).to be_nil
+      end
+
+      it 'does not set the conflict flag when only an unrelated flash is present' do
+        get(:show, params: routing_params.merge(id: id_param, edit: 'true'), flash: { notice: 'Saved' })
+
+        expect(response.body).to include('data-page-changed="false"')
       end
     end
 
@@ -822,6 +966,62 @@ RSpec.shared_examples 'wiki controller actions' do
       end
 
       it_behaves_like 'deletes the page'
+
+      it 'redirects to the wiki' do
+        request
+
+        expect(response).to redirect_to(controller.wiki_path(wiki))
+      end
+
+      context 'with a back URL #security' do
+        subject(:request) do
+          delete(:destroy, params: routing_params.merge(id: id_param, back_url: back_url))
+        end
+
+        context 'when it points to a page of the wiki' do
+          let(:back_url) { "http://test.host#{wiki.wiki_base_path}/pages?direction=desc" }
+
+          it 'redirects to the back URL' do
+            request
+
+            expect(response).to redirect_to("#{wiki.wiki_base_path}/pages?direction=desc")
+          end
+        end
+
+        context 'when it points outside of the wiki' do
+          let(:back_url) { '/explore' }
+
+          it 'redirects to the wiki' do
+            request
+
+            expect(response).to redirect_to(controller.wiki_path(wiki))
+          end
+        end
+
+        context 'when it leaves the wiki through dot segments' do
+          where(:back_url_path) { %w[/../../../explore /%2e%2e/%2e%2e/%2e%2e/explore /%252e%252e/explore] }
+
+          with_them do
+            let(:back_url) { "#{wiki.wiki_base_path}#{back_url_path}" }
+
+            it 'redirects to the wiki' do
+              request
+
+              expect(response).to redirect_to(controller.wiki_path(wiki))
+            end
+          end
+        end
+
+        context 'when it points to another host' do
+          let(:back_url) { "http://evil.test#{wiki.wiki_base_path}/pages" }
+
+          it 'redirects to the wiki' do
+            request
+
+            expect(response).to redirect_to(controller.wiki_path(wiki))
+          end
+        end
+      end
 
       context 'but page cannot be deleted' do
         before do

@@ -113,7 +113,6 @@ export async function publishReviewInBatches(noteData = {}, batchSize = 20) {
   const { note, reviewer_state, approve, approval_password, ...draftNotesData } = noteData;
 
   const chunksLen = chunks.length - 1;
-  const singleReview = window.gon?.features?.improvedReviewEmail;
   const unpublishedDrafts = [];
 
   for (const [i, draftNoteChunk] of chunks.entries()) {
@@ -121,10 +120,8 @@ export async function publishReviewInBatches(noteData = {}, batchSize = 20) {
     const isLastChunk = i === chunksLen;
     const data = isLastChunk ? { ids, ...noteData } : { ids, ...draftNotesData };
 
-    if (singleReview) {
-      if (this.publishReviewId) data.review_id = this.publishReviewId;
-      if (!isLastChunk) data.defer_notifications = true;
-    }
+    if (this.publishReviewId) data.review_id = this.publishReviewId;
+    if (!isLastChunk) data.defer_notifications = true;
 
     let response;
 

@@ -52,8 +52,9 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
     it 'moves only rows in an overwritable state to the target state', :aggregate_failures do
       Namespace.overwrite_state_in_batch(
         [overwritable.id, higher_precedence.id],
-        from: [:ancestor_inherited],
-        to: :archived
+        source_state: :ancestor_inherited,
+        overwritable_states: [:ancestor_inherited],
+        target_state: :archived
       )
 
       expect(overwritable.reload.state).to eq('archived')
@@ -61,7 +62,10 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
     end
 
     it 'does not touch rows outside the given ids' do
-      Namespace.overwrite_state_in_batch([overwritable.id], from: [:ancestor_inherited], to: :archived)
+      Namespace.overwrite_state_in_batch(
+        [overwritable.id], source_state: :ancestor_inherited, overwritable_states: [:ancestor_inherited],
+        target_state: :archived
+      )
 
       expect(out_of_batch.reload.state).to eq('ancestor_inherited')
     end
@@ -69,8 +73,9 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
     it 'returns the number of updated rows' do
       updated = Namespace.overwrite_state_in_batch(
         [overwritable.id, higher_precedence.id],
-        from: [:ancestor_inherited],
-        to: :archived
+        source_state: :ancestor_inherited,
+        overwritable_states: [:ancestor_inherited],
+        target_state: :archived
       )
 
       expect(updated).to eq(1)
@@ -78,7 +83,12 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
 
     it 'returns 0 and preserves nothing when no rows are in an overwritable state', :aggregate_failures do
       updated = Namespace.overwrite_state_in_batch(
-        [higher_precedence.id], from: [:ancestor_inherited], to: :archived, mode: :preserve, preservation_key: 'archive'
+        [higher_precedence.id],
+        source_state: :ancestor_inherited,
+        overwritable_states: [:ancestor_inherited],
+        target_state: :archived,
+        mode: :preserve,
+        preservation_key: 'archive'
       )
 
       expect(updated).to eq(0)
@@ -88,7 +98,10 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
 
     it 'raises for an unknown mode', :aggregate_failures do
       expect do
-        Namespace.overwrite_state_in_batch([overwritable.id], from: [:ancestor_inherited], to: :archived, mode: :bogus)
+        Namespace.overwrite_state_in_batch(
+          [overwritable.id], source_state: :ancestor_inherited, overwritable_states: [:ancestor_inherited],
+          target_state: :archived, mode: :bogus
+        )
       end.to raise_error(ArgumentError, 'Unknown overwrite mode: :bogus')
 
       expect(overwritable.reload.state).to eq('ancestor_inherited')
@@ -99,39 +112,48 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
     end
 
     context 'with the preserve mode' do
+      let_it_be_with_reload(:archived) { create(:namespace, state: :archived) }
+
       subject(:overwrite) do
         Namespace.overwrite_state_in_batch(
-          [overwritable.id, higher_precedence.id],
-          from: [:ancestor_inherited, :archived],
-          to: :deletion_scheduled,
+          [overwritable.id, archived.id, higher_precedence.id],
+          source_state: :ancestor_inherited,
+          overwritable_states: [:ancestor_inherited, :archived],
+          target_state: :deletion_scheduled,
           mode: :preserve,
           preservation_key: 'schedule_deletion'
         )
       end
 
-      it 'preserves the previous state of overwritten rows only', :aggregate_failures do
+      it 'overwrites every overwritable row' do
         overwrite
 
-        expect(preserved_states(overwritable)).to eq('schedule_deletion' => 'ancestor_inherited')
+        expect([overwritable, archived].map { |namespace| namespace.reload.state }).to all(eq('deletion_scheduled'))
+      end
+
+      it 'preserves only overwritten rows ranking higher than the source state', :aggregate_failures do
+        overwrite
+
+        expect(preserved_states(archived)).to eq('schedule_deletion' => 'archived')
+        expect(preserved_states(overwritable)).to be_nil
         expect(preserved_states(higher_precedence)).to be_nil
       end
 
       it 'keeps other preserved states' do
-        overwritable.namespace_details.update!(state_metadata: { preserved_states: { schedule_transfer: 'archived' } })
+        archived.namespace_details.update!(state_metadata: { preserved_states: { schedule_transfer: 'archived' } })
 
         overwrite
 
-        expect(preserved_states(overwritable))
-          .to eq('schedule_transfer' => 'archived', 'schedule_deletion' => 'ancestor_inherited')
+        expect(preserved_states(archived)).to eq('schedule_transfer' => 'archived', 'schedule_deletion' => 'archived')
       end
 
       it 'creates a missing namespace_details row' do
-        Namespace::Detail.where(namespace_id: overwritable.id).delete_all
+        Namespace::Detail.where(namespace_id: archived.id).delete_all
 
         overwrite
 
-        expect(Namespace::Detail.find(overwritable.id).state_metadata['preserved_states'])
-          .to eq('schedule_deletion' => 'ancestor_inherited')
+        expect(Namespace::Detail.find(archived.id).state_metadata['preserved_states'])
+          .to eq('schedule_deletion' => 'archived')
       end
 
       it 'does not create a namespace_details row for rows it does not overwrite' do
@@ -148,7 +170,11 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
 
       subject(:overwrite) do
         Namespace.overwrite_state_in_batch(
-          [overwritable.id, higher_precedence.id], from: [:archived], to: :ancestor_inherited, mode: :clear
+          [overwritable.id, higher_precedence.id],
+          source_state: :archived,
+          overwritable_states: [:archived],
+          target_state: :ancestor_inherited,
+          mode: :clear
         )
       end
 
@@ -172,13 +198,14 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
       let_it_be_with_reload(:nothing_preserved) { create(:namespace, state: :deletion_scheduled) }
       let_it_be_with_reload(:not_overwritable) { create(:namespace, state: :maintenance) }
 
-      let(:to) { :ancestor_inherited }
+      let(:target_state) { :ancestor_inherited }
 
       subject(:restore) do
         Namespace.overwrite_state_in_batch(
           [preserved_archived, preserved_inherited, nothing_preserved, not_overwritable].map(&:id),
-          from: [:archived, :deletion_scheduled],
-          to: to,
+          source_state: :deletion_scheduled,
+          overwritable_states: [:archived, :deletion_scheduled],
+          target_state: target_state,
           mode: :restore,
           preservation_key: 'schedule_deletion'
         )
@@ -208,7 +235,7 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
       end
 
       context 'when the preserved state has lower precedence than the target' do
-        let(:to) { :archived }
+        let(:target_state) { :archived }
 
         it 'restores to the target instead', :aggregate_failures do
           restore
@@ -225,8 +252,9 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
         subject(:restore) do
           Namespace.overwrite_state_in_batch(
             [already_archived.id],
-            from: [:archived, :deletion_scheduled],
-            to: :archived,
+            source_state: :deletion_scheduled,
+            overwritable_states: [:archived, :deletion_scheduled],
+            target_state: :archived,
             mode: :restore,
             preservation_key: 'schedule_deletion'
           )
@@ -610,7 +638,8 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
           expect(outbox_rows.last).to have_attributes(
             source_state: source_state.to_s,
             target_state: to_state.to_s,
-            status: 'pending'
+            status: 'pending',
+            traversal_ids: namespace.traversal_ids
           )
           expect(Namespaces::StatePropagationWorker)
             .to have_received(:perform_async).with(namespace.id).once
@@ -654,6 +683,42 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
           end
 
           it_behaves_like 'creates a pending outbox record and enqueues the worker'
+        end
+      end
+
+      describe '#state_propagation_queued?' do
+        let(:group) { Group.find(namespace.id) }
+
+        it 'is false before any transition' do
+          expect(group.state_propagation_queued?).to be(false)
+        end
+
+        it 'is true after a transition queues a propagation' do
+          group.archive(transition_user: user)
+
+          expect(group.state_propagation_queued?).to be(true)
+        end
+
+        context 'when the namespace_state_propagation_outbox flag is disabled' do
+          before do
+            stub_feature_flags(namespace_state_propagation_outbox: false)
+          end
+
+          it 'is false after a transition' do
+            group.archive(transition_user: user)
+
+            expect(group.state_propagation_queued?).to be(false)
+          end
+        end
+
+        context 'when a later transition queues no propagation' do
+          it 'is false' do
+            group.archive(transition_user: user)
+            stub_feature_flags(namespace_state_propagation_outbox: false)
+            group.unarchive(transition_user: user)
+
+            expect(group.state_propagation_queued?).to be(false)
+          end
         end
       end
 
@@ -701,14 +766,37 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
           expect(child.reload.state_name).to eq(:deletion_scheduled)
         end
 
-        it 'preserves the archived state of descendants when an archived parent is scheduled for deletion' do
+        it 'restores descendants to the archived state they inherited when an archived parent cancels deletion' do
           parent.archive(transition_user: user)
           expect(child.reload.state_name).to eq(:archived)
 
           parent.schedule_deletion(transition_user: user)
 
           expect(child.reload.state_name).to eq(:deletion_scheduled)
-          expect(child.reload.state_metadata['preserved_states']).to eq('schedule_deletion' => 'archived')
+          expect(child.reload.state_metadata['preserved_states']).to be_nil
+
+          parent.cancel_deletion(transition_user: user)
+
+          expect(child.reload.state_name).to eq(:archived)
+        end
+
+        context 'when the parent is archived during a transfer' do
+          let_it_be_with_reload(:grandchild) { create(:group, parent: child) }
+
+          where(:event) { %i[complete_transfer cancel_transfer] }
+
+          with_them do
+            it 'archives the namespace and its descendants when the transfer ends' do
+              child.schedule_transfer!(transition_user: user)
+              child.start_transfer!(transition_user: user)
+              parent.archive!(transition_user: user)
+
+              child.public_send(:"#{event}!")
+
+              expect(child.reload.state_name).to eq(:archived)
+              expect(grandchild.reload.state_name).to eq(:archived)
+            end
+          end
         end
 
         it 'clears the preserved states of descendants when the parent is unarchived' do
@@ -858,7 +946,6 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
         it 'does not persist the outbox record or enqueue the worker' do
           Namespace.transaction do
             namespace.archive(transition_user: user)
-            expect(outbox_rows.count).to eq(1)
 
             raise ActiveRecord::Rollback
           end
@@ -867,11 +954,21 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
           expect(outbox_rows).to be_empty
           expect(Namespaces::StatePropagationWorker).not_to have_received(:perform_async)
         end
+
+        it 'does not insert the rolled back record on a later save' do
+          Namespace.transaction do
+            namespace.archive(transition_user: user)
+
+            raise ActiveRecord::Rollback
+          end
+
+          expect { namespace.reload.update!(name: 'Renamed') }.not_to change { outbox_rows.count }
+        end
       end
 
       context 'when the transition fails after the outbox record is inserted' do
         it 'rolls back the outbox record together with the state change' do
-          allow(Namespaces::StatePropagation).to receive(:insert!).and_wrap_original do |original, *args, **kwargs|
+          allow(Namespaces::StatePropagation).to receive(:insert_all!).and_wrap_original do |original, *args, **kwargs|
             original.call(*args, **kwargs)
             raise StandardError, 'boom'
           end
@@ -884,16 +981,233 @@ RSpec.describe Namespaces::Stateful, feature_category: :groups_and_projects do
         end
       end
 
-      it 'does not enqueue the worker before the transaction commits' do
+      it 'inserts the outbox record and enqueues the worker only when the transaction commits' do
         Namespace.transaction do
           namespace.archive(transition_user: user)
 
-          expect(outbox_rows.count).to eq(1)
+          expect(outbox_rows).to be_empty
           expect(Namespaces::StatePropagationWorker).not_to have_received(:perform_async)
         end
 
+        expect(outbox_rows.count).to eq(1)
         expect(Namespaces::StatePropagationWorker).to have_received(:perform_async).with(namespace.id)
       end
+
+      context 'when the namespace is a subgroup' do
+        let_it_be(:parent) { create(:group) }
+        let_it_be_with_reload(:subgroup) { create(:group, parent: parent) }
+        let(:subgroup_record) { Namespaces::StatePropagation.find_by(namespace_id: subgroup.id) }
+
+        it 'stores the full traversal ids on the outbox record' do
+          subgroup.archive(transition_user: user)
+
+          expect(subgroup_record.traversal_ids).to eq([parent.id, subgroup.id])
+        end
+
+        context 'when the subgroup moved to another parent after it was loaded' do
+          it 'stores the traversal ids of the new hierarchy' do
+            new_parent = create(:group)
+            stale_subgroup = Group.find(subgroup.id)
+            Group.find(subgroup.id).update!(parent: new_parent)
+
+            stale_subgroup.archive(transition_user: user)
+
+            expect(subgroup_record.traversal_ids).to eq([new_parent.id, subgroup.id])
+          end
+        end
+      end
+    end
+  end
+
+  describe '#clear_deletion_schedule' do
+    let_it_be_with_reload(:group) { create(:group, :deletion_scheduled) }
+
+    before do
+      group.namespace_details.update!(
+        state_metadata: group.state_metadata.merge('preserved_states' => { 'schedule_deletion' => 'archived' })
+      )
+    end
+
+    it 'clears the own deletion schedule and keeps the state', :aggregate_failures do
+      expect(group.clear_deletion_schedule).to be(true)
+
+      group.reload
+      expect(group.deletion_scheduled_at).to be_nil
+      expect(group.state_metadata).not_to include('deletion_scheduled_by_user_id', 'deletion_attempt_count')
+      expect(group.state_metadata['preserved_states']).to eq('schedule_deletion' => 'archived')
+      expect(group.state_name).to eq(:deletion_scheduled)
+    end
+
+    context 'when the namespace details are invalid' do
+      before do
+        group.namespace_details.description = 'a' * 2001
+      end
+
+      it 'returns false with the details errors on the namespace', :aggregate_failures do
+        expect(group.clear_deletion_schedule).to be(false)
+        expect(group.errors.full_messages).to include(match(/Description is too long/))
+        expect(group.reload.deletion_scheduled_at).to be_present
+      end
+    end
+  end
+
+  describe 'state propagation records after a parent change' do
+    let_it_be(:new_root) { create(:group) }
+    let_it_be_with_reload(:old_root) { create(:group) }
+    let_it_be_with_reload(:moved) { create(:group, parent: old_root) }
+    let_it_be(:moved_child) { create(:group, parent: moved) }
+    let_it_be(:sibling) { create(:group, parent: old_root) }
+
+    let!(:old_root_record) { create(:namespace_state_propagation, namespace: old_root) }
+    let!(:moved_record) { create(:namespace_state_propagation, namespace: moved) }
+    let!(:moved_child_record) { create(:namespace_state_propagation, namespace: moved_child) }
+    let!(:sibling_record) { create(:namespace_state_propagation, namespace: sibling) }
+
+    it 'moves the records of the moved subtree to the new hierarchy' do
+      moved.update!(parent: new_root)
+
+      expect(moved_record.reload.traversal_ids).to eq([new_root.id, moved.id])
+      expect(moved_child_record.reload.traversal_ids).to eq([new_root.id, moved.id, moved_child.id])
+    end
+
+    it 'leaves the records of the old hierarchy outside the moved subtree unchanged' do
+      outside_record = create(:namespace_state_propagation, namespace: sibling, traversal_ids: [old_root.id, -1])
+
+      moved.update!(parent: new_root)
+
+      expect(outside_record.reload.traversal_ids).to eq([old_root.id, -1])
+    end
+
+    it 'leaves the records of other hierarchies unchanged' do
+      other_record = create(:namespace_state_propagation, namespace: create(:group, parent: create(:group)),
+        traversal_ids: [-1, moved.id])
+
+      moved.update!(parent: new_root)
+
+      expect(other_record.reload.traversal_ids).to eq([-1, moved.id])
+    end
+
+    context 'when the old parent no longer exists' do
+      let_it_be(:other_root) { create(:group) }
+      let_it_be(:old_parent) { create(:group) }
+      let_it_be_with_reload(:orphan) { create(:group, parent: old_parent) }
+
+      it 'leaves the records unchanged' do
+        stale_orphan = Group.find(orphan.id)
+        Group.find(orphan.id).update!(parent: other_root)
+        Namespace.id_in(old_parent.id).delete_all
+        orphan_record = create(:namespace_state_propagation, namespace: orphan,
+          traversal_ids: [old_parent.id, orphan.id])
+
+        stale_orphan.update!(parent: new_root)
+
+        expect(orphan_record.reload.traversal_ids).to eq([old_parent.id, orphan.id])
+      end
+    end
+
+    context 'when the subgroup becomes a top-level group' do
+      it 'makes it the root of its records' do
+        moved.update!(parent: nil)
+
+        expect(moved_record.reload.traversal_ids).to eq([moved.id])
+        expect(moved_child_record.reload.traversal_ids).to eq([moved.id, moved_child.id])
+      end
+    end
+
+    context 'when a top-level group moves under another group' do
+      it 'moves every record of its hierarchy' do
+        old_root.update!(parent: new_root)
+
+        expect(old_root_record.reload.traversal_ids).to eq([new_root.id, old_root.id])
+        expect(moved_child_record.reload.traversal_ids).to eq([new_root.id, old_root.id, moved.id, moved_child.id])
+        expect(sibling_record.reload.traversal_ids).to eq([new_root.id, old_root.id, sibling.id])
+      end
+    end
+
+    context 'when an ancestor moved to another root after the new parent was assigned' do
+      let_it_be(:other_root) { create(:group) }
+      let_it_be_with_reload(:middle) { create(:group, parent: old_root) }
+      let_it_be_with_reload(:nested) { create(:group, parent: middle) }
+
+      let!(:nested_record) { create(:namespace_state_propagation, namespace: nested) }
+
+      it 'moves the records of the moved subtree to the new hierarchy' do
+        nested.parent = new_root
+        middle.update!(parent: other_root)
+        nested.save!
+
+        expect(nested_record.reload.traversal_ids).to eq([new_root.id, nested.id])
+      end
+    end
+  end
+end
+
+# Needs real concurrent connections, so it uses the :delete strategy and no let_it_be.
+RSpec.describe Namespaces::Stateful, 'state propagation lock', :delete, feature_category: :groups_and_projects do
+  let!(:user) { create(:user) }
+  let!(:root) { create(:group) }
+  let!(:subgroup) { create(:group, parent: root) }
+
+  describe 'a transition that writes an outbox record' do
+    it_behaves_like 'takes the state propagation lock just before commit' do
+      let(:hierarchy_namespace) { root }
+      let(:locked_namespace) { subgroup }
+      let(:transition) { -> { subgroup.archive!(transition_user: user) } }
+    end
+  end
+
+  describe '#acquire_state_propagation_lock' do
+    include Database::BlockedSessionHelpers
+
+    it 'blocks other sessions on the root lock until the transaction commits' do
+      held = Queue.new
+      release = Queue.new
+
+      holder = Thread.new do
+        ApplicationRecord.transaction do
+          subgroup.acquire_state_propagation_lock(root.id)
+          held << backend_pid
+          release.pop(timeout: 10)
+        end
+      end
+      holder_pid = held.pop(timeout: 10)
+      raise 'the hierarchy lock was not taken' unless holder_pid
+
+      waiter = Thread.new { ApplicationRecord.transaction { take_state_propagation_lock(root) } }
+      wait_until_a_session_is_blocked_by(holder_pid)
+      release << true
+
+      expect(waiter.join(10)).to be_truthy
+    ensure
+      release << true
+      [holder, waiter].compact.each { |thread| thread.join(10) }
+    end
+  end
+
+  context 'when the namespace_state_propagation_outbox feature flag is disabled' do
+    include Database::BlockedSessionHelpers
+
+    it 'does not wait for the hierarchy lock' do
+      held = Queue.new
+      release = Queue.new
+
+      holder = Thread.new do
+        ApplicationRecord.transaction do
+          take_state_propagation_lock(root)
+          held << true
+          release.pop(timeout: 10)
+        end
+      end
+      raise 'the hierarchy lock was not taken' unless held.pop(timeout: 10)
+
+      stub_feature_flags(namespace_state_propagation_outbox: false)
+      waiter = Thread.new { subgroup.archive!(transition_user: user) }
+
+      expect(waiter.join(5)).to be_truthy
+      expect(subgroup.reload.state_name).to eq(:archived)
+    ensure
+      release << true
+      [holder, waiter].compact.each { |thread| thread.join(10) }
     end
   end
 end

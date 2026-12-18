@@ -84,7 +84,35 @@ class NotesFinder
     # the reads finder needs to query by vulnerability_id
     return noteables_for_type(type).find_by!(vulnerability_id: query[:id]) if type == 'vulnerability' # rubocop: disable CodeReuse/ActiveRecord
 
-    noteables_for_type(type).find_by!(query) # rubocop: disable CodeReuse/ActiveRecord
+    noteable = noteables_for_type(type).find_by!(query) # rubocop: disable CodeReuse/ActiveRecord -- the noteable type is known only at runtime
+    preload_project(noteable)
+    noteable
+  end
+
+  # @note The permission checks on the noteable read its project, so reuse @project. A fork's
+  #   source project is not preloaded, because that can add a query that does not run otherwise.
+  # @param noteable [Issue, MergeRequest, Object] the noteable that the finder found
+  # @return [void]
+  def preload_project(noteable)
+    associations = case noteable
+                   when MergeRequest
+                     noteable.source_project_id == @project.id ? %i[target_project source_project] : :target_project
+                   when Issue
+                     :project
+                   end
+    return unless associations
+
+    ActiveRecord::Associations::Preloader.new(
+      records: [noteable], associations: associations, available_records: [@project]
+    ).call
+    nil
+  end
+
+  # @note Without a project, the issuable finders would search all projects for the iid.
+  # @return [Project] the project of the finder
+  # @raise [ActiveRecord::RecordNotFound] if the finder has no project
+  def required_project
+    @project || raise(ActiveRecord::RecordNotFound, 'A project is required')
   end
 
   def init_collection
@@ -115,9 +143,9 @@ class NotesFinder
   def noteables_for_type(noteable_type)
     case noteable_type
     when "issue"
-      IssuesFinder.new(@current_user, project_id: @project.id).execute # rubocop: disable CodeReuse/Finder
+      IssuesFinder.new(@current_user, project_id: required_project).execute # rubocop: disable CodeReuse/Finder -- the issue finder applies the issue permission checks
     when "merge_request"
-      MergeRequestsFinder.new(@current_user, project_id: @project.id).execute # rubocop: disable CodeReuse/Finder
+      MergeRequestsFinder.new(@current_user, project_id: required_project).execute # rubocop: disable CodeReuse/Finder -- the merge request finder applies the merge request permission checks
     when "snippet", "project_snippet"
       SnippetsFinder.new(@current_user, organization_id: @organization_id, project: @project).execute # rubocop: disable CodeReuse/Finder
     when "personal_snippet"

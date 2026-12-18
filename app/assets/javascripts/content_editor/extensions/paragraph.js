@@ -18,7 +18,12 @@ export default Paragraph.extend({
       'Shift-Enter': async () => {
         // can only delegate one shortcut to another async
         await Promise.resolve();
-        this.editor.commands.enter();
+
+        if (window.gon?.markdown_shift_enter_line_break && this.editor.isActive(this.name)) {
+          this.editor.commands.setHardBreak();
+        } else {
+          this.editor.commands.enter();
+        }
       },
     };
   },

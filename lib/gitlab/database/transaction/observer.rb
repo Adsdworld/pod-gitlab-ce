@@ -38,9 +38,7 @@ module Gitlab
             sql = event.payload[:sql].to_s
             cmd = extract_sql_command(sql)
 
-            if cmd.start_with?(*INSTRUMENTED_STATEMENTS)
-              self.instrument_transactions(cmd, event)
-            end
+            instrument_transactions(cmd, event) if cmd.start_with?(*INSTRUMENTED_STATEMENTS)
           end
         end
 
@@ -60,7 +58,7 @@ module Gitlab
           # Avoid duplicating the entire string. This isn't optimized to
           # strip extra spaces, but we assume that this doesn't happen
           # for performance reasons.
-          sql[offset..offset + LONGEST_COMMAND_LENGTH]
+          sql[offset..(offset + LONGEST_COMMAND_LENGTH)]
         end
       end
     end

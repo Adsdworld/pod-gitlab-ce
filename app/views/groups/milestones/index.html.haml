@@ -10,12 +10,12 @@
     .nav-controls
       = render 'shared/milestones/search_form'
       = render 'shared/milestones_sort_dropdown'
-      - if can?(current_user, :admin_milestone, @group)
+      - if can?(current_user, :create_milestone, @group)
         = render Pajamas::ButtonComponent.new(href: new_group_milestone_path(@group), variant: :confirm, button_options: { data: { testid: "new-group-milestone-link" }, class: "gl-ml-3" }) do
           = _('New milestone')
   - if @milestones.blank?
     = render 'shared/empty_states/milestones_tab', learn_more_path: help_page_path('user/project/milestones/_index.md') do
-      - if can?(current_user, :admin_milestone, @group)
+      - if can?(current_user, :create_milestone, @group)
         = render Pajamas::ButtonComponent.new(href: new_group_milestone_path(@group), variant: :confirm, button_options: { data: { testid: "new-group-milestone-link" }}) do
           = _('New milestone')
   - else
@@ -30,6 +30,6 @@
       = paginate @milestones, theme: "gitlab"
 - else
   = render 'shared/empty_states/milestones', learn_more_path: help_page_path('user/project/milestones/_index.md') do
-    - if can?(current_user, :admin_milestone, @group)
+    - if can?(current_user, :create_milestone, @group)
       = render Pajamas::ButtonComponent.new(href: new_group_milestone_path(@group), variant: :confirm, button_options: { data: { testid: "new-group-milestone-link" }}) do
         = _('New milestone')

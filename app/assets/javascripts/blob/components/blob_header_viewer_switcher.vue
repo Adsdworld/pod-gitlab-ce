@@ -1,6 +1,15 @@
 <script>
-import { GlButton, GlButtonGroup, GlTooltipDirective, GlHoverLoadDirective } from '@gitlab/ui';
+import {
+  GlButton,
+  GlButtonGroup,
+  GlTooltip,
+  GlTooltipDirective,
+  GlHoverLoadDirective,
+} from '@gitlab/ui';
 import { InternalEvents } from '~/tracking';
+import { keysFor, PROJECT_FILES_TOGGLE_BLAME } from '~/behaviors/shortcuts/keybindings';
+import { keyboardShortcutsDisabled } from '~/behaviors/shortcuts/shortcuts_disabled';
+import Shortcut from '~/behaviors/shortcuts/shortcut.vue';
 import InlineBlamePopover from '~/blob/components/inline_blame_popover.vue';
 import UserCalloutDismisser from '~/vue_shared/components/user_callout_dismisser.vue';
 import {
@@ -19,7 +28,9 @@ export default {
   components: {
     GlButtonGroup,
     GlButton,
+    GlTooltip,
     InlineBlamePopover,
+    Shortcut,
     UserCalloutDismisser,
   },
   directives: {
@@ -46,6 +57,15 @@ export default {
   },
   emits: ['blame-loading-started', 'blame', 'input', 'preload-blame'],
   computed: {
+    shortcutsEnabled() {
+      return !keyboardShortcutsDisabled();
+    },
+    blameShortcutKeys() {
+      return keysFor(PROJECT_FILES_TOGGLE_BLAME);
+    },
+    blameShortcutKey() {
+      return this.shortcutsEnabled ? this.blameShortcutKeys[0] : null;
+    },
     isSimpleViewer() {
       return this.value === SIMPLE_BLOB_VIEWER;
     },
@@ -85,7 +105,6 @@ export default {
     <gl-button
       v-if="showViewerToggles"
       v-gl-tooltip.hover
-      :aria-label="$options.SIMPLE_BLOB_VIEWER_TITLE"
       :title="$options.SIMPLE_BLOB_VIEWER_TITLE"
       :selected="isSimpleViewer"
       :aria-pressed="String(isSimpleViewer)"
@@ -100,7 +119,6 @@ export default {
     <gl-button
       v-if="showViewerToggles"
       v-gl-tooltip.hover
-      :aria-label="$options.RICH_BLOB_VIEWER_TITLE"
       :title="$options.RICH_BLOB_VIEWER_TITLE"
       :selected="isRichViewer"
       :aria-pressed="String(isRichViewer)"
@@ -116,18 +134,22 @@ export default {
     <gl-button
       v-if="showBlameToggle"
       ref="blameButton"
-      v-gl-tooltip.hover
       v-gl-hover-load="() => $emit('preload-blame')"
       data-testid="blame-button"
-      :title="$options.BLAME_TITLE"
       :selected="isBlameViewer"
       :aria-pressed="String(isBlameViewer)"
+      :aria-keyshortcuts="blameShortcutKey"
       category="primary"
       variant="default"
       @focus="$emit('preload-blame')"
       @click="switchToViewer($options.BLAME_VIEWER)"
-      >{{ __('Blame') }}</gl-button
     >
+      {{ __('Blame') }}
+      <gl-tooltip :target="() => $refs.blameButton && $refs.blameButton.$el">
+        {{ $options.BLAME_TITLE }}
+        <shortcut v-if="shortcutsEnabled" :shortcuts="blameShortcutKeys" />
+      </gl-tooltip>
+    </gl-button>
     <user-callout-dismisser v-if="showBlameToggle" feature-name="inline_blame_popover">
       <template #default="{ dismiss, shouldShowCallout }">
         <inline-blame-popover

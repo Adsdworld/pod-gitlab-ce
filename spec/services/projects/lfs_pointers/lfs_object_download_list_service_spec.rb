@@ -69,7 +69,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
           expect_any_instance_of(Projects::LfsPointers::LfsDownloadLinkListService)
             .to receive(:each_link).with(all_oids)
 
-          subject.each_list_item {}
+          subject.each_list_item { nil }
         end
       end
 
@@ -88,7 +88,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
             expect(service).to receive(:each_link).with(oids)
           end
 
-          recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item {} }
+          recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item { nil } }
 
           expect(recorder.log.grep(/FROM "lfs_objects"/).size).to eq(1)
           expect(recorder.log.grep(/"lfs_objects"\."oid" IN/).size).to eq(1)
@@ -104,7 +104,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
               expect(service).to receive(:each_link).with(oids)
             end
 
-            recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item {} }
+            recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item { nil } }
 
             expect(recorder.log.grep(/FROM "lfs_objects"/).size).to eq(1)
             expect(recorder.log.grep(/"lfs_objects"\."oid" IN/)).to be_empty
@@ -120,7 +120,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
                 expect(service).to receive(:each_link).with(oids)
               end
 
-              recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item {} }
+              recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item { nil } }
 
               expect(recorder.log.grep(/FROM "lfs_objects"/).size).to eq(1)
               expect(recorder.log.grep(/"lfs_objects"\."oid" IN/)).to be_empty
@@ -134,7 +134,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
       let(:all_oids) { {} }
 
       it 'does not query the LFS objects' do
-        recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item {} }
+        recorder = ActiveRecord::QueryRecorder.new { subject.each_list_item { nil } }
 
         expect(recorder.log.grep(/FROM "lfs_objects"/)).to be_empty
       end
@@ -150,7 +150,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
         let(:error) { Projects::LfsPointers::LfsDownloadLinkListService::DownloadLinksError.new('boom') }
 
         it 'wraps it in a LfsObjectDownloadListError' do
-          expect { subject.each_list_item {} }
+          expect { subject.each_list_item { nil } }
             .to raise_error(described_class::LfsObjectDownloadListError, /Error: boom/)
         end
       end
@@ -161,7 +161,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
         end
 
         it 'wraps it in a LfsObjectDownloadListUnauthorizedError' do
-          expect { subject.each_list_item {} }
+          expect { subject.each_list_item { nil } }
             .to raise_error(described_class::LfsObjectDownloadListUnauthorizedError, /Error: Unauthorized/)
         end
       end
@@ -182,7 +182,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
             .with(project, remote_uri: remote_uri)
             .and_return(service)
 
-          subject.each_list_item {}
+          subject.each_list_item { nil }
         end
 
         context 'when import url has credentials' do
@@ -201,7 +201,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
               )
               .and_return(service)
 
-            subject.each_list_item {}
+            subject.each_list_item { nil }
           end
 
           context 'when url has its own credentials' do
@@ -212,7 +212,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
                 .to receive(:new).with(project, remote_uri: remote_uri)
                 .and_return(service)
 
-              subject.each_list_item {}
+              subject.each_list_item { nil }
             end
           end
         end
@@ -224,7 +224,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
         it 'disables lfs from the project' do
           expect(project.lfs_enabled?).to be_truthy
 
-          subject.each_list_item {}
+          subject.each_list_item { nil }
 
           expect(project.lfs_enabled?).to be_falsey
         end
@@ -232,7 +232,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
         it 'does not download anything' do
           expect_any_instance_of(Projects::LfsPointers::LfsListService).not_to receive(:execute)
 
-          subject.each_list_item {}
+          subject.each_list_item { nil }
         end
       end
     end
@@ -252,7 +252,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
           authorization_origin: URI.parse(sync_url)
         ).and_return(link_service)
 
-        sync_service.each_list_item {}
+        sync_service.each_list_item { nil }
 
         expect(link_service).to have_received(:each_link).with(oids)
       end
@@ -272,7 +272,7 @@ RSpec.describe Projects::LfsPointers::LfsObjectDownloadListService, feature_cate
             authorization_origin: URI.parse(sync_url)
           ).and_return(link_service)
 
-          sync_service.each_list_item {}
+          sync_service.each_list_item { nil }
 
           expect(project.reload.lfs_enabled).to be(true)
         end

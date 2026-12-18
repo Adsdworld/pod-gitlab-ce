@@ -11,7 +11,7 @@
       = render Pajamas::ButtonComponent.new(size: :small, button_options: { class: 'js-toggle-button js-toggle-content', data: { testid: 'register-otp-authenticator-button' } }) do
         = _('Register authenticator')
     - c.with_form do
-      .gl-inline-block.gl-p-3.gl-pb-2.gl-mb-5{ style: 'background: #fff' }
+      .gl-flex.gl-mb-5
         = raw @qr_code
       .gl-mb-5
         = render Pajamas::CardComponent.new do |c|

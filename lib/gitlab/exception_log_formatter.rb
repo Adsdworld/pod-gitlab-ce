@@ -13,13 +13,9 @@ module Gitlab
           'exception.message' => sanitize_message(exception)
         )
 
-        if exception.backtrace
-          payload['exception.backtrace'] = Rails.backtrace_cleaner.clean(exception.backtrace)
-        end
+        payload['exception.backtrace'] = Rails.backtrace_cleaner.clean(exception.backtrace) if exception.backtrace
 
-        if exception.cause
-          payload['exception.cause_class'] = exception.cause.class.name
-        end
+        payload['exception.cause_class'] = exception.cause.class.name if exception.cause
 
         if gitaly_metadata = find_gitaly_metadata(exception)
           payload['exception.gitaly'] = gitaly_metadata.to_s

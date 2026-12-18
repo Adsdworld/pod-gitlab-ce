@@ -1,6 +1,6 @@
 import Vue from 'vue';
 import { PiniaVuePlugin } from 'pinia';
-import { GlButton, GlDisclosureDropdown, GlPagination, GlTable } from '@gitlab/ui';
+import { GlDisclosureDropdown, GlPagination, GlTable } from '@gitlab/ui';
 import { createTestingPinia } from '@pinia/testing';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 
@@ -17,7 +17,8 @@ let wrapper;
 
 const findPagination = () => wrapper.findComponent(GlPagination);
 const findIndexLayout = () => wrapper.findComponent(IndexLayout);
-const findAddServiceAccountButton = () => findIndexLayout().findComponent(GlButton);
+const findAddServiceAccountButton = () =>
+  wrapper.findComponentByTestId('add-service-account-button');
 const findTable = () => wrapper.findComponent(GlTable);
 const findDisclosure = () => wrapper.findComponent(GlDisclosureDropdown);
 const findDisclosureButton = (index) =>
@@ -45,7 +46,7 @@ describe('Service accounts', () => {
 
   const createComponent = (provide = {}) => {
     wrapper = mountExtended(ServiceAccounts, {
-      pinia,
+      global: { plugins: [pinia] },
       mocks: {
         $router,
       },
@@ -87,8 +88,19 @@ describe('Service accounts', () => {
     it('fetches service accounts when it is rendered', () => {
       expect(store.fetchServiceAccounts).toHaveBeenCalledWith(serviceAccountsPath, { page: 1 });
     });
+  });
+
+  describe('pagination', () => {
+    it('is hidden when all service accounts fit in one page', () => {
+      store.serviceAccountCount = 8;
+      createComponent();
+
+      expect(findPagination().exists()).toBe(false);
+    });
 
     it('fetches service accounts when the page is changed', () => {
+      store.serviceAccountCount = 9;
+      createComponent();
       findPagination().vm.$emit('input', 2);
 
       expect(store.fetchServiceAccounts).toHaveBeenCalledWith(serviceAccountsPath, { page: 2 });

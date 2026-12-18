@@ -23,80 +23,64 @@ RSpec.describe IssuesFinder, feature_category: :team_planning do
     let_it_be(:group) { create(:group) }
     let_it_be(:project) { create(:project, group: group) }
     let_it_be(:user) { create(:user, developer_of: group) }
+    let_it_be(:label) { create(:label, project: project) }
 
     def sort_sql(scope)
       described_class.new(user, scope.merge(sort: 'relative_position')).execute.to_sql
     end
 
-    context 'when read_relative_positions_from_work_item_positions is enabled' do
-      let_it_be(:label) { create(:label, project: project) }
+    on_form_predicate =
+      '"work_item_positions"."work_item_id" = "issues"."id" ' \
+        'AND "work_item_positions"."relative_positioning_namespace_id" ='
 
-      on_form_predicate =
-        '"work_item_positions"."work_item_id" = "issues"."id" ' \
-          'AND "work_item_positions"."relative_positioning_namespace_id" ='
+    it 'scopes a project sort by the positioning root' do
+      sql = sort_sql(project_id: project.id)
 
-      it 'scopes a project sort by the positioning root' do
-        sql = sort_sql(project_id: project.id)
-
-        expect(sql).to include('LEFT OUTER JOIN "work_item_positions"')
-        expect(sql).to include('"work_item_positions"."relative_positioning_namespace_id" =')
-      end
-
-      it 'scopes a group sort by the positioning root' do
-        expect(sort_sql(group_id: group.id))
-          .to include('"work_item_positions"."relative_positioning_namespace_id" =')
-      end
-
-      it 'keeps the legacy behaviour when there is no group or project scope' do
-        expect(sort_sql({}))
-          .not_to include('"work_item_positions"."relative_positioning_namespace_id" =')
-      end
-
-      it 'joins the positioning root in ON for a label-filtered sort' do
-        expect(sort_sql(project_id: project.id, label_name: [label.title])).to include(on_form_predicate)
-      end
-
-      it 'joins the positioning root in ON for an OR-label-filtered sort' do
-        expect(sort_sql(project_id: project.id, or: { label_name: [label.title] })).to include(on_form_predicate)
-      end
-
-      it 'keeps the root in WHERE for a negated-label sort' do
-        sql = sort_sql(project_id: project.id, not: { label_name: [label.title] })
-
-        expect(sql).not_to include(on_form_predicate)
-        expect(sql).to include('"work_item_positions"."relative_positioning_namespace_id" =')
-      end
-
-      it 'prefers the project root when both group and project are scoped' do
-        other_group = create(:group, developers: user)
-        other_project = create(:project, group: other_group)
-
-        expect(sort_sql(group_id: group.id, project_id: other_project.id))
-          .to include(%("work_item_positions"."relative_positioning_namespace_id" = #{other_group.id}))
-      end
-
-      it 'omits the root when the scoped project is not readable' do
-        expect(sort_sql(project_id: create(:project, :private).id))
-          .not_to include('"work_item_positions"."relative_positioning_namespace_id" =')
-      end
-
-      it 'omits the root when the scoped group is not readable' do
-        expect(sort_sql(group_id: create(:group, :private).id))
-          .not_to include('"work_item_positions"."relative_positioning_namespace_id" =')
-      end
+      expect(sql).to include('LEFT OUTER JOIN "work_item_positions"')
+      expect(sql).to include('"work_item_positions"."relative_positioning_namespace_id" =')
     end
 
-    context 'when read_relative_positions_from_work_item_positions is disabled' do
-      before do
-        stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-      end
+    it 'scopes a group sort by the positioning root' do
+      expect(sort_sql(group_id: group.id))
+        .to include('"work_item_positions"."relative_positioning_namespace_id" =')
+    end
 
-      it 'orders by the legacy issues.relative_position column' do
-        sql = sort_sql(project_id: project.id)
+    it 'does not filter by the positioning root when there is no group or project scope' do
+      expect(sort_sql({}))
+        .not_to include('"work_item_positions"."relative_positioning_namespace_id" =')
+    end
 
-        expect(sql).not_to include('work_item_positions')
-        expect(sql).to include('ORDER BY "issues"."relative_position" ASC NULLS LAST')
-      end
+    it 'joins the positioning root in ON for a label-filtered sort' do
+      expect(sort_sql(project_id: project.id, label_name: [label.title])).to include(on_form_predicate)
+    end
+
+    it 'joins the positioning root in ON for an OR-label-filtered sort' do
+      expect(sort_sql(project_id: project.id, or: { label_name: [label.title] })).to include(on_form_predicate)
+    end
+
+    it 'keeps the root in WHERE for a negated-label sort' do
+      sql = sort_sql(project_id: project.id, not: { label_name: [label.title] })
+
+      expect(sql).not_to include(on_form_predicate)
+      expect(sql).to include('"work_item_positions"."relative_positioning_namespace_id" =')
+    end
+
+    it 'prefers the project root when both group and project are scoped' do
+      other_group = create(:group, developers: user)
+      other_project = create(:project, group: other_group)
+
+      expect(sort_sql(group_id: group.id, project_id: other_project.id))
+        .to include(%("work_item_positions"."relative_positioning_namespace_id" = #{other_group.id}))
+    end
+
+    it 'omits the root when the scoped project is not readable' do
+      expect(sort_sql(project_id: create(:project, :private).id))
+        .not_to include('"work_item_positions"."relative_positioning_namespace_id" =')
+    end
+
+    it 'omits the root when the scoped group is not readable' do
+      expect(sort_sql(group_id: create(:group, :private).id))
+        .not_to include('"work_item_positions"."relative_positioning_namespace_id" =')
     end
   end
 

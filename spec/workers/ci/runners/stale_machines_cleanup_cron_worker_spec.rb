@@ -2,18 +2,18 @@
 
 require 'spec_helper'
 
-RSpec.describe Ci::Runners::StaleMachinesCleanupCronWorker, :clean_gitlab_redis_shared_state, feature_category: :fleet_visibility do
+RSpec.describe Ci::Runners::StaleMachinesCleanupCronWorker, feature_category: :fleet_visibility do
   let(:worker) { described_class.new }
 
   describe '#perform', :freeze_time do
     subject(:perform) { worker.perform }
 
     let!(:runner_manager1) do
-      create(:ci_runner_machine, created_at: 7.days.ago, contacted_at: 7.days.ago)
+      create(:ci_runner_manager, created_at: 7.days.ago, contacted_at: 7.days.ago)
     end
 
-    let!(:runner_manager2) { create(:ci_runner_machine) }
-    let!(:runner_manager3) { create(:ci_runner_machine, created_at: 6.days.ago) }
+    let!(:runner_manager2) { create(:ci_runner_manager) }
+    let!(:runner_manager3) { create(:ci_runner_manager, created_at: 6.days.ago) }
 
     it_behaves_like 'an idempotent worker' do
       it 'delegates to Ci::Runners::StaleMachinesCleanupService' do

@@ -35,7 +35,7 @@ describe('IssuableLockForm', () => {
 
   const createComponent = () => {
     wrapper = shallowMount(IssuableLockForm, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         fullPath: '',
       },

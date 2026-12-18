@@ -51,7 +51,17 @@ RSpec.describe Issues::UpdateService, :mailer, :request_store, feature_category:
 
     it_behaves_like 'issuable update service updating last_edited_at values' do
       let(:issuable) { issue }
+
       subject(:update_issuable) { update_issue(update_params) }
+    end
+
+    it_behaves_like 'issuable update service checking lock_version' do
+      let(:issuable) { issue }
+      let(:assignable_label) { label }
+
+      def update_issuable_with(params)
+        update_issue(params)
+      end
     end
 
     context 'valid params' do
@@ -526,8 +536,8 @@ RSpec.describe Issues::UpdateService, :mailer, :request_store, feature_category:
 
       it 'rebalances if needed on the left' do
         range = described_class::NO_REBALANCING_NEEDED
-        issue1 = create(:issue, project: project, relative_position: range.first - 100)
-        issue2 = create(:issue, project: project, relative_position: range.first)
+        issue1 = create(:issue, project: project, relative_position: range.first.to_i - 100)
+        issue2 = create(:issue, project: project, relative_position: range.first.to_i)
         issue.update!(relative_position: RelativePositioning::START_POSITION)
 
         opts[:move_between_ids] = [issue1.id, issue2.id]
@@ -540,8 +550,8 @@ RSpec.describe Issues::UpdateService, :mailer, :request_store, feature_category:
 
       it 'rebalances if needed on the right' do
         range = described_class::NO_REBALANCING_NEEDED
-        issue1 = create(:issue, project: project, relative_position: range.last)
-        issue2 = create(:issue, project: project, relative_position: range.last + 100)
+        issue1 = create(:issue, project: project, relative_position: range.last.to_i)
+        issue2 = create(:issue, project: project, relative_position: range.last.to_i + 100)
         issue.update!(relative_position: RelativePositioning::START_POSITION)
 
         opts[:move_between_ids] = [issue1.id, issue2.id]
@@ -1792,6 +1802,75 @@ RSpec.describe Issues::UpdateService, :mailer, :request_store, feature_category:
           ).and_call_original
 
           update_issue(target_clone_container: target_project, target_work_item_type_id: type_id)
+        end
+      end
+    end
+
+    context 'when a target container is given' do
+      let_it_be(:target_project, freeze: false) { create(:project, maintainers: user) }
+
+      context 'when the issue update is invalid' do
+        %i[target_container target_clone_container].each do |param|
+          it "does not create an issue in the target project with #{param}" do
+            expect { update_issue(title: '', param => target_project) }
+              .not_to change { target_project.issues.count }
+
+            expect(issue.reload).to be_opened
+            expect(issue.title).not_to eq('')
+          end
+
+          it "returns the validation error with #{param}" do
+            result = update_issue(title: '', param => target_project)
+
+            expect(result.errors[:title]).to be_present
+          end
+        end
+
+        it 'does not move the issue when the type change is not allowed' do
+          expect { update_issue(issue_type: 'task', target_container: target_project) }
+            .not_to change { target_project.issues.count }
+
+          expect(issue.errors.full_messages).to include(a_string_matching(/can not be changed to Task/))
+          expect(issue.reload).to be_opened
+        end
+      end
+
+      context 'when the issue carries errors from an earlier operation' do
+        before do
+          issue.errors.add(:base, 'Stale error')
+        end
+
+        it 'moves the issue' do
+          expect { update_issue(target_container: target_project) }
+            .to change { target_project.issues.count }.by(1)
+
+          expect(issue.reload.moved_to).to be_present
+        end
+
+        it 'clones the issue' do
+          expect { update_issue(target_clone_container: target_project) }
+            .to change { target_project.issues.count }.by(1)
+        end
+
+        it 'does not move the issue when the update is also invalid' do
+          expect { update_issue(title: '', target_container: target_project) }
+            .not_to change { target_project.issues.count }
+        end
+      end
+
+      context 'when merge request creation is rate limited' do
+        before do
+          allow_next_instance_of(MergeRequests::CreateFromIssueService) do |service|
+            allow(service).to receive(:execute)
+              .and_raise(RateLimitedService::RateLimitedError.new(key: :x, rate_limiter: nil))
+          end
+        end
+
+        it 'still moves the issue' do
+          expect { update_issue(create_merge_request: {}, target_container: target_project) }
+            .to change { target_project.issues.count }.by(1)
+
+          expect(issue.reload.moved_to).to be_present
         end
       end
     end

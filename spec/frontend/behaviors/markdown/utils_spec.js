@@ -29,20 +29,34 @@ describe('toggleCheckbox', () => {
     return target;
   };
 
-  it('prefers sourcepos from data-checkbox-sourcepos when present', () => {
-    const target = createInputInLi({ addCheckboxSourcepos: true });
-    const result = toggleCheckbox({ rawMarkdown, checkboxChecked: true, target });
-    expect(result.oldLine).toEqual('- [ ] todo 2');
-    expect(result.newMarkdown).toEqual('- [x] todo 1\n- [x] todo 2');
-    expect(result.sourcepos).toEqual('2:4-2:4');
+  describe('when the checkbox has data-checkbox-sourcepos', () => {
+    let result;
+
+    beforeEach(() => {
+      const target = createInputInLi({ addCheckboxSourcepos: true });
+      result = toggleCheckbox({ rawMarkdown, checkboxChecked: true, target });
+    });
+
+    it('prefers sourcepos from data-checkbox-sourcepos', () => {
+      expect(result.oldLine).toEqual('- [ ] todo 2');
+      expect(result.newMarkdown).toEqual('- [x] todo 1\n- [x] todo 2');
+      expect(result.sourcepos).toEqual('2:4-2:4');
+    });
   });
 
-  it("obtains sourcepos from parent's data-sourcepos when data-checkbox-sourcepos isn't present", () => {
-    const target = createInputInLi({ addCheckboxSourcepos: false });
-    const result = toggleCheckbox({ rawMarkdown, checkboxChecked: true, target });
-    expect(result.oldLine).toEqual('- [ ] todo 2');
-    expect(result.newMarkdown).toEqual('- [x] todo 1\n- [x] todo 2');
-    expect(result.sourcepos).toEqual('2:1-2:12');
+  describe('when the checkbox has no data-checkbox-sourcepos', () => {
+    let result;
+
+    beforeEach(() => {
+      const target = createInputInLi({ addCheckboxSourcepos: false });
+      result = toggleCheckbox({ rawMarkdown, checkboxChecked: true, target });
+    });
+
+    it("obtains sourcepos from parent's data-sourcepos", () => {
+      expect(result.oldLine).toEqual('- [ ] todo 2');
+      expect(result.newMarkdown).toEqual('- [x] todo 1\n- [x] todo 2');
+      expect(result.sourcepos).toEqual('2:1-2:12');
+    });
   });
 
   const tableMarkdown = `
@@ -51,49 +65,55 @@ describe('toggleCheckbox', () => {
 | 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |
 `;
 
-  it('marks a table checkbox when precisely located', () => {
-    expect(
-      toggleCheckbox({ rawMarkdown: tableMarkdown, sourcepos: '4:9-4:9', checkboxChecked: true }),
-    ).toEqual({
-      oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
-      newMarkdown: tableMarkdown.replace('1 |  [ ]', '1 |  [x]'),
-      sourcepos: '4:9-4:9',
+  describe('with a precisely located table checkbox', () => {
+    it('marks the checkbox', () => {
+      expect(
+        toggleCheckbox({ rawMarkdown: tableMarkdown, sourcepos: '4:9-4:9', checkboxChecked: true }),
+      ).toEqual({
+        oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
+        newMarkdown: tableMarkdown.replace('1 |  [ ]', '1 |  [x]'),
+        sourcepos: '4:9-4:9',
+      });
+      expect(
+        toggleCheckbox({
+          rawMarkdown: tableMarkdown,
+          sourcepos: '4:33-4:33',
+          checkboxChecked: true,
+        }),
+      ).toEqual({
+        oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
+        newMarkdown: tableMarkdown.replace('3 |  [ ]', '3 |  [x]'),
+        sourcepos: '4:33-4:33',
+      });
     });
-    expect(
-      toggleCheckbox({ rawMarkdown: tableMarkdown, sourcepos: '4:33-4:33', checkboxChecked: true }),
-    ).toEqual({
-      oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
-      newMarkdown: tableMarkdown.replace('3 |  [ ]', '3 |  [x]'),
-      sourcepos: '4:33-4:33',
-    });
-  });
 
-  it('unmarks a table checkbox when precisely located', () => {
-    expect(
-      toggleCheckbox({
-        rawMarkdown: tableMarkdown,
+    it('unmarks the checkbox', () => {
+      expect(
+        toggleCheckbox({
+          rawMarkdown: tableMarkdown,
+          sourcepos: '4:21-4:21',
+          checkboxChecked: false,
+        }),
+      ).toEqual({
+        oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
+        newMarkdown: tableMarkdown.replace('2 |  [x]', '2 |  [ ]'),
         sourcepos: '4:21-4:21',
-        checkboxChecked: false,
-      }),
-    ).toEqual({
-      oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
-      newMarkdown: tableMarkdown.replace('2 |  [x]', '2 |  [ ]'),
-      sourcepos: '4:21-4:21',
-    });
-    expect(
-      toggleCheckbox({
-        rawMarkdown: tableMarkdown,
+      });
+      expect(
+        toggleCheckbox({
+          rawMarkdown: tableMarkdown,
+          sourcepos: '4:45-4:45',
+          checkboxChecked: false,
+        }),
+      ).toEqual({
+        oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
+        newMarkdown: tableMarkdown.replace('4 |  [x]', '4 |  [ ]'),
         sourcepos: '4:45-4:45',
-        checkboxChecked: false,
-      }),
-    ).toEqual({
-      oldLine: '| 1 |  [ ]  | 2 |  [x]  | 3 |  [ ]  | 4 |  [x]  |',
-      newMarkdown: tableMarkdown.replace('4 |  [x]', '4 |  [ ]'),
-      sourcepos: '4:45-4:45',
+      });
     });
   });
 
-  describe('when the line contains multibyte characters before the checkbox', () => {
+  describe('with multibyte characters before the checkbox', () => {
     const multibyteMarkdown = [
       '| link | first | second |',
       '| ---- | ----- | ------ |',

@@ -25,14 +25,6 @@ export default {
     WorkItemsCsvImportModal,
     WorkItemByEmail,
   },
-  i18n: {
-    exportAsCSV: s__('WorkItem|Export as CSV'),
-    importFromJira: s__('WorkItem|Import from Jira'),
-    importCsv: s__('WorkItem|Import CSV'),
-    rssLinkUpdateError: s__(
-      'WorkItem|An error occurred updating the RSS link. Please refresh the page to try again.',
-    ),
-  },
   directives: {
     GlModal: GlModalDirective,
     GlTooltip: GlTooltipDirective,
@@ -95,18 +87,18 @@ export default {
   computed: {
     importFromJira() {
       return {
-        text: this.$options.i18n.importFromJira,
+        text: s__('WorkItem|Import from Jira'),
         href: this.projectImportJiraPath,
       };
     },
     importCsv() {
       return {
-        text: this.$options.i18n.importCsv,
+        text: s__('WorkItem|Import CSV'),
       };
     },
     exportAsCSV() {
       return {
-        text: this.$options.i18n.exportAsCSV,
+        text: s__('WorkItem|Export as CSV'),
       };
     },
     dropdownTooltip() {
@@ -120,7 +112,12 @@ export default {
       try {
         return mergeUrlParams(this.urlParams, this.rssPath);
       } catch (error) {
-        this.$emit('error', this.$options.i18n.rssLinkUpdateError);
+        this.$emit(
+          'error',
+          s__(
+            'WorkItem|An error occurred updating the RSS link. Please refresh the page to try again.',
+          ),
+        );
 
         // Fall back to the original path if URL construction fails
         return this.rssPath;
@@ -174,7 +171,7 @@ export default {
 <template>
   <gl-disclosure-dropdown
     v-if="shouldShowDropdown"
-    v-gl-tooltip
+    v-gl-tooltip.bottom
     category="tertiary"
     icon="ellipsis_h"
     size="small"

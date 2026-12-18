@@ -12,6 +12,9 @@ class ImportFailure < ApplicationRecord
   validates :external_identifiers, json_schema: { filename: "import_failure_external_identifiers" }
 
   scope :with_external_identifiers, -> { where.not(external_identifiers: {}) }
+  scope :with_source_and_external_identifiers, ->(source, external_identifiers) {
+    where(source: source, external_identifiers: external_identifiers)
+  }
 
   # Returns any `import_failures` for relations that were unrecoverable errors or failed after
   # several retries. An import can be successful even if some relations failed to import correctly.

@@ -15,7 +15,7 @@ import ListActions from '~/vue_shared/components/list_actions/list_actions.vue';
 import ProjectListItemActions from '~/vue_shared/components/projects_list/project_list_item_actions.vue';
 import DeleteModal from '~/projects/components/shared/delete_modal.vue';
 import TransferModal from '~/projects/components/transfer_modal.vue';
-import ProjectListItemLeaveModal from '~/vue_shared/components/projects_list/projects_list_item_leave_modal.vue';
+import LeaveModal from '~/groups_projects/components/leave_modal.vue';
 import {
   ACTION_ARCHIVE,
   ACTION_COPY_ID,
@@ -90,7 +90,7 @@ describe('ProjectListItemActions', () => {
   const findListActionsLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
   const findDeleteModal = () => wrapper.findComponent(DeleteModal);
   const findTransferModal = () => wrapper.findComponent(TransferModal);
-  const findLeaveModal = () => wrapper.findComponent(ProjectListItemLeaveModal);
+  const findLeaveModal = () => wrapper.findComponent(LeaveModal);
   const fireAction = async (action) => {
     findListActions().props('actions')[action].action();
     await nextTick();

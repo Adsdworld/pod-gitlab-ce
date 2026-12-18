@@ -30,9 +30,7 @@ FactoryBot.define do
     end
 
     after(:create) do |label, evaluator|
-      if evaluator.priority
-        label.priorities.create!(project: label.project, priority: evaluator.priority)
-      end
+      label.priorities.create!(project: label.project, priority: evaluator.priority) if evaluator.priority
     end
   end
 

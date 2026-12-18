@@ -11,12 +11,6 @@ import {
 import { ariaCurrent } from '../utils';
 
 export default {
-  i18n: {
-    pin: s__('Navigation|Pin %{title}'),
-    pinItem: s__('Navigation|Pin item'),
-    unpin: s__('Navigation|Unpin %{title}'),
-    unpinItem: s__('Navigation|Unpin item'),
-  },
   name: 'NavItem',
   components: {
     GlAvatar,
@@ -172,12 +166,12 @@ export default {
       return this.item.avatar_shape || 'rect';
     },
     pinAriaLabel() {
-      return sprintf(this.$options.i18n.pin, {
+      return sprintf(s__('Navigation|Pin %{title}'), {
         title: this.item.title,
       });
     },
     unpinAriaLabel() {
-      return sprintf(this.$options.i18n.unpin, {
+      return sprintf(s__('Navigation|Unpin %{title}'), {
         title: this.item.title,
       });
     },
@@ -229,7 +223,7 @@ export default {
 
 <template>
   <li
-    v-gl-tooltip.right.viewport="isIconOnly && !isFlyout ? item.title : ''"
+    v-gl-tooltip.right="isIconOnly && !isFlyout ? item.title : ''"
     class="show-on-focus-or-hover--context hide-on-focus-or-hover--context transition-opacity-on-hover--context gl-relative"
     data-testid="nav-item"
     @mouseenter="isMouseIn = true"
@@ -241,7 +235,7 @@ export default {
       class="super-sidebar-nav-item show-on-focus-or-hover--control hide-on-focus-or-hover--control gl-mb-1"
       :class="computedLinkClasses"
       data-testid="nav-item-link"
-      :aria-label="item.title"
+      :aria-label="isIconOnly ? item.title : undefined"
       :is-icon-only="!isFlyout ? isIconOnly : false"
       @click="$emit('nav-link-click')"
       @escape="$emit('nav-item-keydown-esc')"
@@ -281,7 +275,7 @@ export default {
               :entity-name="item.title"
               :entity-id="item.entity_id"
               :src="item.avatar"
-              :alt="item.title"
+              :alt="''"
             />
           </slot>
         </span>
@@ -321,8 +315,8 @@ export default {
     </gl-nav-item>
     <gl-button
       v-if="showPinButton"
-      v-gl-tooltip.noninteractive.right.viewport="
-        isPinned ? $options.i18n.unpinItem : $options.i18n.pinItem
+      v-gl-tooltip.noninteractive.right="
+        isPinned ? s__('Navigation|Unpin item') : s__('Navigation|Pin item')
       "
       :aria-label="isPinned ? unpinAriaLabel : pinAriaLabel"
       category="tertiary"

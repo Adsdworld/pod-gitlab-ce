@@ -416,6 +416,7 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
 
     let(:address) { "acme.com/components/sast/scan@#{version}" }
     let(:resolutions_counter) { Gitlab::Ci::Pipeline::Metrics.component_bundle_resolutions_counter }
+    let(:ref_kind) { 'semver' }
 
     before do
       stub_object_storage_uploader(
@@ -448,7 +449,7 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
 
         it 'counts a fallback' do
           expect { path.fetch_content!(current_user: user) }
-            .to change { resolutions_counter.get(result: 'fallback') }.by(1)
+            .to change { resolutions_counter.get(result: 'fallback', ref_kind: ref_kind) }.by(1)
         end
       end
 
@@ -459,7 +460,7 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
 
         it 'does not count a fallback' do
           expect { path.fetch_content!(current_user: user) }
-            .not_to change { resolutions_counter.get(result: 'fallback') }
+            .not_to change { resolutions_counter.get(result: 'fallback', ref_kind: ref_kind) }
         end
       end
 
@@ -470,8 +471,8 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
 
         it 'counts a missing source' do
           expect { path.fetch_content!(current_user: user) }
-            .to change { resolutions_counter.get(result: 'missing_source') }.by(1)
-            .and not_change { resolutions_counter.get(result: 'fallback') }
+            .to change { resolutions_counter.get(result: 'missing_source', ref_kind: ref_kind) }.by(1)
+            .and not_change { resolutions_counter.get(result: 'fallback', ref_kind: ref_kind) }
         end
       end
     end
@@ -489,7 +490,7 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
 
       it 'counts a bundle hit' do
         expect { path.fetch_content!(current_user: user) }
-          .to change { resolutions_counter.get(result: 'hit') }.by(1)
+          .to change { resolutions_counter.get(result: 'hit', ref_kind: ref_kind) }.by(1)
       end
     end
 
@@ -501,6 +502,7 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
 
     context 'with ~latest' do
       let(:version) { '~latest' }
+      let(:ref_kind) { 'latest' }
 
       it_behaves_like 'resolved from the bundle', '1.2.5'
     end
@@ -543,13 +545,27 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
       it_behaves_like 'counted as a bundle miss'
     end
 
+    where(:version, :ref_kind) do
+      [
+        ['v3.0.0', 'semver'],
+        ['a' * 40, 'sha'],
+        ['b' * 64, 'sha'],
+        ['abc1234', 'other'],
+        ['main', 'other']
+      ]
+    end
+
+    with_them do
+      it_behaves_like 'counted as a bundle miss'
+    end
+
     context 'when the path has no bundled resource and no source project' do
       let(:address) { 'acme.com/other-group/other-project/scan@1.0.0' }
 
       it 'does not count a resolution' do
         expect { path.fetch_content!(current_user: user) }
-          .to not_change { resolutions_counter.get(result: 'fallback') }
-          .and not_change { resolutions_counter.get(result: 'missing_source') }
+          .to not_change { resolutions_counter.get(result: 'fallback', ref_kind: ref_kind) }
+          .and not_change { resolutions_counter.get(result: 'missing_source', ref_kind: ref_kind) }
       end
     end
 
@@ -578,27 +594,6 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
         end
 
         it_behaves_like 'counted as a bundle miss'
-      end
-    end
-
-    context 'when the ci_resolve_components_from_bundle feature flag is disabled' do
-      let(:version) { '1.2.0' }
-
-      before do
-        stub_feature_flags(ci_resolve_components_from_bundle: false)
-      end
-
-      it 'uses the source project' do
-        expect(Project).to receive(:find_by_full_path).with('components/sast', follow_redirects: true)
-
-        expect(path.fetch_content!(current_user: user)).to be_nil
-        expect(path.bundle).to be_nil
-      end
-
-      it 'does not count a resolution' do
-        expect { path.fetch_content!(current_user: user) }
-          .to not_change { resolutions_counter.get(result: 'hit') }
-          .and not_change { resolutions_counter.get(result: 'fallback') }
       end
     end
   end
@@ -761,6 +756,57 @@ RSpec.describe Gitlab::Ci::Components::InstancePath, feature_category: :pipeline
           expect(path.invalid_usage_for_partial_semver?).to be_falsey
         end
       end
+    end
+  end
+
+  describe '#invalid_usage_for_unreleased_bundled_ref?' do
+    let_it_be(:bundled_resource) do
+      create(:ci_catalog_bundled_resource, server_fqdn: 'acme.com', full_path: 'components/sast')
+    end
+
+    let(:address) { "acme.com/components/sast/scan@#{version}" }
+
+    context 'when the source project does not exist on this instance' do
+      where(:version, :expected) do
+        [
+          ['a' * 40, true],
+          ['main', true],
+          ['release-1', true],
+          ['3.0.0', false],
+          ['v3.0.0', false],
+          ['1.2', false],
+          ['~latest', false]
+        ]
+      end
+
+      with_them do
+        it { expect(path.invalid_usage_for_unreleased_bundled_ref?).to eq(expected) }
+      end
+
+      context 'when the path has no bundled resource' do
+        let(:address) { "acme.com/other-group/other-project/scan@main" }
+
+        it { expect(path.invalid_usage_for_unreleased_bundled_ref?).to be(false) }
+      end
+
+      context 'when the bundle miss already looked up the bundled resource' do
+        let(:version) { 'main' }
+
+        it 'does not look it up again' do
+          expect(::Ci::Catalog::BundledResource).to receive(:by_natural_key).once.and_call_original
+
+          path.fetch_content!(current_user: user)
+
+          expect(path.invalid_usage_for_unreleased_bundled_ref?).to be(true)
+        end
+      end
+    end
+
+    context 'when the source project exists' do
+      let_it_be(:source_project) { create(:project, path: 'sast', namespace: create(:group, path: 'components')) }
+      let(:version) { 'main' }
+
+      it { expect(path.invalid_usage_for_unreleased_bundled_ref?).to be(false) }
     end
   end
 

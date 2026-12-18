@@ -145,7 +145,7 @@ class PagesDomain < ApplicationRecord
       # allow self signed certs, see https://gitlab.com/gitlab-org/gitlab/-/issues/356447
       return true if store_ctx.error == X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN
 
-      self.errors.add(:certificate, store_ctx.error_string) unless is_valid
+      errors.add(:certificate, store_ctx.error_string) unless is_valid
       is_valid
     }
 
@@ -198,7 +198,7 @@ class PagesDomain < ApplicationRecord
   end
 
   def certificate=(certificate)
-    super(certificate)
+    super
 
     # set nil, if certificate is nil
     self.certificate_valid_not_before = x509&.not_before
@@ -241,7 +241,7 @@ class PagesDomain < ApplicationRecord
     return unless project
 
     unless project.can_create_custom_domains?
-      self.errors.add(
+      errors.add(
         :base,
         _("This project reached the limit of custom domains. (Max %d)") % Gitlab::CurrentSettings.max_pages_custom_domains_per_project)
     end
@@ -264,19 +264,17 @@ class PagesDomain < ApplicationRecord
   end
 
   def set_verification_code
-    return if self.verification_code.present?
+    return if verification_code.present?
 
     self.verification_code = SecureRandom.hex(16)
   end
 
   def validate_matching_key
-    unless has_matching_key?
-      self.errors.add(:key, "doesn't match the certificate")
-    end
+    errors.add(:key, "doesn't match the certificate") unless has_matching_key?
   end
 
   def validate_intermediates
-    self.errors.add(:certificate, 'misses intermediates') unless has_valid_intermediates?
+    errors.add(:certificate, 'misses intermediates') unless has_valid_intermediates?
   end
 
   def validate_pages_domain
@@ -284,7 +282,7 @@ class PagesDomain < ApplicationRecord
 
     if domain.downcase.ends_with?(".#{Settings.pages.host.downcase}")
       error_template = _("Subdomains of the Pages root domain %{root_domain} are reserved and cannot be used as custom Pages domains.")
-      self.errors.add(:domain, error_template % { root_domain: Settings.pages.host })
+      errors.add(:domain, format(error_template, root_domain: Settings.pages.host))
     end
   end
 

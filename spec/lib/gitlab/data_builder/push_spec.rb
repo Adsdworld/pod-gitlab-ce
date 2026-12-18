@@ -209,7 +209,7 @@ RSpec.describe Gitlab::DataBuilder::Push, feature_category: :webhooks do
     end
   end
 
-  describe '.build' do
+  describe '.build for a tag ref' do
     let(:data) do
       described_class.build(
         project: project,

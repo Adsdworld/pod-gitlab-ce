@@ -28,15 +28,38 @@ func mustParseAddress(address, scheme string) string {
 	for _, suffix := range []string{"", ":" + scheme} {
 		address += suffix
 		if host, port, err := net.SplitHostPort(address); err == nil && host != "" && port != "" {
-			return host + ":" + port
+			// JoinHostPort keeps the brackets around an IPv6 address, which
+			// net.Dial needs to tell the address from the port.
+			return net.JoinHostPort(host, port)
 		}
 	}
 
 	panic(fmt.Errorf("could not parse host:port from address %q and scheme %q", address, scheme))
 }
 
+// Option changes the transport a backend RoundTripper is built on. Options
+// run after the defaults below are set and before the dialer is wrapped, so
+// they can override a default but not the backend's address.
+type Option func(*http.Transport)
+
+// WithMaxIdleConnsPerHost keeps up to n idle connections to the backend
+// instead of net/http's default of 2. A backend across the network, rather
+// than on a local socket, needs this: with more requests in flight than idle
+// connections, every response that finishes past the limit closes its
+// connection and the next request dials a new one.
+func WithMaxIdleConnsPerHost(n int) Option {
+	return func(transport *http.Transport) {
+		transport.MaxIdleConnsPerHost = n
+		// MaxIdleConns caps idle connections across every host, at 100 in
+		// the transport this one is cloned from, and would cap n too.
+		if transport.MaxIdleConns != 0 && transport.MaxIdleConns < n {
+			transport.MaxIdleConns = n
+		}
+	}
+}
+
 // NewBackendRoundTripper returns a new RoundTripper instance using the provided values
-func NewBackendRoundTripper(backend *url.URL, socket string, proxyHeadersTimeout time.Duration, developmentMode bool) http.RoundTripper {
+func NewBackendRoundTripper(backend *url.URL, socket string, proxyHeadersTimeout time.Duration, developmentMode bool, opts ...Option) http.RoundTripper {
 	var tlsConf *tls.Config
 
 	if developmentMode {
@@ -47,16 +70,20 @@ func NewBackendRoundTripper(backend *url.URL, socket string, proxyHeadersTimeout
 			InsecureSkipVerify: true,
 		}
 	}
-	return newBackendRoundTripper(backend, socket, proxyHeadersTimeout, developmentMode, tlsConf)
+	return newBackendRoundTripper(backend, socket, proxyHeadersTimeout, developmentMode, tlsConf, opts...)
 }
 
-func newBackendRoundTripper(backend *url.URL, socket string, proxyHeadersTimeout time.Duration, developmentMode bool, tlsConf *tls.Config) http.RoundTripper {
+func newBackendRoundTripper(backend *url.URL, socket string, proxyHeadersTimeout time.Duration, developmentMode bool, tlsConf *tls.Config, opts ...Option) http.RoundTripper {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = proxyHeadersTimeout
 	transport.TLSClientConfig = tlsConf
 
 	// Puma does not support http/2, there's no point in reconnecting
 	transport.ForceAttemptHTTP2 = false
+
+	for _, opt := range opts {
+		opt(transport)
+	}
 
 	dial := transport.DialContext
 
@@ -87,6 +114,11 @@ func NewTestBackendRoundTripper(backend *url.URL) http.RoundTripper {
 }
 
 var bodyLimitMode = getBodyLimitMode()
+
+// GlobalBodyLimitMode returns the mode set by WORKHORSE_REQUEST_LIMIT.
+func GlobalBodyLimitMode() bodylimit.Mode {
+	return bodyLimitMode
+}
 
 func getBodyLimitMode() bodylimit.Mode {
 	modeStr := strings.ToUpper(os.Getenv("WORKHORSE_REQUEST_LIMIT"))

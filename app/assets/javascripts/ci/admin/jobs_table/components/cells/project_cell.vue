@@ -17,7 +17,7 @@ export default {
       return this.job.pipeline?.project?.fullPath;
     },
     projectUrl() {
-      return this.job.pipeline?.project?.webUrl;
+      return this.job.pipeline?.project?.webPath;
     },
   },
 };

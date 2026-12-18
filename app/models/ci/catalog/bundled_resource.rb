@@ -3,6 +3,8 @@
 module Ci
   module Catalog
     class BundledResource < ::ApplicationRecord
+      include PgFullTextSearchable
+
       self.table_name = 'catalog_bundled_resources'
 
       has_many :versions, class_name: 'Ci::Catalog::BundledResources::Version',
@@ -20,10 +22,24 @@ module Ci
       validates :description, length: { maximum: 1024 }
 
       scope :ordered_by_id, -> { order(id: :asc) }
+      scope :search, ->(query) { pg_full_text_search_in_model(query) }
+      scope :order_by_name_asc, -> { reorder(arel_table[:name].asc, arel_table[:id].asc) }
+      scope :order_by_name_desc, -> { reorder(arel_table[:name].desc, arel_table[:id].desc) }
+      scope :order_by_latest_released_at_asc, -> {
+        reorder(arel_table[:latest_released_at].asc.nulls_last, arel_table[:id].asc)
+      }
+      scope :order_by_latest_released_at_desc, -> {
+        reorder(arel_table[:latest_released_at].desc.nulls_last, arel_table[:id].desc)
+      }
+      scope :for_server_fqdn, ->(server_fqdn) { where(server_fqdn: server_fqdn) }
 
       scope :by_natural_key, ->(server_fqdn, full_path) {
         where(server_fqdn: server_fqdn, full_path: full_path)
       }
+
+      def self.find_bundled_resource(server_fqdn:, full_path:)
+        by_natural_key(server_fqdn, full_path).take
+      end
 
       def self.find_bundled_version(server_fqdn:, full_path:, semver:)
         parsed = ::Packages::SemVer.parse(semver.to_s, prefixed: semver.to_s.start_with?('v'))
@@ -48,6 +64,10 @@ module Ci
 
       def latest_version_name
         latest_version&.semver&.to_s
+      end
+
+      def refresh_latest_released_at!
+        update!(latest_released_at: versions.reset.latest&.released_at)
       end
     end
   end

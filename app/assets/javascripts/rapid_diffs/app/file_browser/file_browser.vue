@@ -35,9 +35,6 @@ export default {
     clickFile(file) {
       this.$emit('click-file', file);
     },
-    selectFile(file) {
-      useDiffsView().setCurrentFile(file.fileHash);
-    },
     toggleFolder(path) {
       useFileBrowser().toggleTreeOpen(path);
     },
@@ -55,7 +52,6 @@ export default {
     :current-diff-file-id="currentDiffFileHash"
     :linked-file-path="linkedFilePath"
     @click-file="clickFile"
-    @select-file="selectFile"
     @toggle-folder="toggleFolder"
   />
 </template>

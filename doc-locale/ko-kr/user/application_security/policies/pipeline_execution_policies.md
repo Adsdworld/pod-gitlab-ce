@@ -862,7 +862,7 @@ placeholder-job:
 
 파이프라인 실행 정책을 재생성하려면:
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 
 1. 상단 표시줄에서 **검색 또는 이동**을 선택하고 그룹을 찾습니다.
 1. 왼쪽 사이드바에서 **보안** > **정책**을 선택하세요.
@@ -875,7 +875,7 @@ placeholder-job:
 1. **.yaml 모드**에 이전 정책의 내용을 붙여넣으세요.
 1. **머지 리퀘스트를 통해 업데이트**를 선택하고 생성된 를 병합하세요.
 
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->
 
 ## 보안 중요 정책이 실행되는지 확인 {#ensuring-that-security-critical-policies-execute}
 

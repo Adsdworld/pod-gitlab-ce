@@ -31,6 +31,7 @@ include:
     - otel_span --kind build -- scripts/build_assets_image
 
 compile-production-assets:
+  description: "Catches production-only build failures in minified Vue 3 assets and feeds e2e jobs. Team: frontend maintainers"
   image: ${REGISTRY_HOST}/${REGISTRY_GROUP}/gitlab-build-images/ci/${BUILD_OS}-${OS_VERSION}-slim-ruby-${RUBY_VERSION}-node-${NODE_VERSION}:rubygems-${RUBYGEMS_VERSION}-git-${GIT_VERSION}-lfs-${LFS_VERSION}-yarn-${YARN_VERSION}-graphicsmagick-${GRAPHICSMAGICK_VERSION}-docker-${DOCKER_VERSION}
   extends:
     - .use-buildx
@@ -39,7 +40,6 @@ compile-production-assets:
     - .frontend:rules:compile-production-assets
   tags:
     - $GLCI_PRODUCTION_ASSETS_RUNNER_OPTIONAL
-    - $GLCI_BUILDX_RUNNER_OPTIONAL
   variables:
     GLCI_BUILD_ASSETS_IMAGE: "true"
     # The assets hash doesn't cover which bundlers go into the image, so an existing image is
@@ -74,6 +74,7 @@ compile-production-assets as-if-foss:
     - .qa:rules:test-on-omnibus-ce:follow-up
 
 compile-production-assets istanbul:
+  description: "Builds unminified, instrumented assets so e2e jobs can report frontend coverage. Team: frontend maintainers"
   extends:
     - compile-production-assets
     - .frontend:rules:compile-production-assets-istanbul
@@ -102,27 +103,16 @@ compile-production-assets istanbul:
     reports:
       dotenv: $GLCI_ASSETS_TAG_ENV_FILE_PATH
 
-compile-production-assets vue3:
-  extends:
-    - .compile-assets-base
-    - .production
-    - .vue3
-    - .frontend:rules:compile-production-assets
-  tags:
-    - $GLCI_PRODUCTION_ASSETS_RUNNER_OPTIONAL
-  artifacts:
-    name: webpack-report-vue3
-    expire_in: 7d
-    when: always
-    paths:
-      - ${WEBPACK_COMPILE_LOG_PATH}
-
 compile-test-assets:
+  description: "Compiles test-mode frontend assets that RSpec and fixture jobs reuse. Team: frontend maintainers"
   extends:
     - .compile-assets-base
     - .frontend:rules:compile-test-assets
   tags:
     - $GITLAB_LARGE_RUNNER_OPTIONAL
+  variables:
+    FE_SOURCEMAPS: "false"
+    GLCI_ASSETS_TARGET: "ci"
   artifacts:
     expire_in: 7d
     paths:
@@ -131,10 +121,27 @@ compile-test-assets:
       - "${WEBPACK_COMPILE_LOG_PATH}"
     when: always
 
-compile-test-assets vue3:
+compile-test-assets-trimmed:
+  description: "Copies compile-test-assets without JS, locales or source maps, for RSpec jobs without a browser. Team: frontend maintainers"
   extends:
-    - compile-test-assets
-    - .vue3
+    - .default-retry
+    - .frontend:rules:compile-test-assets
+  image: ${GITLAB_DEPENDENCY_PROXY_ADDRESS}alpine:latest
+  stage: prepare
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - job: compile-test-assets
+  script:
+    - du -sh public/assets
+    - find public/assets \( -name '*.map' -o -name '*.gz' \) -delete
+    - rm -rf public/assets/locale public/assets/webpack/gitlab-web-ide-vscode-workbench-* public/assets/webpack/pdfjs public/assets/webpack/sourcegraph
+    - find public/assets/webpack \( -name '*.js' -o -name '*.mjs' -o -name '*.wasm' -o -name '*.LICENSE.txt' \) -delete
+    - du -sh public/assets
+  artifacts:
+    expire_in: 7d
+    paths:
+      - public/assets/
 
 .frontend-fixtures-base:
   extends:
@@ -148,6 +155,8 @@ compile-test-assets vue3:
     - setup-test-env
     - retrieve-tests-metadata
     - compile-test-assets
+    - job: "db:setup pg17"
+      optional: true
     # it's ok to wait for the repo artifact as we're waiting for setup-test-env (which takes longer than clone-gitlab-repo) anyway
     - !reference [.repo-from-artifacts, needs]
   artifacts:
@@ -163,6 +172,7 @@ compile-test-assets vue3:
 # Builds FOSS, and EE fixtures in the EE project.
 # Builds FOSS fixtures in the FOSS project.
 rspec-all frontend_fixture:
+  description: "Generates HTML, JSON and GraphQL fixtures so Jest and Storybook test real backend output. Team: frontend maintainers"
   extends:
     - .use-pg17
     - .frontend-fixtures-base
@@ -173,6 +183,7 @@ rspec-all frontend_fixture:
   parallel: 8
 
 rspec-all frontend_fixture clickhouse:
+  description: "Generates ClickHouse-backed fixtures that analytics dashboard Jest specs need. Team: frontend maintainers"
   extends:
     - .use-pg17-clickhouse25
     - .frontend-fixtures-base
@@ -237,6 +248,7 @@ cleanup-frontend-fixtures:
     - scripts/packages/automated_cleanup.rb
 
 graphql-schema-dump:
+  description: "Dumps the GraphQL schema that ESLint, Storybook and predictive Jest read. Team: frontend maintainers"
   variables:
     SETUP_DB: "false"
   extends:
@@ -274,6 +286,7 @@ upload-graphql-schema-dump:
     - create_and_upload_graphql_schema_package
 
 jest-build-cache:
+  description: "Warms the Jest transform cache so Jest shards start faster, and smoke-tests JS module imports. Team: frontend maintainers"
   extends:
     - .frontend-test-base
     - .repo-from-artifacts
@@ -300,23 +313,8 @@ jest-build-cache:
     # they exit with 1, so as not to break master and other pipelines.
     exit_codes: 1
 
-.vue3:
-  variables:
-    VUE_VERSION: 3
-    VUE_COMPILER_VERSION: 3
-
-.with-jest-build-cache-vue3-ensure-compilable-sfcs-needs:
-  needs:
-    - job: jest-build-cache-vue3-ensure-compilable-sfcs
-      optional: true
-
-jest-build-cache-vue3-ensure-compilable-sfcs:
-  extends:
-    - .vue3
-    - jest-build-cache
-    - .frontend:rules:jest
-
 jest:
+  description: "Catches JS and Vue unit regressions under Vue 3 compat, even in files the MR did not touch. Team: frontend maintainers"
   extends:
     - .frontend-test-base
     - .repo-from-artifacts
@@ -343,6 +341,7 @@ jest:
     - otel_span --kind test -- scripts/frontend/jest_ci.js
 
 jest-with-fixtures:
+  description: "Catches backend changes that alter fixtures and break the JS that uses them. Team: frontend maintainers"
   extends:
     - jest
     - .repo-from-artifacts
@@ -354,51 +353,8 @@ jest-with-fixtures:
   script:
     - otel_span --kind test -- scripts/frontend/jest_ci.js --fixtures
 
-jest vue3:
-  extends:
-    - .frontend-test-base
-    - .repo-from-artifacts
-    - .frontend:rules:jest
-    - .vue3
-  needs:
-    - !reference [.frontend-test-base, needs]
-    - !reference [.repo-from-artifacts, needs]
-    - !reference [.with-jest-build-cache-vue3-ensure-compilable-sfcs-needs, needs]
-  variables:
-    GLCI_TEST_METRICS_RUN_TYPE: frontend-jest-tests-vue3
-  artifacts:
-    name: vue3-mr-junit
-    expire_in: 31d
-    when: always
-    paths:
-      - junit_jest.xml
-      - jest-reports/
-  parallel: !reference [jest, parallel]
-  script:
-    - otel_span --kind test -- scripts/frontend/jest_ci.js --vue3
-
-jest-with-fixtures vue3:
-  extends:
-    - jest vue3
-    - .repo-from-artifacts
-  needs:
-    - !reference [.frontend-test-base, needs]
-    - !reference [.with-jest-build-cache-vue3-ensure-compilable-sfcs-needs, needs]
-    # it's ok to wait for the repo artifact as we're waiting for the fixtures (which wait for the repo artifact) anyway
-    - !reference [.repo-from-artifacts, needs]
-    - !reference [.with-fixtures-needs, needs]
-  artifacts:
-    name: vue3-mr-junit
-    expire_in: 31d
-    when: always
-    paths:
-      - junit_jest.xml
-      - jest-reports/
-  parallel: !reference [jest-with-fixtures, parallel]
-  script:
-    - otel_span --kind test -- scripts/frontend/jest_ci.js --vue3 --fixtures
-
 jest predictive:
+  description: "Catches unit regressions in changed JS files and their dependents early. Team: frontend maintainers"
   extends:
     - jest
     - .frontend:rules:jest:predictive
@@ -414,6 +370,7 @@ jest predictive:
   parallel: 4
 
 jest-with-fixtures predictive:
+  description: "Catches fixture-based JS regressions tied to changed files early. Team: frontend maintainers"
   extends:
     - jest-with-fixtures
     - .frontend:rules:jest:predictive
@@ -426,43 +383,19 @@ jest-with-fixtures predictive:
         otel_span --kind test -- scripts/frontend/jest_ci.js --predictive --fixtures
       fi
 
-jest vue3 predictive:
-  extends:
-    - jest vue3
-    - .frontend:rules:jest:predictive
-  needs:
-    - !reference [jest vue3, needs]
-    - "detect-tests"
-  script:
-    - |
-      if [[ -s "$GLCI_PREDICTIVE_CHANGED_FILES_PATH" ]] || [[ -s "$GLCI_PREDICTIVE_MATCHING_JS_FILES_PATH" ]]; then
-        otel_span --kind test -- scripts/frontend/jest_ci.js --vue3 --predictive
-      fi
-  parallel: !reference [jest predictive, parallel]
-
-jest-with-fixtures vue3 predictive:
-  extends:
-    - jest-with-fixtures vue3
-    - .frontend:rules:jest:predictive
-  needs:
-    - !reference [jest-with-fixtures vue3, needs]
-    - "detect-tests"
-  script:
-    - |
-      if [[ -s "$GLCI_PREDICTIVE_CHANGED_FILES_PATH" ]] || [[ -s "$GLCI_PREDICTIVE_MATCHING_JS_FILES_PATH" ]]; then
-        otel_span --kind test -- scripts/frontend/jest_ci.js --vue3 --predictive --fixtures;
-      fi
-  parallel: !reference [jest-with-fixtures predictive, parallel]
-
 # Frontend integration tests (Jest, backed by Mock Service Worker)
-# Posts the MR summary comment and re-raises the Jest exit code captured in JEST_EXIT.
+# Posts the MR summary comment and re-raises the Jest exit code captured in JEST_EXIT, or exits 1
+# itself when a gate fires.
 # This runs in `script` instead of `after_script` on purpose.
 # We want the budget gate to be able to fail the job when someone adds too many new tests.
 # That only works from `script`, because GitLab ignores the exit code of `after_script` and a failure there
 # wouldn't stop the pipeline.
 #
 # Posting the summary comment is best-effort: if the API call fails, the script quietly ignores it
-# and the job keeps going. The job fails when tests fail or when the per-new-test budget is breached.
+# and the job keeps going. The job fails when tests fail, when the per-new-test budget is breached,
+# or when a spec the MR changes has a slow wait and is not in
+# ee/spec/frontend/integration/helpers/slow_wait_allowlist.txt. The gate needs the MR diff, so it
+# cannot fire in fork pipelines, which have no API token.
 .jest-integration-summary-script:
   script:
     - |
@@ -481,6 +414,7 @@ jest-with-fixtures vue3 predictive:
       exit $JEST_EXIT
 
 jest-integration:
+  description: "Catches regressions in pages mounted against mocked APIs (MSW) that unit tests miss. Team: frontend maintainers"
   extends:
     - .frontend-test-base
     - .repo-from-artifacts
@@ -490,11 +424,24 @@ jest-integration:
     JEST_INTEGRATION_START_TIME_FILE: tmp/jest-integration-start-time
     # Job whose master artifact is the summary's baseline; the predictive jobs point at the full job.
     JEST_INTEGRATION_SUMMARY_JOB_NAME: $CI_JOB_NAME
-    # `timedAsyncWrapper` appends one line per slow wait; the summary lists them in the MR comment.
+    # `@gitlab/frontend-tests` appends one line per slow wait; the summary lists them in the MR comment.
     JEST_INTEGRATION_SLOW_WAITS_FILE: tmp/jest-integration-slow-waits.jsonl
     # Per-process cap: 2 workers plus the parent must stay under the 8 GB runner limit.
     # Workers peak at about 2.5 GB because `workerIdleMemoryLimit` recycles them.
     NODE_OPTIONS: --max-old-space-size=3072
+    # Only default-branch push pipelines write the cache (see .frontend:rules:jest-integration).
+    JEST_INTEGRATION_CACHE_POLICY: pull
+  cache:
+    - !reference [.yarn-cache, cache]
+    # Jest's transform cache. The `jest-build-cache` artifact can't be reused: Jest keys it by config.
+    - key:
+        prefix: jest-integration-transform
+        files:
+          - yarn.lock
+      paths:
+        - tmp/cache/jest/
+      policy: $JEST_INTEGRATION_CACHE_POLICY
+      unprotect: true
   script:
     - date +%s > "${JEST_INTEGRATION_START_TIME_FILE}"
     # Capture the Jest exit code so we can re-raise it after the summary step.
@@ -516,15 +463,11 @@ jest-integration:
     - !reference [.repo-from-artifacts, needs]
     - !reference [.with-fixtures-needs, needs]
 
-jest-integration vue3:
-  extends:
-    - jest-integration
-    - .vue3
-
-# Tier-1 and tier-2: run only the integration specs related to the MR's changed files.
+# Merge requests: run only the integration specs related to the MR's changed files.
 # Setup files load through setupFilesAfterEnv, which --findRelatedTests cannot see, so
 # edits to them force the full suite through .frontend:rules:jest-integration instead.
 jest-integration predictive:
+  description: "Catches integration regressions in files the MR changes, without the full suite. Team: frontend maintainers"
   extends:
     - jest-integration
     - .frontend:rules:jest-integration:predictive
@@ -546,13 +489,6 @@ jest-integration predictive:
       JEST_EXIT=0; otel_span --kind test jest-integration -- yarn jest:integration --ci --passWithNoTests --forceExit --maxWorkers=2 --json --outputFile="${JEST_INTEGRATION_REPORT}" --findRelatedTests ${RELATED_FILES} || JEST_EXIT=$?
     - !reference [.jest-integration-summary-script, script]
 
-jest-integration vue3 predictive:
-  extends:
-    - jest-integration predictive
-    - .vue3
-  variables:
-    JEST_INTEGRATION_SUMMARY_JOB_NAME: jest-integration vue3
-
 jest-snapshot-vue3:
   extends:
     - .frontend-test-base
@@ -564,7 +500,6 @@ jest-snapshot-vue3:
     - !reference [.repo-from-artifacts, needs]
     - !reference [.with-fixtures-needs, needs]
   variables:
-    VUE_VERSION: 3
     JEST_REPORT: jest-test-report.json
     SNAPSHOT_TEST_REPORT: jest-snapshot-test-report.json
   script:
@@ -594,13 +529,37 @@ jest-snapshot-vue3:
       - jest-snapshot-test-report.json
 
 test-linters:
+  description: "Catches breakage in custom ESLint rules that no other job tests. Team: frontend maintainers"
   extends:
     - .frontend-test-base
     - .frontend:rules:test-linters
   script:
     - yarn vitest:eslint
 
+yarn-lockfile-hardened-check:
+  extends:
+    - .default-retry
+    - .with-ci-node-image
+    - .frontend:rules:yarn-lockfile-hardened-check
+  stage: test
+  needs: []
+  cache: {}
+  variables:
+    # Hardened mode checks every lockfile resolution against its range and the registry,
+    # which catches tampered entries that a plain immutable install accepts.
+    YARN_ENABLE_HARDENED_MODE: "1"
+  script:
+    - |
+      for lockfile in $(git ls-files '*yarn.lock'); do
+        dir=$(dirname "${lockfile}")
+        # Lockfiles without a package.json are test fixtures that nothing installs.
+        [ -f "${dir}/package.json" ] || continue
+        echo "Checking ${lockfile}"
+        (cd "${dir}" && yarn install --immutable --mode=skip-build) || exit 1
+      done
+
 test-vue3migration-tooling:
+  description: "Catches regressions in the Vue 3 template compiler that no other job tests. Team: frontend maintainers"
   extends:
     - .frontend-test-base
     - .frontend:rules:test-vue3migration-tooling
@@ -624,13 +583,13 @@ coverage-frontend:
       optional: true
   stage: post-test
   script:
-    - yarn_install_script
+    - otel_span --kind dependency_install -- yarn_install_script
     - yarn node scripts/frontend/merge_coverage_frontend.js
     # Removing the individual coverage results, as we just merged them.
     - if ls coverage-frontend/jest-* > /dev/null 2>&1; then
         rm -r coverage-frontend/jest-*;
       fi
-  coverage: '/^Statements\s*:\s*?(\d+(?:\.\d+)?)%/'
+  coverage: '/Statements\s*:\s*?(\d+(?:\.\d+)?)%/'
   artifacts:
     name: coverage-frontend
     expire_in: 31d
@@ -644,6 +603,7 @@ coverage-frontend:
         path: coverage-frontend/cobertura-coverage.xml
 
 compile-storybook:
+  description: "Catches stories that fail to compile, which would break Pages deploy and Storybook tests. Team: frontend maintainers"
   extends:
     - .frontend-test-base
     - .storybook-yarn-cache-pull-push
@@ -664,10 +624,11 @@ compile-storybook:
     paths:
       - storybook/public
   script:
-    - yarn_install_script_storybook
+    - otel_span --kind dependency_install -- yarn_install_script_storybook
     - yarn run storybook:build
 
 test-storybook:
+  description: "Catches stories that stop rendering and accessibility violations in all stories. Team: frontend maintainers"
   extends:
     - .frontend-test-base
     - .storybook-yarn-cache
@@ -675,14 +636,10 @@ test-storybook:
     - .frontend:rules:test-storybook
   stage: test-frontend
   needs:
-    # it's ok to wait for the repo artifact as we're waiting for the fixtures (which wait for the repo artifact) anyway
     - !reference [.frontend-test-base, needs]
     - !reference [.repo-from-artifacts, needs]
-    - !reference [.with-fixtures-needs, needs]
-    - !reference [.with-graphql-schema-dump-needs, needs]
-    # Optional: rules differ from compile-storybook, so the build step falls back when absent.
-    - job: compile-storybook
-      optional: true
+    # compile-storybook waits for the fixtures and the GraphQL schema dump, so this job does not.
+    - compile-storybook
   timeout: 60m
   artifacts:
     name: storybook-test-results
@@ -692,10 +649,8 @@ test-storybook:
     paths:
       - storybook/storybook-results.json
   script:
-    - yarn_install_script_storybook
+    - otel_span --kind dependency_install -- yarn_install_script_storybook
     - yarn --cwd ./storybook playwright install --with-deps chromium
-    # Reuse compile-storybook's artifact if present, else build (pre-compiled stories avoid dev-server timeouts).
-    - '[ -f storybook/public/index.html ] || yarn run storybook:build'
     # `kill $STORYBOOK_PID` only reaps the yarn wrapper, leaving its http-server child
     # orphaned and still holding the job's stdout/stderr pipe; redirect output so the
     # runner's Wait() gets EOF instead of failing "WaitDelay expired before I/O complete".

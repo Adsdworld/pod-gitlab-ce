@@ -20,7 +20,7 @@ They should not be full of links or related conceptual or task information.
 
 Prompt examples should be in this format:
 
-````markdown
+```markdown
 title: Title (active verb + object, like "Refactor legacy code")
 ---
 
@@ -42,21 +42,17 @@ Brief description of the overall strategy and which GitLab Duo tools to use (usu
 
 ### Step 1: [Action verb]
 
-[Specify which GitLab Duo tool to use] Brief description of what this step accomplishes.
+[Specify which GitLab Duo tool to use] Brief description of what this step accomplishes:
 
-```plaintext
-Prompt template with placeholders in [brackets]
-```
+> Prompt template with placeholders in `[brackets]`
 
 Expected outcome: What should happen when this prompt is used.
 
 ### Step 2: [Action verb]
 
-[Specify which GitLab Duo tool to use] Brief description of what this step accomplishes.
+[Specify which GitLab Duo tool to use] Brief description of what this step accomplishes:
 
-```plaintext
-Next prompt template with placeholders in [brackets]
-```
+> Next prompt template with placeholders in `[brackets]`
 
 Expected outcome: What should happen when this prompt is used.
 
@@ -73,7 +69,7 @@ Ensure that:
 - Quality check 1 - specific and measurable
 - Quality check 2 - specific and measurable
 - Quality check 3 - specific and measurable
-````
+```
 
 ## Prompt example topic titles
 
@@ -131,9 +127,29 @@ Expected outcomes should be specific and measurable. For example:
 
 ## Prompt template guidelines
 
+Put prompt examples in a blockquote, not in inline code or code blocks.
+Text in inline code or code blocks is not translated, but text in a blockquote is.
+Use backticks inside the prompt for code, filenames, placeholders, and slash commands.
+
+For example:
+
+```plaintext
+> Analyze the `[ClassName]` in `[file_path]`. Focus on:
+>
+> 1. Current methods and their complexity
+> 1. Performance bottlenecks
+```
+
+It renders on the GitLab documentation site as:
+
+> Analyze the `[ClassName]` in `[file_path]`. Focus on:
+>
+> 1. Current methods and their complexity
+> 1. Performance bottlenecks
+
 ### Placeholder format
 
-Always use `[descriptive_name]` format for placeholders. Make placeholders specific:
+Always use `[descriptive_name]` format for placeholders, in backticks. Make placeholders specific:
 
 - Do: `[ClassName]` or `[file_path]` or `[specific_framework]`
 - Do not: `[name]` or `[thing]` or `[item]`
@@ -192,7 +208,7 @@ Ask GitLab Duo to help you with your task.
 
 The information is clearer when split into a focused prompt example:
 
-````markdown
+```markdown
 title: Refactor legacy code
 ---
 
@@ -216,15 +232,14 @@ Analyze, plan, and implement using GitLab Duo Chat and Code Suggestions.
 
 Use GitLab Duo Chat to understand the current state. Select the code you want to refactor, then ask:
 
-```plaintext
-Analyze the [ClassName] in [file_path]. Focus on:
-1. Current methods and their complexity
-2. Performance bottlenecks
-3. Areas where readability can be improved
-4. Potential design patterns that could be applied
-
-Provide specific examples from the code and suggest applicable refactoring patterns.
-```
+> Analyze the `[ClassName]` in `[file_path]`. Focus on:
+>
+> 1. Current methods and their complexity
+> 1. Performance bottlenecks
+> 1. Areas where readability can be improved
+> 1. Potential design patterns that could be applied
+>
+> Provide specific examples from the code and suggest applicable refactoring patterns.
 
 Expected outcome: Detailed analysis with specific improvement suggestions.
 
@@ -243,4 +258,4 @@ Ensure that:
 - Generated code follows your team's style guide.
 - New structure actually improves the identified issues.
 - Tests cover the refactored functionality.
-````
+```

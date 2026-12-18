@@ -6,9 +6,7 @@ default_url_options = {
   script_name: Gitlab.config.gitlab.relative_url_root
 }
 
-unless Gitlab.config.gitlab_on_standard_port?
-  default_url_options[:port] = Gitlab.config.gitlab.port
-end
+default_url_options[:port] = Gitlab.config.gitlab.port unless Gitlab.config.gitlab_on_standard_port?
 
 Rails.application.routes.default_url_options = default_url_options
 ActionMailer::Base.asset_host = Settings.gitlab['base_url']

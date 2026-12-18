@@ -36,17 +36,27 @@ describe('CI lint warnings', () => {
     expect(findWarnings()).toHaveLength(warnings.length);
   });
 
-  it('shows the correct message when the limit is not passed', () => {
-    createComponent();
+  describe('when the limit is not passed', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findWarningMessage()).toBe(`${warnings.length} warnings found:`);
+    it('shows the correct message', () => {
+      expect(findWarningMessage()).toBe(`${warnings.length} warnings found:`);
+    });
   });
 
-  it('shows the correct message when the limit is passed', () => {
+  describe('when the limit is passed', () => {
     const limit = 2;
 
-    createComponent(limit);
+    beforeEach(() => {
+      createComponent(limit);
+    });
 
-    expect(findWarningMessage()).toBe(`${warnings.length} warnings found: showing first ${limit}`);
+    it('shows the correct message', () => {
+      expect(findWarningMessage()).toBe(
+        `${warnings.length} warnings found: showing first ${limit}`,
+      );
+    });
   });
 });

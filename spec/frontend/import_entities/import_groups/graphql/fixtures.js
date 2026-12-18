@@ -67,6 +67,7 @@ const makeGroupMock = ({ id, fullPath, projectCreationLevel = null }) => ({
   projectCreationLevel: projectCreationLevel || 'maintainer',
   visibility: 'public',
   webUrl: `http://gdk.test:3000/groups/${fullPath}`,
+  licensedFeatureAvailability: { available: true, __typename: 'LicensedFeatureAvailability' },
   __typename: 'Group',
 });
 
@@ -88,6 +89,7 @@ export const availableNamespacesFixture = {
       namespace: {
         id: 'gid://gitlab/Namespaces::UserNamespace/1',
         fullPath: 'root',
+        licensedFeatureAvailability: { available: true, __typename: 'LicensedFeatureAvailability' },
         __typename: 'Namespace',
       },
       __typename: 'UserCore',

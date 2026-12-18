@@ -7,6 +7,7 @@ external_docs: https://docs.gitlab.com/api/vulnerabilities/
 > The response payload may be subject to change or breakage across GitLab releases. Use the
 > [GraphQL API](../../../../doc/api/graphql/reference/queries.md#vulnerabilities) instead.
 > For more information, see [replace vulnerability REST API with GraphQL](../../../../doc/api/vulnerabilities.md#replace-vulnerability-rest-api-with-graphql).
+> For project vulnerability findings, use the `Pipeline.securityReportFindings` GraphQL field.
 
 Use this API to manage [vulnerabilities](../../../../doc/user/application_security/vulnerabilities/_index.md),
 retrieve vulnerability findings, and export [vulnerability reports](../../../../doc/user/application_security/vulnerability_report/_index.md)
@@ -22,3 +23,7 @@ requests return a `403 Forbidden` status code.
 > Vulnerabilities name now serves [vulnerability objects](https://gitlab.com/gitlab-org/gitlab/-/issues/13561).
 > To fix a broken integration with the former API, change the `vulnerabilities` URL part to
 > `vulnerability_findings`.
+
+To replace these REST endpoints with GraphQL, use `Query.vulnerability` to retrieve a vulnerability, and
+`Mutation.vulnerabilityConfirm`, `Mutation.vulnerabilityResolve`, `Mutation.vulnerabilityDismiss`, and
+`Mutation.vulnerabilityRevertToDetected` to change its state.

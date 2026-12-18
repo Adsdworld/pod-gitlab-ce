@@ -10,7 +10,6 @@ describe('Clear Icon Button', () => {
 
   const defaultPropsData = {
     title: 'Tooltip Text',
-    tooltipContainer: '#divId',
   };
 
   const createComponent = (propsData = defaultPropsData) => {

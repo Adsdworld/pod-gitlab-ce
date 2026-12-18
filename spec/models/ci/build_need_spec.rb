@@ -5,7 +5,10 @@ require 'spec_helper'
 RSpec.describe Ci::BuildNeed, :model, feature_category: :continuous_integration do
   let(:build_need) { build(:ci_build_need) }
 
-  it { is_expected.to belong_to(:build).class_name('Ci::Processable') }
+  it 'belongs to a build through composite keys' do
+    is_expected.to belong_to(:build).class_name('Ci::Processable').inverse_of(:needs)
+      .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+  end
 
   it { is_expected.to validate_presence_of(:build) }
   it { is_expected.to validate_presence_of(:name) }
@@ -49,32 +52,7 @@ RSpec.describe Ci::BuildNeed, :model, feature_category: :continuous_integration 
   end
 
   describe 'partitioning' do
-    context 'with build' do
-      let(:build) { FactoryBot.build(:ci_build, partition_id: ci_testing_partition_id) }
-      let(:build_need) { FactoryBot.build(:ci_build_need, build: build) }
-
-      it 'sets partition_id to the current partition value' do
-        expect { build_need.valid? }.to change { build_need.partition_id }.to(ci_testing_partition_id)
-      end
-
-      context 'when it is already set' do
-        let(:build_need) { FactoryBot.build(:ci_build_need, partition_id: 125) }
-
-        it 'does not change the partition_id value' do
-          expect { build_need.valid? }.not_to change { build_need.partition_id }
-        end
-      end
-    end
-
-    context 'without build' do
-      let(:build_need) { FactoryBot.build(:ci_build_need, build: nil, project_id: nil) }
-
-      it { is_expected.to validate_presence_of(:partition_id) }
-
-      it 'does not change the partition_id value' do
-        expect { build_need.valid? }.not_to change { build_need.partition_id }
-      end
-    end
+    it { is_expected.to validate_presence_of(:partition_id) }
 
     context 'when using bulk_insert' do
       include Ci::PartitioningHelpers

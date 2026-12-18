@@ -49,12 +49,16 @@ describe('Sticky elements utils', () => {
       expect(getPanel().scrollBy).toHaveBeenCalledTimes(1);
     });
 
-    it('stops when scrollAmount is zero or negative', () => {
-      mockCovered({ elementTop: 60, coveringBottom: 50 });
+    describe('when scrollAmount is zero or negative', () => {
+      beforeEach(() => {
+        mockCovered({ elementTop: 60, coveringBottom: 50 });
+      });
 
-      scrollPastCoveringElements(getElement());
+      it('does not scroll the panel', () => {
+        scrollPastCoveringElements(getElement());
 
-      expect(getPanel().scrollBy).not.toHaveBeenCalled();
+        expect(getPanel().scrollBy).not.toHaveBeenCalled();
+      });
     });
 
     it('stops after maxIterations to prevent infinite loops', () => {
@@ -73,22 +77,30 @@ describe('Sticky elements utils', () => {
       expect(getPanel().scrollBy).toHaveBeenCalledTimes(10);
     });
 
-    it('does nothing when no covering element exists', () => {
-      jest.spyOn(getElement(), 'getBoundingClientRect').mockReturnValue({ top: 80, left: 10 });
-      elementFromPointSpy.mockReturnValue(getElement());
+    describe('when no covering element exists', () => {
+      beforeEach(() => {
+        jest.spyOn(getElement(), 'getBoundingClientRect').mockReturnValue({ top: 80, left: 10 });
+        elementFromPointSpy.mockReturnValue(getElement());
+      });
 
-      scrollPastCoveringElements(getElement());
+      it('does not scroll the panel', () => {
+        scrollPastCoveringElements(getElement());
 
-      expect(getPanel().scrollBy).not.toHaveBeenCalled();
+        expect(getPanel().scrollBy).not.toHaveBeenCalled();
+      });
     });
 
-    it('does nothing when elementFromPoint returns null', () => {
-      jest.spyOn(getElement(), 'getBoundingClientRect').mockReturnValue({ top: 80, left: 10 });
-      elementFromPointSpy.mockReturnValue(null);
+    describe('when elementFromPoint returns null', () => {
+      beforeEach(() => {
+        jest.spyOn(getElement(), 'getBoundingClientRect').mockReturnValue({ top: 80, left: 10 });
+        elementFromPointSpy.mockReturnValue(null);
+      });
 
-      scrollPastCoveringElements(getElement());
+      it('does not scroll the panel', () => {
+        scrollPastCoveringElements(getElement());
 
-      expect(getPanel().scrollBy).not.toHaveBeenCalled();
+        expect(getPanel().scrollBy).not.toHaveBeenCalled();
+      });
     });
 
     it('hides tooltips during measurement', () => {

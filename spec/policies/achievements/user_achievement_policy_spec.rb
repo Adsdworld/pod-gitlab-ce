@@ -23,7 +23,7 @@ RSpec.describe Achievements::UserAchievementPolicy, feature_category: :user_prof
   it { is_expected.to delegate_to(UserPolicy) }
 
   it 'is readable to everyone when user has public profile' do
-    is_expected.to be_allowed(:read_user_achievement)
+    expect_allowed(:read_user_achievement)
   end
 
   context 'when user has private profile' do
@@ -35,7 +35,7 @@ RSpec.describe Achievements::UserAchievementPolicy, feature_category: :user_prof
       let(:current_user) { achievement_owner }
 
       it 'is visible' do
-        is_expected.to be_allowed(:read_user_achievement)
+        expect_allowed(:read_user_achievement)
       end
     end
 
@@ -43,13 +43,13 @@ RSpec.describe Achievements::UserAchievementPolicy, feature_category: :user_prof
       let(:current_user) { maintainer }
 
       it 'is visible' do
-        is_expected.to be_allowed(:read_user_achievement)
+        expect_allowed(:read_user_achievement)
       end
     end
 
     context 'for others' do
       it 'is hidden' do
-        is_expected.not_to be_allowed(:read_user_achievement)
+        expect_disallowed(:read_user_achievement)
       end
     end
   end
@@ -61,7 +61,7 @@ RSpec.describe Achievements::UserAchievementPolicy, feature_category: :user_prof
       let(:current_user) { achievement_owner }
 
       it 'is visible' do
-        is_expected.to be_allowed(:read_user_achievement)
+        expect_allowed(:read_user_achievement)
       end
     end
 
@@ -69,39 +69,47 @@ RSpec.describe Achievements::UserAchievementPolicy, feature_category: :user_prof
       let(:current_user) { maintainer }
 
       it 'is visible' do
-        is_expected.to be_allowed(:read_user_achievement)
+        expect_allowed(:read_user_achievement)
       end
     end
 
     context 'for others' do
       it 'is not visible' do
-        is_expected.to be_disallowed(:read_user_achievement)
+        expect_disallowed(:read_user_achievement)
       end
     end
   end
 
   context 'when current_user and achievement owner are different' do
-    it { is_expected.to be_disallowed(:update_owned_user_achievement) }
-    it { is_expected.to be_disallowed(:update_user_achievement_show_on_profile) }
-    it { is_expected.to be_disallowed(:update_user_achievement_award_message) }
-    it { is_expected.to be_disallowed(:update_user_achievement) }
+    it 'disallows updating the user achievement' do
+      expect_disallowed(:reorder_achievement, :update_user_achievement_show_on_profile,
+        :update_user_achievement_award_message, :update_user_achievement)
+    end
   end
 
   context 'when current_user and achievement owner are the same' do
     let(:current_user) { achievement_owner }
 
-    it { is_expected.to be_allowed(:update_owned_user_achievement) }
-    it { is_expected.to be_allowed(:update_user_achievement_show_on_profile) }
-    it { is_expected.to be_disallowed(:update_user_achievement_award_message) }
-    it { is_expected.to be_allowed(:update_user_achievement) }
+    it 'allows updating the user achievement' do
+      expect_allowed(:reorder_achievement, :update_user_achievement_show_on_profile,
+        :update_user_achievement)
+    end
+
+    it { expect_disallowed(:update_user_achievement_award_message) }
+
+    context 'when the user cannot read the achievement' do
+      before do
+        stub_permissions(read_achievement: false)
+      end
+
+      it { expect_disallowed(:read_user_achievement, :update_user_achievement) }
+    end
   end
 
   context 'when current_user is a maintainer' do
     let(:current_user) { maintainer }
 
-    it { is_expected.to be_disallowed(:update_owned_user_achievement) }
-    it { is_expected.to be_disallowed(:update_user_achievement_show_on_profile) }
-    it { is_expected.to be_allowed(:update_user_achievement_award_message) }
-    it { is_expected.to be_allowed(:update_user_achievement) }
+    it { expect_allowed(:update_user_achievement_award_message, :update_user_achievement) }
+    it { expect_disallowed(:reorder_achievement, :update_user_achievement_show_on_profile) }
   end
 end

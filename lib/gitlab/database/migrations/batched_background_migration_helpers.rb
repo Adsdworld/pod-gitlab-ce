@@ -225,9 +225,7 @@ module Gitlab
 
           migration_not_found_message = format(MIGRATION_NOT_FOUND_MESSAGE, configuration: configuration)
 
-          if ENV['DBLAB_ENVIRONMENT'] && migration.nil?
-            raise NonExistentMigrationError, migration_not_found_message
-          end
+          raise NonExistentMigrationError, migration_not_found_message if ENV['DBLAB_ENVIRONMENT'] && migration.nil?
 
           return Gitlab::AppLogger.warn migration_not_found_message if migration.nil?
 
@@ -242,7 +240,9 @@ module Gitlab
             return
           end
 
-          finalize_batched_background_migration(job_class_name: job_class_name, table_name: table_name, column_name: column_name, job_arguments: job_arguments) if finalize
+          if finalize
+            finalize_batched_background_migration(job_class_name: job_class_name, table_name: table_name, column_name: column_name, job_arguments: job_arguments)
+          end
 
           if migration.reload.finished? # rubocop:disable Cop/ActiveRecordAssociationReload -- TODO: ensure that we have latest version of the batched migration
             migration.confirm_finalize!

@@ -10,6 +10,7 @@ module WorkItems
       include Gitlab::Utils::StrongMemoize
 
       RELEVANT_CHANGES = %w[
+        ai_session
         assignees
         confidential
         due_date
@@ -91,6 +92,16 @@ module WorkItems
           Gitlab::Graphql::Subscriptions::DroppedEvents.count(
             :namespace_work_item_changes, :rate_limited, target_namespaces.size
           )
+
+          # Checked before the loop, because building each scope costs a GlobalID in a storm.
+          if Gitlab::Graphql::Subscriptions::DroppedEvents.log_enabled?
+            target_namespaces.each do |namespace|
+              Gitlab::Graphql::Subscriptions::DroppedEvents.log_rate_limited(
+                ::Subscriptions::WorkItems::NamespaceWorkItemChanges, policy.key,
+                policy.scope_for(topic_args(namespace), payload)
+              )
+            end
+          end
         end
 
         exhausted

@@ -1,16 +1,18 @@
 # frozen_string_literal: true
 
+require_relative '../lib/tooling/domains'
+
 module Quality
   class TestLevel
     UnknownTestLevelError = Class.new(StandardError)
 
     # The CE and EE prefixes also cover the same tree inside every
     # domains/<name> root. Domains have no JH half, so jh/ gets no copy.
-    DOMAINS_PREFIX = 'domains/*/'
+    DOMAINS_PREFIX = Tooling::Domains::GLOB_PREFIX
     DOMAIN_CODE_PREFIXES = ['', 'ee/'].freeze
     # Used to split selected specs between the FOSS and EE jobs.
-    FOSS_SPEC_PATH = %r{\A(?:domains/[^/]+/)?spec/}
-    EE_SPEC_PATH = %r{\A(?:domains/[^/]+/)?ee/spec/}
+    FOSS_SPEC_PATH = %r{\A#{Tooling::Domains::PATH_PREFIX}spec/}
+    EE_SPEC_PATH = %r{\A#{Tooling::Domains::PATH_PREFIX}ee/spec/}
 
     TEST_LEVEL_FOLDERS = {
       migration: %w[

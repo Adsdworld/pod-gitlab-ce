@@ -5,7 +5,7 @@ class AddReleaseFkToImportSyncExternalObjects < Gitlab::Database::Migration[2.4]
   disable_ddl_transaction!
 
   def up
-    # rubocop:disable Migration/ForeignKeysToDestroyServiceTables -- Releases::DestroyService declares handles_removal_of :import_sync_external_objects
+    # rubocop:disable Migration/ForeignKeysToDestroyServiceTables -- this foreign key is recorded in spec/support/database/destroy_service_foreign_keys_todo.yml
     add_concurrent_foreign_key :import_sync_external_objects, :releases, column: :release_id, on_delete: :cascade
     # rubocop:enable Migration/ForeignKeysToDestroyServiceTables
   end

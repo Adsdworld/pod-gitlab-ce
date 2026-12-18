@@ -94,7 +94,7 @@ module Gitlab
 
           push_references_by_ids(project, ids, LegacyDiffNote, :author_id, note[:author]&.id)
         end
-        # rubocop:enabled Gitlab/BulkInsert
+        # rubocop:enable Gitlab/BulkInsert
 
         def import_with_diff_note
           log_diff_note_creation('DiffNote')

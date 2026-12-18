@@ -423,7 +423,7 @@ RSpec.describe Types::Ci::PipelineType, feature_category: :continuous_integratio
         project.add_developer(second_user)
       end
 
-      it 'does not issue N+1 queries' do
+      it 'does not issue N+1 queries', :request_store do
         pipeline_2 = create(:ci_pipeline, project: project)
         create(:ci_build, :failed, pipeline: pipeline)
         create(:ci_build, :failed, pipeline: pipeline_2)

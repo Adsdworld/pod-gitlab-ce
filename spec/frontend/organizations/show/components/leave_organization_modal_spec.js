@@ -1,13 +1,13 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { GlModal } from '@gitlab/ui';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import { setCurrentUser } from 'helpers/current_user_helper';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { RENDER_ALL_SLOTS_TEMPLATE, stubComponent } from 'helpers/stub_component';
 import waitForPromises from 'helpers/wait_for_promises';
 import { createAlert } from '~/alert';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import LeaveOrganizationModal from '~/organizations/show/components/leave_organization_modal.vue';
 import SoloOwnedGroupsList from '~/organizations/shared/components/solo_owned_groups_list.vue';
 import organizationUserDeleteMutation from '~/organizations/show/graphql/mutations/organization_user_delete.mutation.graphql';
@@ -15,8 +15,8 @@ import organizationUserDeleteMutation from '~/organizations/show/graphql/mutatio
 Vue.use(VueApollo);
 
 jest.mock('~/alert');
-jest.mock('~/lib/utils/url_utility', () => ({
-  ...jest.requireActual('~/lib/utils/url_utility'),
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
   visitUrlWithAlerts: jest.fn(),
 }));
 

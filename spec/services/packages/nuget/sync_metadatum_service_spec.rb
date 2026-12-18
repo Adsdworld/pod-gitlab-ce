@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Packages::Nuget::SyncMetadatumService, feature_category: :package_registry do
-  let_it_be_with_reload(:package) { create(:nuget_package) }
+  let_it_be_with_reload(:package) { create(:nuget_package, without_package_files: true) }
   let_it_be(:metadata) do
     {
       authors: 'Package authors',
@@ -18,7 +18,7 @@ RSpec.describe Packages::Nuget::SyncMetadatumService, feature_category: :package
   let(:nuget_metadatum) { package.nuget_metadatum }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:sync_metadatum) { service.execute }
 
     RSpec.shared_examples 'saving metadatum attributes' do
       it 'saves nuget metadatum' do
@@ -29,17 +29,17 @@ RSpec.describe Packages::Nuget::SyncMetadatumService, feature_category: :package
     end
 
     it 'creates a nuget metadatum' do
-      expect { subject }
+      expect { sync_metadatum }
         .to change { package.nuget_metadatum.present? }.from(false).to(true)
     end
 
     it_behaves_like 'saving metadatum attributes'
 
     context 'with existing nuget metadatum' do
-      let_it_be(:package, freeze: false) { create(:nuget_package, :with_metadatum) }
+      let_it_be_with_reload(:package) { create(:nuget_package, :with_metadatum, without_package_files: true) }
 
       it 'does not create a nuget metadatum' do
-        expect { subject }.to not_change { ::Packages::Nuget::Metadatum.count }
+        expect { sync_metadatum }.to not_change { ::Packages::Nuget::Metadatum.count }
       end
 
       it_behaves_like 'saving metadatum attributes'
@@ -48,7 +48,7 @@ RSpec.describe Packages::Nuget::SyncMetadatumService, feature_category: :package
         let_it_be(:metadata) { {} }
 
         it 'destroys the nuget metadatum' do
-          expect { subject }
+          expect { sync_metadatum }
             .to change { package.reload.nuget_metadatum.present? }.from(true).to(false)
         end
       end
@@ -58,7 +58,7 @@ RSpec.describe Packages::Nuget::SyncMetadatumService, feature_category: :package
       let_it_be(:metadata) { { authors: 'Package authors 2', description: 'Package description 2' } }
 
       it 'updates the nuget metadatum' do
-        subject
+        sync_metadatum
 
         expect(nuget_metadatum).to have_attributes(
           authors: 'Package authors 2',
@@ -83,7 +83,7 @@ RSpec.describe Packages::Nuget::SyncMetadatumService, feature_category: :package
           )
         end
 
-        subject
+        sync_metadatum
 
         expect(nuget_metadatum.authors.size).to eq(max_authors_length)
         expect(nuget_metadatum.description.size).to eq(max_description_length)

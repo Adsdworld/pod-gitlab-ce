@@ -64,39 +64,54 @@ describe('ArtifactsTableRowDetails component', () => {
     });
   });
 
+  it('does not show the artifact delete modal initially', async () => {
+    createComponent();
+    await waitForPromises();
+
+    expect(findModal().props('visible')).toBe(false);
+  });
+
   describe('when the artifact row emits the delete event', () => {
-    it('shows the artifact delete modal', async () => {
+    beforeEach(async () => {
       createComponent();
       await waitForPromises();
 
-      expect(findModal().props('visible')).toBe(false);
-
       await wrapper.findComponent(ArtifactRow).vm.$emit('delete');
+    });
 
+    it('shows the artifact delete modal', () => {
       expect(findModal().props('visible')).toBe(true);
       expect(findModal().props('title')).toBe(I18N_MODAL_TITLE(artifacts.nodes[0].name));
     });
   });
 
   describe('when the artifact delete modal emits its primary event', () => {
-    it('triggers the destroyArtifact GraphQL mutation', async () => {
+    beforeEach(async () => {
       createComponent();
       await waitForPromises();
 
       wrapper.findComponent(ArtifactRow).vm.$emit('delete');
       wrapper.findComponent(ArtifactDeleteModal).vm.$emit('primary');
+    });
 
+    it('triggers the destroyArtifact GraphQL mutation', () => {
       expect(requestHandlers.destroyArtifactMutation).toHaveBeenCalledWith({
         id: artifacts.nodes[0].id,
       });
     });
+  });
 
-    it('displays an alert message and refetches artifacts when the mutation fails', async () => {
+  describe('when the mutation fails', () => {
+    beforeEach(async () => {
       createComponent({
-        destroyArtifactMutation: jest.fn().mockRejectedValue(new Error('Error!')),
+        handlers: {
+          destroyArtifactMutation: jest.fn().mockRejectedValue(new Error('Error!')),
+        },
       });
       await waitForPromises();
+    });
 
+    it('displays an alert message and refetches artifacts', async () => {
       expect(wrapper.emitted('refetch')).toBeUndefined();
 
       wrapper.findComponent(ArtifactRow).vm.$emit('delete');
@@ -109,13 +124,15 @@ describe('ArtifactsTableRowDetails component', () => {
   });
 
   describe('when the artifact delete modal is cancelled', () => {
-    it('does not trigger the destroyArtifact GraphQL mutation', async () => {
+    beforeEach(async () => {
       createComponent();
       await waitForPromises();
 
       wrapper.findComponent(ArtifactRow).vm.$emit('delete');
       wrapper.findComponent(ArtifactDeleteModal).vm.$emit('cancel');
+    });
 
+    it('does not trigger the destroyArtifact GraphQL mutation', () => {
       expect(requestHandlers.destroyArtifactMutation).not.toHaveBeenCalled();
     });
   });

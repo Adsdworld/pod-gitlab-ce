@@ -19,7 +19,7 @@ module MergeRequests
 
       other_merge_requests.find_each do |other_merge_request|
         # Update only MRs on projects that we have access to
-        next unless can?(current_user, :update_merge_request, other_merge_request.source_project)
+        next unless Ability.allowed?(current_user, :update_merge_request, other_merge_request.source_project)
 
         ::MergeRequests::UpdateService.new(
           project: other_merge_request.source_project,
@@ -28,7 +28,7 @@ module MergeRequests
             target_branch: merge_request.target_branch,
             target_branch_was_deleted: true
           }
-        ).execute(other_merge_request)
+        ).execute_without_rate_limiting(other_merge_request)
       end
     end
   end

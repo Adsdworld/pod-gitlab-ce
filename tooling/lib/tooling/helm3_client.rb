@@ -2,7 +2,7 @@
 
 require 'time'
 require 'json'
-require_relative '../../../lib/gitlab/popen' unless defined?(Gitlab::Popen)
+require 'gitlab/popen' unless defined?(Gitlab::Popen)
 
 module Tooling
   class Helm3Client
@@ -48,7 +48,9 @@ module Tooling
       if result.status.success?
         result.stdout.chomp.freeze
       else
-        raise CommandFailedError, "The `#{final_command_str}` command failed (status: #{result.status}) with the following error:\n#{result.stderr}"
+        raise CommandFailedError,
+          "The `#{final_command_str}` command failed (status: #{result.status}) " \
+            "with the following error:\n#{result.stderr}"
       end
     end
 

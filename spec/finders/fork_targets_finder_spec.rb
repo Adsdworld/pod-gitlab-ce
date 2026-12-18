@@ -71,6 +71,15 @@ RSpec.describe ForkTargetsFinder, feature_category: :source_code_management do
   describe '#execute' do
     it_behaves_like 'returns namespaces and groups'
 
+    context 'with a subgroup of a group the user owns' do
+      let_it_be(:subgroup) { create(:group, parent: owned_group) }
+
+      it 'includes the subgroup', :aggregate_failures do
+        expect(finder.execute).to include(subgroup)
+        expect(finder.execute(only_groups: true)).to include(subgroup)
+      end
+    end
+
     context 'when search is provided' do
       it 'filters the targets by the param' do
         expect(finder.execute(search: maintained_group.path)).to eq([maintained_group])

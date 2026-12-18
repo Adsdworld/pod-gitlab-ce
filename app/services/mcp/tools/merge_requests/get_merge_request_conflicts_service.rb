@@ -14,7 +14,7 @@ module Mcp
         end
 
         # Register version with schema definition
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :merge_requests,
           description: 'Get merge conflict content for a merge request that cannot be merged. ' \
             'Returns raw git conflict markers (<<<<<<, =======, >>>>>>>) exactly as they appear in conflicted files.',
@@ -55,6 +55,10 @@ module Mcp
 
             mr
           end
+        end
+
+        def governed_containers(arguments)
+          tool_governed_containers(arguments) { |args| [project(args)] }
         end
 
         def authorize!(params)

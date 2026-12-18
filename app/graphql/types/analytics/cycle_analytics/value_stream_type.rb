@@ -7,6 +7,11 @@ module Types
         graphql_name 'ValueStream'
 
         authorize :read_cycle_analytics
+        authorize_granular_token permissions: :read_cycle_analytics,
+          boundaries: [
+            { boundary: :namespace, boundary_type: :group },
+            { boundary: :project, boundary_type: :project }
+          ]
 
         field :id,
           type: ::Types::GlobalIDType[::Analytics::CycleAnalytics::ValueStream],

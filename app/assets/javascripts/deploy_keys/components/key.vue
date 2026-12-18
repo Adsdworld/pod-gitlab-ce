@@ -232,7 +232,6 @@ export default {
           :href="deployKey.editPath"
           :title="__('Edit')"
           :aria-label="__('Edit')"
-          data-container="body"
           icon="pencil"
           category="secondary"
         />
@@ -246,7 +245,6 @@ export default {
           category="secondary"
           variant="danger"
           icon="remove"
-          data-container="body"
         />
         <action-btn
           v-else-if="isEnabled"
@@ -255,7 +253,6 @@ export default {
           :title="__('Disable')"
           :aria-label="__('Disable')"
           :mutation="$options.confirmDisableMutation"
-          data-container="body"
           icon="cancel"
           category="secondary"
           variant="danger"

@@ -1,6 +1,6 @@
 <script>
 import { GlDrawer, GlButton, GlFormRadioGroup, GlFormRadio } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import { DRAWER_Z_INDEX } from '~/lib/utils/constants';
 import { getContentWrapperHeight } from '~/lib/utils/dom_utils';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
@@ -17,11 +17,6 @@ import {
 export default {
   name: 'SquashSettingsDrawer',
   DRAWER_Z_INDEX,
-  i18n: {
-    saveChanges: __('Save changes'),
-    cancel: __('Cancel'),
-    title: __('Squash commits when merging'),
-  },
   OPTIONS: [
     {
       value: SQUASH_SETTING_DO_NOT_ALLOW,
@@ -123,7 +118,7 @@ export default {
     v-on="glListeners()"
   >
     <template #title>
-      <h2 class="gl-my-0 gl-text-size-h2">{{ $options.i18n.title }}</h2>
+      <h2 class="gl-my-0 gl-text-size-h2">{{ __('Squash commits when merging') }}</h2>
     </template>
 
     <template #default>
@@ -136,10 +131,10 @@ export default {
 
       <div class="gl-flex gl-gap-3">
         <gl-button variant="confirm" :disabled="!hasChanged" :loading="isLoading" @click="submit">
-          {{ $options.i18n.saveChanges }}
+          {{ __('Save changes') }}
         </gl-button>
         <gl-button @click="$emit('close')">
-          {{ $options.i18n.cancel }}
+          {{ __('Cancel') }}
         </gl-button>
       </div>
     </template>

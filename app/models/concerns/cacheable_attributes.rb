@@ -3,6 +3,11 @@
 module CacheableAttributes
   extend ActiveSupport::Concern
 
+  # Cached in place of a record to remember that the table is empty; `cached` memoizes with
+  # `||=`, so a cached `nil` would be read from the cache backend again on every call. Blank
+  # on purpose, so that a process on an older version reads it as a miss and queries instead.
+  NO_RECORD = {}.freeze
+
   included do
     after_commit { self.class.expire }
 
@@ -22,6 +27,12 @@ module CacheableAttributes
     # Can be overridden
     def defaults
       {}
+    end
+
+    # Can be overridden: cache the absence of a record as well, so that callers stop
+    # querying the table on every call while there is no row.
+    def cache_absence?
+      false
     end
 
     def build_from_defaults(attributes = {})
@@ -50,15 +61,21 @@ module CacheableAttributes
 
     def current
       cached_record = cached
+      return if cached_record == NO_RECORD
       return cached_record if cached_record.present?
 
-      current_without_cache.tap { |current_record| current_record&.cache! }
-    rescue StandardError => e
-      if Rails.env.production?
-        Gitlab::AppLogger.warn("Cached record for #{name} couldn't be loaded, falling back to uncached record: #{e}")
-      else
-        raise e
+      current_without_cache.tap do |current_record|
+        if current_record
+          current_record.cache!
+        elsif cache_absence?
+          cache_absence!
+        end
       end
+    rescue StandardError => e
+      raise e unless Rails.env.production?
+
+      Gitlab::AppLogger.warn("Cached record for #{name} couldn't be loaded, falling back to uncached record: #{e}")
+
       # Fall back to an uncached value if there are any problems (e.g. Redis down)
       current_without_cache
     end
@@ -80,13 +97,21 @@ module CacheableAttributes
     def cache_backend
       Rails.cache
     end
+
+    def cache_absence!
+      cache_backend.write(cache_key, NO_RECORD, expires_in: cache_expires_in)
+    end
+
+    def cache_expires_in
+      Gitlab.config.gitlab['application_settings_cache_seconds'] || 60
+    end
   end
 
   def cache!
     self.class.cache_backend.write(
       self.class.cache_key,
       self,
-      expires_in: Gitlab.config.gitlab['application_settings_cache_seconds'] || 60
+      expires_in: self.class.cache_expires_in
     )
   end
 end

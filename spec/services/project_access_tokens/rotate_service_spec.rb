@@ -29,6 +29,7 @@ RSpec.describe ProjectAccessTokens::RotateService, feature_category: :system_acc
         let(:category) { described_class.name }
         let(:user) { token.user }
         let(:namespace) { project.namespace }
+
         subject(:track_event) { response }
       end
     end
@@ -70,6 +71,17 @@ RSpec.describe ProjectAccessTokens::RotateService, feature_category: :system_acc
 
           context 'when access level is not owner' do
             it_behaves_like "rotates token successfully"
+          end
+
+          context 'when rotate_resource_access_token is denied' do
+            before do
+              stub_ability(current_user, project, rotate_resource_access_token: false)
+            end
+
+            it 'does not rotate the token' do
+              expect(response).to be_error
+              expect(response.message).to eq(error_message)
+            end
           end
 
           context 'when access level is owner' do
@@ -195,7 +207,7 @@ RSpec.describe ProjectAccessTokens::RotateService, feature_category: :system_acc
       end
     end
 
-    context 'for token external status inheritance from current_user' do
+    context 'for the external status of the token user after rotation' do
       context 'when current user is maintainer' do
         before do
           project.add_maintainer(current_user)
@@ -206,7 +218,7 @@ RSpec.describe ProjectAccessTokens::RotateService, feature_category: :system_acc
             current_user.update!(external: true)
           end
 
-          it 'rotates token and token inherits current_user external status', :aggregate_failures do
+          it 'rotates token and token becomes external', :aggregate_failures do
             expect(current_user.external).to be(true)
             expect(token.user.external).to be(false)
 
@@ -216,7 +228,7 @@ RSpec.describe ProjectAccessTokens::RotateService, feature_category: :system_acc
             expect(new_token.user).to eq(token.user)
 
             expect(current_user.external).to be(true)
-            expect(new_token.user.external).to be(true)
+            expect(new_token.user.reload.external).to be(true)
           end
         end
 
@@ -225,7 +237,7 @@ RSpec.describe ProjectAccessTokens::RotateService, feature_category: :system_acc
             token.user.update!(external: true)
           end
 
-          it 'rotates token and token inherits current_user external status', :aggregate_failures do
+          it 'rotates token and token stays external', :aggregate_failures do
             expect(current_user.external).to be(false)
             expect(token.user.external).to be(true)
 
@@ -234,8 +246,21 @@ RSpec.describe ProjectAccessTokens::RotateService, feature_category: :system_acc
             new_token = response.payload[:personal_access_token]
             expect(new_token.user).to eq(token.user)
 
+            expect(new_token.user.reload.external).to be(true)
+          end
+        end
+
+        context 'when current_user is not external and token is not external' do
+          it 'rotates token and token stays internal', :aggregate_failures do
             expect(current_user.external).to be(false)
-            expect(new_token.user.external).to be(false)
+            expect(token.user.external).to be(false)
+
+            expect(response).to be_success
+
+            new_token = response.payload[:personal_access_token]
+            expect(new_token.user).to eq(token.user)
+
+            expect(new_token.user.reload.external).to be(false)
           end
         end
       end

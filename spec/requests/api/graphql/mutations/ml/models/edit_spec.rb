@@ -59,6 +59,14 @@ RSpec.describe 'Editing of a machine learning model', feature_category: :mlops d
       end
     end
 
+    context 'when description is omitted' do
+      it 'returns a validation error' do
+        edit_input.delete(:description)
+        post_graphql_mutation(mutation, current_user: current_user)
+        expect_graphql_errors_to_include('mlModelEdit must include the following argument: description.')
+      end
+    end
+
     context 'when the model exists' do
       before do
         model

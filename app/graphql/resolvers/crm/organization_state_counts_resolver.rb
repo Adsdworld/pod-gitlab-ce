@@ -7,6 +7,7 @@ module Resolvers
 
       authorize :read_crm_organization
       authorizes_object!
+      authorize_granular_token permissions: :read_crm_organization, boundary: :crm_group, boundary_type: :group
 
       type Types::CustomerRelations::OrganizationStateCountsType, null: true
 

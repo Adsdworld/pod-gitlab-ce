@@ -27,12 +27,26 @@ Each month you reserve the seats and GitLab Credits you expect to use, and GitLa
 
 You choose how much to reserve each month in the [Flex dashboard](gitlab_flex_dashboard.md), and you can change it without a new contract or amendment.
 
+With GitLab Flex, you do not buy additional seats, and you do not need a quote or contract amendment to add users.
+Instead, you can add users to your Flex subscription for the current month or future months.
+
 > [!note]
 > Flex purchases are governed by their own billing terms for seats and usage, which take precedence over the GitLab Subscription Agreement where the two conflict.
 > The standard add-on user and overage user billing processes do not apply to Flex. They continue to apply to any non-Flex subscriptions you hold.
 
 For a click-through demo, see [GitLab Flex](https://click-through-demo-generator-v-2-d63870.gitlab.io/demos/flex/).
 <!-- Demo published on 2026-07-08 -->
+
+## Flex versus seat-based subscriptions
+
+If you are familiar with a standard seat-based subscription, some common tasks work differently with GitLab Flex.
+
+| Task | Standard subscription | GitLab Flex |
+|:-----|:----------------------|:------------|
+| Add seats | [Buy more seats](manage_seats.md#buy-more-seats) in the Customers Portal or through your account team. | Increase your seat reservation for the next month in the Flex dashboard. No purchase, quote, or amendment is needed. |
+| Use more seats than you have | Billed as an overage through [quarterly reconciliation](quarterly_reconciliation.md) or at renewal. | Seats above your reservation draw from your balance at your negotiated per-seat rate, based on the highest seat count reached during the month. |
+| Reduce seats | Only at [renewal](manage_seats.md#reduce-seats). | Lower your seat reservation for the next month, as long as your total reservation stays at or above your minimum required reservation. |
+| Change between Premium and Ultimate | Upgrade through the Customers Portal or your account team. | Requires a contract amendment. Contact your account team. |
 
 ## Availability
 
@@ -72,7 +86,7 @@ Because an offline instance cannot send usage data to GitLab, you must report yo
 
 You can report your usage by uploading either:
 
-- The [usage report](../administration/license_usage.md#usage-report). After upload, reserved credits, on-demand usage, and seat charges are applied in the same way as for a connected instance.
+- The [usage report](../administration/license_usage.md#usage-report), which contains both consumption feature usage and seat usage.
 - The [license usage file](../administration/license_usage.md#license-usage-file), if the usage report is not available on your instance.
   In this case, credit usage is reconciled twice a year through a sales-assisted true-up process.
 
@@ -85,13 +99,12 @@ The AI Gateway authenticates to your instance with a service account token.
 > The credits you reserved for GitLab Duo Agent Platform for that period are still charged and any unused credits expire, so your reservation is consumed without reflecting your actual usage.
 
 You must upload your usage report by the second working day after the end of each month.
-Usage from a month that has already closed still draws from that month's reserved credits.
-Usage beyond reserved credits is on-demand and draws from your balance at the list rate.
+Uploading each month gives you and your GitLab account team the same usage data for conversations about your commitment.
 
 #### Report usage
 
 1. Export a usage report from your instance.
-   The report includes both credit usage and seat usage.
+   The exported file includes consumption feature usage, but the instance displays only seat usage.
 1. [Upload the report](../administration/license_usage.md#upload-a-usage-report) to the Customers Portal for the relevant subscription.
 
 ## Capabilities available with GitLab Flex
@@ -105,7 +118,7 @@ You can use [credit-based features](gitlab_credits.md#features) with GitLab Flex
 Your Flex agreement sets your seat tier, and your commitment covers the credit-based capabilities you use:
 
 - Seats are Premium or Ultimate, as set in your Flex agreement. To change tier, contact your GitLab account team, because a tier change requires a contract amendment.
-- Credit-based capabilities, such as GitLab Duo Agent Platform and GitLab Secrets Manager, are available as soon as your Flex subscription is activated. You enable a capability the same way as any other GitLab feature, and no contract change or amendment is required. For enablement steps, see the documentation for that capability.
+- Credit-based capabilities, such as GitLab Duo Agent Platform, GitLab Secrets Manager, and Artifact Central, are available as soon as your Flex subscription is activated. You enable a capability the same way as any other GitLab feature, and no contract change or amendment is required. For enablement steps, see the documentation for that capability.
   On an offline instance, see [Offline environments](#offline-environments) for the AI Gateway setup required before users start using GitLab Duo Agent Platform.
 
 Enabling a capability and reserving credits for it are separate actions. If you enable a capability without reserving credits, its usage is on-demand and draws from your balance at the list rate. To get your discounted rate, [reserve credits](gitlab_flex_dashboard.md#adjust-your-reservation) for that capability for the upcoming month.
@@ -137,13 +150,37 @@ Your minimum required reservation is shown on the Flex dashboard.
 
 You can change your monthly reservation for the upcoming month in the Flex dashboard, without a contract amendment. The following conditions apply:
 
-- Changes take effect at month boundaries. You cannot change a reservation mid-month. After a month begins, that month's reservation is final and you cannot adjust it.
+- Changes take effect at month boundaries. You cannot change a reservation mid-month. After the change due date passes, that month's reservation is final and you cannot adjust it.
 - Changes are due by the second-to-last day of the month. Submit changes before 11:59 PM UTC on the second-to-last day of the current month to apply them to the next month. For example, submit changes by July 30 to apply them to August. In the Flex dashboard, submit changes before the date shown in the **Reserve by** column for that month.
 - Your reservation cannot exceed 120% of your monthly commitment amount. Your monthly commitment amount is your annual commitment divided by 12. For example, with a $1,200,000 annual commitment, your monthly commitment amount is $100,000 and you can reserve up to $120,000 for a month. This ceiling is set when your contract starts and does not change during your term, including if you add to your commitment mid-term.
 - Your minimum required reservation is fixed. You cannot change the minimum monthly reservation fixed in your contract. This amount remains due for each remaining month of your term, even if your commitment is exhausted before the term ends.
 - Seat tier changes require a contract amendment. To change between Premium and Ultimate, contact your GitLab account team. A tier change takes effect on the first of the month and cannot be applied mid-month.
 
 Spend controls are the exception to the month-boundary rule. You can change a spend control for the current month at any time.
+
+## Add users to your Flex subscription
+
+You do not buy seats with GitLab Flex. Your seat count is managed through your monthly reservation,
+and every seat is charged at the per-seat rate negotiated in your Flex agreement.
+
+To add users:
+
+- **For the current month**: Add the users to your group or instance as usual.
+  Any seats above your reservation draw from your balance at your per-seat rate.
+  You are charged for the highest seat count reached during the month.
+- For the next month and beyond: [Increase your seat reservation](gitlab_flex_dashboard.md#adjust-your-reservation)
+  before the date in the **Reserve by** column. The new reservation carries over to later months until you change it.
+
+> [!note]
+> When [restricted access](manage_seats.md#restricted-access) is turned on, you cannot add users above your seat reservation.
+> You can change this setting [for a top-level group](../user/group/manage.md#turn-on-restricted-access)
+> or [for an instance](../administration/settings/sign_up_restrictions.md#turn-on-restricted-access).
+
+Contact your account team if you need to:
+
+- Change between Premium and Ultimate.
+- Change your minimum required reservation.
+- Discuss options when your consumption is outpacing your commitment.
 
 ## On-demand usage
 

@@ -30,7 +30,7 @@ class RecentSearchesRoot {
         eventHub.$on('recent-searches-updated', this.onRecentSearchesUpdated);
         eventHub.$on('request-clear-recent-searches', this.onRequestClearRecentSearches);
       },
-      beforeDestroy() {
+      beforeUnmount() {
         eventHub.$off('recent-searches-updated', this.onRecentSearchesUpdated);
         eventHub.$off('request-clear-recent-searches', this.onRequestClearRecentSearches);
       },

@@ -265,6 +265,8 @@ Choose the approach that best fits your deployment:
 
   ```mermaid
   graph TB
+      accTitle: NLB-only architecture
+      accDescr: Users connect over SSH, HTTP, and HTTPS to a Network Load Balancer, which forwards the traffic on ports 22, 80, and 443 to two Rails nodes.
       subgraph Diagram1["NLB Only"]
         U1["Users"]
         NLB1["Network Load Balancer<br/>(Port 22, 80, 443)"]
@@ -279,12 +281,14 @@ Choose the approach that best fits your deployment:
         NLB1 -->|"Port 80, 443"| R1A
         NLB1 -->|"Port 80, 443"| R1B
     end
-    ```
+  ```
 
 - Hybrid NLB/ALB:
 
   ```mermaid
   graph TB
+      accTitle: Hybrid NLB and ALB architecture
+      accDescr: A Network Load Balancer sends SSH traffic to two Rails nodes and HTTPS traffic to an Application Load Balancer, which forwards it to the Rails nodes.
       subgraph Diagram2["Hybrid NLB/ALB"]
           U2["Users"]
           NLB2["Network Load Balancer<br/>(Port 22, 443)"]
@@ -381,7 +385,7 @@ Create the network load balancer:
    | TLS | 443 | `gitlab-nlb-http-target` |
 
    For the TLS listener on port 443, under **Security Policy** settings:
-   - **Policy name**: Select a predefined security policy from the dropdown list. See [Predefined SSL Security Policies for Network Load Balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/create-tls-listener.html#describe-ssl-policies) in the AWS documentation. Check the GitLab codebase for a list of [supported SSL ciphers and protocols](https://gitlab.com/gitlab-org/gitlab/-/blob/9ee7ad433269b37251e0dd5b5e00a0f00d8126b4/lib/support/nginx/gitlab-ssl#L97-99).
+   - **Policy name**: Select a predefined security policy from the dropdown list. See [Predefined SSL Security Policies for Network Load Balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html) in the AWS documentation. Check the GitLab codebase for a list of [supported SSL ciphers and protocols](https://gitlab.com/gitlab-org/gitlab/-/blob/9ee7ad433269b37251e0dd5b5e00a0f00d8126b4/lib/support/nginx/gitlab-ssl#L97-99).
    - **Default SSL/TLS server certificate**: Select an SSL/TLS certificate from ACM or upload a certificate to IAM.
 
 1. Select **Create load balancer**.
@@ -914,7 +918,7 @@ Now that we have our EC2 instance ready, follow the [documentation to install Gi
 > We do not recommend using EFS because it can negatively impact the performance of GitLab. For more information, see the
 > [documentation about avoiding cloud-based file systems](../../administration/nfs.md#avoid-using-cloud-based-file-systems).
 
-If you do decide to use EFS, ensure that the [PosixUser](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-efs-accesspoint.html#cfn-efs-accesspoint-posixuser)
+If you do decide to use EFS, ensure that the [PosixUser](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-efs-accesspoint.html#cfn-efs-accesspoint-posixuser)
 attribute is either omitted or correctly specified with the UID and GID of the `git` user on the system that Gitaly is installed on.
 The UID and GID can be retrieved with the following commands:
 

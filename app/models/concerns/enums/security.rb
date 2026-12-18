@@ -24,7 +24,8 @@ module Enums # rubocop:disable Gitlab/BoundedContexts -- Existing module
       not_configured: 0,
       success: 1,
       failed: 2,
-      stale: 3
+      stale: 3,
+      not_run: 4
     }.freeze
 
     EDITABLE_STATES = {

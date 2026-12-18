@@ -1,7 +1,8 @@
 .sentry-set-commits: &sentry-set-commits
   stage: notify
+  dependencies: []
   image:
-    name: ${GITLAB_DEPENDENCY_PROXY_ADDRESS}getsentry/sentry-cli:3.8.0
+    name: ${GITLAB_DEPENDENCY_PROXY_ADDRESS}getsentry/sentry-cli:3.8.2
     entrypoint: [""]
   rules:
     - if: '$SENTRY_AUTH_TOKEN == null || $SENTRY_AUTH_TOKEN == ""'

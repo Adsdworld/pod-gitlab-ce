@@ -39,17 +39,11 @@ module Gitlab
       def valid?
         return false if @errors.any?
 
-        unless validate_remote
-          @errors << 'Make sure a <remote> tag is present and is valid.'
-        end
+        @errors << 'Make sure a <remote> tag is present and is valid.' unless validate_remote
 
-        unless validate_projects
-          @errors << 'Make sure every <project> tag has name and path attributes.'
-        end
+        @errors << 'Make sure every <project> tag has name and path attributes.' unless validate_projects
 
-        unless validate_scheme
-          @errors << 'Make sure the url does not start with javascript'
-        end
+        @errors << 'Make sure the url does not start with javascript' unless validate_scheme
 
         @errors.empty?
       end

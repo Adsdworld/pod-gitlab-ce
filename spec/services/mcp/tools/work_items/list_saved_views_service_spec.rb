@@ -46,14 +46,6 @@ RSpec.describe Mcp::Tools::WorkItems::ListSavedViewsService, feature_category: :
     end
   end
 
-  describe '#perform_default' do
-    it 'delegates to perform_v0_1_0' do
-      expect(service).to receive(:perform_v0_1_0).with(arguments)
-
-      service.send(:perform_default, arguments)
-    end
-  end
-
   describe '#execute', :aggregate_failures do
     it 'lists the saved views the user can see in the group' do
       expect(result[:isError]).to be(false)

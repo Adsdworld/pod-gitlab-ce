@@ -7,7 +7,7 @@ RSpec.describe Packages::SemVer, feature_category: :package_registry do
     context "with #{str}" do
       it "returns #{described_class.new(major, minor, patch, prerelease, build, prefixed: true)} with prefix" do
         expected = described_class.new(major, minor, patch, prerelease, build, prefixed: true)
-        expect(described_class.parse('v' + str, prefixed: true)).to eq(expected)
+        expect(described_class.parse("v#{str}", prefixed: true)).to eq(expected)
       end
 
       it "returns #{described_class.new(major, minor, patch, prerelease, build)} without prefix" do
@@ -20,7 +20,7 @@ RSpec.describe Packages::SemVer, feature_category: :package_registry do
   shared_examples '#parse with an invalid semver' do |str|
     context "with #{str}" do
       it 'returns nil with prefix' do
-        expect(described_class.parse('v' + str, prefixed: true)).to be_nil
+        expect(described_class.parse("v#{str}", prefixed: true)).to be_nil
       end
 
       it 'returns nil without prefix' do

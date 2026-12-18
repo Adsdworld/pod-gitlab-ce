@@ -78,6 +78,8 @@ module MergeRequests
       gitaly_context = params.with_indifferent_access[:gitaly_context]
       defer_request_completion = params.with_indifferent_access[:defer_request_completion]
       checkout_sha = params.with_indifferent_access[:checkout_sha]
+      pipeline_params = params.with_indifferent_access
+        .slice(:variables_attributes, :inputs, :ignore_skip_ci).to_hash.symbolize_keys
 
       result = MergeRequests::CreatePipelineService
         .new(
@@ -90,7 +92,7 @@ module MergeRequests
             gitaly_context: gitaly_context,
             defer_request_completion: defer_request_completion,
             checkout_sha: checkout_sha
-          }
+          }.merge(pipeline_params)
         ).execute(merge_request)
 
       raise PipelineCreationRetryError, result.message if result&.error? && result.reason == :retriable_error

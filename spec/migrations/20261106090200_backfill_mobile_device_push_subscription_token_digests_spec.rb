@@ -4,7 +4,7 @@ require 'spec_helper'
 require_migration!
 
 RSpec.describe BackfillMobileDevicePushSubscriptionTokenDigests, migration: :gitlab_main_user,
-  feature_category: :notifications do
+  feature_category: :mobile do
   let(:organizations) { table(:organizations) }
   let(:users) { table(:users) }
   let(:subscriptions) { table(:mobile_device_push_subscriptions) }

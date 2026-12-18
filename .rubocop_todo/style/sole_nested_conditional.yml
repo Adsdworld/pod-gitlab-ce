@@ -25,7 +25,6 @@ Style/SoleNestedConditional:
     - 'lib/banzai/filter/ascii_doc_sanitization_filter.rb'
     - 'lib/gitlab/auth.rb'
     - 'lib/gitlab/config/entry/configurable.rb'
-    - 'lib/gitlab/config/entry/validators.rb'
     - 'lib/gitlab/database/each_database.rb'
     - 'lib/gitlab/email/handler/reply_processing.rb'
     - 'lib/gitlab/user_access.rb'

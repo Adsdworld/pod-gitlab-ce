@@ -268,6 +268,20 @@ RSpec.describe Banzai::Filter::RepositoryLinkFilter, feature_category: :markdown
         .to eq "/#{project_path}/-/raw/#{ref}/files/images/logo-black.png"
     end
 
+    it 'rebuilds relative URL for an AVIF image in the repo' do
+      expected_sha = (commit || project.commit(ref)).sha
+
+      allow(project.repository).to receive(:get_blob_types).and_call_original
+      allow(project.repository).to receive(:get_blob_types)
+        .with([[expected_sha, 'files/images/logo.avif']], 1)
+        .and_return({ 'files/images/logo.avif' => :blob })
+
+      doc = filter(image('files/images/logo.avif'))
+
+      expect(doc.at_css('img')['src'])
+        .to eq "/#{project_path}/-/raw/#{ref}/files/images/logo.avif"
+    end
+
     it 'rebuilds relative URL for link to an image in the repo' do
       doc = filter(link('files/images/logo-black.png'))
 

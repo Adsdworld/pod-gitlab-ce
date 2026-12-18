@@ -95,9 +95,7 @@ class ServiceDeskSetting < ApplicationRecord
   end
 
   def valid_issue_template
-    if issue_template_missing?
-      errors.add(:issue_template_key, 'is empty or does not exist')
-    end
+    errors.add(:issue_template_key, 'is empty or does not exist') if issue_template_missing?
   end
 
   def valid_project_key
@@ -149,7 +147,7 @@ class ServiceDeskSetting < ApplicationRecord
     return false unless project_key
 
     settings = self.class.with_project_key(project_key).where.not(project_id: project_id).preload(:project)
-    project_slug = self.project.full_path_slug
+    project_slug = project.full_path_slug
 
     settings.any? do |setting|
       setting.project.full_path_slug == project_slug

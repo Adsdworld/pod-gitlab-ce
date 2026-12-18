@@ -337,7 +337,10 @@ RSpec.describe ::RapidDiffs::MergeRequestPresenter, feature_category: :code_revi
       end
 
       context 'when linked file is present and page has more diffs to stream' do
-        let(:diff_file) { build(:diff_file, old_path: 'test.txt', new_path: 'test.txt') }
+        let(:diff_file) do
+          build(:diff_file, diff: Gitlab::Git::Diff.new({ old_path: 'test.txt', new_path: 'test.txt', diff: '' }))
+        end
+
         let(:diff_files) do
           raw = instance_double(Gitlab::Git::DiffCollection)
           allow(raw).to receive_messages(first: diff_file, decorate!: raw)
@@ -354,6 +357,20 @@ RSpec.describe ::RapidDiffs::MergeRequestPresenter, feature_category: :code_revi
           expected = "#{base_path}/diffs_stream?diff_id=#{resolved_diff_id}" \
             "&skip_new_path=test.txt&skip_old_path=test.txt&view=inline"
           is_expected.to eq(expected)
+        end
+
+        context 'when the link names only the new path' do
+          let(:diff_file) do
+            build(:diff_file, diff: Gitlab::Git::Diff.new({ old_path: 'old.txt', new_path: 'new.txt', diff: '' }))
+          end
+
+          let(:request_params) { { new_path: 'new.txt' } }
+
+          it 'skips the linked file by both of its paths' do
+            expected = "#{base_path}/diffs_stream?diff_id=#{resolved_diff_id}" \
+              "&skip_new_path=new.txt&skip_old_path=old.txt&view=inline"
+            is_expected.to eq(expected)
+          end
         end
       end
 
@@ -586,14 +603,6 @@ RSpec.describe ::RapidDiffs::MergeRequestPresenter, feature_category: :code_revi
     subject(:method) { presenter.report_abuse_path }
 
     it { is_expected.to eq('/-/abuse_reports/add_category') }
-  end
-
-  describe '#new_comment_template_paths' do
-    subject(:method) { presenter.new_comment_template_paths }
-
-    it 'returns the user comment templates entry' do
-      expect(method).to match_array([{ text: 'Your comment templates', href: '/-/profile/comment_templates' }])
-    end
   end
 
   describe '#versions' do

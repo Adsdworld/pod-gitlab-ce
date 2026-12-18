@@ -9,6 +9,7 @@ module UserStatusCleanup
 
     # rubocop:disable Scalability/CronWorkerContext
     include CronjobQueue
+
     # rubocop:enable Scalability/CronWorkerContext
 
     feature_category :user_profile

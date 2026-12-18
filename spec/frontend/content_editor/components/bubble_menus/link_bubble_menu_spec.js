@@ -441,7 +441,6 @@ describe('content_editor/components/bubble_menus/link_bubble_menu', () => {
       window.gon = {
         ...createGon(false),
         iframe_rendering_providers: iframeProviders(),
-        features: { allowIframesInMarkdown: true },
       };
 
       tiptapEditor = createTestEditor({ extensions: [Link, Iframe] });

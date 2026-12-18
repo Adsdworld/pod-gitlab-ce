@@ -24,6 +24,10 @@ import {
 } from '../test_constants';
 
 const retinaImageSize = { width: 663, height: 325 };
+const PROJECT_WIKI_ATTACHMENT_IMAGE_AVIF_HTML = PROJECT_WIKI_ATTACHMENT_IMAGE_HTML.replace(
+  /test-file\.png/g,
+  'test-file.avif',
+);
 
 jest.mock('~/lib/utils/media_utils');
 
@@ -45,6 +49,7 @@ describe('content_editor/extensions/attachment', () => {
   const imageFile = new File(['foo'], 'test-file.png', { type: 'image/png' });
   const imageFileRetina = new File(['foo'], 'test-file.png', { type: 'image/png' });
   const imageFileSvg = new File(['foo'], 'test-file.svg', { type: 'image/svg+xml' });
+  const imageFileAvif = new File(['foo'], 'test-file.avif', { type: 'image/avif' });
   const audioFile = new File(['foo'], 'test-file.mp3', { type: 'audio/mpeg' });
   const videoFile = new File(['foo'], 'test-file.mp4', { type: 'video/mp4' });
   const videoFile1 = new File(['foo'], 'test-file1.mp4', { type: 'video/mp4' });
@@ -138,6 +143,7 @@ describe('content_editor/extensions/attachment', () => {
       nodeType           | html                                           | file                 | mediaType
       ${'image'}         | ${PROJECT_WIKI_ATTACHMENT_IMAGE_HTML}          | ${imageFile}         | ${(attrs) => image(attrs)}
       ${'image'}         | ${PROJECT_WIKI_ATTACHMENT_IMAGE_SVG_HTML}      | ${imageFileSvg}      | ${(attrs) => image(attrs)}
+      ${'image'}         | ${PROJECT_WIKI_ATTACHMENT_IMAGE_AVIF_HTML}     | ${imageFileAvif}     | ${(attrs) => image(attrs)}
       ${'audio'}         | ${PROJECT_WIKI_ATTACHMENT_AUDIO_HTML}          | ${audioFile}         | ${(attrs) => audio(attrs)}
       ${'video'}         | ${PROJECT_WIKI_ATTACHMENT_VIDEO_HTML}          | ${videoFile}         | ${(attrs) => video(attrs)}
       ${'drawioDiagram'} | ${PROJECT_WIKI_ATTACHMENT_DRAWIO_DIAGRAM_HTML} | ${drawioDiagramFile} | ${(attrs) => drawioDiagram(attrs)}

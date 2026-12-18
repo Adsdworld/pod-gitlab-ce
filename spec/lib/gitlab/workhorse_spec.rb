@@ -12,6 +12,17 @@ RSpec.describe Gitlab::Workhorse, feature_category: :gitaly do
 
   let(:repository) { project.repository }
 
+  shared_context 'with the project routed through gitway' do
+    let(:gitway_address) { 'tcp://gitway.example.com:8075' }
+
+    before do
+      stub_storage_settings(
+        'default' => { 'gitaly_address' => 'tcp://gitaly.example.com:8075', 'gitway_address' => gitway_address }
+      )
+      stub_feature_flags(route_gitaly_through_gitway: false, route_gitaly_through_gitway_for_project: project)
+    end
+  end
+
   def decode_workhorse_header(array)
     key, value = array
     command, encoded_params = value.split(":")
@@ -490,6 +501,8 @@ RSpec.describe Gitlab::Workhorse, feature_category: :gitaly do
         GL_REPOSITORY: "project-#{project.id}",
         ShowAllRefs: false,
         NeedAudit: false,
+        PendingRepositoryCreation: false,
+        PendingRepositoryDefaultBranch: '',
         ProjectID: project.id,
         RootNamespaceID: project.root_namespace.id
       }
@@ -505,6 +518,15 @@ RSpec.describe Gitlab::Workhorse, feature_category: :gitaly do
     subject { described_class.git_http_ok(repository, Gitlab::GlRepository::PROJECT, user, action) }
 
     it { expect(subject).to include(params) }
+
+    context 'when the repository creation is pending' do
+      subject do
+        described_class.git_http_ok(repository, Gitlab::GlRepository::PROJECT, user, action,
+          pending_repository_default_branch: 'trunk')
+      end
+
+      it { is_expected.to include(PendingRepositoryCreation: true, PendingRepositoryDefaultBranch: 'trunk') }
+    end
 
     context 'when the repo_type is a wiki' do
       let(:params) do
@@ -539,6 +561,14 @@ RSpec.describe Gitlab::Workhorse, feature_category: :gitaly do
       let(:action) { 'git_upload_pack' }
 
       it { expect(subject).to include(gitaly_params) }
+
+      context 'when the project is routed through gitway' do
+        include_context 'with the project routed through gitway'
+
+        it 'hands Workhorse the gitway_address' do
+          expect(subject.dig(:GitalyServer, :address)).to eq(gitway_address)
+        end
+      end
 
       context 'show_all_refs enabled' do
         subject { described_class.git_http_ok(repository, Gitlab::GlRepository::PROJECT, user, action, show_all_refs: true) }
@@ -1147,6 +1177,14 @@ RSpec.describe Gitlab::Workhorse, feature_category: :gitaly do
     end
 
     subject(:result) { described_class.send(:gitaly_server_hash, repository) }
+
+    context 'when the project is routed through gitway' do
+      include_context 'with the project routed through gitway'
+
+      it 'hands Workhorse the gitway_address' do
+        expect(result[:address]).to eq(gitway_address)
+      end
+    end
 
     context 'when retry_policy is present' do
       before do

@@ -101,27 +101,21 @@ module API
                 not_found!('Packages') if packages.empty?
 
                 include_time = npm_metadata_time_enabled?(group_or_namespace)
+                include_integrity = npm_metadata_dist_integrity_enabled?(group_or_namespace)
               else
                 authorize_read_package!(project)
                 include_time = npm_metadata_time_enabled?(group_or_namespace)
+                include_integrity = npm_metadata_dist_integrity_enabled?(group_or_namespace)
 
                 # The response is built from one project's packages, which is what its metadata cache holds.
-                if Feature.enabled?(:npm_namespace_metadata_cache, group_or_namespace.root_ancestor)
-                  metadata_cache = ::Packages::Npm::MetadataCache
-                    .find_by_package_name_and_project_id(package_name, project.id)
-
-                  if metadata_cache&.servable?(include_time: include_time)
-                    metadata_cache.touch_last_downloaded_at unless request.head?
-                    present_carrierwave_file!(metadata_cache.file)
-
-                    break
-                  end
-
-                  enqueue_sync_npm_metadata_cache_worker(project, package_name)
-                end
+                break if present_npm_metadata_cache_file_or_enqueue_rebuild!(
+                  project, package_name, include_time: include_time, include_integrity: include_integrity
+                )
               end
 
-              metadata = generate_metadata_service(packages, include_time: include_time).execute.payload
+              metadata = generate_metadata_service(
+                packages, include_time: include_time, include_integrity: include_integrity
+              ).execute.payload
               present metadata, with: ::API::Entities::NpmPackage
             end
           end

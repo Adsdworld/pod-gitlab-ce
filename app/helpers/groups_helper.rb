@@ -39,7 +39,9 @@ module GroupsHelper
   end
 
   def can_create_organization_from_group_settings?(group)
-    return false unless Organizations::Release.enabled?(:create_org_from_group_settings, group)
+    return false unless link_group_to_new_organization?(group) ||
+      Organizations::Release.enabled?(:create_org_from_group_settings, group)
+
     return false unless group.root?
     return false unless can?(current_user, :admin_group, group)
 
@@ -47,6 +49,17 @@ module GroupsHelper
     return Gitlab.com? if Organizations::Organization.default?(group.organization_id) # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- self-managed can only have a single organization, see https://handbook.gitlab.com/handbook/engineering/architecture/design-documents/organization/decisions/007_self_managed_dedicated_single_organization/
 
     group.organization.unconfirmed?
+  end
+
+  def link_group_to_new_organization?(group)
+    Organizations::Organization.default?(group.organization_id) &&
+      Organizations::Release.enabled?(:create_linked_org_from_group_settings, group) &&
+      Organizations::LinkedGroup.enabled_for?(group.organization)
+  end
+
+  def linked_organization_for_group(group)
+    organization_id = Organizations::LinkedGroup.organization_id_linked_to(group.id)
+    Organizations::Organization.find_by_id(organization_id) if organization_id
   end
 
   def show_prevent_inviting_groups_outside_hierarchy_setting?(group)
@@ -115,7 +128,7 @@ module GroupsHelper
   end
 
   def render_setting_to_allow_project_access_token_creation?(group)
-    group.root? && Ability.allowed?(current_user, :admin_setting_to_allow_resource_access_token_creation, group)
+    group.root? && Ability.allowed?(current_user, :update_resource_access_token_setting, group)
   end
 
   def show_thanks_for_purchase_alert?(quantity)
@@ -171,6 +184,10 @@ module GroupsHelper
     group.root? && Feature.enabled?(:group_overview_sidebar, group)
   end
 
+  def show_trial_first_steps_checklist?(_group)
+    false
+  end
+
   def group_settings_readme_app_data(group)
     {
       group_readme_path: group.group_readme&.present&.web_path,
@@ -207,14 +224,14 @@ module GroupsHelper
     {
       visibility_level: group.visibility_level,
       can_change_visibility_level: can_change_group_visibility_level?(group).to_s,
-      visibility_levels: all_visibility_levels.to_json,
       public_visibility_billing_path: group_public_visibility_billing_path(group),
       disabled_visibility_levels: group_disabled_visibility_levels(group).to_json
     }
   end
 
   # Disabled visibility levels mapped to the reason they are disabled. Mirrors
-  # the popovers in `shared/_visibility_radios.html.haml`.
+  # the popovers in `shared/_visibility_radios.html.haml`. Keep the reasons in
+  # sync with `DISABLED_VISIBILITY_LEVEL_REASONS` in `group_general_settings.vue`.
   def group_disabled_visibility_levels(group)
     all_visibility_levels.each_with_object({}) do |level, levels|
       next unless disabled_visibility_level?(group, level)
@@ -227,22 +244,13 @@ module GroupsHelper
   # disallowed by the organization or parent is disallowed by a child.
   def group_disabled_visibility_level_reason(group, level)
     if restricted_visibility_level?(level)
-      s_('VisibilityLevel|This visibility level has been restricted by your administrator.')
+      :restricted
     elsif disallowed_visibility_level_by_parent?(group, level)
-      s_('VisibilityLevel|This visibility level is not allowed because the parent group has a more ' \
-        'restrictive visibility level.')
+      :parent
     elsif disallowed_visibility_level_by_organization?(group, level)
-      s_('VisibilityLevel|This visibility level is not allowed because the organization has a more ' \
-        'restrictive visibility level.')
+      :organization
     else
-      # The link placeholders are kept for the client, which renders the link.
-      format(
-        s_('VisibilityLevel|This visibility level is not allowed because a child of %{group_name} has a ' \
-          'less restrictive visibility level. %{learn_more_link_start}Learn more%{learn_more_link_end}.'),
-        group_name: group.name,
-        learn_more_link_start: '%{linkStart}',
-        learn_more_link_end: '%{linkEnd}'
-      )
+      :child
     end
   end
 
@@ -251,7 +259,7 @@ module GroupsHelper
       resource_type: 'group',
       resource_id: group.id,
       resource_path: group_path(group),
-      marked_for_deletion: group.scheduled_for_deletion_in_hierarchy_chain?.to_s
+      marked_for_deletion: group.deletion_in_progress_or_scheduled_in_hierarchy_chain?.to_s
     }
   end
 

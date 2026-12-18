@@ -63,6 +63,8 @@ addr = "localhost:3445"
 [metrics_listener.tls]
 certificate = "/path/to/certificate"
 key = "/path/to/private/key"
+[gitway]
+url = "http://gitway.internal:8181"
 `
 	_, err = io.WriteString(f, data)
 	require.NoError(t, err)
@@ -84,6 +86,7 @@ key = "/path/to/private/key"
 	require.Equal(t, []string{"10.0.0.1/8"}, cfg.TrustedCIDRsForPropagation)
 	require.Equal(t, []string{"gitlab.example.com"}, cfg.TrustedForwardedHosts)
 	require.Equal(t, 60*time.Second, cfg.ShutdownTimeout.Duration)
+	require.Equal(t, "http://gitway.internal:8181", cfg.GitwayURL().String())
 
 	listenerConfigs := []config.ListenerConfig{
 		{
@@ -184,16 +187,17 @@ func TestConfigDefaults(t *testing.T) {
 	require.Equal(t, expectedBoot, boot)
 
 	expectedCfg := &config.Config{
-		Backend:                  upstream.DefaultBackend,
-		CableBackend:             upstream.DefaultBackend,
-		Version:                  "(unknown version)",
-		DocumentRoot:             "public",
-		ProxyHeadersTimeout:      5 * time.Minute,
-		APIQueueTimeout:          queueing.DefaultTimeout,
-		APICILongPollingDuration: 50 * time.Nanosecond, // TODO this is meant to be 50*time.Second but it has been wrong for ages
-		ImageResizerConfig:       config.DefaultImageResizerConfig,
-		MetadataConfig:           config.DefaultMetadataConfig,
-		CircuitBreakerConfig:     config.DefaultCircuitBreakerConfig,
+		Backend:                       upstream.DefaultBackend,
+		CableBackend:                  upstream.DefaultBackend,
+		Version:                       "(unknown version)",
+		DocumentRoot:                  "public",
+		ProxyHeadersTimeout:           5 * time.Minute,
+		APIQueueTimeout:               queueing.DefaultTimeout,
+		APICILongPollingDuration:      50 * time.Nanosecond, // TODO this is meant to be 50*time.Second but it has been wrong for ages
+		ImageResizerConfig:            config.DefaultImageResizerConfig,
+		MetadataConfig:                config.DefaultMetadataConfig,
+		CircuitBreakerConfig:          config.DefaultCircuitBreakerConfig,
+		NginxResponseBufferingControl: true,
 	}
 
 	require.Equal(t, expectedCfg, cfg)
@@ -219,16 +223,17 @@ func TestCableConfigDefault(t *testing.T) {
 	require.Equal(t, expectedBoot, boot)
 
 	expectedCfg := &config.Config{
-		Backend:                  backendURL,
-		CableBackend:             backendURL,
-		Version:                  "(unknown version)",
-		DocumentRoot:             "public",
-		ProxyHeadersTimeout:      5 * time.Minute,
-		APIQueueTimeout:          queueing.DefaultTimeout,
-		APICILongPollingDuration: 50 * time.Nanosecond,
-		ImageResizerConfig:       config.DefaultImageResizerConfig,
-		MetadataConfig:           config.DefaultMetadataConfig,
-		CircuitBreakerConfig:     config.DefaultCircuitBreakerConfig,
+		Backend:                       backendURL,
+		CableBackend:                  backendURL,
+		Version:                       "(unknown version)",
+		DocumentRoot:                  "public",
+		ProxyHeadersTimeout:           5 * time.Minute,
+		APIQueueTimeout:               queueing.DefaultTimeout,
+		APICILongPollingDuration:      50 * time.Nanosecond,
+		ImageResizerConfig:            config.DefaultImageResizerConfig,
+		MetadataConfig:                config.DefaultMetadataConfig,
+		CircuitBreakerConfig:          config.DefaultCircuitBreakerConfig,
+		NginxResponseBufferingControl: true,
 	}
 	require.Equal(t, expectedCfg, cfg)
 }
@@ -279,23 +284,24 @@ func TestConfigFlagParsing(t *testing.T) {
 	require.Equal(t, expectedBoot, boot)
 
 	expectedCfg := &config.Config{
-		DocumentRoot:             "document root",
-		DevelopmentMode:          true,
-		Backend:                  backendURL,
-		Socket:                   "auth socket",
-		CableBackend:             cableURL,
-		CableSocket:              "cable socket",
-		Version:                  "(unknown version)",
-		ProxyHeadersTimeout:      10 * time.Minute,
-		APILimit:                 234,
-		APIQueueLimit:            345,
-		APIQueueTimeout:          123 * time.Second,
-		APICILongPollingDuration: 234 * time.Second,
-		PropagateCorrelationID:   true,
-		ImageResizerConfig:       config.DefaultImageResizerConfig,
-		MetadataConfig:           config.DefaultMetadataConfig,
-		MetricsListener:          &config.ListenerConfig{Network: "tcp", Addr: "prometheus listen addr"},
-		CircuitBreakerConfig:     config.DefaultCircuitBreakerConfig,
+		DocumentRoot:                  "document root",
+		DevelopmentMode:               true,
+		Backend:                       backendURL,
+		Socket:                        "auth socket",
+		CableBackend:                  cableURL,
+		CableSocket:                   "cable socket",
+		Version:                       "(unknown version)",
+		ProxyHeadersTimeout:           10 * time.Minute,
+		APILimit:                      234,
+		APIQueueLimit:                 345,
+		APIQueueTimeout:               123 * time.Second,
+		APICILongPollingDuration:      234 * time.Second,
+		PropagateCorrelationID:        true,
+		ImageResizerConfig:            config.DefaultImageResizerConfig,
+		MetadataConfig:                config.DefaultMetadataConfig,
+		MetricsListener:               &config.ListenerConfig{Network: "tcp", Addr: "prometheus listen addr"},
+		CircuitBreakerConfig:          config.DefaultCircuitBreakerConfig,
+		NginxResponseBufferingControl: true,
 	}
 	require.Equal(t, expectedCfg, cfg)
 }

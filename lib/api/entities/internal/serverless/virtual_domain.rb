@@ -6,7 +6,7 @@ module API
       module Serverless
         class VirtualDomain < Grape::Entity
           expose :certificate, :key
-          expose :lookup_paths, using: LookupPath
+          expose :lookup_paths, using: LookupPath, documentation: { is_array: true }
         end
       end
     end

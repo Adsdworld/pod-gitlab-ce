@@ -61,7 +61,7 @@ class SnippetStatistics < ApplicationRecord
 
   def update_author_root_storage_statistics
     run_after_commit do
-      Namespaces::ScheduleAggregationWorker.perform_async(snippet.author.namespace_id)
+      Namespaces::ScheduleAggregationWorker.schedule_for(snippet.author.namespace)
     end
   end
 

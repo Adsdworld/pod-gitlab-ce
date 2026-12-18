@@ -53,10 +53,7 @@ To bring the former primary site up to date:
 
    > [!note]
    > - If you [disabled the primary site permanently](_index.md#step-1-permanently-disable-the-primary-site),
-   >   you need to undo those steps now. For distributions with systemd, such as Debian/Ubuntu/CentOS7+, you must run
-   >   `sudo systemctl enable gitlab-runsvdir`. For distributions without systemd, such as CentOS 6, you need to install
-   >   the GitLab instance from scratch and set it up as a secondary site by
-   >   following [Setup instructions](../setup/_index.md). In this case, you don't need to follow the next step.
+   >   undo those steps now with `sudo systemctl enable gitlab-runsvdir`.
    > - If you [changed the DNS records](_index.md#optional-updating-the-primary-domain-dns-record)
    >   for this site during disaster recovery procedure you may need to
    >   [block all the writes to this site](planned_failover.md#prevent-updates-to-the-primary-site)
@@ -170,6 +167,131 @@ When you add a secondary site which has preexisting blobs data, then the seconda
 If the secondary site's copy is actually corrupted, then background verification will eventually fail, and the blob will be resynced.
 
 Blobs will only be skipped in this manner if they do not have a corresponding registry record in the Geo tracking database. The conditions are strict because resyncing is almost always intentional, and we cannot risk mistakenly skipping a transfer.
+
+### Bulk registry marking for object storage
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/274960) in GitLab 19.7.
+
+{{< /history >}}
+
+When you reattach a site that shares its object storage contents with the primary site, Geo still checks every
+blob one by one before it skips the download. On an instance with millions of CI job artifacts, this can take days.
+The `geo:tools:mark_object_storage_registries_synced` Rake task marks these registries as synced and verified in bulk,
+from one listing of the bucket.
+
+The task supports:
+
+- CI job artifacts
+- CI pipeline artifacts
+- Merge request diffs stored in object storage
+
+Prerequisites:
+
+- The secondary site has **Allow this secondary site to replicate content on Object Storage** turned on, and
+  selective sync turned off.
+- Verification is turned on for the data types.
+- The data types are stored in Amazon S3. Other object storage providers are not supported.
+- CI pipeline artifacts are in the same bucket and bucket prefix as CI job artifacts.
+- You know when the failover started. Records created on the other site after that time can have the same ID as a
+  different record on this site, so they must be synced the usual way.
+
+The task accepts these environment variables:
+
+| Variable         | Required | Description |
+|------------------|----------|-------------|
+| `GEO_NODE_NAME`  | Yes      | Name of the secondary site. The task stops if it runs on a different site. |
+| `CUTOFF`         | Yes      | ISO 8601 time when the failover started, not in the future. Only records created before it are marked. |
+| `DRY_RUN`        | No       | Set to `false` to mark the registries. With any other value, or without it, the task only reads. |
+| `DATA_TYPES`     | No       | Comma-separated list of `job_artifact`, `pipeline_artifact`, and `merge_request_diff`. Defaults to all of them. |
+| `SHARD_INDEX`    | No       | Index of this run, from `0` to `SHARD_COUNT - 1`. Defaults to `0`. |
+| `SHARD_COUNT`    | No       | Number of runs that split the work. Defaults to `1`. |
+| `MATCH_ALL_ROWS` | No       | Set to `true` to evaluate every registry, not only the ones that were never synced. Cannot be combined with `DRY_RUN=false`. |
+
+The task marks a registry only when all of these conditions are true:
+
+- The registry has never been synced or verified.
+- The record was created before `CUTOFF`.
+- The file is in object storage and its key is in the bucket listing.
+- The primary site verified the record, and the checksum it recorded matches the size in the listing.
+  For files in object storage, Geo verification compares the file size only, not the content, and the task
+  gives the same guarantee.
+- For CI job artifacts, the size of the record also matches the size in the listing.
+
+Every other registry is left for the usual sync. This includes older CI job artifacts stored on the legacy path,
+which the task counts as `not_listed`. After the task writes a registry, it reads the primary site's
+verification state again. If that state changed in the meantime, the registry goes back to pending so that Geo syncs
+it again.
+
+#### Mark registries in bulk
+
+To mark the registries:
+
+1. On the secondary site, run the task without `DRY_RUN` first. It only reads, and its output shows how many
+   registries it would mark:
+
+   ```shell
+   sudo GEO_NODE_NAME="<secondary site name>" CUTOFF="2026-01-10T08:00:00Z" \
+     gitlab-rake geo:tools:mark_object_storage_registries_synced
+   ```
+
+1. Check the `RESULT` line. For each data type, `matched` is the number of registries the task would mark. The
+   other counters give the reasons registries were left out. `planned_ids` is the number of records the task
+   looked at, and `not_eligible` counts the ones whose registry Geo already synced, failed, or started.
+   `not_replicable` counts records Geo does not replicate to this site, for example merge request diffs stored
+   in the database. They never get a registry. `no_registry_row` counts records the secondary site has not
+   created a registry for yet.
+1. Run the task again with `DRY_RUN=false`. It first creates the missing registries, the ones counted as
+   `no_registry_row`, and then marks them with the others. `created_rows` is the number of registries it created.
+   A created registry that does not meet the conditions stays pending for the usual sync.
+   The task also creates registries for records created after `CUTOFF`, as Geo would. It does not mark them and
+   counts them as `not_found_or_after_cutoff`, so `created_rows` can be higher than `updated`.
+
+   ```shell
+   sudo GEO_NODE_NAME="<secondary site name>" CUTOFF="2026-01-10T08:00:00Z" DRY_RUN=false \
+     gitlab-rake geo:tools:mark_object_storage_registries_synced
+   ```
+
+You can rerun the task. It skips registries that were already marked or that Geo synced meanwhile.
+
+If the task stops while it marks registries, a rerun does not check the registries it already marked again.
+Geo reverifies them after the primary checksums each record again, in the primary site's
+[minimum re-verification interval](background_verification.md#repository-re-verification). That finds any
+registry whose checksum does not match.
+
+To split the work across several processes, for example several toolbox pods, run the task once for each
+`SHARD_INDEX` from `0` to `SHARD_COUNT - 1`. Each run prints its own `RESULT` line.
+
+#### Revert marked registries
+
+The registries the task marked have the same time in `last_synced_at`, `verified_at`, and
+`verification_started_at`. To send them back to the usual sync, on the secondary site, open the Geo tracking
+database console with `sudo gitlab-geo-psql` and run this query for each registry table, with the start and end
+time of the run. Take them from `started_at` and `finished_at` in the `RESULT` line. If you split the work, use the
+earliest `started_at` and the latest `finished_at` of all the runs.
+
+The query resets 10,000 registries at a time, so each statement stays well below the default
+`statement_timeout` and holds row locks only briefly. It leaves out registries that Geo or an administrator
+changed after the run, for example one set to resync. Run it again until it reports `UPDATE 0`:
+
+```sql
+UPDATE job_artifact_registry
+SET state = 0, last_synced_at = NULL, verification_state = 0, verification_checksum = NULL,
+    verified_at = NULL, verification_started_at = NULL, blob_path = NULL
+WHERE id IN (
+  SELECT id FROM job_artifact_registry
+  WHERE last_synced_at = verified_at
+    AND verified_at = verification_started_at
+    AND last_synced_at BETWEEN '<run start>' AND '<run end>'
+    AND state = 2
+    AND verification_state = 2
+  LIMIT 10000
+  FOR UPDATE
+);
+```
+
+Run the same query for `pipeline_artifact_registry` and `merge_request_diff_registry`.
 
 ## Troubleshooting
 

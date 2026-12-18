@@ -18,10 +18,6 @@ module Mcp
           }.compact
         end
 
-        def operation_name
-          params[:me] ? 'currentUser' : 'user'
-        end
-
         private
 
         # Enforced in Ruby instead of a schema oneOf: a root-level oneOf would stop

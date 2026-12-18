@@ -15,7 +15,11 @@ describe('TailoredNavigationOnboardingPopover', () => {
         navMode: 'compact',
         ...props,
       },
-      stubs: { GlPopover: stubComponent(GlPopover, { template: '<div><slot></slot></div>' }) },
+      stubs: {
+        GlPopover: stubComponent(GlPopover, {
+          template: '<div><slot name="title"></slot><slot></slot></div>',
+        }),
+      },
     });
   };
 
@@ -25,6 +29,7 @@ describe('TailoredNavigationOnboardingPopover', () => {
   const findBack = () => wrapper.findByTestId('onboarding-back');
   const findDone = () => wrapper.findByTestId('onboarding-done');
   const findBody = () => wrapper.find('p');
+  const findIllustration = () => wrapper.findByTestId('onboarding-illustration');
   const findNavModeRadios = () =>
     wrapper.findByTestId('onboarding-nav-mode').findAll('input[type="radio"]');
   const findNavModeLabels = () =>
@@ -100,8 +105,16 @@ describe('TailoredNavigationOnboardingPopover', () => {
       element.setAttribute('tabindex', '-1');
       findPopover().vm.$emit('shown', { relatedTarget: element });
     };
-    const pressKey = (key, element = wrapper.element) =>
-      element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const pressKey = (key, element = wrapper.element, options = {}) => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      });
+      element.dispatchEvent(event);
+      return event;
+    };
 
     beforeEach(() => {
       createComponent({ attachTo: document.body });
@@ -294,6 +307,151 @@ describe('TailoredNavigationOnboardingPopover', () => {
       });
     });
 
+    describe('as a dialog', () => {
+      let anchor;
+
+      beforeEach(() => {
+        anchor = document.createElement('button');
+        anchor.id = 'super-sidebar-preferences-toggle';
+        wrapper.element.id = 'popover-1';
+        anchor.setAttribute('aria-describedby', 'hint-1 popover-1');
+        document.body.appendChild(anchor);
+        showPopover();
+      });
+
+      afterEach(() => {
+        anchor.remove();
+      });
+
+      it('is a dialog named by its title', () => {
+        const titleId = wrapper.element.getAttribute('aria-labelledby');
+
+        expect(wrapper.element.getAttribute('role')).toBe('dialog');
+        expect(document.getElementById(titleId).textContent).toBe('Tailor your sidebar experience');
+      });
+
+      it('no longer describes its anchor, keeping other descriptions', () => {
+        expect(anchor.getAttribute('aria-describedby')).toBe('hint-1');
+      });
+    });
+
+    describe('Tab order', () => {
+      let anchor;
+      let catalogAnchor;
+      let afterAnchor;
+
+      const addButton = (id) => {
+        const button = document.createElement('button');
+        if (id) button.id = id;
+        document.body.appendChild(button);
+        return button;
+      };
+
+      beforeEach(() => {
+        anchor = addButton('super-sidebar-preferences-toggle');
+        afterAnchor = addButton();
+        catalogAnchor = addButton('super-sidebar-feature-library-trigger');
+        showPopover();
+      });
+
+      afterEach(() => {
+        [anchor, afterAnchor, catalogAnchor].forEach((button) => button.remove());
+      });
+
+      it('moves Tab from the anchor into the popover', () => {
+        const event = pressKey('Tab', anchor);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(wrapper.element);
+      });
+
+      it.each`
+        description             | findStart
+        ${'the popover itself'} | ${() => wrapper.element}
+        ${'its first control'}  | ${() => findNavModeRadios().at(0).element}
+      `('moves Shift+Tab from $description back to the anchor', ({ findStart }) => {
+        const event = pressKey('Tab', findStart(), { shiftKey: true });
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(anchor);
+      });
+
+      it('moves Tab from the last button to whatever follows the anchor', () => {
+        const event = pressKey('Tab', findNext().element);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(afterAnchor);
+      });
+
+      it('moves Shift+Tab from whatever follows the anchor to the last button', () => {
+        const event = pressKey('Tab', afterAnchor, { shiftKey: true });
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(findNext().element);
+      });
+
+      it('leaves Tab between the popover controls to the browser', () => {
+        const event = pressKey('Tab', findNavModeRadios().at(0).element);
+
+        expect(event.defaultPrevented).toBe(false);
+      });
+
+      it('leaves Tab from the last button to the browser when nothing follows the anchor', () => {
+        afterAnchor.remove();
+        catalogAnchor.remove();
+
+        const event = pressKey('Tab', findNext().element);
+
+        expect(event.defaultPrevented).toBe(false);
+      });
+
+      it('leaves Tab on the anchor to the browser once the popover is hidden', async () => {
+        await wrapper.setProps({ visible: false });
+
+        const event = pressKey('Tab', anchor);
+
+        expect(event.defaultPrevented).toBe(false);
+      });
+
+      it('follows the anchor again when the popover is shown after being hidden', async () => {
+        await wrapper.setProps({ visible: false });
+        await wrapper.setProps({ visible: true });
+        showPopover();
+
+        expect(pressKey('Tab', anchor).defaultPrevented).toBe(true);
+      });
+
+      it('stops following the anchor once destroyed', () => {
+        wrapper.destroy();
+
+        expect(pressKey('Tab', anchor).defaultPrevented).toBe(false);
+      });
+
+      describe('on the next step', () => {
+        let nextElement;
+
+        beforeEach(async () => {
+          nextElement = document.createElement('div');
+          document.body.appendChild(nextElement);
+          await findNext().trigger('click');
+          showPopover(nextElement);
+        });
+
+        afterEach(() => {
+          nextElement.remove();
+        });
+
+        it('follows the new anchor instead of the previous one', () => {
+          expect(pressKey('Tab', anchor).defaultPrevented).toBe(false);
+
+          const event = pressKey('Tab', catalogAnchor);
+
+          expect(event.defaultPrevented).toBe(true);
+          expect(document.activeElement).toBe(nextElement);
+        });
+      });
+    });
+
     it('announces step changes politely', () => {
       expect(findStepLabel().attributes('aria-live')).toBe('polite');
     });
@@ -321,6 +479,20 @@ describe('TailoredNavigationOnboardingPopover', () => {
 
       expect(findStepLabel().text()).toBe('Step 1 of 2');
       expect(wrapper.emitted('catalog-step')).toEqual([[true], [false]]);
+    });
+  });
+
+  describe('illustration', () => {
+    it.each`
+      step | file
+      ${1} | ${'onboarding-sidebar-layout.svg'}
+      ${2} | ${'onboarding-pin-features.svg'}
+    `('shows $file on step $step', async ({ step, file }) => {
+      createComponent();
+      if (step === 2) await findNext().trigger('click');
+
+      expect(findIllustration().text()).toBe(`file-mock-${file}`);
+      expect(findIllustration().attributes('aria-hidden')).toBe('true');
     });
   });
 
@@ -390,9 +562,12 @@ describe('TailoredNavigationOnboardingPopover', () => {
     });
 
     it('anchors to the feature catalog item and points the user at it', () => {
-      expect(findPopover().props('target')).toBe('super-sidebar-feature-library-trigger');
+      expect(findPopover().props()).toMatchObject({
+        target: 'super-sidebar-feature-library-trigger',
+        title: 'Pin your features',
+      });
       expect(findBody().text()).toBe(
-        'Explore and pin more features at any time from the Feature catalog.',
+        'Explore and pin more features at any time from the feature catalog.',
       );
     });
 

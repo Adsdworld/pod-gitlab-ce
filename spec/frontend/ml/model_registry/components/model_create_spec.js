@@ -94,13 +94,11 @@ describe('ModelCreate', () => {
       });
 
       it('renders the model name group description', () => {
-        expect(findModelNameGroup().attributes('description')).toBe(
-          ModelCreate.i18n.nameDescription,
-        );
+        expect(findModelNameGroup().attributes('description')).toBe('Example: my-model');
       });
 
       it('renders the name label', () => {
-        expect(findModelNameGroup().attributes('label')).toBe(ModelCreate.i18n.modelName);
+        expect(findModelNameGroup().attributes('label')).toBe('Model name');
       });
 
       it('renders the description group', () => {

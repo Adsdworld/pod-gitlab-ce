@@ -6,6 +6,7 @@ require 'request_store'
 
 require_relative "safe_request_store/version"
 require_relative "safe_request_store/null_store"
+require_relative "safe_request_store/request_cache"
 
 module Gitlab
   module SafeRequestStore
@@ -18,7 +19,7 @@ module Gitlab
       def_delegators :RequestStore, :clear!, :begin!, :end!, :active?
 
       # These methods will run against NullStore if RequestStore is disabled
-      def_delegators :store, :read, :[], :write, :[]=, :exist?, :fetch, :delete
+      def_delegators :store, :read, :[], :[]=, :exist?, :fetch, :delete
 
       def store
         if RequestStore.active?

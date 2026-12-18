@@ -23,13 +23,13 @@ RSpec.describe 'Projects > Settings > User archives a project', :js, feature_cat
     it 'renders section with no active button', :aggregate_failures do
       find('[data-testid=cancel-icon]').hover
 
-      expect(page).to have_content(s_('GroupProjectArchiveSettings|Unarchive project'))
-      expect(page).to have_selector('[role="tooltip"]', text: s_(
+      expect(page).to have_text(s_('GroupProjectArchiveSettings|Unarchive project'))
+      expect(page).to have_css('[role="tooltip"]', text: s_(
         'GroupProjectUnarchiveSettings|To unarchive this project, you must unarchive its parent group.'
       ))
 
-      expect(page).not_to have_button(s_('GroupProjectArchiveSettings|Archive'))
-      expect(page).not_to have_button(s_('GroupProjectUnarchiveSettings|Unarchive'))
+      expect(page).to have_no_button(s_('GroupProjectArchiveSettings|Archive'))
+      expect(page).to have_no_button(s_('GroupProjectUnarchiveSettings|Unarchive'))
     end
   end
 
@@ -62,7 +62,7 @@ RSpec.describe 'Projects > Settings > User archives a project', :js, feature_cat
       end
 
       it 'can unarchive project', :aggregate_failures do
-        expect(page).to have_content('Unarchive project')
+        expect(page).to have_text('Unarchive project')
 
         click_button s_('GroupProjectUnarchiveSettings|Unarchive')
 
@@ -71,6 +71,14 @@ RSpec.describe 'Projects > Settings > User archives a project', :js, feature_cat
           _('This project is archived. Its data is %{strong_open}read-only%{strong_close}.'),
           tag_pair(tag.strong, :strong_open, :strong_close)
         ))
+      end
+
+      it 'reaches the unarchive control from the alert on the project overview' do
+        visit project_path(project)
+
+        click_link 'Unarchive project'
+
+        expect(page).to have_testid('unarchive-button', obscured: false)
       end
     end
   end

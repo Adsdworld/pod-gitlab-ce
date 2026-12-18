@@ -33,8 +33,6 @@ module AwardEmojis
     # A user holds at most one tone of an emoji per awardable, whichever path adds the reaction.
     # Runs only after the add succeeded, so a failed add keeps the user's existing reaction.
     def remove_other_skin_tones
-      return unless Feature.enabled?(:emoji_skin_tone_preference, current_user)
-
       names = other_skin_tone_names
       return if names.empty?
 
@@ -51,8 +49,7 @@ module AwardEmojis
     end
 
     def skin_tone_swap?
-      Feature.enabled?(:emoji_skin_tone_preference, current_user) &&
-        awardable.awarded_emoji?(other_skin_tone_names, current_user)
+      awardable.awarded_emoji?(other_skin_tone_names, current_user)
     end
 
     def other_skin_tone_names
@@ -78,9 +75,6 @@ module AwardEmojis
           awardable.noteable unless awardable.for_personal_snippet?
         when MergeRequest, Issue
           awardable
-        else
-          # No todos for all other awardables
-          nil
         end
       end
     end

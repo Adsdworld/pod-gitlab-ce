@@ -92,30 +92,15 @@ export default {
     },
   },
   i18n: {
-    checkboxLabel: s__('AdminSettings|Delete dormant projects'),
-    checkboxHelp: s__(
-      'AdminSettings|Configure when dormant projects should be automatically deleted. %{linkStart}What are dormant projects?%{linkEnd}',
-    ),
     checkboxHelpDocLink: helpPagePath('administration/dormant_project_deletion'),
-    minSizeMbLabel: s__('AdminSettings|When to delete dormant projects'),
-    minSizeMbDescription: s__('AdminSettings|Delete dormant projects that exceed'),
     minSizeMbInvalidFeedback: s__('AdminSettings|Minimum size must be at least 0.'),
-    deleteAfterMonthsLabel: s__('AdminSettings|Delete project after'),
     deleteAfterMonthsInvalidFeedback: s__(
       "AdminSettings|You can't delete projects before the warning email is sent.",
-    ),
-    sendWarningEmailAfterMonthsLabel: s__('AdminSettings|Send warning email'),
-    sendWarningEmailAfterMonthsDescription: s__(
-      'AdminSettings|Send email to maintainers after project is dormant for',
-    ),
-    sendWarningEmailAfterMonthsHelp: s__(
-      'AdminSettings|Requires %{linkStart}email notifications%{linkEnd}',
     ),
     sendWarningEmailAfterMonthsDocLink: helpPagePath('user/profile/notifications'),
     sendWarningEmailAfterMonthsInvalidFeedback: s__(
       'AdminSettings|Setting must be greater than 0.',
     ),
-    mbAppend: __('MB'),
     monthsAppend: __('months'),
   },
 };
@@ -125,10 +110,16 @@ export default {
     <gl-form-group>
       <input name="application_setting[delete_inactive_projects]" type="hidden" :value="enabled" />
       <gl-form-checkbox v-model="enabled">
-        {{ $options.i18n.checkboxLabel }}
+        {{ s__('AdminSettings|Delete dormant projects') }}
 
         <template #help>
-          <gl-sprintf :message="$options.i18n.checkboxHelp">
+          <gl-sprintf
+            :message="
+              s__(
+                'AdminSettings|Configure when dormant projects should be automatically deleted. %{linkStart}What are dormant projects?%{linkEnd}',
+              )
+            "
+          >
             <template #link="{ content }">
               <gl-link :href="$options.i18n.checkboxHelpDocLink" target="_blank">
                 {{ content }}
@@ -141,8 +132,8 @@ export default {
 
     <div v-if="enabled" class="gl-ml-6" data-testid="dormant-project-deletion-settings">
       <gl-form-group
-        :label="$options.i18n.minSizeMbLabel"
-        :label-description="$options.i18n.minSizeMbDescription"
+        :label="s__('AdminSettings|When to delete dormant projects')"
+        :label-description="s__('AdminSettings|Delete dormant projects that exceed')"
         label-for="min-size-input"
         :state="isMinSizeMbValid"
         data-testid="min-size-group"
@@ -172,7 +163,7 @@ export default {
 
           <template #append>
             <div class="input-group-text" data-testid="min-size-input-group-text">
-              {{ $options.i18n.mbAppend }}
+              {{ __('MB') }}
             </div>
           </template>
         </gl-form-input-group>
@@ -180,7 +171,7 @@ export default {
 
       <div class="gl-border-l gl-pl-6">
         <gl-form-group
-          :label="$options.i18n.deleteAfterMonthsLabel"
+          :label="s__('AdminSettings|Delete project after')"
           label-for="dormant_projects_delete_after_months"
           :state="isDeleteAfterMonthsValid"
           data-testid="delete-after-months-group"
@@ -210,8 +201,10 @@ export default {
         </gl-form-group>
 
         <gl-form-group
-          :label="$options.i18n.sendWarningEmailAfterMonthsLabel"
-          :label-description="$options.i18n.sendWarningEmailAfterMonthsDescription"
+          :label="s__('AdminSettings|Send warning email')"
+          :label-description="
+            s__('AdminSettings|Send email to maintainers after project is dormant for')
+          "
           label-for="dormant_projects_send_warning_email_after_months"
           :state="isSendWarningEmailAfterMonthsValid"
           class="gl-max-w-26"
@@ -246,7 +239,9 @@ export default {
           </gl-form-input-group>
 
           <template #description>
-            <gl-sprintf :message="$options.i18n.sendWarningEmailAfterMonthsHelp">
+            <gl-sprintf
+              :message="s__('AdminSettings|Requires %{linkStart}email notifications%{linkEnd}')"
+            >
               <template #link="{ content }">
                 <gl-link :href="$options.i18n.sendWarningEmailAfterMonthsDocLink" target="_blank">
                   {{ content }}

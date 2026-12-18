@@ -9,14 +9,30 @@ module Gitlab
             include Chain::Helpers
 
             def perform!
-              return unless @command.inputs
-              return unless @command.inputs.size > ::Ci::Pipeline::INPUTS_LIMIT
+              return if @command.inputs.blank?
 
-              error("There cannot be more than #{::Ci::Pipeline::INPUTS_LIMIT} inputs")
+              inputs_limit = @command.project.actual_limits.ci_pipeline_inputs_count
+              return error("There cannot be more than #{inputs_limit} inputs") if @command.inputs.size > inputs_limit
+
+              validate_input_value_sizes
             end
 
             def break?
               @pipeline.errors.any?
+            end
+
+            private
+
+            def validate_input_value_sizes
+              return unless Feature.enabled?(:ci_pipeline_input_value_size_limit, @command.project)
+
+              name, _value = @command.inputs.find do |_name, value|
+                Gitlab::Json.encode(value).bytesize > ::Ci::Pipeline::INPUT_VALUE_SIZE_LIMIT
+              end
+              return unless name
+
+              limit = ActiveSupport::NumberHelper.number_to_human_size(::Ci::Pipeline::INPUT_VALUE_SIZE_LIMIT)
+              error("The value of input `#{name}` cannot be larger than #{limit} as JSON")
             end
           end
         end

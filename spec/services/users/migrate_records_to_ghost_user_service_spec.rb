@@ -109,6 +109,53 @@ RSpec.describe Users::MigrateRecordsToGhostUserService, feature_category: :user_
           end
         end
       end
+
+      context 'when the saved view is private' do
+        let_it_be(:other_user) { create(:user) }
+
+        let!(:private_view) do
+          create(:saved_view, namespace: project.project_namespace, author: user, private: true)
+        end
+
+        let!(:other_private_view) do
+          create(:saved_view, namespace: project.project_namespace, author: other_user, updated_by: user,
+            private: true)
+        end
+
+        it "deletes the user's private saved views and keeps those of other users" do
+          service.execute
+
+          expect(WorkItems::SavedViews::SavedView).not_to exist(private_view.id)
+          expect(other_private_view.reload).to have_attributes(author: other_user, updated_by: ghost_user)
+        end
+
+        it "keeps the user's public saved views and their subscribers" do
+          public_view = create(:saved_view, namespace: project.project_namespace, author: user, private: false)
+          subscription = create(:user_saved_view, user: other_user, saved_view: public_view)
+
+          service.execute
+
+          expect(public_view.reload.author).to eq(ghost_user)
+          expect(WorkItems::SavedViews::UserSavedView).to exist(subscription.id)
+        end
+
+        it 'deletes in batches' do
+          stub_const("#{described_class}::SAVED_VIEWS_BATCH_SIZE", 1)
+          create(:saved_view, namespace: project.project_namespace, author: user, private: true)
+
+          expect { service.execute }.to change { WorkItems::SavedViews::SavedView.private_only.count }.by(-2)
+        end
+
+        it 'stops after the first batch when the execution tracker is over the limit' do
+          stub_const("#{described_class}::SAVED_VIEWS_BATCH_SIZE", 1)
+          create(:saved_view, namespace: project.project_namespace, author: user, private: true)
+          allow(execution_tracker).to receive(:over_limit?).and_return(true)
+
+          expect { service.execute }
+            .to raise_error(Gitlab::Utils::ExecutionTracker::ExecutionTimeOutError)
+            .and change { WorkItems::SavedViews::SavedView.private_only.count }.by(-1)
+        end
+      end
     end
 
     context 'for label change events' do
@@ -479,6 +526,16 @@ RSpec.describe Users::MigrateRecordsToGhostUserService, feature_category: :user_
         service.execute(hard_delete: true)
 
         expect(Issue).not_to exist(issue.id)
+      end
+
+      it "deletes the user's private saved views and keeps public ones without an author" do
+        private_view = create(:saved_view, namespace: project.project_namespace, author: user, private: true)
+        public_view = create(:saved_view, namespace: project.project_namespace, author: user)
+
+        service.execute(hard_delete: true)
+
+        expect(WorkItems::SavedViews::SavedView).not_to exist(private_view.id)
+        expect(public_view.reload.author).to be_nil
       end
 
       it 'migrates awarded and revoked fields of user achievements' do

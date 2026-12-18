@@ -4,6 +4,8 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/gitlab/service_response'
 
 RSpec.describe RuboCop::Cop::Gitlab::ServiceResponse, feature_category: :tooling do
+  let(:msg) { 'Use `reason` instead of the deprecated `http_status`: https://gitlab.com/gitlab-org/gitlab/-/issues/356036' }
+
   it 'does not flag the `http_status:` param on a homonym method' do
     expect_no_offenses("MyClass.error(http_status: :ok)")
   end
@@ -17,21 +19,21 @@ RSpec.describe RuboCop::Cop::Gitlab::ServiceResponse, feature_category: :tooling
   end
 
   it 'flags the use of `http_status:` parameter in ServiceResponse in error' do
-    expect_offense(<<~RUBY, msg: described_class::MSG)
+    expect_offense(<<~RUBY, msg: msg)
       ServiceResponse.error(message: "some error", http_status: :bad_request)
                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^ %{msg}
     RUBY
   end
 
   it 'flags the use of `http_status:` parameter in ServiceResponse in success' do
-    expect_offense(<<~RUBY, msg: described_class::MSG)
+    expect_offense(<<~RUBY, msg: msg)
       ServiceResponse.success(message: "some error", http_status: :bad_request)
                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^ %{msg}
     RUBY
   end
 
   it 'flags the use of `http_status:` parameter in ServiceResponse in initializer' do
-    expect_offense(<<~RUBY, msg: described_class::MSG)
+    expect_offense(<<~RUBY, msg: msg)
       ServiceResponse.new(message: "some error", http_status: :bad_request)
                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ %{msg}
     RUBY

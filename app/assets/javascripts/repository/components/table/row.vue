@@ -154,7 +154,7 @@ export default {
   mounted() {
     this.rowAppeared();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.delayedRowAppear);
   },
   methods: {
@@ -181,7 +181,7 @@ export default {
       });
     },
     apolloQuery(query, variables) {
-      this.$apollo.query({ query, variables });
+      this.$apollo.query({ query, variables }).catch(() => {}); // Only warms the cache
     },
     rowAppeared() {
       if (this.commitInfo) {

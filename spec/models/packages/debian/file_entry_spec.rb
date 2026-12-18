@@ -42,7 +42,13 @@ RSpec.describe Packages::Debian::FileEntry, feature_category: :package_registry 
 
     describe '#md5sum' do
       it { is_expected.to validate_presence_of(:md5sum) }
-      it { is_expected.not_to allow_value('12345678901234567890123456789012').for(:md5sum).with_message("mismatch for sample_1.2.3~alpha2.dsc: #{package_file.file_md5} != 12345678901234567890123456789012") }
+
+      it 'rejects an md5sum that does not match the file' do
+        is_expected.not_to allow_value('12345678901234567890123456789012').for(:md5sum).with_message(
+          "mismatch for sample_1.2.3~alpha2.dsc: #{package_file.file_md5} " \
+            "!= 12345678901234567890123456789012"
+        )
+      end
     end
 
     describe '#section' do
@@ -55,12 +61,26 @@ RSpec.describe Packages::Debian::FileEntry, feature_category: :package_registry 
 
     describe '#sha1sum' do
       it { is_expected.to validate_presence_of(:sha1sum) }
-      it { is_expected.not_to allow_value('1234567890123456789012345678901234567890').for(:sha1sum).with_message("mismatch for sample_1.2.3~alpha2.dsc: #{package_file.file_sha1} != 1234567890123456789012345678901234567890") }
+
+      it 'rejects a sha1sum that does not match the file' do
+        is_expected.not_to allow_value('1234567890123456789012345678901234567890').for(:sha1sum).with_message(
+          "mismatch for sample_1.2.3~alpha2.dsc: #{package_file.file_sha1} " \
+            "!= 1234567890123456789012345678901234567890"
+        )
+      end
     end
 
     describe '#sha256sum' do
       it { is_expected.to validate_presence_of(:sha256sum) }
-      it { is_expected.not_to allow_value('1234567890123456789012345678901234567890123456789012345678901234').for(:sha256sum).with_message("mismatch for sample_1.2.3~alpha2.dsc: #{package_file.file_sha256} != 1234567890123456789012345678901234567890123456789012345678901234") }
+
+      it 'rejects a sha256sum that does not match the file' do
+        is_expected.not_to allow_value('1234567890123456789012345678901234567890123456789012345678901234')
+          .for(:sha256sum)
+          .with_message(
+            "mismatch for sample_1.2.3~alpha2.dsc: #{package_file.file_sha256} " \
+              "!= 1234567890123456789012345678901234567890123456789012345678901234"
+          )
+      end
     end
 
     describe '#package_file' do

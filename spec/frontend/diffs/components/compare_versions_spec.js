@@ -38,7 +38,7 @@ describe('CompareVersions', () => {
       propsData: {
         toggleFileTreeVisible: true,
       },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
   const findCompareSourceDropdown = () => wrapper.find('.mr-version-dropdown');

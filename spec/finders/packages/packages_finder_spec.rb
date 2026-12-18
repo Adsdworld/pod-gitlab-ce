@@ -4,8 +4,13 @@ require 'spec_helper'
 
 RSpec.describe ::Packages::PackagesFinder, feature_category: :package_registry do
   let_it_be(:project) { create(:project) }
-  let_it_be(:maven_package) { create(:maven_package, project: project, created_at: 2.days.ago, name: 'maven', version: '2.0.0') }
-  let_it_be(:conan_package) { create(:conan_package, project: project, created_at: 1.day.ago, name: 'conan', version: '1.0.0') }
+  let_it_be(:maven_package) do
+    create(:maven_package, project: project, created_at: 2.days.ago, name: 'maven', version: '2.0.0')
+  end
+
+  let_it_be(:conan_package) do
+    create(:conan_package, project: project, created_at: 1.day.ago, name: 'conan', version: '1.0.0')
+  end
 
   describe '#execute' do
     let(:params) { {} }
@@ -16,13 +21,13 @@ RSpec.describe ::Packages::PackagesFinder, feature_category: :package_registry d
       let_it_be(:npm_package1) { create(:npm_package, project: project) }
       let_it_be(:npm_package2) { create(:npm_package, project: project) }
 
-      context 'conan packages' do
+      context 'with conan packages' do
         let(:params) { { package_type: 'conan' } }
 
         it { is_expected.to eq([conan_package]) }
       end
 
-      context 'npm packages' do
+      context 'with npm packages' do
         let(:params) { { package_type: 'npm' } }
 
         it { is_expected.to match_array([npm_package1, npm_package2]) }
@@ -39,23 +44,23 @@ RSpec.describe ::Packages::PackagesFinder, feature_category: :package_registry d
     end
 
     context 'with order_by' do
-      context 'by default is created_at' do
+      context 'when ordering by created_at by default' do
         it { is_expected.to eq([maven_package, conan_package]) }
       end
 
-      context 'order by name' do
+      context 'when ordering by name' do
         let(:params) { { order_by: 'name' } }
 
         it { is_expected.to eq([conan_package, maven_package]) }
       end
 
-      context 'order by version' do
+      context 'when ordering by version' do
         let(:params) { { order_by: 'version' } }
 
         it { is_expected.to eq([conan_package, maven_package]) }
       end
 
-      context 'order by type' do
+      context 'when ordering by type' do
         let(:params) { { order_by: 'type' } }
 
         it { is_expected.to eq([maven_package, conan_package]) }
@@ -63,11 +68,11 @@ RSpec.describe ::Packages::PackagesFinder, feature_category: :package_registry d
     end
 
     context 'with sort' do
-      context 'by default is ascending' do
+      context 'when sorting ascending by default' do
         it { is_expected.to eq([maven_package, conan_package]) }
       end
 
-      context 'can sort descended' do
+      context 'when sorting descending' do
         let(:params) { { sort: 'desc' } }
 
         it { is_expected.to eq([conan_package, maven_package]) }
@@ -98,18 +103,18 @@ RSpec.describe ::Packages::PackagesFinder, feature_category: :package_registry d
       it { is_expected.to match_array([conan_package, maven_package]) }
     end
 
-    context 'preload_pipelines' do
+    context 'with preload_pipelines' do
       it 'preloads pipelines by default' do
         expect(Packages::Package).to receive(:preload_pipelines).and_call_original
-        expect(subject).to match_array([maven_package, conan_package])
+        expect(find_packages).to match_array([maven_package, conan_package])
       end
 
-      context 'set to false' do
+      context 'when set to false' do
         let(:params) { { preload_pipelines: false } }
 
         it 'does not preload pipelines' do
           expect(Packages::Package).not_to receive(:preload_pipelines)
-          expect(subject).to match_array([maven_package, conan_package])
+          expect(find_packages).to match_array([maven_package, conan_package])
         end
       end
     end

@@ -44,6 +44,20 @@ RSpec.describe Authz::GranularScopes::GroupBoundaryRule, feature_category: :perm
     end
   end
 
+  describe '#allowed_namespace?' do
+    where(:namespace, :allowed) do
+      ref(:group)                              | true
+      ref(:subgroup)                           | true
+      lazy { project.project_namespace }       | true
+      ref(:other_group)                        | false
+      lazy { other_project.project_namespace } | false
+    end
+
+    with_them do
+      it { expect(rule.allowed_namespace?(namespace)).to be(allowed) }
+    end
+  end
+
   describe '#personal_projects_namespace' do
     it 'raises because a group has no personal namespace' do
       expect { rule.personal_projects_namespace }

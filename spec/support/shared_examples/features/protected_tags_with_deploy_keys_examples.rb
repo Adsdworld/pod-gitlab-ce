@@ -23,8 +23,8 @@ RSpec.shared_examples 'Deploy keys with protected tags' do
           dropdown_headers = page.all('.dropdown-header', count: all_dropdown_sections.size).map(&:text)
 
           expect(dropdown_headers).to match_array(all_dropdown_sections)
-          expect(page).to have_content('title 1')
-          expect(page).not_to have_content('title 2')
+          expect(page).to have_text('title 1')
+          expect(page).to have_no_text('title 2')
         end
       end
 

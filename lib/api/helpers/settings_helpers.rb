@@ -7,6 +7,7 @@ module API
       extend Grape::API::Helpers
 
       params :optional_params_ee do
+        # Overridden in EE
       end
 
       def self.optional_attributes

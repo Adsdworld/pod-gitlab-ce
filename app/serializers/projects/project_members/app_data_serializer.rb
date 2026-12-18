@@ -13,7 +13,6 @@ module Projects
     # `helpers.`. HTML-rendering helpers remain in the helper.
     class AppDataSerializer
       include Gitlab::Routing
-      include Gitlab::Allowable
 
       def initialize(project, current_user:, members: nil, direct_members_filter_params: {})
         @project = project
@@ -35,8 +34,8 @@ module Projects
           # rubocop:disable Gitlab/Authz/PermissionCheck -- Checks moved verbatim from
           # Projects::ProjectMembersHelper; migrating them to granular permissions is
           # out of scope for this refactor.
-          can_manage_members: can?(current_user, :admin_project_member, project),
-          can_manage_access_requests: can?(current_user, :admin_member_access_request, project),
+          can_manage_members: Ability.allowed?(current_user, :admin_project_member, project),
+          can_manage_access_requests: Ability.allowed?(current_user, :admin_member_access_request, project),
           # rubocop:enable Gitlab/Authz/PermissionCheck
           group_name: project.group&.name,
           group_path: project.group&.full_path,

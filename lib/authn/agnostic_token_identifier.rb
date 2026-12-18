@@ -2,6 +2,8 @@
 
 module Authn
   class AgnosticTokenIdentifier
+    extend Gitlab::Utils::StrongMemoize
+
     NotFoundError = Class.new(StandardError)
     TOKEN_TYPES = [
       ::Authn::Tokens::DeployToken,
@@ -27,11 +29,25 @@ module Authn
     end
 
     def self.token_type(plaintext)
-      token_types.find { |x| x.prefix?(plaintext) }
+      token_types_in_lookup_order.find { |type| type.prefix?(plaintext) }
     end
 
     def self.token_types
       TOKEN_TYPES
+    end
+
+    def self.token_types_in_lookup_order
+      strong_memoize(:token_types_in_lookup_order) do
+        token_types
+          .excluding(
+            ::Authn::Tokens::PersonalAccessToken
+          )
+          .including(
+            # The custom personal_access_token_prefix is free-form and can overlap the instance token prefix
+            # (for example `ACME` and `ACME-glrt-`), so it is checked last.
+            ::Authn::Tokens::PersonalAccessToken
+          )
+      end
     end
   end
 end

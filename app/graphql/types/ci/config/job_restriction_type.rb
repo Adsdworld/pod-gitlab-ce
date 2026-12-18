@@ -13,5 +13,6 @@ module Types
           description: 'Git refs the job restriction applies to.'
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

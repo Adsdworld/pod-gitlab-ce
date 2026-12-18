@@ -1,3 +1,4 @@
+# @feature_category: pipeline_composition
 query getAvailableBranches(
   $limit: Int!
   $offset: Int!

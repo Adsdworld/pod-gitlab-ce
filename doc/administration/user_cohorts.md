@@ -73,7 +73,7 @@ To view user cohorts for the instance:
 
 {{< details >}}
 
-- Offering: GitLab.com, GitLab Self-Managed
+- Offering: GitLab.com
 - Status: Beta
 
 {{< /details >}}

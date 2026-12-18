@@ -1,12 +1,11 @@
 <script>
-import { GlButton, GlButtonGroup, GlDisclosureDropdownItem } from '@gitlab/ui';
+import { GlButton, GlButtonGroup } from '@gitlab/ui';
 
 export default {
   name: 'CodeDropdownDownloadItems',
   components: {
     GlButton,
     GlButtonGroup,
-    GlDisclosureDropdownItem,
   },
   props: {
     items: {
@@ -18,7 +17,7 @@ export default {
 };
 </script>
 <template>
-  <gl-disclosure-dropdown-item v-if="items.length" class="gl-px-3 gl-py-2">
+  <li v-if="items.length" class="gl-my-1 gl-px-3 gl-py-2 first:gl-mt-0 last:gl-mb-0">
     <gl-button-group class="gl-w-full">
       <gl-button
         v-for="(item, index) in items"
@@ -30,5 +29,5 @@ export default {
         {{ item.text }}
       </gl-button>
     </gl-button-group>
-  </gl-disclosure-dropdown-item>
+  </li>
 </template>

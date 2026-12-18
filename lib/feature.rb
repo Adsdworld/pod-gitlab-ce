@@ -170,7 +170,7 @@ module Feature
       log(key: key, action: __method__, thing: thing)
 
       previous_state = fetch_current_state(key)
-      return_value = with_feature(key) { _1.enable(thing) }
+      return_value = with_feature(key) { |feature| feature.enable(thing) }
 
       # rubocop:disable Gitlab/RailsLogger
       Rails.logger.warn('WARNING: Understand the stability and security risks of enabling in-development features with feature flags.')
@@ -198,7 +198,7 @@ module Feature
       log(key: key, action: __method__, thing: thing)
 
       previous_state = fetch_current_state(key)
-      return_value = with_feature(key) { _1.disable(thing) }
+      return_value = with_feature(key) { |feature| feature.disable(thing) }
 
       if return_value
         current_state = fetch_current_state(key)
@@ -221,7 +221,7 @@ module Feature
 
       opt_out = OptOut.new(thing)
 
-      with_feature(key) { _1.actors_value.include?(opt_out.flipper_id) }
+      with_feature(key) { |feature| feature.actors_value.include?(opt_out.flipper_id) }
     end
 
     def opt_out(key, thing)
@@ -232,7 +232,7 @@ module Feature
       log(key: key, action: __method__, thing: thing)
       opt_out = OptOut.new(thing)
 
-      with_feature(key) { _1.enable(opt_out) }
+      with_feature(key) { |feature| feature.enable(opt_out) }
     end
 
     def remove_opt_out(key, thing)
@@ -244,7 +244,7 @@ module Feature
       log(key: key, action: __method__, thing: thing)
       opt_out = OptOut.new(thing)
 
-      with_feature(key) { _1.disable(opt_out) }
+      with_feature(key) { |feature| feature.disable(opt_out) }
     end
 
     def enable_percentage_of_time(key, percentage)
@@ -371,18 +371,37 @@ module Feature
     # database. Geo promotion over logical replication needs this: no CacheInvalidationEvent
     # expires the L2 store there. Adapters without a cache (the in-memory one in specs) are skipped.
     def expire_cache(key)
-      adapter = flipper.adapter
-
-      while adapter
+      each_flipper_adapter do |adapter|
         adapter.expire_feature_cache(key.to_s) if adapter.respond_to?(:expire_feature_cache)
-        adapter = adapter.respond_to?(:adapter) ? adapter.adapter : nil
+      end
+    end
+
+    def expire_features_cache
+      each_flipper_adapter do |adapter|
+        adapter.expire_features_cache if adapter.respond_to?(:expire_features_cache)
       end
     end
 
     private
 
+    def each_flipper_adapter
+      adapter = flipper.adapter
+
+      while adapter
+        yield adapter
+        adapter = adapter.respond_to?(:adapter) ? adapter.adapter : nil
+      end
+    end
+
+    # Checking this leases a connection from the pool, which is measurable when it runs for every
+    # single flag check. A positive answer cannot change within a request, so remember it; a negative
+    # one is never cached, so the boot path that runs before the database is set up keeps re-checking.
     def database_exists?
-      FlipperRecord.database.exists?
+      return true if Gitlab::SafeRequestStore[:feature_flags_database_exists]
+
+      FlipperRecord.database.exists?.tap do |exists|
+        Gitlab::SafeRequestStore[:feature_flags_database_exists] = true if exists
+      end
     end
 
     def sanitized_thing(thing)

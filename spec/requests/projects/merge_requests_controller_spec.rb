@@ -732,6 +732,58 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :source_code
       expect(response).to have_request_urgency(:low)
     end
 
+    it 'returns the same stats as the diffs_stats endpoint' do
+      get diffs_stats_project_merge_request_path(project, merge_request)
+      diffs_stats_response = json_response
+
+      send_request
+
+      expect(json_response.except('diff_files')).to eq(diffs_stats_response)
+    end
+
+    it 'loads blob ids without blob content', :aggregate_failures do
+      expected_ids = merge_request.diffs.raw_diff_files.to_h { |file| [file.new_path, file.code_review_id] }
+      BatchLoader::Executor.clear_current
+      blob_size_limits = []
+      allow(Gitlab::Git::Blob).to receive(:batch).and_wrap_original do |method, repository, refs, **kwargs|
+        blob_size_limits << kwargs[:blob_size_limit]
+        method.call(repository, refs, **kwargs)
+      end
+
+      send_request
+
+      expect(blob_size_limits).to be_present.and all(eq(0))
+      expect(json_response['diff_files'].to_h { |file| [file['new_path'], file['code_review_id']] }).to eq(expected_ids)
+    end
+
+    it 'does not read the highlight cache' do
+      expect(Gitlab::Diff::HighlightCache).not_to receive(:new)
+
+      send_request
+    end
+
+    include_examples 'diffs stats' do
+      let(:expected_stats) do
+        {
+          added_lines: 119,
+          removed_lines: 9,
+          diffs_count: 21
+        }
+      end
+    end
+
+    context 'when diffs overflow' do
+      include_examples 'overflow' do
+        let(:expected_stats) do
+          {
+            visible_count: 21,
+            email_path: "/#{project.full_path}/-/merge_requests/1.patch",
+            diff_path: "/#{project.full_path}/-/merge_requests/1.diff"
+          }
+        end
+      end
+    end
+
     context 'when merge request has conflicts' do
       let(:conflict_path) { merge_request.diffs.diff_files.reject(&:renamed_file?).first.new_path }
       let(:conflict_file) { instance_double(Gitlab::Conflict::File, path: conflict_path) }
@@ -759,6 +811,26 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :source_code
 
         expect(conflict_types[conflict_path]).to eq('both_modified')
         expect(conflict_types.except(conflict_path).values).to all(be_nil)
+      end
+    end
+
+    context 'when a branch head cannot be loaded' do
+      before do
+        allow_next_found_instance_of(MergeRequest) do |mr|
+          allow(mr).to receive_messages(
+            cannot_be_merged?: true,
+            source_branch_exists?: true,
+            target_branch_exists?: true,
+            source_branch_head: nil
+          )
+        end
+      end
+
+      it 'lists the diff files without conflict types', :aggregate_failures do
+        send_request
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['diff_files'].pluck('conflict_type')).to be_present.and all(be_nil)
       end
     end
 
@@ -1150,6 +1222,60 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :source_code
     let(:send_request) { get diff_file_path, params: params }
 
     include_examples 'diff file endpoint'
+
+    context 'when a whitespace-only file is beyond the stored diff limit' do
+      let_it_be(:old_path) { 'z-whitespace.txt' }
+      let_it_be(:new_path) { old_path }
+
+      let_it_be(:overflow_project) do
+        create(:project, :repository, :public, developers: user).tap do |repo_project|
+          repository = repo_project.repository
+          repository.commit_files(
+            user, branch_name: 'diff-base', start_branch_name: 'master', message: 'Add files',
+            actions: [
+              { action: :create, file_path: 'a-many-lines.txt', content: "old line\n" * 60 },
+              { action: :create, file_path: old_path, content: "  whitespace change\n" }
+            ]
+          )
+          repository.commit_files(
+            user, branch_name: 'diff-source', start_branch_name: 'diff-base', message: 'Change files',
+            actions: [
+              { action: :update, file_path: 'a-many-lines.txt', content: "new line\n" * 60 },
+              { action: :update, file_path: new_path, content: "    whitespace change\n" }
+            ]
+          )
+        end
+      end
+
+      let(:project) { overflow_project }
+      let(:ignore_whitespace_changes) { true }
+      let(:merge_request) do
+        create(:merge_request, author: user, source_project: project, target_project: project,
+          source_branch: 'diff-source', target_branch: 'diff-base')
+      end
+
+      before do
+        stub_application_setting(diff_max_lines: 40)
+      end
+
+      it 'renders the whitespace changes', :aggregate_failures do
+        stored_diff = merge_request.merge_request_diff
+        expect(stored_diff).to be_overflow
+        expect(stored_diff.merge_request_diff_files.by_paths([new_path])).to be_empty
+
+        send_request
+
+        expect(response).to have_gitlab_http_status(:ok)
+        rendered_diff = Nokogiri::HTML.fragment(response.body).at_css('diff-file')
+        expect(Gitlab::Json.parse(rendered_diff['data-file-data'])).to include('show_whitespace' => true)
+        expect(rendered_diff.css('.line[data-lang]').map(&:text)).to contain_exactly(
+          '  whitespace change',
+          '    whitespace change'
+        )
+        expect(rendered_diff.at_css('.rd-stats-added').text).to eq('+1')
+        expect(rendered_diff.at_css('.rd-stats-removed').text).to eq('−1')
+      end
+    end
 
     context 'with whitespace-only diffs' do
       let(:ignore_whitespace_changes) { true }

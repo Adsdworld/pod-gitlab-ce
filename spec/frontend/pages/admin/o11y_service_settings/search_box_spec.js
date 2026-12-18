@@ -47,21 +47,31 @@ describe('O11yServiceSettingsSearchBox', () => {
       expect(visitUrl).toHaveBeenCalledWith('/admin/o11y_service_settings?group_id=12345');
     });
 
-    it('uses & separator when URL has existing params', async () => {
-      createComponent({ searchUrl: '/admin/o11y_service_settings?other=value' });
-      await findSearchBox().vm.$emit('input', '12345');
-      await findSearchBox().vm.$emit('submit');
+    describe('when URL has existing params', () => {
+      beforeEach(() => {
+        createComponent({ searchUrl: '/admin/o11y_service_settings?other=value' });
+      });
 
-      expect(visitUrl).toHaveBeenCalledWith(
-        '/admin/o11y_service_settings?other=value&group_id=12345',
-      );
+      it('uses & separator', async () => {
+        await findSearchBox().vm.$emit('input', '12345');
+        await findSearchBox().vm.$emit('submit');
+
+        expect(visitUrl).toHaveBeenCalledWith(
+          '/admin/o11y_service_settings?other=value&group_id=12345',
+        );
+      });
     });
 
-    it('navigates to base URL when search term is empty', async () => {
-      createComponent();
-      await findSearchBox().vm.$emit('submit');
+    describe('when search term is empty', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(visitUrl).toHaveBeenCalledWith('/admin/o11y_service_settings');
+      it('navigates to base URL', async () => {
+        await findSearchBox().vm.$emit('submit');
+
+        expect(visitUrl).toHaveBeenCalledWith('/admin/o11y_service_settings');
+      });
     });
 
     it('encodes special characters in search term', async () => {

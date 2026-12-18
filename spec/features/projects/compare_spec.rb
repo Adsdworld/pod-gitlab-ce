@@ -21,17 +21,17 @@ RSpec.describe "Compare", :js, feature_category: :source_code_management do
 
         select_using_dropdown 'from', 'feature'
         within('.js-compare-from-dropdown') do
-          expect(find_by_testid('base-dropdown-toggle')).to have_content("feature")
+          expect(find_by_testid('base-dropdown-toggle')).to have_text("feature")
         end
 
         select_using_dropdown 'to', 'binary-encoding'
         within('.js-compare-to-dropdown') do
-          expect(find_by_testid('base-dropdown-toggle')).to have_content("binary-encoding")
+          expect(find_by_testid('base-dropdown-toggle')).to have_text("binary-encoding")
         end
 
         click_button 'Compare'
 
-        expect(page).to have_content 'Commits on Source'
+        expect(page).to have_text 'Commits on Source'
         expect(page).to have_link 'Create merge request'
       end
     end
@@ -40,10 +40,10 @@ RSpec.describe "Compare", :js, feature_category: :source_code_management do
       visit project_compare_index_path(project, from: "master", to: "master")
 
       within('.js-compare-from-dropdown') do
-        expect(find_by_testid('base-dropdown-toggle')).to have_content("master")
+        expect(find_by_testid('base-dropdown-toggle')).to have_text("master")
       end
       within('.js-compare-to-dropdown') do
-        expect(find_by_testid('base-dropdown-toggle')).to have_content("master")
+        expect(find_by_testid('base-dropdown-toggle')).to have_text("master")
       end
     end
 
@@ -77,9 +77,9 @@ RSpec.describe "Compare", :js, feature_category: :source_code_management do
 
         click_button 'Compare'
 
-        expect(page).to have_content 'Commits on Source 1'
+        expect(page).to have_text 'Commits on Source 1'
         expect(page).to have_link 'View open merge request', href: project_merge_request_path(project, merge_request)
-        expect(page).not_to have_link 'Create merge request'
+        expect(page).to have_no_link 'Create merge request'
       end
     end
 
@@ -90,7 +90,7 @@ RSpec.describe "Compare", :js, feature_category: :source_code_management do
 
       find(".js-compare-from-dropdown .compare-dropdown-toggle").click
 
-      expect(find(".js-compare-from-dropdown .gl-new-dropdown-contents")).to have_selector('li.gl-new-dropdown-item', count: 1)
+      expect(find(".js-compare-from-dropdown .gl-new-dropdown-contents")).to have_css('li.gl-new-dropdown-item', count: 1)
     end
 
     context 'when displayed with rapid_diffs' do
@@ -113,16 +113,16 @@ RSpec.describe "Compare", :js, feature_category: :source_code_management do
 
       select_using_dropdown "from", "v1.0.0"
       within('.js-compare-from-dropdown') do
-        expect(find_by_testid('base-dropdown-toggle')).to have_content("v1.0.0")
+        expect(find_by_testid('base-dropdown-toggle')).to have_text("v1.0.0")
       end
 
       select_using_dropdown "to", "v1.1.0"
       within('.js-compare-to-dropdown') do
-        expect(find_by_testid('base-dropdown-toggle')).to have_content("v1.1.0")
+        expect(find_by_testid('base-dropdown-toggle')).to have_text("v1.1.0")
       end
 
       click_button "Compare"
-      expect(page).to have_content "Commits on Source"
+      expect(page).to have_text "Commits on Source"
     end
   end
 

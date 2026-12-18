@@ -41,6 +41,10 @@ module Projects
       }
     end
 
+    def identity_verification_required?(_pipeline)
+      false
+    end
+
     private
 
     def pipeline_manual_variables_count(pipeline)

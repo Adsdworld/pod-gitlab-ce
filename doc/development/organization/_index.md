@@ -95,7 +95,7 @@ of this before they attempt to create another TLG on GitLab.com.
 
 The Organizations team is implementing changes which will automatically include support for:
 
-- Application level Organization Isolation: There will be an ActiveRecord extension that will take care of [Organization Scoping](https://gitlab.com/groups/gitlab-org/-/work_items/19414). This is provisionally planned for availability and usage in early FY27-Q2.
+- Application level Organization Isolation: an ActiveRecord extension takes care of organization scoping. For more information, see [Scoping queries to organizations](#scoping-queries-to-organizations).
 - Sidekiq: there is no need to pass `organization_id` to Sidekiq worker parameters: Sidekiq workers will inherit the Current Organization from the scheduling context
 - Events / Logging: similar to User, Project, or Namespace, Organization will be included
 - Routing: Enabling / disabling organization based URLs (`/o/<organization>` prefix) will be available.
@@ -120,10 +120,6 @@ See the [sharding guidelines](sharding/_index.md).
 Ensure that `Current.organization` is set correctly at the request layer.
 For the cases where this is not set automatically, follow the steps below.
 
-Once `Current.organization` is set, the ActiveRecord extension
-(`gitlab-database-data_isolation`) will use this
-context to conditionally scope queries to that organization.
-
 ### Where `Current.organization` is available
 
 `Current.organization` is set automatically in the following contexts:
@@ -133,6 +129,8 @@ context to conditionally scope queries to that organization.
 - Grape API: a global `before_validation` hook in `lib/api/api.rb` runs for every endpoint.
   The hook resolves the organization from the `X-GitLab-Organization-ID` header, then from the
   organization of the authenticated user, and falls back to the default organization.
+  If the header is set but matches no organization, the request returns `404 Not Found`
+  instead of falling back.
 - Sidekiq: jobs get it from the organization context captured when the job is enqueued.
   Cron workers are the exception: the Sidekiq cron scheduler enqueues them with no context, so
   `Current.organization` is not set while they run. See [Cron workers](#cron-workers).
@@ -179,25 +177,38 @@ end
 For Cells compatibility requirements for cron jobs, see
 [Sidekiq Cells compatibility](../sidekiq/_index.md#cells-compatibility).
 
-### Passing organization context
+### Choosing the organization for new records
 
-If there is application logic that needs the `Current.organization`, it should be passed from the request layer:
+Take the organization from the namespace, project, or other resource the code acts on.
+Use `Current.organization` only when no owning resource exists, and contact the Organizations team when you add a new usage.
+
+`Current.organization` comes from the request, not from the resource the code acts on.
+After a top-level group moves to another organization, code that uses `Current.organization` in place of the owning resource may write the wrong `organization_id`.
+
+Resolve the organization in the request layer and pass it to application logic:
 
 ```ruby
 # In controllers
 def create
   @group = Groups::CreateService.new(
     current_user,
-    group_params.with_defaults(organization_id: Current.organization.id)
+    group_params.with_defaults(organization_id: new_group_organization_id)
   ).execute
+end
+
+def new_group_organization_id
+  parent = Group.find_by_id(group_params[:parent_id]) if group_params[:parent_id].present?
+
+  parent&.organization_id || Current.organization.id
 end
 ```
 
 ### Scoping queries to organizations
 
+Do not use `Current.organization` to scope queries.
 An ActiveRecord extension (`gitlab-database-data_isolation`) scopes queries to the
-current organization, dependent on the isolation state of the organization.
-For more information, see [Organization data isolation](query_scoping.md).
+organization that `Current.data_context` resolves to.
+For more information, see [organization data isolation](query_scoping.md).
 
 ## Organization routing
 
@@ -207,8 +218,9 @@ These pages include the dashboard, explore, search, user settings, profile, help
 Each of these routes is drawn twice: once globally and once under `/o/:organization_path/`.
 
 Routes for routable resources are drawn once and are not organization-scoped.
-Routable resources are groups, projects, personal user profiles, ActivityPub, and the ID redirects such as `/-/g/:id` and `/-/p/:id`.
-Git over HTTP is still organization-scoped, because its routes resolve no container and so cannot tell a prefixed repository path from a legacy one.
+Routable resources are groups, projects, and personal user profiles.
+Each has a row in the `routes` table.
+The following routes act on a routable resource and are also drawn once: Git over HTTP, ActivityPub, and the ID redirects such as `/-/g/:id` and `/-/p/:id`.
 A group or project created in a non-default organization stores the organization prefix in its own route path, as `o/<organization-path>/<group>` in `routes.path`.
 Its URL is therefore `/o/<organization-path>/<group>/<project>`, and `group_path` and `project_path` produce that URL without any organization context.
 This prefix is planned in [work item 632163](https://gitlab.com/gitlab-org/gitlab/-/work_items/632163).
@@ -226,12 +238,18 @@ project_issues_path(@project)    # /namespace/project/-/issues, or /o/my-org/nam
 Requests for a group, project, or user page in the former organization-scoped form, for example `/o/my-org/groups/my-group` or `/o/my-org/my-group/my-project`, redirect to the canonical URL: `GET` with status `302`, other methods with status `307` so that the method and body are kept.
 The redirects are drawn by `redirect_organization_scoped` in `config/routes.rb`.
 
+A URL like `/o/my-org/my-group/my-project` is ambiguous.
+It is the canonical URL of a record whose own route path carries the prefix, and it is also the former organization-scoped URL of `my-group/my-project`.
+Group, project, and user routes resolve the ambiguity in their routing constraints, such as `Projects::ProjectUrlConstraint`, which look the record up and do not match when it is missing, so the request reaches the redirect.
+Git over HTTP has no such lookup of its own, because it resolves the repository container in the controller.
+`Repositories::OrganizationScopedUrlConstraint` performs the lookup for the Git routes, and only for a path that starts with `o/`, so an ordinary Git request costs no extra query.
+
 ### Route pairing
 
 The implementation lives in [`Routing::OrganizationsHelper::MappedHelpers`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/helpers/routing/organizations_helper.rb).
 When routes load, it:
 
-1. Scans the routes under `/o/:organization_path`, which no longer include groups, projects, and users.
+1. Scans the routes under `/o/:organization_path`, which no longer include groups, projects, users, and Git routes.
 1. Pairs each organization-scoped route with a global route of the same name, by stripping the `organization_` or `organizations_` prefix from the organization route's name. For example, `organization_projects_path` pairs with `projects_path`. Only names present on both sides are paired.
 1. Overrides each paired global URL helper, both the `_path` and `_url` variant, so it can nest the generated URL or fall back to the plain global route.
 1. Preserves the original `root_url`, `root_path`, `group_canonical_url`, and `group_canonical_path` helpers as `unscoped_root_url`, `unscoped_root_path`, `unscoped_group_canonical_url`, and `unscoped_group_canonical_path`.
@@ -249,6 +267,8 @@ It wraps a `Gitlab::Current::DataContext` (`lib/gitlab/current/data_context.rb`)
 `Current.organization` is always set, falling back to the default organization when none applies.
 `Current.data_context` only resolves to an organization when that organization is actually isolated.
 
+[Query scoping](query_scoping.md) applies only when `Current.data_context` resolves to an organization.
+
 - `DataContext#type` returns `:organization` when an isolated organization applies, `:user` when a user is present but no organization is isolated, or `:nil` otherwise.
 - A non-isolated organization is never treated as a boundary (`Organization#isolated?` must be true).
 - If the current user's home organization is isolated, that organization is always the boundary, even when the request names a different organization.
@@ -265,6 +285,9 @@ It exposes:
 - `from_organization_params`: the organization named by the `/o/:organization_path` segment of the current request's URL, if any.
 - `from_request`: `from_organization_params`, or the organization named by a group or project namespace in the URL parameters, or the organization named by the `X-GitLab-Organization-ID` header.
 - `organization`: `from_request`, or the organization of the current user, or the default organization.
+  If the URL names no organization and the `X-GitLab-Organization-ID` header is set but matches no
+  organization, `organization` raises `Gitlab::Current::Organization::UnknownOrganizationError`.
+  The request returns `404 Not Found`.
 
 ### Deciding which organization to nest under
 
@@ -300,7 +323,7 @@ The record's own path decides the URL.
 
 Some routes are not available under the organization scope:
 
-- **Routable resources (groups, projects, and users)** - These routes are drawn once. Their organization prefix lives in `routes.path` instead.
+- **Routes for routable resources (groups, projects, and users), and for Git over HTTP** - These routes are drawn once. Their organization prefix lives in `routes.path` instead.
 - **Pages that take a full group or project path as a parameter** - The profile notification settings' `groups/*id` scope is drawn once for the same reason. A cloned twin would repeat the organization, as in `/o/my-org/-/profile/groups/o/my-org/my-group/notifications`.
 - **The Web IDE** - The whole `/-/ide` scope is drawn once. `BlobHelper#ide_edit_path` builds Web IDE links by joining onto `ide_path`, so a paired `/-/ide` prefixes them with the organization, and the IDE's single registered OAuth callback no longer matches the one derived from the page URL. See [work item 637683](https://gitlab.com/gitlab-org/gitlab/-/work_items/637683).
 - **Devise OmniAuth callbacks** - Devise does not support scoping OmniAuth callbacks under a dynamic segment, so these remain at the global level

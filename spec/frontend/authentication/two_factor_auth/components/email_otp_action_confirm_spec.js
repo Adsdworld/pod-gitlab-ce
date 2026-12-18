@@ -44,14 +44,20 @@ describe('EmailOtpActionConfirm', () => {
         expect(findButton().text()).toBe(buttonText);
       });
 
-      it('renders the modal when button is clicked', async () => {
-        createComponent({}, mountExtended);
-
+      it('does not show the modal before the button is clicked', () => {
         expect(findModal().props('visible')).toBe(false);
+      });
 
-        await findButton().trigger('click');
+      describe('when button is clicked', () => {
+        beforeEach(async () => {
+          createComponent({}, mountExtended);
 
-        expect(findModal().props('visible')).toBe(true);
+          await findButton().trigger('click');
+        });
+
+        it('renders the modal', () => {
+          expect(findModal().props('visible')).toBe(true);
+        });
       });
     });
 
@@ -66,10 +72,14 @@ describe('EmailOtpActionConfirm', () => {
         expect(wrapper.find('.help-text').text()).toBe('my help text');
       });
 
-      it('renders no help text when none is given', () => {
-        createComponent({ helpText: undefined });
+      describe('when none is given', () => {
+        beforeEach(() => {
+          createComponent({ helpText: undefined });
+        });
 
-        expect(wrapper.find('.help-text').exists()).toBe(false);
+        it('renders no help text', () => {
+          expect(wrapper.find('.help-text').exists()).toBe(false);
+        });
       });
     });
   });

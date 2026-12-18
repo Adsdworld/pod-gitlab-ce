@@ -506,9 +506,9 @@ RSpec.describe Ci::RetryPipelineService, '#execute', feature_category: :continuo
 
     context 'when user is not allowed to retry build' do
       before do
-        build = create(:ci_build, pipeline: pipeline, status: :failed)
+        create(:ci_build, pipeline: pipeline, status: :failed)
         allow_next_instance_of(Ci::RetryJobService) do |service|
-          allow(service).to receive(:can?).with(user, :retry_job, build).and_return(false)
+          allow(service).to receive(:check_access!).and_raise(Gitlab::Access::AccessDeniedError, '403 Forbidden')
         end
       end
 

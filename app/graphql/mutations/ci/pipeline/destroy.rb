@@ -6,7 +6,7 @@ module Mutations
       class Destroy < Base
         graphql_name 'PipelineDestroy'
 
-        authorize :destroy_pipeline
+        authorize :delete_pipeline
         authorize_granular_token permissions: :delete_pipeline, boundary_argument: :id, boundary: :project,
           boundary_type: :project
 

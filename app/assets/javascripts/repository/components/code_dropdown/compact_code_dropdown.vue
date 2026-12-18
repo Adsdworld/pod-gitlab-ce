@@ -120,9 +120,14 @@ export default {
   },
   emits: ['shown', 'hidden'],
   computed: {
+    httpProtocol() {
+      return getHTTPProtocol(this.httpUrl)?.toUpperCase();
+    },
     httpLabel() {
-      const protocol = getHTTPProtocol(this.httpUrl)?.toUpperCase();
-      return sprintf(__('Clone with %{protocol}'), { protocol });
+      return sprintf(__('Clone with %{protocol}'), { protocol: this.httpProtocol });
+    },
+    httpCopyLabel() {
+      return sprintf(__('Copy %{protocol} clone URL'), { protocol: this.httpProtocol });
     },
     sshUrlEncoded() {
       return encodeURIComponent(this.sshUrl);
@@ -338,6 +343,7 @@ export default {
         name="ssh_project_clone"
         input-id="copy-ssh-url-input"
         test-id="copy-ssh-url-button"
+        :copy-button-label="__('Copy SSH clone URL')"
         :tracking="trackingData.ssh"
       />
       <li v-if="showNoSshKeyMessage" class="gl-mb-3 gl-flex gl-gap-3 gl-px-4">
@@ -363,6 +369,7 @@ export default {
         name="http_project_clone"
         input-id="copy-http-url-input"
         test-id="copy-http-url-button"
+        :copy-button-label="httpCopyLabel"
         :tracking="trackingData.https"
       />
     </gl-disclosure-dropdown-group>
@@ -375,8 +382,9 @@ export default {
         :label="__('Clone with KRB5')"
         :link="kerberosUrl"
         name="kerberos_project_clone"
-        input-id="copy-http-url-input"
-        test-id="copy-http-url-button"
+        input-id="copy-kerberos-url-input"
+        test-id="copy-kerberos-url-button"
+        :copy-button-label="__('Copy KRB5 clone URL')"
       />
     </gl-disclosure-dropdown-group>
 
@@ -386,7 +394,6 @@ export default {
         v-for="(item, index) in ideGroup"
         :key="index"
         :ide-item="item"
-        :label="__('Open with')"
         @close-dropdown="closeDropdown"
       />
     </gl-disclosure-dropdown-group>

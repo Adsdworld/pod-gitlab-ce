@@ -52,7 +52,9 @@ The supported ClickHouse version differs depending on your GitLab version:
     with a `BAD_TTL_EXPRESSION` error.
     Upgrade to GitLab 19.5 or later.
     For a new installation, you can use a supported ClickHouse 26.x release instead.
-- ClickHouse 26.7 and later is not supported. For a temporary workaround, see [ClickHouse 26.7 and later](#clickhouse-267-and-later).
+  - ClickHouse 26.7 and later is not supported in GitLab 19.6 and earlier.
+    For a temporary workaround, see [ClickHouse 26.7 and later](#clickhouse-267-and-later).
+- GitLab 19.7 and later supports ClickHouse 25.x and 26.x up to and including 26.11.
 
 ClickHouse Cloud is always compatible with the latest stable GitLab release.
 
@@ -60,7 +62,7 @@ ClickHouse Cloud is always compatible with the latest stable GitLab release.
 > Some ClickHouse versions introduce backward-incompatible changes that affect the GitLab integration:
 >
 > - ClickHouse 25.12 introduced a [backward-incompatible change](https://clickhouse.com/docs/whats-new/changelog#backward-incompatible-change) to `ALTER MODIFY COLUMN`. This breaks the migration process for the GitLab ClickHouse integration in versions prior to 18.8. It requires upgrading GitLab to version 18.8+.
-> - ClickHouse 26.7 added a validation for `AggregatingMergeTree` tables that GitLab does not yet satisfy, so migrations fail with a `Code: 36` (`BAD_ARGUMENTS`) error. For a temporary workaround, see [ClickHouse 26.7 and later](#clickhouse-267-and-later).
+> - ClickHouse 26.7 added a validation for `AggregatingMergeTree` tables that GitLab 19.6 and earlier does not satisfy, so migrations fail with a `Code: 36` (`BAD_ARGUMENTS`) error. Upgrade GitLab to version 19.7 or later.
 
 ## Set up ClickHouse
 
@@ -927,7 +929,7 @@ For assistance, contact GitLab Support.
 
 ClickHouse 26.7 rejects `AggregatingMergeTree` tables whose columns are neither part of the sorting
 key nor aggregate-state columns (`AggregateFunction` or `SimpleAggregateFunction`).
-Some GitLab tables have this shape, so migrations fail:
+In GitLab 19.6 and earlier, some tables have this shape, so migrations fail:
 
 ```plaintext
 Code: 36. DB::Exception: Column(s) purchase_id, add_on_name of the AggregatingMergeTree table are neither part of the sorting key nor aggregate measures (AggregateFunction or SimpleAggregateFunction). ... (BAD_ARGUMENTS)
@@ -936,7 +938,10 @@ Code: 36. DB::Exception: Column(s) purchase_id, add_on_name of the AggregatingMe
 Existing installations are unaffected. New installations, new replicas, and environments built from
 scratch fail.
 
-Use ClickHouse 26.6 or earlier. If you must run 26.7 or later, set `compatibility` to `26.6` in
+To resolve this issue, upgrade GitLab to version 19.7 or later.
+
+If you cannot upgrade GitLab, use ClickHouse 26.6 or earlier.
+If you must run ClickHouse 26.7 or later, set `compatibility` to `26.6` in
 `/etc/clickhouse-server/users.d/compatibility.xml`:
 
 ```xml
@@ -951,7 +956,7 @@ Use ClickHouse 26.6 or earlier. If you must run 26.7 or later, set `compatibilit
 
 ClickHouse reloads `users.d` automatically, so a restart is not required. The setting works only in
 a profile, so `ALTER USER ... SETTINGS compatibility` has no effect. `users.d` reverts the defaults
-of every setting added in 26.7, so remove this file when GitLab starts supporting 26.7.
+of every setting added in 26.7, so remove this file after you upgrade GitLab to version 19.7 or later.
 
 > [!warning]
 > Do not use the `allow_dimensions_outside_sorting_key` server `merge_tree` setting as an

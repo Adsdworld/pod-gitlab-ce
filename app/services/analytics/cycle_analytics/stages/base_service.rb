@@ -4,8 +4,6 @@ module Analytics
   module CycleAnalytics
     module Stages
       class BaseService
-        include Gitlab::Allowable
-
         DEFAULT_VALUE_STREAM_NAME = 'default'
 
         def initialize(parent:, current_user:, params: {})

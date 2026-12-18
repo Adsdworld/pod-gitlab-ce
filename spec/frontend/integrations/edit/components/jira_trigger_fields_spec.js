@@ -27,7 +27,7 @@ describe('JiraTriggerFields', () => {
 
     wrapper = mountExtended(JiraTriggerFields, {
       propsData: { ...defaultProps, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

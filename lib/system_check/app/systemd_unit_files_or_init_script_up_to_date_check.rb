@@ -28,9 +28,7 @@ module SystemCheck
       end
 
       def check?
-        if unit_files_exist?
-          return unit_files_up_to_date?
-        end
+        return unit_files_up_to_date? if unit_files_exist?
 
         init_file_up_to_date?
       end

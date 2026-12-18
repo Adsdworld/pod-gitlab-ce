@@ -8,6 +8,263 @@ RSpec.describe Gitlab::Auth::Ldap::Adapter, feature_category: :system_access do
   let(:ldap) { double(:ldap) }
   let(:adapter) { ldap_adapter('ldapmain', ldap) }
 
+  describe '.open', :clean_gitlab_redis_shared_state, feature_category: :system_access do
+    let(:provider) { 'ldapmain' }
+    let(:config) { instance_double(Gitlab::Auth::Ldap::Config, adapter_options: {}) }
+
+    before do
+      allow(described_class).to receive(:config).with(provider).and_return(config)
+      allow(Gitlab::ErrorTracking).to receive(:track_exception)
+      allow(Gitlab::ErrorTracking).to receive(:log_exception)
+    end
+
+    context 'when the connection succeeds' do
+      before do
+        allow(Net::LDAP).to receive(:open).and_yield(ldap)
+      end
+
+      it 'yields an adapter without consuming the reporting budget', :aggregate_failures do
+        expect(Gitlab::Utils::RedisThrottle).not_to receive(:execute_every)
+
+        expect { |block| described_class.open(provider, &block) }.to yield_with_args(described_class)
+        expect(Gitlab::ErrorTracking).not_to have_received(:track_exception)
+        expect(Gitlab::ErrorTracking).not_to have_received(:log_exception)
+      end
+
+      [Errno::ECONNREFUSED, Net::LDAP::Error].each do |error_class|
+        it "lets #{error_class} raised inside the block through unchanged", :aggregate_failures do
+          error = error_class.new('block failure')
+          expect(Gitlab::Utils::RedisThrottle).not_to receive(:execute_every)
+
+          expect { described_class.open(provider) { raise error } }
+            .to raise_error { |raised| expect(raised).to be(error) }
+          expect(Gitlab::ErrorTracking).not_to have_received(:track_exception)
+          expect(Gitlab::ErrorTracking).not_to have_received(:log_exception)
+        end
+      end
+    end
+
+    context 'when the connection is refused' do
+      before do
+        raise_ldap_open_error
+      end
+
+      it 'raises ConnectionFailedError' do
+        expect { described_class.open(provider) { |adapter| adapter } }.to raise_error(
+          Gitlab::Auth::Ldap::ConnectionFailedError,
+          "LDAP connection to #{provider} raised exception Errno::ECONNREFUSED: Connection refused"
+        )
+      end
+
+      it 'is rescuable as LdapConnectionError' do
+        expect { described_class.open(provider) { |adapter| adapter } }
+          .to raise_error(Gitlab::Auth::Ldap::LdapConnectionError)
+      end
+
+      it 'does not yield the adapter', :aggregate_failures do
+        yielded = false
+
+        expect { described_class.open(provider) { yielded = true } }
+          .to raise_error(Gitlab::Auth::Ldap::ConnectionFailedError)
+        expect(yielded).to be(false)
+      end
+
+      it 'tracks the error', :aggregate_failures do
+        expect { described_class.open(provider) { |adapter| adapter } }
+          .to raise_error(Gitlab::Auth::Ldap::ConnectionFailedError)
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception)
+          .with(instance_of(Errno::ECONNREFUSED), provider: provider)
+      end
+    end
+
+    context 'when reporting connection failures' do
+      let(:redis_key) { "ldap:connection_error:#{provider}" }
+      let(:error) { Errno::ECONNREFUSED.new }
+
+      before do
+        allow(Net::LDAP).to receive(:open).and_raise(error)
+      end
+
+      def connection_failure(provider)
+        described_class.open(provider) { |adapter| adapter }
+      rescue Gitlab::Auth::Ldap::ConnectionFailedError => error
+        error
+      end
+
+      it 'tracks the first failure and logs every later failure once', :aggregate_failures do
+        errors = [error, Net::LDAP::Error.new('another connection failure'), Errno::ECONNREFUSED.new]
+        allow(Net::LDAP).to receive(:open) { raise errors.shift }
+
+        failures = Array.new(3) { connection_failure(provider) }
+
+        expect(failures).to all(be_a(Gitlab::Auth::Ldap::ConnectionFailedError))
+        expect(failures.first.cause).to be(error)
+        expect(Net::LDAP).to have_received(:open).exactly(3).times
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error, provider: provider).once
+        expect(Gitlab::ErrorTracking).to have_received(:log_exception)
+          .with(instance_of(Net::LDAP::Error), provider: provider).once
+        expect(Gitlab::ErrorTracking).to have_received(:log_exception)
+          .with(instance_of(Errno::ECONNREFUSED), provider: provider).once
+      end
+
+      it 'keeps the exact provider identifiers independent', :aggregate_failures do
+        other_provider = 'LDAPmain'
+        allow(described_class).to receive(:config).with(other_provider).and_return(config)
+
+        failures = [provider, other_provider, provider, other_provider].map { |name| connection_failure(name) }
+
+        expect(failures).to all(be_a(Gitlab::Auth::Ldap::ConnectionFailedError))
+        expect(Net::LDAP).to have_received(:open).exactly(4).times
+        [provider, other_provider].each do |name|
+          expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error, provider: name).once
+          expect(Gitlab::ErrorTracking).to have_received(:log_exception).with(error, provider: name).once
+        end
+      end
+
+      it 'uses a fixed ten-minute cooldown without refreshing suppressed failures', :aggregate_failures do
+        connection_failure(provider)
+
+        Gitlab::Redis::SharedState.with do |redis|
+          expect(redis.get(redis_key)).to eq('1')
+          expect(redis.ttl(redis_key)).to be_between(590, 600)
+          redis.expire(redis_key, 30)
+        end
+
+        expect(connection_failure(provider)).to be_a(Gitlab::Auth::Ldap::ConnectionFailedError)
+
+        Gitlab::Redis::SharedState.with do |redis|
+          expect(redis.ttl(redis_key)).to be_between(1, 30)
+          redis.expire(redis_key, 0)
+          expect(redis.exists?(redis_key)).to be(false)
+        end
+
+        expect(connection_failure(provider)).to be_a(Gitlab::Auth::Ldap::ConnectionFailedError)
+        expect(Net::LDAP).to have_received(:open).exactly(3).times
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error, provider: provider).twice
+        expect(Gitlab::ErrorTracking).to have_received(:log_exception).with(error, provider: provider).once
+        expect(Gitlab::Redis::SharedState.with { |redis| redis.ttl(redis_key) }).to be_between(590, 600)
+      end
+
+      it 'does not reset the cooldown after a successful connection', :aggregate_failures do
+        connection_failure(provider)
+        allow(Net::LDAP).to receive(:open).and_yield(ldap)
+
+        expect { |block| described_class.open(provider, &block) }.to yield_with_args(described_class)
+
+        allow(Net::LDAP).to receive(:open).and_raise(error)
+
+        expect(connection_failure(provider)).to be_a(Gitlab::Auth::Ldap::ConnectionFailedError)
+        expect(Net::LDAP).to have_received(:open).exactly(3).times
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error, provider: provider).once
+        expect(Gitlab::ErrorTracking).to have_received(:log_exception).with(error, provider: provider).once
+      end
+
+      it 'also throttles in development', :aggregate_failures do
+        allow(Rails.env).to receive(:development?).and_return(true)
+
+        2.times { connection_failure(provider) }
+
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error, provider: provider).once
+        expect(Gitlab::ErrorTracking).to have_received(:log_exception).with(error, provider: provider).once
+      end
+
+      it 'admits one concurrent Sentry report while logging every failed attempt', :aggregate_failures do
+        ready = Queue.new
+        start = Queue.new
+        reports = Queue.new
+        allow(Gitlab::ErrorTracking).to receive(:track_exception) { reports << :track }
+        allow(Gitlab::ErrorTracking).to receive(:log_exception) { reports << :log }
+        allow(Gitlab::Utils::RedisThrottle).to receive(:execute_every).and_call_original
+
+        threads = Array.new(6) do
+          Thread.new do
+            ready << true
+            start.pop
+            connection_failure(provider)
+          end
+        end
+
+        Timeout.timeout(10) { threads.size.times { ready.pop } }
+        threads.size.times { start << true }
+        failures = Timeout.timeout(10) { threads.map(&:value) }
+        reporting = Array.new(reports.size) { reports.pop }
+
+        expect(failures).to all(be_a(Gitlab::Auth::Ldap::ConnectionFailedError))
+        expect(failures.map(&:cause)).to all(be(error))
+        expect(Net::LDAP).to have_received(:open).exactly(6).times
+        expect(reporting.count(:track)).to eq(1)
+        expect(reporting.count(:log)).to eq(5)
+      ensure
+        threads&.each do |thread|
+          thread.kill if thread.alive?
+          thread.join
+        end
+      end
+
+      [Redis::BaseError, RedisClient::Error, ConnectionPool::TimeoutError].each do |error_class|
+        context "when admission raises #{error_class}" do
+          before do
+            allow(Gitlab::Redis::SharedState).to receive(:with).and_raise(error_class, 'unavailable')
+          end
+
+          it 'preserves the original report and connection failure', :aggregate_failures do
+            failures = Array.new(2) { connection_failure(provider) }
+
+            expect(failures).to all(be_a(Gitlab::Auth::Ldap::ConnectionFailedError))
+            expect(failures.map(&:cause)).to all(be(error))
+            expect(Net::LDAP).to have_received(:open).twice
+            expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error, provider: provider).twice
+            expect(Gitlab::ErrorTracking).not_to have_received(:log_exception)
+          end
+        end
+      end
+
+      [:track_exception, :log_exception].each do |reporter|
+        it "does not catch or retry #{reporter} errors", :aggregate_failures do
+          Gitlab::Redis::SharedState.with { |redis| redis.set(redis_key, 1, ex: 600) } if reporter == :log_exception
+          reporter_error = Redis::BaseError.new('reporter failure')
+          allow(Gitlab::ErrorTracking).to receive(reporter).and_raise(reporter_error)
+
+          expect { described_class.open(provider) { |adapter| adapter } }
+            .to raise_error { |raised| expect(raised).to be(reporter_error) }
+          expect(Gitlab::ErrorTracking).to have_received(reporter).once
+          expect(Gitlab::Redis::SharedState.with { |redis| redis.exists?(redis_key) }).to be(true)
+        end
+      end
+
+      it 'routes one event to Sentry and every event to the local exception logger', :aggregate_failures do
+        allow(Gitlab::ErrorTracking).to receive(:track_exception).and_call_original
+        allow(Gitlab::ErrorTracking).to receive(:log_exception).and_call_original
+        allow(Gitlab::ErrorTracking).to receive(:default_trackers).and_return([Sentry, Gitlab::ErrorTracking::Logger])
+        allow(Sentry).to receive(:capture_exception)
+        allow(Gitlab::ErrorTracking::Logger).to receive(:capture_exception).and_call_original
+        allow(Gitlab::ErrorTracking::Logger).to receive(:error).and_call_original
+
+        3.times { connection_failure(provider) }
+
+        expect(Sentry).to have_received(:capture_exception).with(error, any_args).once
+        expect(Gitlab::ErrorTracking::Logger).to have_received(:capture_exception)
+          .with(error, any_args).exactly(3).times
+        expect(Gitlab::ErrorTracking::Logger).to have_received(:error)
+          .with(hash_including('extra.provider' => provider, 'exception.class' => 'Errno::ECONNREFUSED')).exactly(3).times
+      end
+    end
+
+    context 'when the hostname cannot be resolved' do
+      before do
+        raise_ldap_open_error(Net::LDAP::Error.new('getaddrinfo: Name or service not known'))
+      end
+
+      it 'raises ConnectionFailedError' do
+        expect { described_class.open(provider) { |adapter| adapter } }.to raise_error(
+          Gitlab::Auth::Ldap::ConnectionFailedError,
+          "LDAP connection to #{provider} raised exception " \
+            "Net::LDAP::Error: getaddrinfo: Name or service not known"
+        )
+      end
+    end
+  end
+
   describe '#users' do
     before do
       stub_ldap_config(base: 'dc=example,dc=com')
@@ -262,6 +519,27 @@ RSpec.describe Gitlab::Auth::Ldap::Adapter, feature_category: :system_access do
         end
 
         it_behaves_like 'connection retry'
+      end
+    end
+
+    context 'when the renewed connection is refused' do
+      let(:renewed_ldap) { double(:renewed_ldap) }
+
+      before do
+        stub_const("#{described_class}::MAX_SEARCH_RETRIES", 2)
+        allow(ldap).to receive(:search).and_raise(Net::LDAP::Error, 'Connection reset by peer')
+        allow(Net::LDAP).to receive(:new).and_return(renewed_ldap)
+        allow(renewed_ldap).to receive(:search).and_raise(Errno::ECONNREFUSED)
+        allow(Gitlab::AppLogger).to receive(:warn)
+      end
+
+      it 'raises LdapConnectionError after retrying on the renewed connection', :aggregate_failures do
+        expect { adapter.ldap_search(base: :dn, filter: :filter) }.to raise_error(
+          Gitlab::Auth::Ldap::LdapConnectionError,
+          'LDAP search raised exception Errno::ECONNREFUSED: Connection refused'
+        )
+        expect(ldap).to have_received(:search).once
+        expect(renewed_ldap).to have_received(:search).once
       end
     end
   end

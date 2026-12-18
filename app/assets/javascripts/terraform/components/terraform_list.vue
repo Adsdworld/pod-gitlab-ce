@@ -37,11 +37,6 @@ export default {
       required: true,
       type: String,
     },
-    terraformAdmin: {
-      required: false,
-      type: Boolean,
-      default: false,
-    },
   },
   data() {
     return {
@@ -103,7 +98,7 @@ export default {
       <gl-loading-icon v-if="isLoading" size="md" />
       <div v-else-if="statesList">
         <div v-if="statesCount">
-          <states-table :states="statesList" :terraform-admin="terraformAdmin" />
+          <states-table :states="statesList" />
         </div>
         <empty-state v-else :image="emptyStateImage" />
       </div>

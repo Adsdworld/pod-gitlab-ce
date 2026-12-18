@@ -141,7 +141,7 @@ RSpec.describe Gitlab::Lograge::CustomOptions, feature_category: :scalability do
       end
     end
 
-    context 'when feature flags are present', :request_store do
+    context 'when feature flags are present', :request_store, :log_feature_flag_states do
       before do
         allow(Feature).to receive(:log_feature_flag_states?).and_return(false)
 

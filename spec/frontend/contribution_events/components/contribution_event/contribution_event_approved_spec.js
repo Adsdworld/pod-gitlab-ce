@@ -26,7 +26,7 @@ describe('ContributionEventApproved', () => {
       event: defaultPropsData.event,
       iconName: 'approval-solid',
       variant: VARIANT_DEFAULT,
-      message: ContributionEventApproved.i18n.message,
+      message: 'Approved merge request %{targetLink} in %{resourceParentLink}.',
     });
   });
 });

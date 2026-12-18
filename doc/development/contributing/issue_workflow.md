@@ -63,8 +63,8 @@ Before trying to solve an issue, take the following steps:
 
 ## Working on the issue
 
-Leave a note to indicate you wish to work on the issue and would like to be assigned
-(mention the author and/or `@gitlab-org/coaches`).
+To work on an issue, use the [issue finder](https://contributors.gitlab.com/issues)
+on the [contributor platform](https://contributors.gitlab.com) to assign yourself.
 
 If you are stuck or did not properly understand the issue you can ask the author or
 the community for help.

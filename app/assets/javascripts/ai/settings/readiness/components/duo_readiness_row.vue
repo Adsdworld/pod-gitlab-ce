@@ -12,7 +12,7 @@ import {
 
 const STATUS_ICONS = {
   [STATUS_DONE]: { name: 'check-circle-filled', variant: 'success' },
-  [STATUS_TODO]: { name: 'check-circle-dashed', variant: 'subtle' },
+  [STATUS_TODO]: { name: 'check-circle', variant: 'subtle' },
   [STATUS_BLOCKED]: { name: 'dash-circle', variant: 'disabled' },
   [STATUS_ERROR]: { name: 'error', variant: 'danger' },
 };
@@ -71,6 +71,9 @@ export default {
     isMuted() {
       return this.disabled || this.isBlocked;
     },
+    mutedTextClass() {
+      return this.isMuted ? 'gl-text-disabled' : 'gl-text-subtle';
+    },
   },
 };
 </script>
@@ -100,25 +103,28 @@ export default {
       <div class="gl-flex gl-items-center">
         <span
           class="gl-font-bold"
-          :class="{ 'gl-text-subtle': isMuted }"
+          :class="{ 'gl-text-disabled': isMuted }"
           data-testid="readiness-row-title"
         >
           {{ title }}
         </span>
-        <slot name="title-icon"></slot>
+        <div class="gl-flex gl-h-6 gl-items-center">
+          <slot name="title-icon" />
+        </div>
       </div>
-      <div class="gl-text-sm gl-text-subtle" data-testid="readiness-row-description">
+      <div :class="mutedTextClass" data-testid="readiness-row-description">
         <slot name="description">{{ description }}</slot>
       </div>
       <div
         v-if="glSlots().note"
-        class="gl-mt-2 gl-flex gl-items-center gl-gap-2 gl-text-sm gl-text-subtle"
+        class="gl-mt-2 gl-flex gl-items-center gl-gap-2 gl-text-sm"
+        :class="mutedTextClass"
         data-testid="readiness-row-note"
       >
-        <slot name="note"></slot>
+        <slot name="note" />
       </div>
       <div v-if="glSlots().body" class="gl-mt-4" data-testid="readiness-row-body">
-        <slot name="body"></slot>
+        <slot name="body" />
       </div>
     </div>
 
@@ -126,7 +132,7 @@ export default {
       class="gl-flex gl-min-h-6 gl-shrink-0 gl-items-center gl-justify-end"
       data-testid="readiness-row-control"
     >
-      <slot :disabled="disabled"></slot>
+      <slot :disabled="disabled" />
     </div>
   </div>
 </template>

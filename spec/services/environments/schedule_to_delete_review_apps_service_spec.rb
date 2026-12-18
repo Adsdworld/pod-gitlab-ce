@@ -83,6 +83,18 @@ RSpec.describe Environments::ScheduleToDeleteReviewAppsService, feature_category
         end
       end
 
+      context "when the user cannot delete one of the environments" do
+        before do
+          stub_ability(current_user, old_stopped_review_env, delete_environment: false)
+        end
+
+        it "returns it as unprocessable" do
+          expect(subject.status).to eq(:bad_request)
+          expect(subject.unprocessable_entries).to contain_exactly(old_stopped_review_env)
+          expect(old_stopped_review_env.reload.auto_delete_at).to be_nil
+        end
+      end
+
       describe "execution in parallel" do
         before do
           stub_exclusive_lease_taken(service.send(:key))

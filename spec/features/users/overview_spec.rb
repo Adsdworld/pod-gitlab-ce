@@ -20,7 +20,6 @@ RSpec.describe 'Overview tab on a user profile', :js, feature_category: :user_pr
   end
 
   before do
-    stub_feature_flags(vue_profile_activity_calendar: false)
     sign_in user
   end
 
@@ -36,15 +35,14 @@ RSpec.describe 'Overview tab on a user profile', :js, feature_category: :user_pr
       include_context 'visit overview tab'
 
       it 'does not show any entries in the list of activities' do
-        page.within('.activities-block') do
-          expect(page).to have_selector('.js-overview-loading', visible: :hidden)
+        within_testid('activity-empty-state') do
           expect(page).to have_content('Join or create a group to start contributing by commenting on issues or submitting merge requests!')
-          expect(page).not_to have_selector('.event-item')
         end
+        expect(page).to have_no_testid('contribution-event')
       end
 
       it 'does not show a link to the activity list' do
-        expect(find('#js-legacy-tabs-container .activities-block')).to have_selector('.js-view-all', visible: :hidden)
+        expect(page).to have_selector('[data-testid="view-all"]', visible: :hidden)
       end
     end
 
@@ -56,7 +54,7 @@ RSpec.describe 'Overview tab on a user profile', :js, feature_category: :user_pr
       include_context 'visit overview tab'
 
       it 'display 3 entries in the list of activities' do
-        expect(find('#js-legacy-tabs-container')).to have_selector('.event-item', count: 3)
+        expect(find_by_testid('calendar-activities')).to have_selector('[data-testid="contribution-event"]', count: 3)
       end
     end
 
@@ -68,19 +66,17 @@ RSpec.describe 'Overview tab on a user profile', :js, feature_category: :user_pr
       include_context 'visit overview tab'
 
       it 'displays 15 entries in the list of activities' do
-        expect(find('#js-legacy-tabs-container')).to have_selector('.event-item', count: 15)
+        expect(find_by_testid('calendar-activities')).to have_selector('[data-testid="contribution-event"]', count: 15)
       end
 
       it 'shows a link to the activity list' do
-        expect(find('#js-legacy-tabs-container .activities-block')).to have_selector('.js-view-all', visible: :visible)
+        expect(page).to have_selector('[data-testid="view-all"]', visible: :visible)
       end
 
       it 'links to the activity tab' do
-        page.within('.activities-block') do
-          find('.js-view-all').click
-          wait_for_requests
-          expect(URI.parse(current_url).path).to eq("/users/#{user.username}/activity")
-        end
+        find_by_testid('view-all').click
+
+        expect(page).to have_current_path("/users/#{user.username}/activity", ignore_query: true)
       end
     end
   end
@@ -268,9 +264,7 @@ RSpec.describe 'Overview tab on a user profile', :js, feature_category: :user_pr
     include_context "visit bot's overview tab"
 
     it "activity panel's title is 'Activity'" do
-      page.within('.activities-block') do
-        expect(page).to have_text('Activity')
-      end
+      expect(find('#js-legacy-tabs-container')).to have_selector('h2', text: 'Activity')
     end
 
     it 'does not show projects panel' do

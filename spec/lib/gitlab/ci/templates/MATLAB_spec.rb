@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'MATLAB.gitlab-ci.yml' do
+RSpec.describe 'MATLAB.gitlab-ci.yml', feature_category: :continuous_integration do
   subject(:template) { Gitlab::Template::GitlabCiYmlTemplate.find('MATLAB') }
 
   describe 'the created pipeline' do

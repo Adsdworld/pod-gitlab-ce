@@ -1,15 +1,20 @@
 <script>
 import { GlCard, GlLoadingIcon } from '@gitlab/ui';
+import Visibility from 'visibilityjs';
 import { createAlert } from '~/alert';
 import { s__ } from '~/locale';
+import { reportToSentry } from '~/ci/utils';
 
-import { PIPELINE_POLL_INTERVAL } from '~/ci/pipeline_editor/constants';
 import { getQueryHeaders } from '~/ci/pipeline_details/graph/utils';
 import getPipelineIidQuery from '~/ci/pipeline_editor/graphql/queries/get_pipeline_iid.query.graphql';
 import getPipelineEtag from '~/ci/pipeline_editor/graphql/queries/client/pipeline_etag.query.graphql';
+import pipelineStatusesUpdatedSubscription from '~/ci/pipeline_editor/graphql/subscriptions/pipeline_editor_pipeline_statuses_updated.subscription.graphql';
 
 import PipelineSummary from '~/ci/common/pipeline_summary/pipeline_summary.vue';
 import ValidationSegment from './validation_segment.vue';
+
+// Backstop for subscription events dropped by the server-side rate limit or a lost connection
+const PIPELINE_IID_POLL_INTERVAL = 60 * 1000;
 
 export default {
   name: 'PipelineEditorHeader',
@@ -56,21 +61,45 @@ export default {
       skip() {
         return !this.commitSha;
       },
-      pollInterval: PIPELINE_POLL_INTERVAL,
       variables() {
         return {
           fullPath: this.projectFullPath,
           sha: this.commitSha,
         };
       },
-      result({ data }) {
-        this.handlePolling(data?.project?.pipeline?.id);
-      },
       update({ project }) {
         return project?.pipeline?.iid || '';
       },
+      // An empty result leaves `pipelineIid` unchanged, and a new commit gets a fresh observer
+      result() {
+        this.updatePipelineIidPolling();
+      },
       error() {
         createAlert({ message: s__('Pipelines|There was a problem fetching the pipeline iid.') });
+      },
+    },
+    // Standalone rather than subscribeToMore: vue-apollo restarts linked
+    // subscriptions on every query run, ignoring their `skip`.
+    $subscribe: {
+      // eslint-disable-next-line @gitlab/vue-no-undef-apollo-properties
+      pipelineCreated: {
+        query: pipelineStatusesUpdatedSubscription,
+        variables() {
+          return {
+            fullPath: this.projectFullPath,
+            sha: this.commitSha,
+          };
+        },
+        skip() {
+          return !this.commitSha || Boolean(this.pipelineIid);
+        },
+        // The event can come from a child or MR pipeline on this SHA, so the query picks the pipeline
+        result() {
+          this.$apollo.queries.pipelineIid.refetch();
+        },
+        error(error) {
+          reportToSentry(this.$options.name, error);
+        },
       },
     },
   },
@@ -82,12 +111,31 @@ export default {
       return !this.isNewCiConfigFile;
     },
   },
+  watch: {
+    // Clear the old commit's iid so the subscription opens alongside the new query
+    // instead of after it, so a pipeline created in between isn't missed.
+    commitSha() {
+      this.pipelineIid = '';
+    },
+    pipelineIid() {
+      this.updatePipelineIidPolling();
+    },
+  },
+  mounted() {
+    this.visibilityChangeId = Visibility.change(this.updatePipelineIidPolling);
+  },
+  beforeUnmount() {
+    Visibility.unbind(this.visibilityChangeId);
+  },
   methods: {
-    handlePolling(hasPipelineId) {
-      if (hasPipelineId) {
-        this.$apollo.queries.pipelineIid.stopPolling();
+    // Not `setupQueryPollingByVisibility`: it restarts polling on every tab focus, even once the iid is found
+    updatePipelineIidPolling() {
+      const query = this.$apollo.queries.pipelineIid;
+
+      if (this.pipelineIid || Visibility.hidden()) {
+        query.stopPolling();
       } else {
-        this.$apollo.queries.pipelineIid.startPolling(PIPELINE_POLL_INTERVAL);
+        query.startPolling(PIPELINE_IID_POLL_INTERVAL);
       }
     },
   },

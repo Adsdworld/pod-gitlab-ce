@@ -8,6 +8,8 @@ module Types
         class StageType < BaseObject
           graphql_name 'ValueStreamStage'
 
+          authorize_granular_token parent_authorizes: :read_cycle_analytics
+
           field :id,
             type: ::Types::GlobalIDType[::Analytics::CycleAnalytics::Stage],
             null: false,
@@ -56,7 +58,9 @@ module Types
               'feature flag is enabled, this field can only be resolved for ' \
               "#{::Analytics::CycleAnalytics::Stage::MAX_STAGES_PER_VALUE_STREAM} stages in any single request. " \
               'When the `vsa_stage_metrics_rate_limit` feature flag is enabled, each user, or IP address for ' \
-              'anonymous requests, can resolve this field for at most 150 stages per minute.' do
+              'anonymous requests, can resolve this field for a limited number of stages per minute. ' \
+              'The limit is set by the `value_stream_stage_metrics_limit` application setting, ' \
+              'which is off (`0`) by default.' do
             extension ::Gitlab::Graphql::Limit::StageMetricsFieldCallCount,
               limit: ::Analytics::CycleAnalytics::Stage::MAX_STAGES_PER_VALUE_STREAM
           end

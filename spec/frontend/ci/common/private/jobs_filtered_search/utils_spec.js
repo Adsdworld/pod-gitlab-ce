@@ -15,11 +15,8 @@ describe('Filtered search utils', () => {
       ${{ statuses: 'wrong' }}                                 | ${null}
       ${{ wrong: 'wrong' }}                                    | ${null}
       ${{ name: 'rspec' }}                                     | ${{ name: 'rspec' }}
-    `(
-      'when provided $queryStringObject, the expected result is $expected',
-      ({ queryStringObject, expected }) => {
-        expect(validateQueryString(queryStringObject)).toEqual(expected);
-      },
-    );
+    `('returns $expected for $queryStringObject', ({ queryStringObject, expected }) => {
+      expect(validateQueryString(queryStringObject)).toEqual(expected);
+    });
   });
 });

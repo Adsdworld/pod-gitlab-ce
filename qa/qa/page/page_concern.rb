@@ -4,9 +4,7 @@ module QA
   module Page
     module PageConcern
       def included(base)
-        unless base.is_a?(Class)
-          raise "Expected #{self} to be prepended to a class, but #{base} is a module!"
-        end
+        raise "Expected #{self} to be prepended to a class, but #{base} is a module!" unless base.is_a?(Class)
 
         unless base.ancestors.include?(::QA::Page::Base)
           raise "Expected #{self} to be prepended to a class that inherits from ::QA::Page::Base, but #{base} doesn't!"

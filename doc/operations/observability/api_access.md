@@ -43,21 +43,30 @@ and to manage dashboards and alerts programmatically.
 
 ## Get your API key
 
+API keys belong to a service account. The service account must have a role,
+or its keys can't read any data.
+
 {{< tabs >}}
 
 {{< tab title="Group" >}}
 
 1. In the top bar, select **Search or go to** and find your group.
-1. In the left sidebar, select **Observe** > **API Keys**.
-1. Copy your API key.
+1. In the left sidebar, select **Observe** > **API keys**.
+1. Select **New Service Account**, enter a name, and create the account.
+1. Select the service account. On the **Overview** tab, in **Roles**, select a role
+   (for example, `signoz-viewer`), then select **Save Changes**.
+1. On the **Keys** tab, select **Add Key**, then copy the key.
 
 {{< /tab >}}
 
 {{< tab title="Personal project" >}}
 
 1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Observe** > **API Keys**.
-1. Copy your API key.
+1. In the left sidebar, select **Observe** > **API keys**.
+1. Select **New Service Account**, enter a name, and create the account.
+1. Select the service account. On the **Overview** tab, in **Roles**, select a role
+   (for example, `signoz-viewer`), then select **Save Changes**.
+1. On the **Keys** tab, select **Add Key**, then copy the key.
 
 {{< /tab >}}
 
@@ -99,7 +108,7 @@ curl --header "SIGNOZ-API-KEY: <your_api_key>" \
   https://<group_id>.gitlab-o11y.com/api/v1/health
 ```
 
-Replace `<your_api_key>` with the key from the **API Keys** page, and
+Replace `<your_api_key>` with the key from the **API keys** page, and
 `<group_id>` with your GitLab group ID (or your GitLab Self-Managed instance URL).
 
 ## Available API endpoints

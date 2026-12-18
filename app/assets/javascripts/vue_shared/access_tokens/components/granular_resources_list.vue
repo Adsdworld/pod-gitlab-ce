@@ -15,10 +15,6 @@ import { groupPermissionsByResourceAndCategory } from '../utils';
 
 export default {
   name: 'GranularResourcesList',
-  i18n: {
-    toggleCategory: __('Toggle %{category} category'),
-    resourceInformation: __('%{resource} information'),
-  },
   components: {
     GlButton,
     GlIcon,
@@ -92,10 +88,10 @@ export default {
       this.selected = checked ? union(this.selected, keys) : difference(this.selected, keys);
     },
     toggleCategoryLabel(category) {
-      return sprintf(this.$options.i18n.toggleCategory, { category: category.name });
+      return sprintf(__('Toggle %{category} category'), { category: category.name });
     },
     resourceInformationLabel(resource) {
-      return sprintf(this.$options.i18n.resourceInformation, { resource: resource.name });
+      return sprintf(__('%{resource} information'), { resource: resource.name });
     },
   },
 };

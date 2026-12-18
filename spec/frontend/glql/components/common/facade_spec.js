@@ -8,6 +8,7 @@ import GlqlResolver from '~/glql/components/common/resolver.vue';
 import GlqlViewSourceModal from '~/glql/components/common/view_source_modal.vue';
 import Counter from '~/glql/utils/counter';
 import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
+import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import CrudComponent from '~/vue_shared/components/crud_component.vue';
 import { copyGLQLContents } from '~/glql/utils/copy_as_gfm';
 import { MOCK_ISSUES, MOCK_FIELDS } from '../../mock_data';
@@ -93,6 +94,12 @@ describe('GlqlFacade', () => {
     it('renders the Load embedded view button', () => {
       expect(wrapper.findComponent(GlButton).text()).toEqual('Load embedded view');
     });
+
+    it('hides the dimmed query from assistive technology and interaction', () => {
+      const code = wrapper.find('code');
+
+      expect(code.attributes('inert')).toBeDefined();
+    });
   });
 
   describe('title', () => {
@@ -102,10 +109,18 @@ describe('GlqlFacade', () => {
     });
 
     it('shows skeleton loader when loading', async () => {
-      await emitResolverChange({ loading: true, config: {} });
+      await emitResolverChange({ loading: true, config: {}, data: undefined });
 
       expect(findCrudComponent().props('title')).toBe('');
       expect(wrapper.findByTestId('title-skeleton-loader').exists()).toBe(true);
+    });
+
+    it('keeps the default title while Load more fetches the next page', async () => {
+      await emitResolverChange({ config: {} });
+      await emitResolverChange({ loading: true, config: {} });
+
+      expect(findCrudComponent().props('title')).toBe('Embedded view');
+      expect(wrapper.findByTestId('title-skeleton-loader').exists()).toBe(false);
     });
 
     it('shows a title set by the config', async () => {
@@ -348,6 +363,22 @@ describe('GlqlFacade', () => {
     });
   });
 
+  describe('when a GraphQL error says the user is not authorized', () => {
+    const message = 'Reading these metrics is not authorized for this group';
+
+    beforeEach(async () => {
+      await createComponent();
+      await triggerIntersectionObserver();
+      await emitResolverChange({ error: { message, graphQLErrors: [{ message }] } });
+    });
+
+    it('shows its own message', () => {
+      const alert = wrapper.findComponent(GlAlert);
+      expect(alert.props('variant')).toBe('warning');
+      expect(alert.text()).toContain(message);
+    });
+  });
+
   describe('when the query is paused after repeated timeouts', () => {
     const findAlert = () => wrapper.findComponent(GlAlert);
 
@@ -549,6 +580,126 @@ describe('GlqlFacade', () => {
   </code>
 </li>
 `);
+    });
+  });
+
+  describe('when a page turn fails', () => {
+    const findAlert = () => wrapper.findComponent(GlAlert);
+    const findPageErrorAlert = () => wrapper.findComponentByTestId('page-error-alert');
+    const data = { count: 4, nodes: [{ id: 1 }] };
+    const rateLimited = (retryAfter) => ({
+      networkError: { statusCode: 429, response: { headers: { get: () => retryAfter } } },
+    });
+
+    beforeEach(async () => {
+      jest.spyOn(Sentry, 'captureException');
+      await createComponent();
+      await triggerIntersectionObserver();
+    });
+
+    describe('with an unexpected error', () => {
+      const pageError = new Error('Something went wrong');
+      let resolver;
+
+      beforeEach(async () => {
+        resolver = findResolver();
+        await emitResolverChange({ data, pageError });
+      });
+
+      it('keeps the rows on screen', () => {
+        expect(findCrudComponent().exists()).toBe(true);
+        expect(findResolver().vm).toBe(resolver.vm);
+      });
+
+      it('shows an alert under the rows', () => {
+        expect(findContent().element.nextElementSibling).toBe(findPageErrorAlert().element);
+        expect(findPageErrorAlert().text()).toBe(
+          "The next page of this embedded view couldn't be loaded. Try again.",
+        );
+        expect(toastShow).not.toHaveBeenCalled();
+      });
+
+      it('reports it to Sentry', () => {
+        expect(Sentry.captureException).toHaveBeenCalledWith(pageError);
+      });
+
+      it('hides the alert when dismissed', async () => {
+        findPageErrorAlert().vm.$emit('dismiss');
+        await nextTick();
+
+        expect(findPageErrorAlert().exists()).toBe(false);
+      });
+
+      it('hides the alert once the user turns the page again', async () => {
+        await emitResolverChange({ data, loading: true });
+
+        expect(findPageErrorAlert().exists()).toBe(false);
+      });
+    });
+
+    it.each`
+      category                | pageError                                                                                                | message
+      ${'a timeout'}          | ${{ networkError: { statusCode: 503 } }}                                                                 | ${'Embedded view timed out. Add more filters to reduce the number of results.'}
+      ${'a paused query'}     | ${{ networkError: { statusCode: 403, result: { errors: [{ message: 'Query temporarily blocked' }] } } }} | ${'This embedded view timed out too often and is paused for up to 15 minutes. Add filters to narrow it, or try again later.'}
+      ${'a long Retry-After'} | ${rateLimited('120')}                                                                                    | ${'Embedded view was rate limited. Try again later.'}
+    `(
+      'explains $category in the alert under the rows, without reporting it',
+      async ({ pageError, message }) => {
+        await emitResolverChange({ data, pageError });
+
+        expect(findCrudComponent().exists()).toBe(true);
+        expect(findPageErrorAlert().text()).toBe(message);
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+      },
+    );
+
+    it('shows the error instead of the page error when both are set', async () => {
+      await emitResolverChange({
+        data,
+        error: new Error('The query failed'),
+        pageError: new Error('The page turn failed'),
+      });
+
+      expect(findAlert().text()).toContain('The query failed');
+      expect(findPageErrorAlert().exists()).toBe(false);
+    });
+
+    // A reload would remount the resolver at the first page and drop every page loaded so far.
+    describe('when it is rate limited with a short Retry-After', () => {
+      let resolver;
+
+      beforeEach(async () => {
+        resolver = findResolver();
+        await emitResolverChange({ data, pageError: rateLimited('2') });
+      });
+
+      it('keeps the rows and does not retry automatically', async () => {
+        expect(wrapper.findByTestId('retry-skeleton-loader').exists()).toBe(false);
+        expect(jest.getTimerCount()).toBe(0);
+
+        jest.advanceTimersByTime(2000);
+        await nextTick();
+
+        expect(findResolver().vm).toBe(resolver.vm);
+      });
+
+      it('shows the rate limit alert under the rows', () => {
+        expect(findPageErrorAlert().text()).toBe(
+          'Embedded view was rate limited. Try again later.',
+        );
+      });
+    });
+
+    it('does not give the view another automatic retry after a failed page turn', async () => {
+      await emitResolverChange({ error: rateLimited('2'), data: undefined });
+      jest.advanceTimersByTime(2000);
+      await nextTick();
+
+      await emitResolverChange({ data, pageError: new Error('Something went wrong') });
+      await emitResolverChange({ error: rateLimited('2'), data: undefined });
+
+      expect(findAlert().text()).toContain('Embedded view was rate limited. Try again later.');
+      expect(jest.getTimerCount()).toBe(0);
     });
   });
 

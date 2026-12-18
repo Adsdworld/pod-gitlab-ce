@@ -20,7 +20,7 @@ module OmniAuth
         if (env['REQUEST_METHOD'] == 'POST') && (not request.params['username'])
           get_credentials
         else
-          session['omniauth.crowd'] = {'username' => request['username'], 'password' => request['password']}
+          session['omniauth.crowd'] = {'username' => request.params['username'], 'password' => request.params['password']}
           redirect callback_url
         end
       end

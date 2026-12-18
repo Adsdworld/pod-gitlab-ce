@@ -15,8 +15,13 @@ export const initOrganizationsShow = () => {
   const {
     dataset: { appData },
   } = el;
-  const { organization, canAdminOrganization, canLeaveOrganization, organizationUserGid } =
-    convertObjectPropsToCamelCase(JSON.parse(appData));
+  const {
+    organization,
+    canAdminOrganization,
+    canAccessOrganizationAdminArea,
+    canLeaveOrganization,
+    organizationUserGid,
+  } = convertObjectPropsToCamelCase(JSON.parse(appData));
 
   const apolloProvider = new VueApollo({
     defaultClient: createDefaultClient(),
@@ -30,6 +35,7 @@ export const initOrganizationsShow = () => {
     props: {
       organization,
       canAdminOrganization,
+      canAccessOrganizationAdminArea,
       canLeaveOrganization,
       organizationUserGid,
     },

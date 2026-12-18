@@ -14,7 +14,7 @@ module Security
 
     class DependencyFirewall
       def enabled_for?(subject)
-        Gitlab.ee? && ::Security::DependencyFirewall::Availability.enforced_for?(subject)
+        Gitlab.ee? && ::Security::DependencyFirewall::Availability.accessible_for?(subject)
       end
     end
 

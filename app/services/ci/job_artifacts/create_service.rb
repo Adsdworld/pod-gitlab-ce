@@ -44,7 +44,10 @@ module Ci
         result = validate_requirements(artifact_type: params[:artifact_type], filesize: artifacts_file.size)
         return result unless result[:status] == :success
 
-        return success if sha256_matches_existing_artifact?(params[:artifact_type], artifacts_file)
+        existing_artifact = job.job_artifacts.find_by_file_type(params[:artifact_type])
+        if same_file?(existing_artifact, artifacts_file.sha256)
+          return ignore_duplicate(existing_artifact, artifacts_file.size)
+        end
 
         build_result = build_artifact(artifacts_file, params, metadata_file)
         return build_result unless build_result[:status] == :success
@@ -161,8 +164,13 @@ module Ci
 
         success(artifact: artifact)
       rescue ActiveRecord::RecordNotUnique => error
+        existing_artifact = job.job_artifacts.find_by_file_type(artifact.file_type)
+        # A concurrent upload of the same file can commit between the duplicate check and this insert.
+        return ignore_duplicate(existing_artifact, artifact.size) if same_file?(existing_artifact, artifact.file_sha256)
+
+        log_conflict(existing_artifact, artifact, artifact_metadata)
         track_exception(error, artifact.file_type)
-        error('another artifact of the same type already exists', :bad_request)
+        error('another artifact of the same type already exists', :conflict)
       rescue *OBJECT_STORAGE_ERRORS => error
         track_exception(error, artifact.file_type)
         error(error.message, :service_unavailable)
@@ -171,11 +179,40 @@ module Ci
         error(error.message, :bad_request)
       end
 
-      def sha256_matches_existing_artifact?(artifact_type, artifacts_file)
-        existing_artifact = job.job_artifacts.find_by_file_type(artifact_type)
-        return false unless existing_artifact
+      def same_file?(existing_artifact, sha256)
+        existing_artifact.present? && existing_artifact.file_sha256 == sha256
+      end
 
-        existing_artifact.file_sha256 == artifacts_file.sha256
+      def ignore_duplicate(existing_artifact, incoming_size)
+        Gitlab::Ci::Artifacts::Logger.log_duplicate_upload(
+          job, existing_artifact,
+          outcome: :ignored,
+          file_type: existing_artifact.file_type,
+          incoming_sha256: existing_artifact.file_sha256,
+          incoming_size: incoming_size
+        )
+
+        success
+      end
+
+      def log_conflict(existing_artifact, artifact, artifact_metadata)
+        Gitlab::Ci::Artifacts::Logger.log_duplicate_upload(
+          job, existing_artifact,
+          outcome: :conflict,
+          file_type: artifact.file_type,
+          incoming_sha256: artifact.file_sha256,
+          incoming_size: artifact.size,
+          metadata_sha256_match: metadata_sha256_match(artifact, artifact_metadata)
+        )
+      end
+
+      # @note Observed only. Equal Workhorse metadata means the same zip entries: a retry rebuilt in another order.
+      # @return [Boolean, nil] nil when the metadata can't be compared
+      def metadata_sha256_match(artifact, artifact_metadata)
+        return unless artifact.archive? && artifact_metadata&.file_sha256.present?
+
+        stored_sha256 = job.job_artifacts.find_by_file_type(:metadata)&.file_sha256
+        stored_sha256 == artifact_metadata.file_sha256 if stored_sha256.present?
       end
 
       def track_exception(error, artifact_type)

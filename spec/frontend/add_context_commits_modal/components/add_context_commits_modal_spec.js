@@ -1,10 +1,11 @@
-import { GlModal, GlFilteredSearch } from '@gitlab/ui';
+import { GlModal, GlFilteredSearch, GlTabs } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import Vue, { nextTick } from 'vue';
 import { createTestingPinia } from '@pinia/testing';
 import { PiniaVuePlugin } from 'pinia';
 import getDiffWithCommit from 'test_fixtures/merge_request_diffs/with_commit.json';
 import AddReviewItemsModal from '~/add_context_commits_modal/components/add_context_commits_modal_wrapper.vue';
+import ReviewTabContainer from '~/add_context_commits_modal/components/review_tab_container.vue';
 import { useAddContextCommits } from '~/add_context_commits_modal/store';
 
 Vue.use(PiniaVuePlugin);
@@ -14,10 +15,12 @@ describe('AddContextCommitsModal', () => {
   let pinia;
   let store;
   const { commit } = getDiffWithCommit;
+  const selectedCommit = { ...commit, isSelected: true };
+  const deselectedCommit = { ...commit, isSelected: false };
 
   const createWrapper = (props = {}) => {
     wrapper = shallowMount(AddReviewItemsModal, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         contextCommitsPath: '',
         targetBranch: 'main',
@@ -29,6 +32,8 @@ describe('AddContextCommitsModal', () => {
   };
 
   const findModal = () => wrapper.findComponent(GlModal);
+  const findTabs = () => wrapper.findComponent(GlTabs);
+  const findCommitList = (tabIndex) => wrapper.findAllComponents(ReviewTabContainer).at(tabIndex);
   const findSearch = () => wrapper.findComponent(GlFilteredSearch);
   const findAuthorToken = () =>
     findSearch()
@@ -78,7 +83,7 @@ describe('AddContextCommitsModal', () => {
       ];
       findSearch().vm.$emit('submit', search);
       expect(store.searchCommits).toHaveBeenCalledWith({
-        searchText: 'abcd',
+        search: 'abcd',
         author: 'abhi',
         committed_before: '2022-10-31',
         committed_after: '2022-10-28',
@@ -97,8 +102,9 @@ describe('AddContextCommitsModal', () => {
   });
 
   describe('when in second tab, renders a modal with', () => {
-    beforeEach(() => {
-      store.tabIndex = 1;
+    beforeEach(async () => {
+      findTabs().vm.$emit('input', 1);
+      await nextTick();
     });
     it('a disabled ok button when no row is selected', () => {
       expect(findModal().attributes('ok-disabled')).toBe('true');
@@ -113,6 +119,60 @@ describe('AddContextCommitsModal', () => {
     it('a disabled ok button in first tab, when row is selected in second tab', () => {
       createWrapper({ selectedContextCommits: [commit] });
       expect(wrapper.findComponent(GlModal).attributes('ok-disabled')).toBe('true');
+    });
+  });
+
+  describe('deselecting commits', () => {
+    beforeEach(() => {
+      store.commits = [selectedCommit];
+      store.selectedCommits = [selectedCommit];
+    });
+
+    it('removes a commit from the selection immediately on the first tab', () => {
+      findCommitList(0).vm.$emit('handle-commit-select', [0, false]);
+
+      expect(store.setCommits).toHaveBeenCalledWith({ commits: [deselectedCommit] });
+      expect(store.setSelectedCommits).toHaveBeenCalledWith([]);
+    });
+
+    describe('when on the second tab', () => {
+      const otherCommit = { ...commit, short_id: 'other', isSelected: false };
+
+      beforeEach(async () => {
+        store.commits = [otherCommit, selectedCommit];
+        findTabs().vm.$emit('input', 1);
+        await nextTick();
+      });
+
+      it('keeps a deselected commit in the selection', () => {
+        findCommitList(1).vm.$emit('handle-commit-select', [0, false]);
+
+        expect(store.setCommits).toHaveBeenCalledWith({
+          commits: [otherCommit, deselectedCommit],
+        });
+        expect(store.setSelectedCommits).toHaveBeenLastCalledWith([deselectedCommit]);
+      });
+
+      describe('when returning to the first tab', () => {
+        beforeEach(async () => {
+          store.commits = [otherCommit, deselectedCommit];
+          store.selectedCommits = [deselectedCommit];
+          findTabs().vm.$emit('input', 0);
+          await nextTick();
+        });
+
+        it('removes the deselected commit from the selection', () => {
+          expect(store.setSelectedCommits).toHaveBeenLastCalledWith([]);
+        });
+      });
+    });
+
+    it('marks an existing context commit for removal', () => {
+      store.contextCommits = [selectedCommit];
+
+      findCommitList(0).vm.$emit('handle-commit-select', [0, false]);
+
+      expect(store.setToRemoveCommits).toHaveBeenCalledWith([commit.short_id]);
     });
   });
 
@@ -167,10 +227,6 @@ describe('AddContextCommitsModal', () => {
       expect(store.createContextCommits).not.toHaveBeenCalled();
       expect(store.removeContextCommits).not.toHaveBeenCalled();
     });
-    it('"resetModalState" to reset all the modal state', () => {
-      findModal().vm.$emit('cancel');
-      expect(store.resetModalState).toHaveBeenCalledWith();
-    });
   });
 
   describe('when model is closed by clicking the "X" button or by pressing "ESC" key', () => {
@@ -179,9 +235,17 @@ describe('AddContextCommitsModal', () => {
       expect(store.createContextCommits).not.toHaveBeenCalled();
       expect(store.removeContextCommits).not.toHaveBeenCalled();
     });
-    it('"resetModalState" to reset all the modal state', () => {
-      findModal().vm.$emit('close');
-      expect(store.resetModalState).toHaveBeenCalledWith();
-    });
+  });
+
+  it('resets the tab and commit state on hide', async () => {
+    findTabs().vm.$emit('input', 1);
+    await nextTick();
+    expect(findTabs().props('value')).toBe(1);
+
+    findModal().vm.$emit('hide');
+    await nextTick();
+
+    expect(findTabs().props('value')).toBe(0);
+    expect(store.resetModalState).toHaveBeenCalledWith();
   });
 });

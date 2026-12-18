@@ -2,6 +2,7 @@
 
 class Groups::GroupLinksController < Groups::ApplicationController
   before_action :authorize_admin_group!
+  before_action :check_group_link_rate_limit!, only: [:update, :destroy]
   before_action :group_link, only: [:update, :destroy]
 
   feature_category :groups_and_projects
@@ -45,6 +46,10 @@ class Groups::GroupLinksController < Groups::ApplicationController
   end
 
   private
+
+  def check_group_link_rate_limit!
+    check_rate_limit!(:group_link_mutation, scope: { user: current_user })
+  end
 
   def group_link
     @group_link ||= group.shared_with_group_links.find(params.permit(:id)[:id])

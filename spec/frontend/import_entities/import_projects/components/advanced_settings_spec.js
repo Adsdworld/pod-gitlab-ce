@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { GlFormCheckbox, GlButton } from '@gitlab/ui';
 import AdvancedSettings from '~/import_entities/import_projects/components/advanced_settings.vue';
+import { CONTINUOUS_SYNC_STAGE } from '~/import_entities/constants';
 
 describe('Import Advanced Settings', () => {
   let wrapper;
@@ -11,7 +12,7 @@ describe('Import Advanced Settings', () => {
   ];
 
   const SYNC_STAGE = {
-    name: 'continuous_sync',
+    name: CONTINUOUS_SYNC_STAGE,
     label: 'Keep this project updated from GitHub',
     selected: false,
   };

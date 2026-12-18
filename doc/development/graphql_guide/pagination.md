@@ -318,7 +318,7 @@ describe 'sorting and pagination' do
 
   def pagination_query(params)
     graphql_query_for( :project, { full_path: sort_project.full_path },
-      query_nodes(:issues, :id, include_pagination_info: true, args: params))
+      query_nodes(:issues, :iid, include_pagination_info: true, args: params)
     )
   end
 
@@ -339,4 +339,5 @@ describe 'sorting and pagination' do
       end
     end
   end
+end
 ```

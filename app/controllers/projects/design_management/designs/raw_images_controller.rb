@@ -16,7 +16,7 @@ module Projects
         private
 
         def design_repository
-          @design_repository ||= project.design_repository
+          @design_repository ||= ::DesignManagement.repository_for(project)
         end
 
         def ref

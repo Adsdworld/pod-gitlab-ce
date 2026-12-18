@@ -25,7 +25,7 @@ describe('transition', () => {
     ${'errored'} | ${TRANSITION_LOAD_SUCCEED}      | ${STATE_ERRORED}
     ${'errored'} | ${TRANSITION_ACKNOWLEDGE_ERROR} | ${STATE_IDLING}
   `(
-    'correctly updates the state to "$result" when it starts as "$state" and the transition is "$transitionEvent"',
+    'updates the state "$state" to "$result" for the transition "$transitionEvent"',
     ({ state, transitionEvent, result }) => {
       expect(transition(state, transitionEvent)).toBe(result);
     },

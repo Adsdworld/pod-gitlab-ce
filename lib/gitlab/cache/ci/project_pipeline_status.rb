@@ -88,7 +88,7 @@ module Gitlab
           with_redis do |redis|
             self.sha, self.status, self.ref = redis.hmget(cache_key, :sha, :status, :ref)
 
-            self.status = nil if self.status.empty?
+            self.status = nil if status.empty?
 
             redis.expire(cache_key, STATUS_KEY_TTL)
           end
@@ -110,7 +110,7 @@ module Gitlab
         end
 
         def has_cache?
-          return self.loaded unless self.loaded.nil?
+          return loaded unless loaded.nil?
 
           with_redis do |redis|
             redis.exists?(cache_key) # rubocop:disable CodeReuse/ActiveRecord
@@ -118,7 +118,7 @@ module Gitlab
         end
 
         def loaded?
-          self.loaded
+          loaded
         end
 
         def cache_key

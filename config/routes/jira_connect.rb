@@ -34,6 +34,7 @@ namespace :jira_connect do
   resources :installations, only: [:index] do
     collection do
       put :update
+      post :register
     end
   end
 

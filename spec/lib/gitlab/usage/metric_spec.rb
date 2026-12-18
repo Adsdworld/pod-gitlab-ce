@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Usage::Metric do
+RSpec.describe Gitlab::Usage::Metric, feature_category: :service_ping do
   let!(:issue) { create(:issue) }
 
   let(:attributes) do

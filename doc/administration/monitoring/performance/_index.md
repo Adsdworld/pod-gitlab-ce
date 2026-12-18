@@ -66,6 +66,7 @@ The following environment variables are recognized:
 - `PUMA_SAMPLER_INTERVAL_SECONDS`
 - `THREADS_SAMPLER_INTERVAL_SECONDS`
 - `GLOBAL_SEARCH_SAMPLER_INTERVAL_SECONDS`
+- `SEMANTIC_SEARCH_SAMPLER_INTERVAL_SECONDS`
 - `PG_ASH_SAMPLER_INTERVAL_SECONDS`
 
 ## Active session history
@@ -269,19 +270,30 @@ The data ends at the last minute that the `pg_ash_rollup_minute_worker` job summ
 so the newest data is usually one or two minutes old.
 The tab shows:
 
-- {{< ui text="DatabaseDiagnostics|Database load" >}}: A chart of the average number of active sessions in each minute, stacked by wait event type. An average of 1 means one session ran or waited for the whole minute, or two sessions for half a minute.
+- {{< ui text="DatabaseDiagnostics|Database load" >}}: A chart of the average number of active sessions in each minute,
+  stacked by wait event type.
+  An average of 1 means one session ran or waited for the whole minute, or two sessions for half a minute.
 - {{< ui text="DatabaseDiagnostics|Wait event types" >}}: The share of the load for each wait event type,
   and the average and peak number of active sessions.
   `CPU*` counts sessions that were active without a wait event.
   These sessions were running on the CPU, or in a part of PostgreSQL that does not report wait events.
-- {{< ui text="DatabaseDiagnostics|Top queries" >}}: The queries that caused the most load, across all wait event types.
+  `Client` counts sessions that PostgreSQL reported as waiting for the application,
+  which include sessions that were idle in a transaction.
+  `pg_ash` does not sample sessions that are idle outside a transaction,
+  so idle connections (for example, in a connection pool) do not count toward `Client`.
+  `IdleTx` counts only the sessions that PostgreSQL reported as idle in a transaction
+  without a wait event.
+- {{< ui text="DatabaseDiagnostics|Top queries" >}}: The queries that caused the most load across all wait event types.
+  Like the queries behind a wait event type, this list has up to 10 rows,
+  so the shares can add up to less than 100%.
 
 When a time range starts before the oldest minute summary in `pg_ash`,
 for example on the first day after you install it, `pg_ash` reads hourly summaries instead:
 
 - The time range widens to whole hours.
   The current hour has no hourly summary yet, so its load is missing.
-- The {{< ui text="DatabaseDiagnostics|Database load" >}} chart shows the average load in each hour. An hour without an hourly summary, such as the current hour, shows as a gap.
+- The {{< ui text="DatabaseDiagnostics|Database load" >}} chart shows the average load in each hour.
+  An hour without an hourly summary, such as the current hour, shows as a gap.
 - {{< ui text="DatabaseDiagnostics|Peak active sessions" >}} shows {{< ui text="DatabaseDiagnostics|Not available" >}}.
 - Time without summarized samples, such as before the install or the current hour, counts as no load,
   so averages are lower than the load while sampling ran.
@@ -289,11 +301,52 @@ for example on the first day after you install it, `pg_ash` reads hourly summari
 The tab shows only sessions on the primary database, so load on read replicas does not appear.
 Sessions of other database users appear only if the GitLab database user has the `pg_read_all_stats` role.
 
+#### View the queries behind a wait event type
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266416) in GitLab 19.7.
+
+{{< /history >}}
+
+To view the queries behind a wait event type:
+
+1. Do one of the following:
+   - On the {{< ui text="DatabaseDiagnostics|Wait event types" >}} tab, select a wait event type.
+     The queries are from the five minutes with the most load of that wait event type in the time range.
+   - In the {{< ui text="DatabaseDiagnostics|Database load" >}} chart, select a point.
+     The queries are from the five minutes around that point, for the wait event type you selected.
+     If you select above the stacked areas, the queries are for the wait event type
+     with the most load in those minutes.
+     If no wait event type has load in them, nothing opens.
+     This choice ignores wait event types that you hide in the chart legend.
+
+   The queries open in a drawer, and the chart marks the minutes they are from.
+1. Optional. To see the minutes before or after, in the drawer,
+   select {{< ui text="DatabaseDiagnostics|Previous 5 minutes" >}} ({{< icon name="chevron-left" >}})
+   or {{< ui text="DatabaseDiagnostics|Next 5 minutes" >}} ({{< icon name="chevron-right" >}}).
+1. To close the drawer, select **Close drawer** ({{< icon name="close" >}}) or press <kbd>Escape</kbd>.
+
+These queries come from raw samples, which are slow to read, so they cover five minutes at a time.
+Raw samples are kept for less time than the summaries that the chart and tables use.
+When the raw samples for those minutes are removed, the queries cannot be shown.
+For how long each is kept, see [Rollup and retention](#rollup-and-retention).
+
+When the tab reads hourly summaries, the queries are not available.
+A time range is at least 61 minutes long, so this can happen to every time range
+until `pg_ash` has more than an hour of minute summaries,
+for example right after you install it or change the sample interval.
+To see the queries, choose a time range that starts later, or wait.
+
 #### Query IDs and text
 
 `pg_ash` records the query ID that PostgreSQL reports for each active session.
 PostgreSQL computes query IDs when `compute_query_id` is `on`,
 or when it is `auto` and the `pg_stat_statements` library is loaded.
+For a session that is idle in a transaction,
+PostgreSQL reports the last statement that the session ran, such as `BEGIN`.
+The session is not running that statement while it's idle.
+
 Load without a query ID shows as {{< ui text="DatabaseDiagnostics|Not attributed to a query" >}}.
 This load includes queries that are waiting for a table lock,
 because PostgreSQL usually assigns a query ID only after a query gets its table locks.
@@ -320,6 +373,236 @@ A query shows {{< ui text="DatabaseDiagnostics|Query text not available" >}} whe
 
 To read a query that does not fit, select {{< ui text="DatabaseDiagnostics|Show full query" >}}.
 Query text is limited to 1,000 characters.
+
+### Create an active session history report
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/608101) as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.
+
+{{< /history >}}
+
+Create a report of the load on the main database for a time range.
+Read the report in a terminal or save it as a JSON file to attach to a support ticket.
+
+The report contains what the {{< ui text="DatabaseDiagnostics|Active session history" >}} tab shows
+for the time range and the following:
+
+- The queries behind up to three wait event types with the most load,
+  for the two consecutive minutes with the most load in the time range you ask for.
+  `pg_ash` has these queries only while it has the raw samples of those minutes,
+  so create the report soon after an incident.
+  When `pg_ash` reads hourly summaries for the time range, the report does not have these queries.
+- What limits the data at the time you create the report.
+
+The report says whether:
+
+- Sampling is turned on, including when `pg_ash` took the last sample.
+- The samples include the sessions of all database users.
+- Query text is available.
+
+Prerequisites:
+
+- `pg_ash` installed.
+
+To create a report of the last hour as text, run the following task:
+
+{{< tabs >}}
+
+{{< tab title="Linux package (Omnibus)" >}}
+
+```shell
+sudo gitlab-rake gitlab:db:pg_ash:report
+```
+
+{{< /tab >}}
+
+{{< tab title="Helm chart (Kubernetes)" >}}
+
+```shell
+kubectl exec <toolbox-pod-name> -- gitlab-rake gitlab:db:pg_ash:report
+```
+
+{{< /tab >}}
+
+{{< tab title="Docker" >}}
+
+```shell
+sudo docker exec <container-name> gitlab-rake gitlab:db:pg_ash:report
+```
+
+{{< /tab >}}
+
+{{< tab title="Self-compiled (source)" >}}
+
+```shell
+sudo -u git -H bundle exec rake gitlab:db:pg_ash:report RAILS_ENV=production
+```
+
+{{< /tab >}}
+
+{{< /tabs >}}
+
+To change the report, add these variables after the name of the task:
+
+| Variable     | Description |
+|--------------|-------------|
+| `FROM`       | Start of the time range. Format is ISO 8601 (`YYYY-MM-DDTHH:MM:SSZ`). |
+| `TO`         | End of the time range. Format is ISO 8601 (`YYYY-MM-DDTHH:MM:SSZ`). |
+| `FORMAT`     | `json` to create a JSON document. Default is `text`. |
+| `QUERY_TEXT` | `false` to leave query text out of the report. Default is `true`. |
+
+For example, to save a report of two hours as a JSON file for a Linux package installation,
+run the following task:
+
+```shell
+sudo gitlab-rake gitlab:db:pg_ash:report FROM=2026-01-31T14:00:00Z TO=2026-01-31T16:00:00Z FORMAT=json > ash_report.json
+```
+
+The task writes only the report to standard output and
+messages that are not part of the report to standard error.
+Apart from query text, the report does not contain
+user names, client addresses, or host names.
+
+A read of active session history or query text that takes too long is canceled.
+The task exits with status `1` when:
+
+- Part of the report cannot be read.
+  That part is listed under `Errors` or under `errors` in a JSON document.
+- A variable is not valid.
+- The time range starts after the newest minute summary of `pg_ash`.
+
+The task exits with status `0` when `pg_ash` is not installed or GitLab cannot read its version.
+
+The text report shows the timeline in at most 61 rows.
+For a time range longer than 61 minutes, the report groups the minutes into rows.
+Each row shows the average and the busiest minute of its group.
+To get every minute that has samples, use `FORMAT=json`.
+When `pg_ash` reads hourly summaries for the time range, each row is an hour in both formats.
+
+A JSON document has the following fields.
+The `legend` field explains the sections and values.
+
+| Field                      | Description |
+|----------------------------|-------------|
+| `schema_version`           | Version of the format. |
+| `generated_at`             | When the report was created. |
+| `gitlab_version`           | Version of GitLab. |
+| `postgresql_version`       | Version of PostgreSQL. |
+| `pg_ash_version`           | Installed version of `pg_ash`. |
+| `supported_pg_ash_version` | Version of `pg_ash` that this version of GitLab reads. |
+| `database`                 | Database that the report describes. |
+| `installed`                | Whether `pg_ash` is installed. |
+| `supported`                | Whether this version of GitLab reads the installed version of `pg_ash`. Absent when `pg_ash` is not installed. |
+| `message`                  | Why the document has no data. Present when `pg_ash` is not installed or not supported. |
+| `window`                   | Time range you asked for, time range the report read, and period that `pg_ash` covered. |
+| `data_quality`             | What limits the data, with warnings. |
+| `errors`                   | Parts of the report that could not be read. |
+| `read_duration_s`          | Seconds that each part took to read. |
+| `legend`                   | Explanation of the fields and values. |
+| `limits`                   | Most rows in each list, most characters of query text, and whether query text is included. |
+| `total_avg_aas`            | Load in the time range. |
+| `wait_event_types`         | Load in the time range by wait event type. |
+| `top_queries`              | Queries with the most load in the time range. |
+| `busiest_period`           | Busiest minutes in the time range, their load, and the queries behind it. |
+| `timeline`                 | Load by wait event type for each minute that has samples, or each hour when `pg_ash` reads hourly summaries. |
+
+The format can change while the feature is an experiment.
+Fields can be added at any time.
+The `schema_version` field changes when a field is removed or its meaning changes.
+
+#### Sample output as text
+
+```plaintext
+Active session history report
+Generated at 2026-11-23T10:52:17Z
+GitLab 19.7.0, PostgreSQL 17.8, pg_ash 2.0, main database
+
+Time range (UTC)
+  Requested  2026-11-23T06:30:00Z to 2026-11-23T07:30:00Z
+  Read       2026-11-23T06:29:00Z to 2026-11-23T07:30:00Z
+  Covered    2026-11-23T06:29:00Z to 2026-11-23T07:30:00Z from rollup_1m
+
+Data quality (when the report was created)
+  Sampling turned on           yes
+  All sessions sampled         yes
+  Query text available         yes
+  sample_interval              PT5S
+  last_sample_ts               2026-11-23 10:52:15+00
+  missed_samples               2
+  skipped_samples              3
+  insert_errors                0
+  consecutive_rotate_failures  0
+  raw_retention_start          2026-10-27 09:46:00+00
+  rollup_1m_oldest             2026-11-05 17:24:00+00
+  rollup_1m_newest             2026-11-23 10:41:00+00
+  last_rollup_1m_ts            2026-11-23 10:42:00+00
+
+Load by wait event type (average active sessions)
+  Wait event type  Average  Peak   p99    Share
+  ---------------  -------  -----  -----  ------
+  Lock             3.60     11.83  11.78  74.35%
+  Timeout          0.86     2.83   2.83   17.88%
+  CPU*             0.36     1.75   1.63   7.40%
+  IO               0.01     0.08   0.08   0.23%
+  Client           0.00     0.25   0.18   0.08%
+  IPC              0.00     0.17   0.12   0.06%
+
+Top queries
+  Query ID              Average  Peak   p99    Share   Query
+  --------------------  -------  -----  -----  ------  --------------------------------------------------------------------------------
+  -5437515161187323548  0.55     1.83   1.78   11.36%  SELECT count(*), pg_sleep($1) FROM builds WHERE id < $2
+  2819966809402733923   0.32     1.17   1.17   6.69%   not available
+  -8054442623989310696  0.31     1.25   1.23   6.50%   not available
+  ...
+  not attributed        3.14     10.17  10.12  64.92%
+
+Timeline (average active sessions)
+  Start (UTC)           Total  Lock   Timeout  CPU*  IO    Client  IPC
+  --------------------  -----  -----  -------  ----  ----  ------  ----
+  2026-11-23T06:29:00Z  6.42   4.67   1.33     0.42  0.00  0.00    0.00
+  2026-11-23T06:30:00Z  7.66   5.83   1.33     0.50  0.00  0.00    0.00
+  2026-11-23T06:31:00Z  6.92   5.25   1.25     0.42  0.00  0.00    0.00
+  ...
+  31 of 61 minutes have samples. The others are not listed.
+
+Queries in the busiest minutes
+  2026-11-23T06:56:00Z to 2026-11-23T06:58:00Z (UTC), 15.16 average active sessions
+  Lock
+    Query ID              Average  Peak   p99   Share   Query
+    --------------------  -------  -----  ----  ------  -------------------------------------------------------------------------
+    7412279102881225187   1.04     1.08   1.08  9.03%   ALTER TABLE builds ADD COLUMN IF NOT EXISTS status_reason text DEFAULT $1
+    -3725720620571416769  0.58     0.67   0.67  5.05%   ALTER TABLE builds DROP COLUMN IF EXISTS status_reason
+    7728640994882223737   0.33     0.50   0.50  2.89%   not available
+    not attributed        9.58     10.00  9.99  83.03%
+  Timeout
+    Query ID              Average  Peak  p99   Share   Query
+    --------------------  -------  ----  ----  ------  -------------------------------------------------------
+    -5437515161187323548  1.67     1.67  1.67  64.52%  SELECT count(*), pg_sleep($1) FROM builds WHERE id < $2
+    -8054442623989310696  0.92     1.17  1.16  35.48%  not available
+  ...
+
+Notes
+  - Load is in average active sessions: the average number of sessions that were running or waiting at
+    the same time.
+  - Share is the share of the load in the covered period. In Queries in the busiest minutes, it is the
+    share of the load of that wait event type in those minutes.
+  - "not attributed" is load that pg_ash could not attribute to a query, such as queries that wait for a
+    table lock. In Top queries, it is also the load of queries that were not among the top queries of a
+    minute.
+  - A query is "not available" when pg_stat_statements has no text for it, when its statement type is
+    not shown, or when Errors lists query_text.
+  - A minute without samples counts as no load, so no load does not prove that the database was idle.
+  - Only the main database on the primary is covered. Load on read replicas is not included.
+
+Read from the database in 0.28 seconds
+```
 
 ### Rollup and retention
 

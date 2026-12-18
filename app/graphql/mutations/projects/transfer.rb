@@ -5,6 +5,8 @@ module Mutations
     class Transfer < BaseMutation
       graphql_name 'ProjectTransfer'
 
+      include Mutations::RateLimitable
+
       authorize :change_namespace
 
       authorize_granular_token permissions: :transfer_project,
@@ -28,6 +30,9 @@ module Mutations
 
       def resolve(id:, namespace_id:)
         project = authorized_find!(id)
+
+        verify_rate_limit!
+
         namespace = find_object(namespace_id)&.sync
 
         if namespace.is_a?(::Namespaces::ProjectNamespace)
@@ -46,6 +51,10 @@ module Mutations
       end
 
       private
+
+      def verify_rate_limit!
+        raise_if_rate_limited!(:project_transfer, scope: { user: current_user })
+      end
 
       def find_object(id)
         GitlabSchema.find_by_gid(id)

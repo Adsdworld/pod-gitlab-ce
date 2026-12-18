@@ -8,8 +8,24 @@ import { Tracker } from '~/tracking/tracker';
 import { isEventEligible, validateAdditionalProperties } from '~/tracking/utils';
 
 export const EVENT_VIEW_DASHBOARD = 'view_explore_analytics_dashboard';
+export const EVENT_VIEW_DASHBOARD_BY_ORGANIZATION =
+  'view_explore_analytics_dashboard_by_organization';
+
+export const TRIGGER_VIEW = 'view';
+export const TRIGGER_SCOPE = 'scope';
+export const TRIGGER_DATE_RANGE = 'date_range';
+export const TRIGGER_WORKFORCE_UNIT = 'workforce_unit';
 
 const TRACK_EVENTS_PATH = '/api/:version/usage_data/track_events';
+
+const postEvents = (events) =>
+  axios
+    .post(Api.buildUrl(TRACK_EVENTS_PATH), {
+      // Honors the same opt-outs (Global Privacy Control, disabled Snowplow) as events sent from
+      // the browser.
+      events: events.map((event) => ({ ...event, send_to_snowplow: Tracker.enabled() })),
+    })
+    .catch((error) => Sentry.captureException(error));
 
 export const scopeTypeOf = (namespaces) => {
   const projects = namespaces.filter(({ type }) => type === TYPENAME_PROJECT).length;
@@ -36,16 +52,22 @@ export const trackDashboardEvent = (event, namespaces, additionalProperties = {}
   };
   validateAdditionalProperties(properties);
 
-  const events = namespaces.map(({ id, type }) => ({
-    event,
-    [type === TYPENAME_PROJECT ? 'project_id' : 'namespace_id']: getIdFromGraphQLId(id),
-    additional_properties: properties,
-    // Honors the same opt-outs (Global Privacy Control, disabled Snowplow) as events sent from
-    // the browser.
-    send_to_snowplow: Tracker.enabled(),
-  }));
+  return postEvents(
+    namespaces.map(({ id, type }) => ({
+      event,
+      [type === TYPENAME_PROJECT ? 'project_id' : 'namespace_id']: getIdFromGraphQLId(id),
+      additional_properties: properties,
+    })),
+  );
+};
 
-  return axios
-    .post(Api.buildUrl(TRACK_EVENTS_PATH), { events })
-    .catch((error) => Sentry.captureException(error));
+// The organization has no namespace ID, so it gets an event of its own, sent without one. The
+// backend adds the current organization to the Snowplow context.
+export const trackOrganizationDashboardEvent = (event, additionalProperties = {}) => {
+  if (!gon.current_user_id || !isEventEligible(event)) return null;
+
+  const properties = { ...additionalProperties, view_id: uuidv4() };
+  validateAdditionalProperties(properties);
+
+  return postEvents([{ event, additional_properties: properties }]);
 };

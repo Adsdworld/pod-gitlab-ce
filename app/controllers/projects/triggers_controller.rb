@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 class Projects::TriggersController < Projects::ApplicationController
-  before_action :authorize_manage_trigger_on_project!
-  before_action :authorize_manage_trigger!, except: [:index, :create]
+  before_action :authorize_read_trigger!, only: :index
+  before_action :authorize_create_trigger!, only: :create
+  before_action :authorize_update_trigger!, only: :update
+  before_action :authorize_delete_trigger!, only: :destroy
 
-  before_action :authorize_admin_trigger!, only: [:update]
   before_action :trigger, only: [:update, :destroy]
 
   layout 'project_settings'
@@ -61,16 +62,20 @@ class Projects::TriggersController < Projects::ApplicationController
 
   private
 
-  def authorize_manage_trigger!
-    access_denied! unless can?(current_user, :manage_trigger, trigger)
+  def authorize_read_trigger!
+    access_denied! unless can?(current_user, :read_trigger, project)
   end
 
-  def authorize_manage_trigger_on_project!
-    access_denied! unless can?(current_user, :manage_trigger, project)
+  def authorize_create_trigger!
+    access_denied! unless can?(current_user, :create_trigger, project)
   end
 
-  def authorize_admin_trigger!
-    access_denied! unless can?(current_user, :admin_trigger, trigger)
+  def authorize_update_trigger!
+    access_denied! unless can?(current_user, :update_trigger, trigger)
+  end
+
+  def authorize_delete_trigger!
+    access_denied! unless can?(current_user, :delete_trigger, trigger)
   end
 
   def trigger

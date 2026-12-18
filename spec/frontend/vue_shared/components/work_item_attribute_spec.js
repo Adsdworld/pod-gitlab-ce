@@ -32,26 +32,34 @@ describe('WorkItemAttribute Component', () => {
     expect(wrapperEl.attributes('data-testid')).toBe('test-id');
   });
 
-  it('renders the default wrapper component when none is provided', () => {
-    createComponent();
-
-    const wrapperEl = findWrapper();
-    expect(wrapperEl.exists()).toBe(true);
-    expect(wrapperEl.element.tagName.toLowerCase()).toBe('span');
-  });
-
-  it('renders the icon with correct props when `iconName` is provided', () => {
-    createComponent({
-      iconName: 'rocket',
-      iconClass: 'custom-icon-class',
-      anchorId: 'test-anchor',
+  describe('when no props are provided', () => {
+    beforeEach(() => {
+      createComponent();
     });
 
-    const icon = findIcon();
-    expect(icon.exists()).toBe(true);
-    expect(icon.props('name')).toBe('rocket');
-    expect(icon.classes()).toContain('custom-icon-class');
-    expect(icon.attributes('data-testid')).toBe('test-anchor-icon');
+    it('renders the default wrapper component', () => {
+      const wrapperEl = findWrapper();
+      expect(wrapperEl.exists()).toBe(true);
+      expect(wrapperEl.element.tagName.toLowerCase()).toBe('span');
+    });
+  });
+
+  describe('when `iconName` is provided', () => {
+    beforeEach(() => {
+      createComponent({
+        iconName: 'rocket',
+        iconClass: 'custom-icon-class',
+        anchorId: 'test-anchor',
+      });
+    });
+
+    it('renders the icon with correct props', () => {
+      const icon = findIcon();
+      expect(icon.exists()).toBe(true);
+      expect(icon.props('name')).toBe('rocket');
+      expect(icon.classes()).toContain('custom-icon-class');
+      expect(icon.attributes('data-testid')).toBe('test-anchor-icon');
+    });
   });
 
   it('does not render the icon if `iconName` is not provided', () => {
@@ -60,17 +68,21 @@ describe('WorkItemAttribute Component', () => {
     expect(findIcon().exists()).toBe(false);
   });
 
-  it('renders the title text when `title` is provided and no slot is used', () => {
-    createComponent({
-      title: 'Test Title',
-      titleComponentClass: 'title-class',
-      anchorId: 'test-anchor',
+  describe('when `title` is provided and no slot is used', () => {
+    beforeEach(() => {
+      createComponent({
+        title: 'Test Title',
+        titleComponentClass: 'title-class',
+        anchorId: 'test-anchor',
+      });
     });
 
-    const titleEl = findTruncate();
-    expect(titleEl.exists()).toBe(true);
-    expect(titleEl.props('text')).toBe('Test Title');
-    expect(titleEl.attributes('data-testid')).toBe('test-anchor-title');
+    it('renders the title text', () => {
+      const titleEl = findTruncate();
+      expect(titleEl.exists()).toBe(true);
+      expect(titleEl.props('text')).toBe('Test Title');
+      expect(titleEl.attributes('data-testid')).toBe('test-anchor-title');
+    });
   });
 
   it('renders the title slot if provided', () => {
@@ -79,13 +91,17 @@ describe('WorkItemAttribute Component', () => {
     expect(wrapper.find('span').text()).toBe('Slot Title');
   });
 
-  it('renders the tooltip with correct text when `tooltipText` is provided', () => {
-    createComponent({ tooltipText: 'Tooltip content', tooltipPlacement: 'top' });
+  describe('when `tooltipText` is provided', () => {
+    beforeEach(() => {
+      createComponent({ tooltipText: 'Tooltip content', tooltipPlacement: 'top' });
+    });
 
-    const tooltip = findTooltip();
-    expect(tooltip.exists()).toBe(true);
-    expect(tooltip.props('placement')).toBe('top');
-    expect(tooltip.text()).toBe('Tooltip content');
+    it('renders the tooltip with correct text', () => {
+      const tooltip = findTooltip();
+      expect(tooltip.exists()).toBe(true);
+      expect(tooltip.props('placement')).toBe('top');
+      expect(tooltip.text()).toBe('Tooltip content');
+    });
   });
 
   it('renders the tooltip slot if provided', () => {
@@ -103,21 +119,29 @@ describe('WorkItemAttribute Component', () => {
     expect(tooltip.props('target')()).toBe(findWrapper().element);
   });
 
-  describe('when `isLink` prop is true', () => {
-    it('renders GlLink component instead of span', () => {
-      createComponent({ isLink: true, href: 'https://example.com' });
+  describe('`isLink` prop', () => {
+    describe('when `isLink` is true', () => {
+      beforeEach(() => {
+        createComponent({ isLink: true, href: 'https://example.com' });
+      });
 
-      const wrapperEl = findWrapper();
-      expect(wrapperEl.exists()).toBe(true);
-      expect(wrapperEl.attributes('href')).toBe('https://example.com');
+      it('renders GlLink component instead of span', () => {
+        const wrapperEl = findWrapper();
+        expect(wrapperEl.exists()).toBe(true);
+        expect(wrapperEl.attributes('href')).toBe('https://example.com');
+      });
     });
 
-    it('does not render GlLink when `isLink` is false', () => {
-      createComponent({ isLink: false });
+    describe('when `isLink` is false', () => {
+      beforeEach(() => {
+        createComponent({ isLink: false });
+      });
 
-      const wrapperEl = findWrapper();
-      expect(wrapperEl.exists()).toBe(true);
-      expect(wrapperEl.element.tagName.toLowerCase()).toBe('span');
+      it('does not render GlLink', () => {
+        const wrapperEl = findWrapper();
+        expect(wrapperEl.exists()).toBe(true);
+        expect(wrapperEl.element.tagName.toLowerCase()).toBe('span');
+      });
     });
 
     it('renders the wrapper component inside the GlLink', () => {
@@ -130,51 +154,72 @@ describe('WorkItemAttribute Component', () => {
   });
 
   describe('click events', () => {
-    it('emits click event when clicked', () => {
+    describe('when clicked', () => {
       const mockEvent = {
         stopPropagation: jest.fn(),
       };
-      createComponent({ isLink: true });
-      wrapper.vm.$emit('click', mockEvent);
 
-      expect(wrapper.emitted().click).toHaveLength(1);
-      expect(wrapper.emitted().click[0][0]).toBe(mockEvent);
+      beforeEach(() => {
+        createComponent({ isLink: true });
+        wrapper.vm.$emit('click', mockEvent);
+      });
+
+      it('emits click event', () => {
+        expect(wrapper.emitted().click).toHaveLength(1);
+        expect(wrapper.emitted().click[0][0]).toBe(mockEvent);
+      });
     });
 
-    it('stops event propagation when href is provided', () => {
+    describe('when the link is clicked and href is provided', () => {
       const mockEvent = {
         stopPropagation: jest.fn(),
       };
-      createComponent({ isLink: true, href: 'https://example.com' });
-      findLink().vm.$emit('click', mockEvent);
 
-      expect(mockEvent.stopPropagation).toHaveBeenCalled();
+      beforeEach(() => {
+        createComponent({ isLink: true, href: 'https://example.com' });
+        findLink().vm.$emit('click', mockEvent);
+      });
+
+      it('stops event propagation', () => {
+        expect(mockEvent.stopPropagation).toHaveBeenCalled();
+      });
     });
 
-    it('does not stop propagation when href is not provided', () => {
+    describe('when clicked and href is not provided', () => {
       const mockEvent = {
         stopPropagation: jest.fn(),
       };
-      createComponent({ isLink: true });
 
-      wrapper.vm.$emit('click', mockEvent);
+      beforeEach(() => {
+        createComponent({ isLink: true });
 
-      expect(mockEvent.stopPropagation).not.toHaveBeenCalled();
+        wrapper.vm.$emit('click', mockEvent);
+      });
+
+      it('does not stop propagation', () => {
+        expect(mockEvent.stopPropagation).not.toHaveBeenCalled();
+      });
     });
   });
 
-  describe('when slots are provided', () => {
-    it('renders icon slot if provided', () => {
+  describe('when the icon slot is provided', () => {
+    beforeEach(() => {
       createComponent({}, { icon: '<gl-icon name="rocket"></gl-icon>' });
+    });
 
+    it('renders icon slot', () => {
       const slotIcon = wrapper.findComponent(GlIcon);
       expect(slotIcon.exists()).toBe(true);
       expect(slotIcon.props('name')).toBe('rocket');
     });
+  });
 
-    it('renders tooltip slot if provided', () => {
+  describe('when the tooltip slot is provided', () => {
+    beforeEach(() => {
       createComponent({}, { 'tooltip-text': '<span>Custom Tooltip</span>' });
+    });
 
+    it('renders tooltip slot', () => {
       const tooltip = findTooltip();
       expect(tooltip.exists()).toBe(true);
       expect(tooltip.text()).toBe('Custom Tooltip');
@@ -182,19 +227,25 @@ describe('WorkItemAttribute Component', () => {
   });
 
   describe('when `srOnlyText` is provided', () => {
-    it('renders a visually hidden span with the text', () => {
+    beforeEach(() => {
       createComponent({ srOnlyText: 'Due date (overdue)', anchorId: 'test-anchor' });
+    });
 
+    it('renders a visually hidden span with the text', () => {
       const srOnlyEl = wrapper.findByTestId('test-anchor-sr-only');
       expect(srOnlyEl.classes()).toContain('gl-sr-only');
       expect(srOnlyEl.text()).toBe('Due date (overdue)');
     });
   });
 
-  it('does not render a visually hidden span when `srOnlyText` is not provided', () => {
-    createComponent();
+  describe('when `srOnlyText` is not provided', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(wrapper.find('.gl-sr-only').exists()).toBe(false);
+    it('does not render a visually hidden span', () => {
+      expect(wrapper.find('.gl-sr-only').exists()).toBe(false);
+    });
   });
 
   describe('when `popoverAttributes` is provided', () => {

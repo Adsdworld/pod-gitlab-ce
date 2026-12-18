@@ -6,18 +6,58 @@ RSpec.describe Gitlab::Database::LooseForeignKeysBacklogChecker, feature_categor
   let(:logger) { instance_double(Gitlab::AppLogger, info: nil, warn: nil, error: nil) }
 
   describe '.run' do
-    it 'runs the checker for every gitlab_shared connection' do
-      base_model = class_double(ApplicationRecord, connection: ApplicationRecord.connection)
-      instance = instance_double(described_class, run: [])
+    let(:base_model) { class_double(ApplicationRecord, connection: ApplicationRecord.connection) }
+    let(:backlog) { [] }
+    let(:findings) { [] }
+    let(:instance) { instance_double(described_class, run: backlog) }
 
+    before do
       allow(Gitlab::Database).to receive(:database_base_models_with_gitlab_shared)
         .and_return({ 'main' => base_model })
+      allow(described_class).to receive(:new).with(base_model.connection, 'main', logger).and_return(instance)
+      allow(instance).to receive(:findings).with(backlog).and_return(findings)
+    end
 
-      expect(described_class).to receive(:new)
-        .with(base_model.connection, 'main', logger)
-        .and_return(instance)
+    it 'runs the checker for every gitlab_shared connection' do
+      expect(described_class.run(logger: logger)).to eq(
+        'connections' => { 'main' => [] }, 'findings' => [], 'severity' => nil, 'counts' => {}
+      )
+    end
 
-      expect(described_class.run(logger: logger)).to eq({ 'main' => [] })
+    context 'when a connection reports findings' do
+      let(:backlog) { [{ 'parent_table' => 'public.projects', 'severity' => 'warning' }] }
+      let(:findings) { [{ severity: 'warning', code: 'lfk_backlog_stale', database: 'main' }] }
+
+      it 'reports the findings and their worst severity' do
+        expect(described_class.run(logger: logger)).to eq(
+          'connections' => { 'main' => backlog },
+          'findings' => findings,
+          'severity' => 'warning',
+          'counts' => { 'warning' => 1 }
+        )
+      end
+    end
+
+    context 'with several connections' do
+      let(:ci_instance) { instance_double(described_class, run: []) }
+      let(:ci_findings) { [{ severity: 'error', code: 'ci_code', database: 'ci' }] }
+      let(:findings) { [{ severity: 'warning', code: 'lfk_backlog_stale', database: 'main' }] }
+
+      before do
+        allow(Gitlab::Database).to receive(:database_base_models_with_gitlab_shared)
+          .and_return({ 'main' => base_model, 'ci' => base_model })
+        allow(described_class).to receive(:new).with(base_model.connection, 'ci', logger).and_return(ci_instance)
+        allow(ci_instance).to receive(:findings).with([]).and_return(ci_findings)
+      end
+
+      it 'combines the findings of every connection' do
+        expect(described_class.run(logger: logger)).to include(
+          'connections' => { 'main' => [], 'ci' => [] },
+          'findings' => ci_findings + findings,
+          'severity' => 'error',
+          'counts' => { 'warning' => 1, 'error' => 1 }
+        )
+      end
     end
   end
 
@@ -118,6 +158,82 @@ RSpec.describe Gitlab::Database::LooseForeignKeysBacklogChecker, feature_categor
       end
     end
 
+    context 'when the backlog of an earlier table exceeds PENDING_RECORDS_LIMIT' do
+      before do
+        stub_const("#{described_class}::PENDING_RECORDS_LIMIT", 2)
+
+        # public.namespaces sorts before public.projects in the partial index.
+        (1..3).each do |primary_key_value|
+          create_deleted_record(
+            LooseForeignKeys::DeletedRecord, 'public.namespaces', primary_key_value,
+            created_at: 1.hour.ago, consume_after: 1.hour.ago
+          )
+        end
+        (1..2).each do |primary_key_value|
+          create_deleted_record(
+            LooseForeignKeys::DeletedRecord, 'public.projects', primary_key_value,
+            created_at: 3.hours.ago, consume_after: 3.hours.ago
+          )
+        end
+      end
+
+      it 'still counts every other table in full' do
+        projects, namespaces = checker.run
+
+        expect(projects).to include('parent_table' => 'public.projects', 'pending_records' => 2, 'capped' => false)
+        expect(namespaces).to include('parent_table' => 'public.namespaces', 'pending_records' => 2, 'capped' => true)
+      end
+    end
+
+    context 'when a table spans store partitions' do
+      before do
+        stub_const("#{described_class}::PENDING_RECORDS_LIMIT", 3)
+
+        (1..2).each do |primary_key_value|
+          create_deleted_record(
+            LooseForeignKeys::DeletedRecord, 'public.projects', primary_key_value,
+            created_at: 1.hour.ago, consume_after: 1.hour.ago
+          )
+        end
+
+        # Listing the one partition twice stands in for two partitions that each hold 2 rows.
+        partition = Gitlab::Database::SharedModel.using_connection(connection) do
+          LooseForeignKeys::DeletedRecord.partitioning_strategy.current_partitions.first
+        end
+        allow(LooseForeignKeys::DeletedRecord.partitioning_strategy)
+          .to receive(:current_partitions).and_return([partition, partition])
+      end
+
+      it 'sums the partitions and flags a sum past the limit as capped' do
+        expect(checker.run.first).to include('pending_records' => 3, 'capped' => true)
+      end
+    end
+
+    context 'when a table passes PENDING_RECORDS_LIMIT before its last partition' do
+      before do
+        stub_const("#{described_class}::PENDING_RECORDS_LIMIT", 1)
+
+        (1..2).each do |primary_key_value|
+          create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.projects', primary_key_value)
+        end
+
+        # Listing the one partition twice stands in for two partitions; the first already passes the limit.
+        partition = Gitlab::Database::SharedModel.using_connection(connection) do
+          LooseForeignKeys::DeletedRecord.partitioning_strategy.current_partitions.first
+        end
+        allow(LooseForeignKeys::DeletedRecord.partitioning_strategy)
+          .to receive(:current_partitions).and_return([partition, partition])
+      end
+
+      it 'does not count the table in the later partitions' do
+        expect(checker).to receive(:capped_count)
+          .with(LooseForeignKeys::DeletedRecord, an_instance_of(Integer), 'public.projects')
+          .once.and_call_original
+
+        expect(checker.run.first).to include('pending_records' => 1, 'capped' => true)
+      end
+    end
+
     context 'when a deferred backlog exceeds PENDING_RECORDS_LIMIT' do
       before do
         stub_const("#{described_class}::PENDING_RECORDS_LIMIT", 2)
@@ -186,6 +302,128 @@ RSpec.describe Gitlab::Database::LooseForeignKeysBacklogChecker, feature_categor
       end
     end
 
+    context 'when one table count exceeds the statement timeout' do
+      before do
+        # public.namespaces sorts before public.projects, so the timeout hits the first table counted.
+        create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.namespaces', 1)
+        create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.projects', 1)
+
+        allow(checker).to receive(:capped_count).and_wrap_original do |method, model, partition_value, table_name|
+          raise ActiveRecord::QueryCanceled if table_name == 'public.namespaces'
+
+          method.call(model, partition_value, table_name)
+        end
+      end
+
+      it 'skips only that table, tracks the error, and counts the other tables' do
+        expect(Gitlab::ErrorTracking).to receive(:track_exception)
+          .with(
+            instance_of(ActiveRecord::QueryCanceled),
+            hash_including(parent_table: 'public.namespaces', partition: an_instance_of(Integer))
+          )
+
+        expect(checker.run).to contain_exactly(include('parent_table' => 'public.projects', 'pending_records' => 1))
+      end
+    end
+
+    context 'when one partition listing exceeds the statement timeout' do
+      before do
+        create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.projects', 1)
+
+        # Listing the one partition twice stands in for two partitions; the first listing times out.
+        partition = Gitlab::Database::SharedModel.using_connection(connection) do
+          LooseForeignKeys::DeletedRecord.partitioning_strategy.current_partitions.first
+        end
+        allow(LooseForeignKeys::DeletedRecord.partitioning_strategy)
+          .to receive(:current_partitions).and_return([partition, partition])
+
+        listings = 0
+        allow(checker).to receive(:pending_tables).and_wrap_original do |method, model, partition_value|
+          if model == LooseForeignKeys::DeletedRecord
+            listings += 1
+            raise ActiveRecord::QueryCanceled if listings == 1
+          end
+
+          method.call(model, partition_value)
+        end
+      end
+
+      it 'skips only that partition, tracks the error, and counts the other partitions' do
+        expect(Gitlab::ErrorTracking).to receive(:track_exception)
+          .with(
+            instance_of(ActiveRecord::QueryCanceled),
+            hash_including(parent_table: nil, partition: an_instance_of(Integer))
+          )
+
+        expect(checker.run).to contain_exactly(include('parent_table' => 'public.projects', 'pending_records' => 1))
+      end
+    end
+
+    context 'when a pending record is older than STALE_BACKLOG_AGE' do
+      before do
+        create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.projects', 1,
+          created_at: 2.days.ago, consume_after: 2.days.ago)
+        create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.users', 1,
+          created_at: 1.hour.ago, consume_after: 1.hour.ago)
+      end
+
+      it 'flags only that table with a warning' do
+        projects, users = checker.run
+
+        expect(projects).to include('parent_table' => 'public.projects', 'severity' => 'warning')
+        expect(users).to include('parent_table' => 'public.users', 'severity' => nil)
+      end
+    end
+
+    context 'when a pending record is exactly STALE_BACKLOG_AGE old' do
+      it 'flags that table, but not a table one second younger' do
+        freeze_time do
+          create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.projects', 1,
+            created_at: described_class::STALE_BACKLOG_AGE.ago, consume_after: 2.days.ago)
+          create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.users', 1,
+            created_at: (described_class::STALE_BACKLOG_AGE - 1.second).ago, consume_after: 2.days.ago)
+
+          projects, users = checker.run
+
+          expect(projects).to include('parent_table' => 'public.projects', 'severity' => 'warning')
+          expect(users).to include('parent_table' => 'public.users', 'severity' => nil)
+        end
+      end
+    end
+
+    context 'when the oldest-age lookup of one store fails' do
+      let_it_be(:project) { create(:project) }
+
+      before do
+        create_deleted_record(LooseForeignKeys::DeletedRecord, 'public.projects', 1,
+          created_at: 10.minutes.ago, consume_after: 10.minutes.ago)
+        create_deleted_record(LooseForeignKeys::ProjectDeletedRecord, 'public.projects', 2,
+          project_id: project.id, created_at: 1.hour.ago, consume_after: 1.hour.ago)
+
+        allow(checker).to receive(:oldest_pending_at).and_wrap_original do |method, model, table|
+          model == LooseForeignKeys::DeletedRecord ? described_class::AGE_UNKNOWN : method.call(model, table)
+        end
+      end
+
+      it 'reports the age as unknown while the other stores show a fresh backlog' do
+        expect(checker.run.first).to include('oldest_pending_age_seconds' => nil, 'severity' => nil)
+      end
+
+      context 'when the other stores already show a stale backlog' do
+        before do
+          create_deleted_record(LooseForeignKeys::ProjectDeletedRecord, 'public.projects', 3,
+            project_id: project.id, created_at: 2.days.ago, consume_after: 2.days.ago)
+        end
+
+        it 'keeps the stale age as a lower bound' do
+          projects = checker.run.first
+
+          expect(projects['oldest_pending_age_seconds']).to be_within(120).of(2.days.to_i)
+          expect(projects['severity']).to eq('warning')
+        end
+      end
+    end
+
     context 'when the oldest-age lookup exceeds the statement timeout' do
       before do
         # The count succeeds and reports a backlog for public.projects...
@@ -194,14 +432,67 @@ RSpec.describe Gitlab::Database::LooseForeignKeysBacklogChecker, feature_categor
         allow(LooseForeignKeys::DeletedRecord).to receive(:status_pending).and_raise(ActiveRecord::QueryCanceled)
       end
 
-      it 'reports the table with an unknown (zero) age, tracks the error, and does not fail' do
+      it 'reports the table with an unknown age, tracks the error, and does not fail' do
         expect(Gitlab::ErrorTracking).to receive(:track_exception)
           .with(instance_of(ActiveRecord::QueryCanceled), hash_including(parent_table: 'public.projects'))
 
         projects = checker.run.first
 
         expect(projects).to include('parent_table' => 'public.projects', 'pending_records' => 3,
-          'oldest_pending_age_seconds' => 0)
+          'oldest_pending_age_seconds' => nil, 'severity' => nil)
+        expect(checker.findings([projects])).to contain_exactly(a_hash_including(code: 'lfk_backlog_incomplete'))
+      end
+    end
+
+    context 'when the cleaner consumes the counted records before the oldest-age lookup' do
+      before do
+        allow(checker).to receive(:capped_counts).and_return([['public.projects', 3, 0]], [], [], [], [])
+      end
+
+      it 'reports no backlog and no findings' do
+        backlog = checker.run
+
+        expect(backlog).to be_empty
+        expect(checker.findings(backlog)).to be_empty
+      end
+    end
+  end
+
+  describe '#findings' do
+    let(:checker) { described_class.new(ApplicationRecord.connection, 'main', logger) }
+
+    let(:stale_entry) { { 'parent_table' => 'public.projects', 'severity' => 'warning' } }
+    let(:fresh_entry) { { 'parent_table' => 'public.users', 'severity' => nil } }
+
+    it 'reports a warning for each stale table' do
+      expect(checker.findings([stale_entry, fresh_entry])).to contain_exactly(
+        { severity: 'warning', code: 'lfk_backlog_stale', database: 'main', parent_table: 'public.projects' }
+      )
+    end
+
+    it 'reports nothing for a fresh backlog' do
+      expect(checker.findings([fresh_entry])).to be_empty
+    end
+
+    context 'when a query timed out during the run' do
+      before do
+        allow(checker).to receive(:capped_counts).and_raise(ActiveRecord::QueryCanceled)
+        allow(Gitlab::ErrorTracking).to receive(:track_exception)
+      end
+
+      it 'reports the result as incomplete' do
+        backlog = checker.run
+
+        expect(checker.findings(backlog)).to contain_exactly(
+          { severity: 'warning', code: 'lfk_backlog_incomplete', database: 'main' }
+        )
+      end
+
+      it 'does not report the next complete run as incomplete' do
+        checker.run
+        allow(checker).to receive(:capped_counts).and_call_original
+
+        expect(checker.findings(checker.run)).to be_empty
       end
     end
   end

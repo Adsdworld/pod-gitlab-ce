@@ -14,7 +14,8 @@ module Types
 
       connection_type_class Types::LimitedCountableConnectionType
 
-      expose_permissions Types::PermissionTypes::Ci::Job
+      expose_permissions Types::PermissionTypes::Ci::Job,
+        directives: granular_scope_directive(permissions: :read_job, boundary: :project, boundary_type: :project)
 
       authorize_granular_token permissions: :read_job, boundary: :project, boundary_type: :project
 
@@ -29,6 +30,7 @@ module Types
       field :name, GraphQL::Types::String, null: true,
         description: 'Name of the job.'
       field :needs, BuildNeedType.connection_type, null: true,
+        directives: granular_scope_directive(permissions: :read_job, boundary: :project, boundary_type: :project),
         description: 'References to builds that must complete before the jobs run.'
       field :pipeline, Types::Ci::PipelineInterface, null: true,
         description: 'Pipeline the job belongs to.'
@@ -103,6 +105,7 @@ module Types
         deprecated: { reason: 'No longer required. Previous stage jobs are now computed on the client side', milestone: '19.2' }
       field :previous_stage_jobs_or_needs, Types::Ci::JobNeedUnion.connection_type,
         null: true,
+        directives: granular_scope_directive(permissions: :read_job, boundary: :project, boundary_type: :project),
         description: 'Jobs that must complete before the job runs. Returns `BuildNeed`, ' \
           'which is the needed jobs if the job uses the `needs` keyword, or the previous stage jobs otherwise.',
         deprecated: { reason: 'Replaced by previousStageJobs and needs fields', milestone: '16.4' }
@@ -149,7 +152,12 @@ module Types
       field :user_id, ::Types::GlobalIDType[::User], null: true,
         description: 'Global ID of the user who created the job, or who last played it.'
 
+      field :job_description, GraphQL::Types::String, null: true,
+        description: 'Description of the job from the `description` keyword in the CI/CD configuration. ' \
+          'Null when the job has none, or when it is not a build or a bridge.'
+
       field :inputs_spec, [Types::Ci::Inputs::SpecType], null: true,
+        directives: granular_scope_directive(permissions: :read_job, boundary: :project, boundary_type: :project),
         description: 'Input specification for the job. Defines the inputs that can be provided when creating or retrying the job. This field can only be resolved for one job in any single request.' do
           extension ::Gitlab::Graphql::Limit::FieldCallCount, limit: 1
         end
@@ -202,6 +210,10 @@ module Types
 
       def source
         object.source if object.is_a?(::Ci::Build)
+      end
+
+      def job_description
+        object.job_description if object.respond_to?(:job_description)
       end
 
       def trace
@@ -330,7 +342,7 @@ module Types
       def inputs_spec
         return [] unless object.is_a?(::Ci::Build)
 
-        inputs_spec = object.options[:inputs]
+        inputs_spec = object.ordered_inputs_spec
         return [] unless inputs_spec.present?
 
         ::Ci::Inputs::Builder.new(inputs_spec).all_inputs
@@ -342,5 +354,6 @@ module Types
         object.inputs
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

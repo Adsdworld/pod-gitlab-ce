@@ -19,7 +19,6 @@ module HousekeeperFactory
     mr_web_url: nil,
     non_housekeeper_changes: []
   )
-
     change = ::Gitlab::Housekeeper::Change.new
     change.identifiers = identifiers
     change.title = title

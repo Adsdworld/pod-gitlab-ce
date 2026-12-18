@@ -120,6 +120,12 @@ export function scrollToTargetOnResize({
   }
 
   function cleanup() {
+    // Hidden tabs skip rendering, so the observer has not scrolled yet. Wait for the reader.
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', cleanup, { once: true });
+      return;
+    }
+
     setTimeout(() => {
       ro.unobserve(containerEl);
       removeScrollListener();

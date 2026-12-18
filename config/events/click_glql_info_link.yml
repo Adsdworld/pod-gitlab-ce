@@ -7,7 +7,7 @@ identifiers:
 - project
 - namespace
 - user
-product_group: platform_insights
+product_group: optimize
 product_categories:
 - glql
 milestone: '18.2'

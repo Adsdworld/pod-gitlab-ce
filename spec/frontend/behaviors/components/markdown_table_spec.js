@@ -294,31 +294,45 @@ describe('MarkdownTable', () => {
         );
       });
 
-      it('does not report an ascending or descending sort when resetting', async () => {
-        await clickHeader(0);
-        await clickHeader(0);
+      describe('when resetting', () => {
+        let trackEventSpy;
 
-        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
-        trackEventSpy.mockClear();
+        beforeEach(async () => {
+          await clickHeader(0);
+          await clickHeader(0);
 
-        await clickHeader(0);
+          ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
+          trackEventSpy.mockClear();
 
-        expect(trackEventSpy).not.toHaveBeenCalled();
+          await clickHeader(0);
+        });
+
+        it('does not report an ascending or descending sort', () => {
+          expect(trackEventSpy).not.toHaveBeenCalled();
+        });
       });
     });
 
     describe('when canSort is false', () => {
-      it('does not fire sort_markdown_table_column when a header is clicked', async () => {
+      let trackEventSpy;
+
+      beforeEach(() => {
         createWrapper([['Alice', '25']], {
           headers: [],
           head: createSection('thead', createRows('th', [['Name', 'Age']])),
         });
 
-        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+        ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
+      });
 
-        await findHeaders().at(0).trigger('click');
+      describe('when a header is clicked', () => {
+        beforeEach(async () => {
+          await findHeaders().at(0).trigger('click');
+        });
 
-        expect(trackEventSpy).not.toHaveBeenCalled();
+        it('does not fire sort_markdown_table_column', () => {
+          expect(trackEventSpy).not.toHaveBeenCalled();
+        });
       });
     });
   });
@@ -336,7 +350,7 @@ describe('MarkdownTable', () => {
       expect(getRowTexts(0)).toEqual(['Charlie', 'Alice', 'Bob']);
     });
 
-    it('keeps the caption and footer in place when sorting', async () => {
+    it('keeps the caption and footer in place after sorting', async () => {
       createWrapper(
         [
           ['Bob', '35'],
@@ -393,11 +407,15 @@ describe('MarkdownTable', () => {
       expect(header.attributes('aria-sort')).toBe('none');
     });
 
-    it('sorts when clicking the header text', async () => {
-      await wrapper.findByText('Name').trigger('click');
+    describe('when clicking the header text', () => {
+      beforeEach(async () => {
+        await wrapper.findByText('Name').trigger('click');
+      });
 
-      expect(getRowTexts(0)).toEqual(['Alice', 'Bob', 'Charlie']);
-      expect(findHeaders().at(0).attributes('aria-sort')).toBe('ascending');
+      it('sorts the rows ascending', () => {
+        expect(getRowTexts(0)).toEqual(['Alice', 'Bob', 'Charlie']);
+        expect(findHeaders().at(0).attributes('aria-sort')).toBe('ascending');
+      });
     });
 
     it.each(['button', 'svg'])('advances only once per click on the sort %s', async (selector) => {
@@ -566,17 +584,25 @@ describe('MarkdownTable', () => {
         ]);
       });
 
-      it('sorts empty cells to the end when ascending', async () => {
-        await clickHeader(1);
+      describe('when ascending', () => {
+        beforeEach(async () => {
+          await clickHeader(1);
+        });
 
-        expect(getRowTexts(1)).toEqual(['25', '35', '']);
+        it('sorts empty cells to the end', () => {
+          expect(getRowTexts(1)).toEqual(['25', '35', '']);
+        });
       });
 
-      it('sorts empty cells to the end when descending', async () => {
-        await clickHeader(1);
-        await clickHeader(1);
+      describe('when descending', () => {
+        beforeEach(async () => {
+          await clickHeader(1);
+          await clickHeader(1);
+        });
 
-        expect(getRowTexts(1)).toEqual(['35', '25', '']);
+        it('sorts empty cells to the end', () => {
+          expect(getRowTexts(1)).toEqual(['35', '25', '']);
+        });
       });
 
       it('returns empty cells to their original positions on reset', async () => {
@@ -637,10 +663,14 @@ describe('MarkdownTable', () => {
       expect(findSortStatus().exists()).toBe(false);
     });
 
-    it('does not sort when a header is clicked', async () => {
-      await findHeaders().at(0).trigger('click');
+    describe('when a header is clicked', () => {
+      beforeEach(async () => {
+        await findHeaders().at(0).trigger('click');
+      });
 
-      expect(getRowTexts(0)).toEqual(['Bob', 'Alice']);
+      it('does not sort the rows', () => {
+        expect(getRowTexts(0)).toEqual(['Bob', 'Alice']);
+      });
     });
   });
 
@@ -777,6 +807,33 @@ describe('MarkdownTable', () => {
     });
   });
 
+  describe('with column groups', () => {
+    beforeEach(() => {
+      createWrapper([['Alice', '25']], {
+        columnGroups: [
+          {
+            attributes: { 'data-sourcepos': '1:1-1:9' },
+            columns: [{ style: 'width: 25%' }, { style: 'width: 75%' }],
+          },
+        ],
+      });
+    });
+
+    it('renders them before the sections', () => {
+      expect(wrapper.find('table > :first-child').element.tagName).toBe('COLGROUP');
+    });
+
+    it('sets their attributes', () => {
+      expect(wrapper.find('colgroup').attributes('data-sourcepos')).toBe('1:1-1:9');
+    });
+
+    it('renders their columns', () => {
+      expect(
+        wrapper.findAll('colgroup > col').wrappers.map((col) => col.element.style.width),
+      ).toEqual(['25%', '75%']);
+    });
+  });
+
   describe('with a direction', () => {
     beforeEach(() => {
       createWrapper([['Alice', '25']], { dir: 'auto' });
@@ -838,15 +895,21 @@ describe('MarkdownTable', () => {
       );
     });
 
-    it('updates the live region when switching columns with the same announcement', async () => {
-      await clickHeader(0);
-      const announcement = findSortStatus().find('span').element;
+    describe('when switching columns with the same announcement', () => {
+      let announcement;
 
-      await clickHeader(1);
+      beforeEach(async () => {
+        await clickHeader(0);
+        announcement = findSortStatus().find('span').element;
 
-      expect(findSortStatus().text()).toBe('Name sorted ascending.');
-      expect(findSortStatus().find('span').element).not.toBe(announcement);
-      expect(findHeaders().at(1).attributes('aria-sort')).toBe('ascending');
+        await clickHeader(1);
+      });
+
+      it('updates the live region', () => {
+        expect(findSortStatus().text()).toBe('Name sorted ascending.');
+        expect(findSortStatus().find('span').element).not.toBe(announcement);
+        expect(findHeaders().at(1).attributes('aria-sort')).toBe('ascending');
+      });
     });
   });
 
@@ -873,12 +936,16 @@ describe('MarkdownTable', () => {
       expect(getSortTooltip(0)).toBe('Sort ascending');
     });
 
-    it('updates both tooltips when sorting a different column', async () => {
-      await clickHeader(0);
-      await clickHeader(1);
+    describe('when sorting a different column', () => {
+      beforeEach(async () => {
+        await clickHeader(0);
+        await clickHeader(1);
+      });
 
-      expect(getSortTooltip(0)).toBe('Sort ascending');
-      expect(getSortTooltip(1)).toBe('Sort descending');
+      it('updates both tooltips', () => {
+        expect(getSortTooltip(0)).toBe('Sort ascending');
+        expect(getSortTooltip(1)).toBe('Sort descending');
+      });
     });
 
     it('targets the corresponding sort button', () => {

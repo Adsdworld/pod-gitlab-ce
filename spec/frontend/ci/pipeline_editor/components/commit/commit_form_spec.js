@@ -58,42 +58,54 @@ describe('Pipeline Editor | Commit Form', () => {
       createComponent({}, mount);
     });
 
-    it('emits an event when the form submits', () => {
-      findSubmitBtn().trigger('click');
+    describe('when the form submits', () => {
+      beforeEach(() => {
+        findSubmitBtn().trigger('click');
+      });
 
-      expect(wrapper.emitted('submit')[0]).toEqual([
-        {
-          message: mockCommitMessage,
-          sourceBranch: mockDefaultBranch,
-          openMergeRequest: false,
-        },
-      ]);
+      it('emits an event', () => {
+        expect(wrapper.emitted('submit')[0]).toEqual([
+          {
+            message: mockCommitMessage,
+            sourceBranch: mockDefaultBranch,
+            openMergeRequest: false,
+          },
+        ]);
+      });
     });
 
-    it('emits an event when the form resets', () => {
-      findCancelBtn().trigger('click');
+    describe('when the form resets', () => {
+      beforeEach(() => {
+        findCancelBtn().trigger('click');
+      });
 
-      expect(wrapper.emitted('reset-content')).toHaveLength(1);
+      it('emits an event', () => {
+        expect(wrapper.emitted('reset-content')).toHaveLength(1);
+      });
     });
   });
 
   describe('submit button', () => {
-    it.each`
+    describe.each`
       hasUnsavedChanges | isNewCiConfigFile | isDisabled | btnState
       ${false}          | ${false}          | ${true}    | ${'disabled'}
       ${true}           | ${false}          | ${false}   | ${'enabled'}
       ${true}           | ${true}           | ${false}   | ${'enabled'}
       ${false}          | ${true}           | ${false}   | ${'enabled'}
     `(
-      'is $btnState when hasUnsavedChanges:$hasUnsavedChanges and isNewCiConfigfile:$isNewCiConfigFile',
-      ({ hasUnsavedChanges, isNewCiConfigFile, isDisabled }) => {
-        createComponent({ props: { hasUnsavedChanges, isNewCiConfigFile } });
+      'when hasUnsavedChanges is $hasUnsavedChanges and isNewCiConfigFile is $isNewCiConfigFile',
+      ({ hasUnsavedChanges, isNewCiConfigFile, isDisabled, btnState }) => {
+        beforeEach(() => {
+          createComponent({ props: { hasUnsavedChanges, isNewCiConfigFile } });
+        });
 
-        if (isDisabled) {
-          expect(findSubmitBtn().attributes('disabled')).toBeDefined();
-        } else {
-          expect(findSubmitBtn().attributes('disabled')).toBeUndefined();
-        }
+        it(`is ${btnState}`, () => {
+          if (isDisabled) {
+            expect(findSubmitBtn().attributes('disabled')).toBeDefined();
+          } else {
+            expect(findSubmitBtn().attributes('disabled')).toBeUndefined();
+          }
+        });
       },
     );
   });
@@ -126,10 +138,14 @@ describe('Pipeline Editor | Commit Form', () => {
       ]);
     });
 
-    it('when the commit message is empty, submit button is disabled', async () => {
-      await findCommitTextarea().setValue('');
+    describe('when the commit message is empty', () => {
+      beforeEach(async () => {
+        await findCommitTextarea().setValue('');
+      });
 
-      expect(findSubmitBtn().attributes('aria-disabled')).toBe('true');
+      it('submit button is disabled', () => {
+        expect(findSubmitBtn().attributes('aria-disabled')).toBe('true');
+      });
     });
   });
 
@@ -138,19 +154,27 @@ describe('Pipeline Editor | Commit Form', () => {
       createComponent({}, mount);
     });
 
-    it('resets the commit message to default when resetCommitMessage method is called', async () => {
+    describe('when the commit message is customized', () => {
       const customMessage = 'Custom commit message';
 
-      // Set a custom commit message
-      await findCommitTextarea().setValue(customMessage);
-      expect(findCommitTextarea().element.value).toBe(customMessage);
+      beforeEach(async () => {
+        await findCommitTextarea().setValue(customMessage);
+      });
 
-      // Call the reset method directly
-      wrapper.vm.resetCommitMessage();
-      await nextTick();
+      it('shows the custom commit message', () => {
+        expect(findCommitTextarea().element.value).toBe(customMessage);
+      });
 
-      // Verify message is reset to default
-      expect(findCommitTextarea().element.value).toBe(mockCommitMessage);
+      describe('when resetCommitMessage method is called', () => {
+        beforeEach(async () => {
+          wrapper.vm.resetCommitMessage();
+          await nextTick();
+        });
+
+        it('resets the commit message to default', () => {
+          expect(findCommitTextarea().element.value).toBe(mockCommitMessage);
+        });
+      });
     });
 
     it('only resets the commit message field to default, preserving other form fields', async () => {

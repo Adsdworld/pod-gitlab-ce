@@ -7,8 +7,8 @@ RSpec.describe Gitlab::GitalyClient::DiffStitcher do
     OpenStruct.new(
       to_path: ".gitmodules",
       from_path: ".gitmodules",
-      old_mode: 0100644,
-      new_mode: 0100644,
+      old_mode: 0o100644,
+      new_mode: 0o100644,
       from_id: '357406f3075a57708d0163752905cc1576fceacc',
       to_id: '8e5177d718c561d36efde08bad36b43687ee6bf0',
       patch: 'a' * 100
@@ -19,8 +19,8 @@ RSpec.describe Gitlab::GitalyClient::DiffStitcher do
     OpenStruct.new(
       to_path: ".gitignore",
       from_path: ".gitignore",
-      old_mode: 0100644,
-      new_mode: 0100644,
+      old_mode: 0o100644,
+      new_mode: 0o100644,
       from_id: '357406f3075a57708d0163752905cc1576fceacc',
       to_id: '8e5177d718c561d36efde08bad36b43687ee6bf0',
       patch: 'a' * 200
@@ -31,8 +31,8 @@ RSpec.describe Gitlab::GitalyClient::DiffStitcher do
     OpenStruct.new(
       to_path: "README",
       from_path: "README",
-      old_mode: 0100644,
-      new_mode: 0100644,
+      old_mode: 0o100644,
+      new_mode: 0o100644,
       from_id: '357406f3075a57708d0163752905cc1576fceacc',
       to_id: '8e5177d718c561d36efde08bad36b43687ee6bf0',
       patch: 'a' * 100

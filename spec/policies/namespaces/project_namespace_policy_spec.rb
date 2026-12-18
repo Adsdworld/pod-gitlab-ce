@@ -30,16 +30,26 @@ RSpec.describe Namespaces::ProjectNamespacePolicy, feature_category: :groups_and
       project.add_developer(developer)
     end
 
-    it 'allows access when a user has read access to the project' do
-      expect(described_class.new(owner, project.project_namespace)).to be_allowed(:read_project, :read_namespace)
-      expect(described_class.new(developer, project.project_namespace)).to be_allowed(:read_project, :read_namespace)
-      expect(described_class.new(admin, project.project_namespace)).to be_allowed(:read_project, :read_namespace)
+    context 'when a user has read access to the project' do
+      where(:user_role) do
+        %i[owner developer admin]
+      end
+
+      with_them do
+        let(:current_user) { public_send(user_role) }
+
+        it { expect_allowed(:read_project, :read_namespace) }
+      end
     end
 
-    it 'never checks the external service' do
-      expect(::Gitlab::ExternalAuthorization).not_to receive(:access_allowed?)
+    context 'when the user is the owner' do
+      let(:current_user) { owner }
 
-      expect(described_class.new(owner, namespace)).to be_allowed(:read_project, :read_namespace)
+      it 'never checks the external service' do
+        expect(::Gitlab::ExternalAuthorization).not_to receive(:access_allowed?)
+
+        expect_allowed(:read_project, :read_namespace)
+      end
     end
 
     context 'with an external authorization service' do
@@ -47,20 +57,30 @@ RSpec.describe Namespaces::ProjectNamespacePolicy, feature_category: :groups_and
         enable_external_authorization_service_check
       end
 
-      it 'allows access when the external service allows it' do
-        external_service_allow_access(owner, project)
-        external_service_allow_access(developer, project)
+      context 'when the external service allows access' do
+        where(:user_role) do
+          %i[owner developer]
+        end
 
-        expect(described_class.new(owner, namespace)).to be_allowed(:read_project, :read_namespace)
-        expect(described_class.new(developer, namespace)).to be_allowed(:read_project, :read_namespace)
+        with_them do
+          let(:current_user) { public_send(user_role) }
+
+          it 'allows access' do
+            external_service_allow_access(current_user, project)
+
+            expect_allowed(:read_project, :read_namespace)
+          end
+        end
       end
 
       context 'with an admin' do
+        let(:current_user) { admin }
+
         context 'when admin mode is enabled', :enable_admin_mode do
           it 'does not check the external service and allows access' do
             expect(::Gitlab::ExternalAuthorization).not_to receive(:access_allowed?)
 
-            expect(described_class.new(admin, namespace)).to be_allowed(:read_project, :read_namespace)
+            expect_allowed(:read_project, :read_namespace)
           end
         end
 
@@ -70,17 +90,26 @@ RSpec.describe Namespaces::ProjectNamespacePolicy, feature_category: :groups_and
 
             expect(::Gitlab::ExternalAuthorization).to receive(:access_allowed?)
 
-            expect(described_class.new(admin, namespace)).to be_allowed(:read_project, :read_namespace)
+            expect_allowed(:read_project, :read_namespace)
           end
         end
       end
 
-      it 'prevents all but seeing a public project in a list when access is denied' do
-        [developer, owner, build(:user), nil].each do |user|
-          external_service_deny_access(user, project)
-          policy = described_class.new(user, namespace)
+      context 'when the external service denies access' do
+        where(:user_role) do
+          %i[developer owner other_user anonymous]
+        end
 
-          expect(policy).not_to be_allowed(:read_project, :read_namespace)
+        with_them do
+          let(:other_user) { build(:user) }
+          let(:anonymous) { nil }
+          let(:current_user) { public_send(user_role) }
+
+          it 'prevents all but seeing a public project in a list' do
+            external_service_deny_access(current_user, project)
+
+            expect_disallowed(:read_project, :read_namespace)
+          end
         end
       end
 
@@ -96,7 +125,7 @@ RSpec.describe Namespaces::ProjectNamespacePolicy, feature_category: :groups_and
       let_it_be(:current_user) { create(:support_bot) }
 
       context 'with service desk disabled' do
-        it { expect(described_class.new(current_user, namespace)).not_to be_allowed(:read_project, :read_namespace) }
+        it { expect_disallowed(:read_project, :read_namespace) }
       end
     end
 
@@ -110,7 +139,7 @@ RSpec.describe Namespaces::ProjectNamespacePolicy, feature_category: :groups_and
         context 'when a read deploy key is enabled in the project' do
           let!(:deploy_keys_project) { create(:deploy_keys_project, project: project, deploy_key: deploy_key) }
 
-          it { is_expected.to be_disallowed(:read_project, :read_namespace) }
+          it { expect_disallowed(:read_project, :read_namespace) }
         end
 
         context 'when a write deploy key is enabled in the project' do
@@ -118,11 +147,11 @@ RSpec.describe Namespaces::ProjectNamespacePolicy, feature_category: :groups_and
             create(:deploy_keys_project, :write_access, project: project, deploy_key: deploy_key)
           end
 
-          it { is_expected.to be_disallowed(:read_project, :read_namespace) }
+          it { expect_disallowed(:read_project, :read_namespace) }
         end
 
         context 'when the deploy key is not enabled in the project' do
-          it { is_expected.to be_disallowed(:read_project, :read_namespace) }
+          it { expect_disallowed(:read_project, :read_namespace) }
         end
       end
     end

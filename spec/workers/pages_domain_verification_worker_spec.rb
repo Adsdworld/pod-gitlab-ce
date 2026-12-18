@@ -30,7 +30,11 @@ RSpec.describe PagesDomainVerificationWorker, feature_category: :pages do
 
     it 'verifies the domain and notifies once' do
       allow(Gitlab::AppLogger).to receive(:info)
-      expect(Gitlab::AppLogger).to receive(:info).with(/changed state to 'verification_succeeded'/).once
+      expect(Gitlab::AppLogger).to receive(:info).with(
+        message: 'Pages domain changed state',
+        pages_domain: domain.domain,
+        state: 'verification_succeeded'
+      ).once
 
       expect { perform_idempotent_work }.to change { domain.reload.verified? }.from(false).to(true)
     end

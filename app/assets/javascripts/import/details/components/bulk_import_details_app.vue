@@ -45,6 +45,11 @@ export default {
       required: false,
       default: null,
     },
+    entityType: {
+      type: String,
+      required: false,
+      default: null,
+    },
     fullPath: {
       type: String,
       required: false,
@@ -73,6 +78,7 @@ export default {
       :id="id"
       bulk-import
       :entity-id="entityId"
+      :entity-type="entityType"
       :fields="$options.fields"
       :local-storage-key="$options.LOCAL_STORAGE_KEY"
     />

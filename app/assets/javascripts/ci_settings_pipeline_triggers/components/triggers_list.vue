@@ -22,12 +22,7 @@ import EditTriggerModal from './edit_trigger_modal.vue';
 export default {
   name: 'TriggersList',
   i18n: {
-    copyTrigger: s__('Pipelines|Copy trigger token'),
-    editButton: s__('Pipelines|Edit'),
     revokeButton: s__('Pipelines|Revoke trigger'),
-    revokeButtonConfirm: s__(
-      'Pipelines|By revoking a trigger token you will break any processes making use of it. Are you sure?',
-    ),
   },
   components: {
     ClipboardButton,
@@ -192,14 +187,13 @@ export default {
           :text="item.token"
           category="tertiary"
           data-testid="clipboard-btn"
-          :title="$options.i18n.copyTrigger"
+          :title="s__('Pipelines|Copy trigger token')"
           css-class="gl-border-none gl-py-0 gl-px-2"
         />
         <div v-if="!item.canAccessProject" class="gl-ml-3 gl-inline-block">
           <gl-badge variant="danger">
             <span
-              v-gl-tooltip.viewport
-              boundary="viewport"
+              v-gl-tooltip
               :title="s__('Pipelines|Trigger user has insufficient permissions to project')"
               >{{ s__('Pipelines|invalid') }}</span
             >
@@ -250,7 +244,11 @@ export default {
           :aria-label="$options.i18n.revokeButton"
           icon="remove"
           category="tertiary"
-          :data-confirm="$options.i18n.revokeButtonConfirm"
+          :data-confirm="
+            s__(
+              'Pipelines|By revoking a trigger token you will break any processes making use of it. Are you sure?',
+            )
+          "
           data-method="delete"
           data-confirm-btn-variant="danger"
           rel="nofollow"

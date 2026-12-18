@@ -21,13 +21,32 @@ module SystemNotes
     end
 
     # Called when the auto merge is aborted
-    def abort_auto_merge(reason)
+    def abort_auto_merge(reason, action: nil)
       body = "aborted the automatic merge because #{format_reason(reason)}"
 
       ##
       # TODO: Abort message should be sent by the system, not a particular user.
       # See https://gitlab.com/gitlab-org/gitlab-foss/issues/63187.
-      create_note(NoteSummary.new(noteable, project, author, body, action: 'merge'))
+      create_note(NoteSummary.new(noteable, project, author, body, action: action || 'merge'))
+    end
+
+    # @param merge_schedule [MergeRequests::MergeSchedule] the schedule just saved or destroyed
+    # @return [Note]
+    # @example Note text
+    #   "set the merge schedule to merge after November 27, 2026 14:30 UTC"
+    #   "changed the merge schedule to merge between November 27, 2026 14:30 UTC and November 28, 2026 09:00 UTC"
+    #   "removed the merge schedule"
+    def change_merge_schedule(merge_schedule)
+      body =
+        if merge_schedule.destroyed?
+          'removed the merge schedule'
+        elsif merge_schedule.previously_new_record?
+          "set the merge schedule to merge #{merge_window(merge_schedule)}"
+        else
+          "changed the merge schedule to merge #{merge_window(merge_schedule)}"
+        end
+
+      create_note(NoteSummary.new(noteable, project, author, body, action: 'merge_schedule'))
     end
 
     def handle_merge_request_draft
@@ -193,6 +212,23 @@ module SystemNotes
       body = "left review comments"
 
       create_note(NoteSummary.new(noteable, project, author, body, action: 'reviewed'))
+    end
+
+    private
+
+    # @param merge_schedule [MergeRequests::MergeSchedule]
+    # @return [String]
+    def merge_window(merge_schedule)
+      merge_after = format_merge_time(merge_schedule.merge_after)
+      return "after #{merge_after}" unless merge_schedule.merge_before
+
+      "between #{merge_after} and #{format_merge_time(merge_schedule.merge_before)}"
+    end
+
+    # @param time [ActiveSupport::TimeWithZone]
+    # @return [String]
+    def format_merge_time(time)
+      time.utc.strftime('%B %-d, %Y %H:%M UTC')
     end
   end
 end

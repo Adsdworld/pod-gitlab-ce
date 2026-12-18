@@ -8,19 +8,10 @@ import csrf from '~/lib/utils/csrf';
 import { TYPENAME_PROJECT, TYPENAME_GROUP } from '~/graphql_shared/constants';
 import { convertToGraphQLId } from '~/graphql_shared/utils';
 import { helpPagePath } from '~/helpers/help_page_helper';
-import SidebarResizer from './components/sidebar_resizer.vue';
 import WikiContentApp from './app.vue';
 import initCache from './wiki_notes/graphql/cache_init';
 import resolvers from './wiki_notes/graphql/resolvers';
 import typeDefs from './wiki_notes/graphql/typedefs.graphql';
-
-export const mountSidebarResizer = () => {
-  const resizer = document.querySelector('.js-wiki-sidebar-resizer');
-
-  if (resizer) {
-    initVueApp({ el: resizer, name: 'SidebarResizerRoot', component: SidebarResizer });
-  }
-};
 
 export const mountWikiApp = () => {
   const el = document.querySelector('#js-vue-wiki-app');
@@ -39,10 +30,13 @@ export const mountWikiApp = () => {
     lastVersion,
     pageVersion,
     authorUrl,
+    authorAvatarUrl,
+    authorId,
     cloneSshUrl,
     cloneHttpUrl,
     newUrl,
     historyUrl,
+    diffUrl,
     templatesUrl,
     wikiUrl,
     pagePersisted,
@@ -60,6 +54,7 @@ export const mountWikiApp = () => {
     containerName,
     pageAuthorEmail,
     error,
+    pageChanged,
   } = el.dataset;
 
   Vue.use(VueApollo);
@@ -98,10 +93,13 @@ export const mountWikiApp = () => {
       lastVersion,
       pageVersion: JSON.parse(pageVersion || 'null'),
       authorUrl,
+      authorAvatarUrl,
+      authorId,
       cloneSshUrl,
       cloneHttpUrl,
       newUrl,
       historyUrl,
+      diffUrl,
       templatesUrl,
       wikiUrl,
       formatOptions: JSON.parse(formatOptions),
@@ -122,6 +120,7 @@ export const mountWikiApp = () => {
       containerName,
       pageAuthorEmail,
       error,
+      pageChanged: parseBoolean(pageChanged),
     },
     component: WikiContentApp,
   });

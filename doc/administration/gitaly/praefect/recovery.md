@@ -17,7 +17,7 @@ You can add and replace Gitaly nodes on a Gitaly Cluster (Praefect).
 To add a new Gitaly node:
 
 1. Install the new Gitaly node by following the [documentation](configure.md#gitaly).
-1. Add the new node to your [Praefect configuration](configure.md#praefect) under `praefect['virtual_storages']`.
+1. Under `praefect['configuration'][:virtual_storage]`, add the new node to your [Praefect configuration](configure.md#praefect).
 1. Reconfigure and restart Praefect by running the following commands:
 
    ```shell
@@ -76,7 +76,10 @@ Before you remove the old node, so that every repository it holds has an up-to-d
 1. Ensure pool repositories are replicated to the same nodes as their upstream repository and forks. Pool repositories
    are treated the same as other repositories for replication, but older clusters might have pool repositories that are
    not co-located with the repositories that depend on them.
-1. Use the [`dataloss`](#check-for-data-loss) subcommand to confirm each affected repository has an up-to-date, assigned replica on a node you are keeping.
+1. Run the [`dataloss`](#check-for-data-loss) subcommand with the
+   [`-partially-unavailable`](#unavailable-replicas-of-available-repositories) flag to confirm each affected repository
+   has an up-to-date, assigned replica on a node you are keeping. Without the flag, `dataloss` lists only repositories
+   that are already unavailable, so a repository whose only in-sync copy is on the node you are removing is not reported.
 1. Place the GitLab instance in [maintenance mode](../../maintenance_mode/_index.md) so that new writes are not
    processed by the cluster while you remove the node.
 
@@ -117,9 +120,10 @@ Get the new node populated using one of the following approaches:
 If the [default replication factor](configure.md#configure-replication-factor) is set, Praefect automatically
 replicates all repositories to any newly added node to maintain the factor. No per-repository action is required.
 
-After you [verify](#check-for-data-loss) that the repository is successfully replicated to the new node:
+After you verify with [`dataloss -partially-unavailable`](#unavailable-replicas-of-available-repositories) that the
+repository is successfully replicated to the new node:
 
-1. Remove the `gitaly-1` node from the [Praefect configuration](configure.md#praefect) under `praefect['virtual_storages']`.
+1. Under `praefect['configuration'][:virtual_storage]`, remove the `gitaly-1` node from the [Praefect configuration](configure.md#praefect).
 1. Reconfigure and restart Praefect:
 
    ```shell
@@ -145,8 +149,9 @@ An alternative is to reassign all repositories from the old storage to the new o
    ```
 
 This triggers the appropriate replication jobs to bring the system back into the desired state. Before you remove the
-old node, use the [`dataloss`](#check-for-data-loss) subcommand to confirm each affected repository has an up-to-date,
-assigned replica on the new node.
+old node, use the [`dataloss`](#check-for-data-loss) subcommand with the
+[`-partially-unavailable`](#unavailable-replicas-of-available-repositories) flag to confirm each affected repository
+has an up-to-date, assigned replica on the new node.
 
 ## Primary node failure
 
@@ -156,6 +161,24 @@ Gitaly Cluster (Praefect):
 - Elects a healthy secondary with a fully up to date copy of the repository as the new primary.
 - If no fully up to date secondary is available, elects the secondary with the least unreplicated writes from the primary as the new primary.
 - The repository becomes unavailable if there are no fully up to date copies of it on healthy secondaries. Use the [Praefect `dataloss` subcommand](#check-for-data-loss) to detect it.
+
+### Before you restart a Gitaly node
+
+For information about how Praefect responds when a Gitaly node stops, see
+[Shutdown behavior in a Gitaly Cluster (Praefect)](../configure_gitaly.md#shutdown-behavior-in-a-gitaly-cluster-praefect).
+
+Before you restart a node:
+
+1. Use the [`dataloss`](#check-for-data-loss) subcommand with the `-partially-unavailable` flag to confirm that
+   the node is not the only up-to-date copy of any repository:
+
+   ```shell
+   sudo -u git -- /opt/gitlab/embedded/bin/praefect -config /var/opt/gitlab/praefect/config.toml dataloss -partially-unavailable
+   ```
+
+1. If the node holds the only up-to-date copy of a repository, wait for replication to other nodes to complete.
+1. Set the process supervisor stop timeout to at least `graceful_restart_timeout`.
+   For more information, see [Set the process supervisor stop timeout](../configure_gitaly.md#set-the-process-supervisor-stop-timeout).
 
 ### Unavailable repositories
 
@@ -242,6 +265,11 @@ use the `-partially-unavailable` flag.
 
 A repository is available if there is a healthy, up to date replica available. Some of the assigned secondary
 replicas may be temporarily unavailable for access while they are waiting to replicate the latest changes.
+
+Replication lag on a secondary usually resolves on its own and is not reported by the default `dataloss` output.
+However, before you remove a Gitaly node, an outdated replica on a node you are keeping is a problem. If the node you
+remove holds the only in-sync copy, the repository becomes unavailable. Use the `-partially-unavailable` flag to confirm
+every assigned replica is up to date before you [remove a node](#prepare-to-remove-a-node).
 
 ```shell
 sudo -u git -- /opt/gitlab/embedded/bin/praefect -config /var/opt/gitlab/praefect/config.toml dataloss [-virtual-storage <virtual-storage>] [-partially-unavailable]

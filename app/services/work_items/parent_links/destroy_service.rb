@@ -37,7 +37,8 @@ module WorkItems
         # we can skip policy check if we check policy in the service that calls this
         return true if skip_policy_check?
 
-        can?(current_user, :admin_parent_link, child) && can?(current_user, :admin_parent_link, parent)
+        Ability.allowed?(current_user, :update_work_item_hierarchy, child) &&
+          Ability.allowed?(current_user, :update_work_item_hierarchy, parent)
       end
 
       override :after_destroy

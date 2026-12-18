@@ -2,7 +2,7 @@
 
 require_relative '../../../../tooling/lib/tooling/test_map_packer'
 
-RSpec.describe Tooling::TestMapPacker do
+RSpec.describe Tooling::TestMapPacker, feature_category: :tooling do
   subject { described_class.new }
 
   let(:map) do

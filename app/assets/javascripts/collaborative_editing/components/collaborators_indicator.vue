@@ -51,7 +51,7 @@ export default {
     this.provider.awareness.on('change', this.updateCollaborators);
     this.updateCollaborators();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.provider.awareness.off('change', this.updateCollaborators);
   },
   methods: {

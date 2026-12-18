@@ -1,14 +1,20 @@
 <script>
+import { MountingPortal } from 'portal-vue';
 import Visibility from 'visibilityjs';
 import { createAlert } from '~/alert';
 import { TYPE_EPIC, TYPE_INCIDENT, TYPE_ISSUE } from '~/issues/constants';
 import updateDescription from '~/issues/show/utils/update_description';
 import { sanitize } from '~/lib/dompurify';
-import { convertObjectPropsToCamelCase } from '~/lib/utils/common_utils';
+import { TYPENAME_WORK_ITEM } from '~/graphql_shared/constants';
+import { convertToGraphQLId } from '~/graphql_shared/utils';
+import { convertObjectPropsToCamelCase, isLoggedIn } from '~/lib/utils/common_utils';
 import Poll from '~/lib/utils/poll';
 import { detectAndConfirmSensitiveTokens, CONTENT_TYPE } from '~/lib/utils/secret_detection';
 import { visitUrl } from '~/lib/utils/url_utility';
 import { __, sprintf } from '~/locale';
+import PanelActionsPortal from '~/vue_shared/components/panel_actions_portal.vue';
+import WorkItemNotificationsWidget from '~/work_items/components/work_item_notifications_widget.vue';
+import WorkItemTodosWidget from '~/work_items/components/work_item_todos_widget.vue';
 import { ISSUE_TYPE_PATH, INCIDENT_TYPE_PATH, POLLING_DELAY } from '../constants';
 import eventHub from '../event_hub';
 import getIssueStateQuery from '../queries/get_issue_state.query.graphql';
@@ -41,8 +47,17 @@ export default {
     TitleComponent,
     EditedComponent,
     FormComponent,
+    MountingPortal,
+    PanelActionsPortal,
     PinnedLinks,
     StickyHeader,
+    WorkItemNotificationsWidget,
+    WorkItemTodosWidget,
+  },
+  inject: {
+    fullPath: { default: '' },
+    iid: { default: null },
+    issuableId: { default: null },
   },
   props: {
     author: {
@@ -196,6 +211,11 @@ export default {
       required: false,
       default: true,
     },
+    inDetailLayout: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     isHidden: {
       type: Boolean,
       required: false,
@@ -300,6 +320,15 @@ export default {
         : '';
     },
 
+    isSummaryTab() {
+      return !this.$route?.params?.tabId;
+    },
+    workItemId() {
+      return this.issuableId ? convertToGraphQLId(TYPENAME_WORK_ITEM, this.issuableId) : null;
+    },
+    showWorkItemWidgets() {
+      return Boolean(this.workItemId) && isLoggedIn();
+    },
     shouldShowStickyHeader() {
       return [TYPE_INCIDENT, TYPE_ISSUE, TYPE_EPIC].includes(this.issuableType);
     },
@@ -334,7 +363,12 @@ export default {
     eventHub.$on('close-form', this.closeForm);
     eventHub.$on('open-form', this.openForm);
   },
-  beforeDestroy() {
+  mounted() {
+    if (this.inDetailLayout) {
+      document.querySelector('.js-issuable-heading-title-placeholder')?.remove();
+    }
+  },
+  beforeUnmount() {
     eventHub.$off('update-issuable', this.updateIssuable);
     eventHub.$off('close-form', this.closeForm);
     eventHub.$off('open-form', this.openForm);
@@ -342,6 +376,9 @@ export default {
     this.hideStickyHeader();
   },
   methods: {
+    showWidgetError(message) {
+      createAlert({ message });
+    },
     handleBeforeUnloadEvent(e) {
       const event = e;
       if (this.showForm && this.issueChanged && !this.issueState.isDirty) {
@@ -534,8 +571,52 @@ export default {
 
 <template>
   <div class="js-issuable-description-wrapper" :data-issuable-type="issuableType">
+    <template v-if="inDetailLayout">
+      <mounting-portal mount-to="#js-issuable-heading-title" target-tag="span">
+        <title-component
+          ref="title"
+          :issuable-ref="issuableRef"
+          :title-html="state.titleHtml"
+          :title-text="state.titleText"
+          in-heading
+        />
+      </mounting-portal>
+      <panel-actions-portal>
+        <header-actions v-show="!showForm" in-panel-header :hide-edit-button="!isSummaryTab">
+          <template v-if="showWorkItemWidgets" #extra-actions>
+            <work-item-todos-widget
+              :work-item-id="workItemId"
+              :work-item-iid="String(iid)"
+              :full-path="fullPath"
+              @error="showWidgetError"
+            />
+            <work-item-notifications-widget :work-item-id="workItemId" @error="showWidgetError" />
+          </template>
+        </header-actions>
+      </panel-actions-portal>
+      <mounting-portal mount-to="#js-issuable-heading-description" append>
+        <issue-header
+          class="gl-px-0 gl-pb-0 gl-pt-1 gl-leading-normal"
+          :author="author"
+          :confidential="isConfidential"
+          :created-at="createdAt"
+          :duplicated-to-issue-url="duplicatedToIssueUrl"
+          :is-first-contribution="isFirstContribution"
+          :is-hidden="isHidden"
+          :is-imported="isImported"
+          :is-locked="isLocked"
+          :issuable-state="issuableStatus"
+          :issuable-type="issuableType"
+          :moved-to-issue-url="movedToIssueUrl"
+          :promoted-to-epic-url="promotedToEpicUrl"
+          :service-desk-reply-to="serviceDeskReplyTo"
+          :work-item-type-icon-name="workItemTypeIconName"
+          :show-sidebar-toggle="false"
+        />
+      </mounting-portal>
+    </template>
     <div v-if="canUpdate && showForm">
-      <h1 class="gl-sr-only">{{ __('Edit issue') }}</h1>
+      <h1 v-if="!inDetailLayout" class="gl-sr-only">{{ __('Edit issue') }}</h1>
       <form-component
         :form-state="formState"
         :initial-description-text="initialDescriptionText"
@@ -552,6 +633,7 @@ export default {
     </div>
     <div v-else>
       <title-component
+        v-if="!inDetailLayout"
         ref="title"
         :issuable-ref="issuableRef"
         :title-html="state.titleHtml"
@@ -581,7 +663,7 @@ export default {
         @show="showStickyHeader"
       />
 
-      <slot name="header">
+      <slot v-if="!inDetailLayout" name="header">
         <issue-header
           class="gl-mt-2 gl-p-0"
           :class="headerClasses"

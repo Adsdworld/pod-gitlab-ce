@@ -62,28 +62,37 @@ describe('Test reports suite table', () => {
         summaryEndpoint: '/summary.json',
         suiteEndpoint: '/suite.json',
       },
-      pinia,
+      global: { plugins: [pinia] },
       stubs: { GlFriendlyWrap },
     });
   };
 
-  it('should render a message when there are no test cases', () => {
-    createComponent({ suite: [] });
+  describe('when there are no test cases', () => {
+    beforeEach(() => {
+      createComponent({ suite: [] });
+    });
 
-    expect(noCasesMessage().exists()).toBe(true);
-    expect(artifactsExpiredMessage().exists()).toBe(false);
+    it('should render a message', () => {
+      expect(noCasesMessage().exists()).toBe(true);
+      expect(artifactsExpiredMessage().exists()).toBe(false);
+    });
   });
 
-  it('should render an empty state when artifacts have expired', () => {
-    createComponent({ suite: [], errorMessage: ARTIFACTS_EXPIRED_ERROR_MESSAGE });
-    const emptyState = artifactsExpiredEmptyState();
+  describe('when artifacts have expired', () => {
+    beforeEach(() => {
+      createComponent({ suite: [], errorMessage: ARTIFACTS_EXPIRED_ERROR_MESSAGE });
+    });
 
-    expect(noCasesMessage().exists()).toBe(false);
-    expect(artifactsExpiredMessage().exists()).toBe(true);
+    it('should render an empty state', () => {
+      const emptyState = artifactsExpiredEmptyState();
 
-    expect(emptyState.exists()).toBe(true);
-    expect(emptyState.props('title')).toBe(i18n.expiredArtifactsTitle);
-    expect(emptyState.props('svgPath')).toBe(ARTIFACTS_EXPIRED_SVG);
+      expect(noCasesMessage().exists()).toBe(false);
+      expect(artifactsExpiredMessage().exists()).toBe(true);
+
+      expect(emptyState.exists()).toBe(true);
+      expect(emptyState.props('title')).toBe(i18n.expiredArtifactsTitle);
+      expect(emptyState.props('svgPath')).toBe(ARTIFACTS_EXPIRED_SVG);
+    });
   });
 
   describe('when a test suite is supplied', () => {

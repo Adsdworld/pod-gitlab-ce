@@ -90,7 +90,8 @@ module LooseForeignKeys
         event: :cleanup_worker_feature_category_override,
         table_name: loose_foreign_key_definition.from_table,
         feature_category: feature_category,
-        exception: exception
+        Labkit::Fields::ERROR_TYPE => exception.class.name,
+        Labkit::Fields::ERROR_MESSAGE => exception.message
       )
 
       Gitlab::ErrorTracking.track_exception(exception, feature_category: feature_category)
@@ -123,7 +124,7 @@ module LooseForeignKeys
       elsif cleaner.async_nullify? || cleaner.update_column_to?
         modification_tracker.add_updates(result[:table], result[:affected_rows])
       else
-        logger.error("Invalid on_delete argument for definition: #{result[:table]}")
+        logger.error(message: "Invalid on_delete argument for definition", table: result[:table])
         false
       end
     end

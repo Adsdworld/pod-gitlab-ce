@@ -28,7 +28,7 @@ RSpec.describe Gitlab::Checks::SnippetCheck, feature_category: :source_code_mana
       end
     end
 
-    context 'trying to delete the branch' do
+    context 'when trying to delete the branch' do
       let(:newrev) { '0000000000000000000000000000000000000000' }
 
       it_behaves_like 'raises and logs error' do
@@ -36,7 +36,7 @@ RSpec.describe Gitlab::Checks::SnippetCheck, feature_category: :source_code_mana
       end
     end
 
-    context 'trying to create the branch' do
+    context 'when trying to create the branch' do
       let(:oldrev) { '0000000000000000000000000000000000000000' }
       let(:ref) { 'refs/heads/feature' }
 

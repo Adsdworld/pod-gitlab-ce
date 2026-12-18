@@ -15,7 +15,7 @@ module API
 
     after_validation { content_type "application/json" }
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     before do
       require_repository_enabled!
@@ -58,7 +58,10 @@ module API
           'accessed without authentication if the repository is publicly accessible.'
         success Entities::Branch
         success code: 200, model: Entities::Branch
-        failure [{ code: 404, message: '404 Project Not Found' }]
+        failure [
+          { code: 404, message: '404 Project Not Found' },
+          { code: 422, message: 'Unprocessable entity' }
+        ]
         tags %w[branches]
         is_array true
       end
@@ -66,7 +69,9 @@ module API
         use :pagination
         use :filter_params
 
-        optional :page_token, type: String, desc: 'Name of the branch to start the pagination from. Used for keyset pagination.'
+        optional :page_token, type: String,
+          desc: 'Token for the next page of results, from the `Link` header of the previous response. ' \
+            'Do not create or edit this token. Used for keyset pagination.'
       end
       route_setting :authentication, job_token_allowed: true
       route_setting :authorization, job_token_policies: :read_repositories,
@@ -105,6 +110,8 @@ module API
             }
           )
         end
+      rescue Gitlab::Git::InvalidPageToken => e
+        unprocessable_entity!(e.message)
       rescue RegexpError
         render_api_error!('Regex is invalid', 400)
       end
@@ -209,7 +216,9 @@ module API
         branch = find_branch!(params[:branch])
         protected_branch = user_project.protected_branches.find_by(name: branch.name)
 
-        ::ProtectedBranches::DestroyService.new(user_project, current_user).execute(protected_branch) if protected_branch
+        if protected_branch
+          ::ProtectedBranches::DestroyService.new(user_project, current_user).execute(protected_branch)
+        end
 
         present branch, with: Entities::Branch, current_user: current_user, project: user_project
       end
@@ -268,15 +277,16 @@ module API
           result = ::Branches::DeleteService.new(user_project, current_user)
                     .execute(params[:branch])
 
-          if result.error?
-            render_api_error!(result.message, result.http_status)
-          end
+          render_api_error!(result.message, result.http_status) if result.error?
         end
       end
 
       desc 'Delete all merged branches' do
         detail 'Deletes all branches that are merged into the default branch for a project. Protected branches ' \
-          'are not deleted.'
+          'are not deleted. This endpoint is rate-limited for each user. On GitLab.com, each user can make 60 ' \
+          'requests every minute. The limit is shared with deleting merged branches in the UI. An administrator ' \
+          'can change the limit with the `delete_merged_branches_limit` application setting. This rate limit is ' \
+          'behind a feature flag named `delete_merged_branches_rate_limit`, disabled by default.'
         success code: 202, message: '202 Accepted'
         failure [
           { code: 404, message: '404 Project Not Found' },

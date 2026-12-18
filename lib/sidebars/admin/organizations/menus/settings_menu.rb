@@ -19,6 +19,11 @@ module Sidebars
             _('Settings')
           end
 
+          override :disclosure_title
+          def disclosure_title
+            _('Organization settings')
+          end
+
           override :sprite_icon
           def sprite_icon
             'settings'

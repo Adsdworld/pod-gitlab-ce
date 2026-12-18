@@ -6,7 +6,7 @@ module Resolvers
       type Types::Ci::RunnerPlatformType.connection_type, null: true
       description 'Supported runner platforms.'
 
-      def resolve(**args)
+      def resolve(**_args)
         runner_instructions.map do |platform, data|
           {
             name: platform, human_readable_name: data[:human_readable_name],

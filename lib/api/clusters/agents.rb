@@ -19,6 +19,12 @@ module API
             'role to use this endpoint.'
           success Entities::Clusters::Agent
           is_array true
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags %w[cluster_agents]
         end
         params do
@@ -37,6 +43,12 @@ module API
           detail 'Retrieves details on a specified agent. You must have the Developer, Maintainer, or Owner role to ' \
             'use this endpoint.'
           success Entities::Clusters::Agent
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags %w[cluster_agents]
         end
         params do
@@ -52,6 +64,12 @@ module API
         desc 'Create an agent' do
           detail 'Creates an agent for the project. You must have the Maintainer or Owner role to use this endpoint.'
           success Entities::Clusters::Agent
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags %w[cluster_agents]
         end
         params do
@@ -74,6 +92,13 @@ module API
           detail 'Deletes an existing agent registration. You must have the Maintainer or Owner role to use this ' \
             'endpoint.'
           success code: 204, message: 'Resource deleted'
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' },
+            { code: 412, message: 'Precondition failed' }
+          ]
           tags %w[cluster_agents]
         end
         params do

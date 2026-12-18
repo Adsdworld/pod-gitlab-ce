@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Packages::Debian::CreatePackageFileService, feature_category: :package_registry do
   include WorkhorseHelpers
 
-  let_it_be(:package, freeze: false) { create(:debian_incoming, without_package_files: true) }
+  let_it_be_with_reload(:package) { create(:debian_incoming, without_package_files: true) }
   let_it_be(:current_user) { create(:user) }
 
   describe '#execute' do
@@ -77,7 +77,7 @@ RSpec.describe Packages::Debian::CreatePackageFileService, feature_category: :pa
     context 'with temp file' do
       let!(:file) do
         upload_path = ::Packages::PackageFileUploader.workhorse_local_upload_path
-        file_path = upload_path + '/' + file_name
+        file_path = "#{upload_path}/#{file_name}"
 
         FileUtils.mkdir_p(upload_path)
         File.write(file_path, File.read(fixture_path))
@@ -121,7 +121,7 @@ RSpec.describe Packages::Debian::CreatePackageFileService, feature_category: :pa
       end
 
       let(:tmp_object) do
-        fog_connection.directories.new(key: 'packages').files.create( # rubocop:disable Rails/SaveBang
+        fog_connection.directories.new(key: 'packages').files.create( # rubocop:disable Rails/SaveBang -- Fog API, not ActiveRecord
           key: "tmp/uploads/#{file_name}",
           body: File.read(fixture_path)
         )

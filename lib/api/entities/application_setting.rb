@@ -3,6 +3,39 @@
 module API
   module Entities
     class ApplicationSetting < Grape::Entity
+      STRING_LIST = { type: 'String', is_array: true }.freeze
+      INTEGER_LIST = { type: 'Integer', is_array: true }.freeze
+      OBJECT_LIST = { type: 'Hash', is_array: true }.freeze
+      OBJECT = { type: 'Hash' }.freeze
+
+      # Documentation for exposed attributes whose values are not strings.
+      ATTRIBUTE_DOCUMENTATION = {
+        allowed_integrations: STRING_LIST,
+        asset_proxy_allowlist: STRING_LIST,
+        ci_cd_catalog_projects_allowlist: STRING_LIST,
+        code_dropdown_custom_clients: OBJECT_LIST,
+        disabled_oauth_sign_in_sources: STRING_LIST,
+        domain_allowlist: STRING_LIST,
+        domain_denylist: STRING_LIST,
+        elasticsearch_namespace_ids: INTEGER_LIST,
+        elasticsearch_project_ids: INTEGER_LIST,
+        elasticsearch_url: STRING_LIST,
+        foundational_agents_statuses: OBJECT_LIST,
+        git_rate_limit_users_alertlist: INTEGER_LIST,
+        git_rate_limit_users_allowlist: STRING_LIST,
+        iframe_rendering_allowlist: STRING_LIST,
+        import_sources: STRING_LIST,
+        jira_connect_domain_allowlist: STRING_LIST,
+        outbound_local_requests_whitelist: STRING_LIST,
+        package_metadata_purl_types: INTEGER_LIST,
+        default_branch_protection_defaults: OBJECT,
+        dependency_management_settings: OBJECT,
+        kroki_formats: OBJECT,
+        resource_usage_limits: OBJECT,
+        sign_in_restrictions: OBJECT,
+        vscode_extension_marketplace: OBJECT
+      }.freeze
+
       def self.exposed_attributes
         attributes = ::ApplicationSettingsHelper.visible_attributes
         attributes.delete(:performance_bar_allowed_group_path)
@@ -19,14 +52,14 @@ module API
       end
 
       expose :id, :performance_bar_allowed_group_id
-      expose(*exposed_attributes)
-      expose(:restricted_visibility_levels) do |setting, _options|
+      exposed_attributes.each { |attribute| expose attribute, documentation: ATTRIBUTE_DOCUMENTATION[attribute] }
+      expose(:restricted_visibility_levels, documentation: STRING_LIST) do |setting, _options|
         setting.restricted_visibility_levels.map { |level| Gitlab::VisibilityLevel.string_level(level) }
       end
       expose(:default_project_visibility) { |setting, _options| Gitlab::VisibilityLevel.string_level(setting.default_project_visibility) }
       expose(:default_snippet_visibility) { |setting, _options| Gitlab::VisibilityLevel.string_level(setting.default_snippet_visibility) }
       expose(:default_group_visibility) { |setting, _options| Gitlab::VisibilityLevel.string_level(setting.default_group_visibility) }
-      expose(:valid_runner_registrars) { |setting, _options| setting.valid_runner_registrars }
+      expose(:valid_runner_registrars, documentation: STRING_LIST) { |setting, _options| setting.valid_runner_registrars }
 
       expose(*::ApplicationSettingsHelper.external_authorization_service_attributes)
 
@@ -42,9 +75,9 @@ module API
       expose :password_authentication_enabled_for_web, as: :password_authentication_enabled
       expose :password_authentication_enabled_for_web, as: :signin_enabled
       expose :allow_local_requests_from_web_hooks_and_services, as: :allow_local_requests_from_hooks_and_services
-      expose :asset_proxy_allowlist, as: :asset_proxy_whitelist
+      expose :asset_proxy_allowlist, as: :asset_proxy_whitelist, documentation: STRING_LIST
       expose :iframe_rendering_enabled
-      expose :iframe_rendering_allowlist
+      expose :iframe_rendering_allowlist, documentation: STRING_LIST
       expose :iframe_rendering_allowlist_raw
       expose :email_otp_enabled
 
@@ -52,18 +85,23 @@ module API
       expose :ci_job_trace_update_interval_when_being_watched, documentation: { type: Integer }
       expose :logging_field_schema_version, documentation: { type: Integer }
       expose :logging_field_dual_emit_target, documentation: { type: Integer }
+      expose :repository_read_request_limit, documentation: { type: Integer }
+      expose :repository_read_request_limit_unauthenticated, documentation: { type: Integer }
+      expose :repository_read_request_limit_unauthenticated_per_namespace, documentation: { type: Integer }
 
       # This field is deprecated and always returns true
-      expose(:housekeeping_bitmaps_enabled) { |_settings, _options| true }
+      expose(:housekeeping_bitmaps_enabled, documentation: { type: 'Boolean', desc: 'Deprecated. Git packfile bitmap creation is always enabled. Always returns `true`.' }) { |_settings, _options| true }
 
       # These fields are deprecated and always returns housekeeping_optimize_repository_period value
       expose(:housekeeping_full_repack_period) { |settings, _options| settings.housekeeping_optimize_repository_period }
       expose(:housekeeping_gc_period) { |settings, _options| settings.housekeeping_optimize_repository_period }
       expose(:housekeeping_incremental_repack_period) { |settings, _options| settings.housekeeping_optimize_repository_period }
-      expose(:repository_storages_weighted) { |settings, _options| settings.repository_storages_with_default_weight }
+      expose(:repository_storages_weighted, documentation: OBJECT) do |settings, _options|
+        settings.repository_storages_with_default_weight
+      end
 
       # Expose the source of the product usage data setting (environment or database)
-      expose(:gitlab_product_usage_data_source) { |_settings, _options| Gitlab::Usage::ProductUsageDataSetting.source.to_s }
+      expose(:gitlab_product_usage_data_source, documentation: { type: 'String', desc: 'Source of the `gitlab_product_usage_data_enabled` setting. Returns `environment` if the `GITLAB_PRODUCT_USAGE_DATA_ENABLED` environment variable is set, otherwise `database`.' }) { |_settings, _options| Gitlab::Usage::ProductUsageDataSetting.source.to_s }
       expose(:gitlab_product_usage_data_enabled) { |_settings, _options| Gitlab::Usage::ProductUsageDataSetting.enabled? }
 
       # We are ignoring the container registry migration-related database columns.

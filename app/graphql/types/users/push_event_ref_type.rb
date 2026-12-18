@@ -7,6 +7,8 @@ module Types
       graphql_name 'PushEventRef'
       description 'Ref (branch or tag) involved in a push event.'
 
+      authorize_granular_token parent_authorizes: :read_event
+
       field :name, GraphQL::Types::String,
         null: true,
         method: :ref,

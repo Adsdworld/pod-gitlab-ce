@@ -27,7 +27,7 @@ RSpec.describe Gitlab::SidekiqLimits, feature_category: :scalability do
         it 'returns catchall limits' do
           limits = described_class.limits_for(worker_name)
           expect(limits.map(&:name)).to include(:main_db_duration_limit_per_worker, :ci_db_duration_limit_per_worker,
-            :sec_db_duration_limit_per_worker)
+            :sec_db_duration_limit_per_worker, :pm_db_duration_limit_per_worker)
           expect(limits.map(&:threshold).uniq).to eq([described_class::DEFAULT_DB_DURATION_THRESHOLD_SECONDS])
         end
       end
@@ -38,7 +38,7 @@ RSpec.describe Gitlab::SidekiqLimits, feature_category: :scalability do
         it 'returns limits' do
           limits = described_class.limits_for(worker_name)
           expect(limits.map(&:name)).to include(:main_db_duration_limit_per_worker, :ci_db_duration_limit_per_worker,
-            :sec_db_duration_limit_per_worker)
+            :sec_db_duration_limit_per_worker, :pm_db_duration_limit_per_worker)
           expect(limits.map(&:threshold).uniq).to eq([described_class::HIGH_URGENCY_DB_DURATION_THRESHOLD_SECONDS])
         end
       end

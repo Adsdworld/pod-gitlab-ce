@@ -59,6 +59,21 @@ RSpec.describe Tooling::Danger::SettingsSections, feature_category: :tooling do
     end
   end
 
+  context 'when some files match the pattern but in ignored domain folders' do
+    let(:matching_changed_files) do
+      %w[
+        domains/cd/app/views/admin/foo/bar.html.haml
+        domains/cd/ee/app/views/profiles/foo/bar.html.haml
+        domains/cd/spec/frontend/foo/bar.vue
+      ]
+    end
+
+    it 'does not write any markdown' do
+      expect(settings_section_check).not_to receive(:markdown)
+      settings_section_check.check!
+    end
+  end
+
   it 'adds a new markdown section listing every matching line' do
     expect(settings_section_check).to receive(:markdown).with(/Searchable setting sections/)
     expect(settings_section_check).to receive(:markdown).with(/SettingsBlock/)

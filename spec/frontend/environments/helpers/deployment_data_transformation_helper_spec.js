@@ -9,8 +9,7 @@ describe('deployment_data_transformation_helper', () => {
     id: 'gid://gitlab/CommitPresenter/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74',
     shortId: '0cb48dd5',
     message: 'Update .gitlab-ci.yml file',
-    webUrl:
-      'http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74',
+    webPath: '/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74',
     authorGravatar:
       'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon',
     authorName: 'Administrator',
@@ -19,7 +18,7 @@ describe('deployment_data_transformation_helper', () => {
       id: 'gid://gitlab/User/1',
       name: 'Administrator',
       avatarUrl: '/uploads/-/system/user/avatar/1/avatar.png',
-      webUrl: 'http://gdk.test:3000/root',
+      webPath: '/root',
     },
   };
 
@@ -27,8 +26,7 @@ describe('deployment_data_transformation_helper', () => {
     id: 'gid://gitlab/CommitPresenter/02274a949a88c9aef68a29685d99bd9a661a7f9b',
     shortId: '02274a94',
     message: 'Commit message',
-    webUrl:
-      'http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/02274a949a88c9aef68a29685d99bd9a661a7f9b',
+    webPath: '/gitlab-org/pipelinestest/-/commit/02274a949a88c9aef68a29685d99bd9a661a7f9b',
     authorGravatar:
       'https://www.gravatar.com/avatar/91811aee1dec1b2655fa56f894e9e7c9?s=80&d=identicon',
     authorName: 'Andrei Zubov',
@@ -185,17 +183,33 @@ describe('deployment_data_transformation_helper', () => {
     it.each([commitWithAuthor, commitWithoutAuthor])('should be properly converted', (commit) => {
       expect(getAuthorFromCommit(commit)).toMatchSnapshot();
     });
+
+    it('links the author with `webPath`', () => {
+      expect(getAuthorFromCommit(commitWithAuthor).path).toBe('/root');
+    });
   });
 
   describe('getCommitFromDeploymentNode', () => {
-    it('should throw an error when commit field is missing', () => {
-      const emptyDeploymentNode = {};
+    describe('when commit field is missing', () => {
+      let emptyDeploymentNode;
 
-      expect(() => getCommitFromDeploymentNode(emptyDeploymentNode)).toThrow();
+      beforeEach(() => {
+        emptyDeploymentNode = {};
+      });
+
+      it('should throw an error', () => {
+        expect(() => getCommitFromDeploymentNode(emptyDeploymentNode)).toThrow();
+      });
     });
 
-    it('should get correclty formatted commit object', () => {
+    it('should get correctly formatted commit object', () => {
       expect(getCommitFromDeploymentNode(deploymentNode)).toMatchSnapshot();
+    });
+
+    it('links the commit with `webPath`', () => {
+      expect(getCommitFromDeploymentNode(deploymentNode).commitUrl).toBe(
+        '/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74',
+      );
     });
   });
 

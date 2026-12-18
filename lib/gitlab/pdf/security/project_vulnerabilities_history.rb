@@ -83,7 +83,7 @@ module Gitlab
 
             @pdf.bounding_box([0, @pdf.cursor], width: @pdf.bounds.right, height: CHART_HEIGHT - 40) do
               # SVG from the frontend
-              @pdf.svg @data, width: @pdf.bounds.right, height: SVG_HEIGHT
+              Gitlab::PDF::SVG.draw(@pdf, @data, width: @pdf.bounds.right, height: SVG_HEIGHT)
 
               @pdf.move_down 20
               legend_y = @pdf.cursor

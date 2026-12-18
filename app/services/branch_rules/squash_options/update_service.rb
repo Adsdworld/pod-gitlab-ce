@@ -6,8 +6,12 @@ module BranchRules
     class UpdateService < BaseService
       private
 
+      def access_denied_message
+        _('Failed to update squash option')
+      end
+
       def authorized?
-        can?(current_user, :update_squash_option, branch_rule)
+        Ability.allowed?(current_user, :update_squash_option, branch_rule)
       end
 
       def execute_on_all_branches_rule
@@ -23,7 +27,7 @@ module BranchRules
       end
 
       def execute_on_branch_rule
-        ServiceResponse.error(message: 'Updating BranchRule not supported')
+        ServiceResponse.error(message: _('Updating BranchRule not supported'))
       end
     end
   end

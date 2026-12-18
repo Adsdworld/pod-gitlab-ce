@@ -49,7 +49,7 @@ constraints(Namespaces::GroupUrlConstraint.new) do
         put :reset_registration_token
         patch :update_auto_devops
         post :create_deploy_token, path: 'deploy_token/create', to: 'repository#create_deploy_token'
-        get :runner_setup_scripts, format: :json
+        get :runner_setup_scripts
       end
 
       resource :issues, param: :work_item_type do
@@ -69,7 +69,7 @@ constraints(Namespaces::GroupUrlConstraint.new) do
         end
 
         collection do
-          get :inactive, format: :json
+          get :inactive
         end
       end
 
@@ -142,7 +142,7 @@ constraints(Namespaces::GroupUrlConstraint.new) do
 
         delete :leave
 
-        get :invite_search, format: :json
+        get :invite_search
       end
     end
 
@@ -169,7 +169,7 @@ constraints(Namespaces::GroupUrlConstraint.new) do
     resource :dependency_proxy, only: [:show, :update]
 
     namespace :harbor do
-      resources :repositories, only: [:index, :show], constraints: { id: %r{[a-zA-Z./:0-9_\-]+} } do
+      resources :repositories, only: [:index, :show], constraints: { id: %r{[a-zA-Z./:0-9_-]+} } do
         resources :artifacts, only: [:index] do
           resources :tags, only: [:index]
         end

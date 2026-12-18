@@ -28,7 +28,7 @@ RSpec.describe API::Helpers, :enable_admin_mode, feature_category: :system_acces
     }
   end
 
-  let(:header) {}
+  let(:header) { nil }
   let(:request) { Grape::Request.new(env) }
   let(:params) { request.params }
 
@@ -102,7 +102,7 @@ RSpec.describe API::Helpers, :enable_admin_mode, feature_category: :system_acces
 
           context "when endpoint is not AI/DAP-related (/user)" do
             before do
-              env['api.endpoint'] = instance_double(Grape::Endpoint)
+              env['api.endpoint'] = instance_double(Grape::Endpoint, route_setting: nil)
               allow(env['api.endpoint']).to receive(:namespace).and_return("/user")
             end
 
@@ -122,7 +122,7 @@ RSpec.describe API::Helpers, :enable_admin_mode, feature_category: :system_acces
           ['/code_suggestions/direct_access', '/ai/third_party_agents/direct_access'].each do |endpoint|
             context "when endpoint is AI/DAP-related (#{endpoint})" do
               before do
-                env['api.endpoint'] = instance_double(Grape::Endpoint)
+                env['api.endpoint'] = instance_double(Grape::Endpoint, route_setting: nil)
                 allow(env['api.endpoint']).to receive(:namespace).and_return(endpoint)
               end
 
@@ -230,10 +230,22 @@ RSpec.describe API::Helpers, :enable_admin_mode, feature_category: :system_acces
     describe "when authenticating using a user's personal access tokens" do
       let(:personal_access_token) { create(:personal_access_token, user: user) }
 
-      it "returns a 401 response for an invalid token" do
+      it "raises TokenNotFoundError for an invalid token, which the API guard answers with a 401" do
         env[Gitlab::Auth::AuthFinders::PRIVATE_TOKEN_HEADER] = 'invalid token'
 
-        expect { current_user }.to raise_error(/401/)
+        expect { current_user }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+      end
+
+      context 'when the api_invalid_token_for_unknown_token feature flag is disabled' do
+        before do
+          stub_feature_flags(api_invalid_token_for_unknown_token: false)
+        end
+
+        it "returns a 401 response for an invalid token" do
+          env[Gitlab::Auth::AuthFinders::PRIVATE_TOKEN_HEADER] = 'invalid token'
+
+          expect { current_user }.to raise_error(/401/)
+        end
       end
 
       it "returns a 403 response for a user without access" do
@@ -329,8 +341,9 @@ RSpec.describe API::Helpers, :enable_admin_mode, feature_category: :system_acces
         end
 
         it "returns a 401 response for a job that's not running" do
+          token = job.token
           job.update!(status: :success)
-          env[Gitlab::Auth::AuthFinders::JOB_TOKEN_HEADER] = job.token
+          env[Gitlab::Auth::AuthFinders::JOB_TOKEN_HEADER] = token
 
           expect { current_user }.to raise_error(/401/)
         end

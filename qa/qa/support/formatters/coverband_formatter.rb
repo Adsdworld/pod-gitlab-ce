@@ -21,7 +21,9 @@ module QA
 
           @full_coverage_by_example = {}
           @logger = Runtime::Logger.logger
-          @cov_api_endpoint = "#{Runtime::Scenario.gitlab_address}/api/v4/internal/coverage"
+          # The OAuth consumer runs the sign-in code, so map its coverage too
+          @cov_api_endpoints = [Runtime::Scenario.gitlab_address, Runtime::Env.oidc_consumer_url]
+            .reject(&:blank?).map { |address| "#{address}/api/v4/internal/coverage" }
           @headers_access_token = {
             "PRIVATE-TOKEN" => Runtime::User::Data.admin_api_token || Runtime::User::Data::DEFAULT_ADMIN_API_TOKEN
           }
@@ -40,36 +42,8 @@ module QA
         # @param [RSpec::Core::Notifications::StartNotification] notification
         # @return [void]
         def start(_notification)
-          remaining = 0
-          status = :failed
-
-          QA::Support::Retrier.retry_until(
-            max_attempts: BOOT_COVERAGE_CLEAR_ATTEMPTS, sleep_interval: 0, raise_on_failure: false
-          ) do
-            delete(cov_api_endpoint, headers: headers_access_token)
-            sleep WAIT_FOR_COVERBAND_REPORTING_SECONDS
-            response = get(cov_api_endpoint, headers: headers_access_token)
-            next (status = :unavailable) if response.code == 404
-            next false if response.code != 200
-
-            remaining = JSON.parse(response.body).size
-            logger.info("Clearing boot coverage, #{remaining} files remaining")
-            status = :cleared if remaining < MAX_REMAINING_CODE_PATHS_AFTER_CLEAR
-          end
-
-          case status
-          when :cleared
-            logger.info("Cleared boot coverage data, #{remaining} files remaining")
-          when :unavailable
-            logger.warn("Coverage API is not available, no mapping will be produced by this job")
-          else
-            logger.error(
-              "Failed to clear boot coverage after #{BOOT_COVERAGE_CLEAR_ATTEMPTS} attempts, " \
-                "#{remaining} files remaining. Mapping from this job is not trustworthy."
-            )
-          end
-        rescue StandardError => e
-          logger.error("Failed to clear boot coverage, error: #{e}")
+          # Coverband is off where the coverage API returns 404, so skip it
+          @cov_api_endpoints = cov_api_endpoints.reject { |endpoint| clear_boot_coverage(endpoint) == :unavailable }
         end
 
         # Runs at the end of suite
@@ -84,17 +58,7 @@ module QA
         def example_started(example_notification)
           return if example_notification.example.metadata[:skip]
 
-          response = nil
-          QA::Support::Retrier.retry_until(max_attempts: 5, sleep_interval: 1) do
-            response = delete(cov_api_endpoint, headers: headers_access_token)
-            next true if response.code == 200
-
-            logger.debug("Failed to clear coverage, code: #{response.code}, body: #{response.body}")
-            false
-          end
-          logger.info("Cleared coverage data")
-        rescue StandardError
-          logger.error("Failed to clear coverage, code: #{response.code}, body: #{response.body}")
+          cov_api_endpoints.each { |endpoint| clear_coverage(endpoint) }
         end
 
         # Example finish event
@@ -103,29 +67,12 @@ module QA
 
           sleep WAIT_FOR_EXAMPLE_COVERAGE_SECONDS
 
-          response = nil
-          QA::Support::Retrier.retry_until(max_attempts: 1, sleep_interval: 2) do
-            response = get(cov_api_endpoint, headers: headers_access_token)
-            coverage = JSON.parse(response.body)
-            next true if response.code == 200 && coverage.any?
-
-            if response.code != 200
-              logger.debug("Fetching coverage data failed, code: #{response.code}, body: #{response.body}")
-            end
-
-            logger.debug("Fetching coverage data failed, no coverage data available") if coverage.empty?
-            false
-          end
-
           spec_file = root_spec_file(example_notification.example)
-          full_coverage_data = JSON.parse(response.body)
-
-          # Store full coverage data for both test selection and LCOV conversion
-          merge_coverage(spec_file, full_coverage_data)
-
-          logger.info("Fetched coverage data")
-        rescue StandardError
-          logger.error("Failed to fetch coverage data, code: #{response.code}, body: #{response.body}")
+          cov_api_endpoints.each do |endpoint|
+            coverage = fetch_coverage(endpoint)
+            # Store full coverage data for both test selection and LCOV conversion
+            merge_coverage(spec_file, coverage) if coverage
+          end
         end
 
         def example_failed?(example_notification)
@@ -138,7 +85,12 @@ module QA
         #
         # @return [void]
         def save_coverage_data
-          return if full_coverage_by_example.empty?
+          # Export treats a missing mapping file as a crashed job
+          if full_coverage_by_example.empty?
+            mapping_file = tmp_file_path("test-code-paths-mapping")
+            File.write(mapping_file, {}.to_json)
+            return logger.info("No coverage collected, saved empty test coverage mapping to #{mapping_file}")
+          end
 
           # Normalize paths in coverage data (Coverband returns absolute paths)
           normalized_coverage = full_coverage_by_example.transform_values do |coverage_data|
@@ -148,11 +100,11 @@ module QA
           # Derive test mapping from normalized coverage data
           test_mapping = normalized_coverage.transform_values(&:keys)
 
-          mapping_file = "tmp/test-code-paths-mapping-#{ENV['CI_JOB_NAME_SLUG'] || 'local'}-#{SecureRandom.hex(6)}.json"
+          mapping_file = tmp_file_path("test-code-paths-mapping")
           File.write(mapping_file, test_mapping.to_json)
           logger.info("Saved test coverage mapping data to #{mapping_file}")
 
-          coverage_file = "tmp/coverband-coverage-#{ENV['CI_JOB_NAME_SLUG'] || 'local'}-#{SecureRandom.hex(6)}.json"
+          coverage_file = tmp_file_path("coverband-coverage")
           File.write(coverage_file, normalized_coverage.to_json)
           logger.info("Saved full Coverband coverage data to #{coverage_file}")
         rescue StandardError => e
@@ -161,7 +113,96 @@ module QA
 
         private
 
-        attr_reader :full_coverage_by_example, :logger, :headers_access_token, :cov_api_endpoint
+        attr_reader :full_coverage_by_example, :logger, :headers_access_token, :cov_api_endpoints
+
+        # @param [String] endpoint
+        # @return [Symbol] :cleared, :unavailable or :failed
+        def clear_boot_coverage(endpoint)
+          remaining = 0
+          status = :failed
+
+          QA::Support::Retrier.retry_until(
+            max_attempts: BOOT_COVERAGE_CLEAR_ATTEMPTS, sleep_interval: 0, raise_on_failure: false
+          ) do
+            delete(endpoint, headers: headers_access_token)
+            sleep WAIT_FOR_COVERBAND_REPORTING_SECONDS
+            response = get(endpoint, headers: headers_access_token)
+            next (status = :unavailable) if response.code == 404
+            next false if response.code != 200
+
+            remaining = JSON.parse(response.body).size
+            logger.info("Clearing boot coverage on #{endpoint}, #{remaining} files remaining")
+            status = :cleared if remaining < MAX_REMAINING_CODE_PATHS_AFTER_CLEAR
+          end
+
+          case status
+          when :cleared
+            logger.info("Cleared boot coverage data on #{endpoint}, #{remaining} files remaining")
+          when :unavailable
+            logger.warn("Coverage API is not available on #{endpoint}, its coverage will not be mapped")
+          else
+            logger.error(
+              "Failed to clear boot coverage on #{endpoint} after #{BOOT_COVERAGE_CLEAR_ATTEMPTS} attempts, " \
+                "#{remaining} files remaining. Mapping from this job is not trustworthy."
+            )
+          end
+
+          status
+        rescue StandardError => e
+          logger.error("Failed to clear boot coverage on #{endpoint}, error: #{e}")
+          :failed
+        end
+
+        # @param [String] endpoint
+        # @return [void]
+        def clear_coverage(endpoint)
+          response = nil
+          QA::Support::Retrier.retry_until(max_attempts: 5, sleep_interval: 1) do
+            response = delete(endpoint, headers: headers_access_token)
+            next true if response.code == 200
+
+            logger.debug("Failed to clear coverage on #{endpoint}, code: #{response.code}, body: #{response.body}")
+            false
+          end
+          logger.info("Cleared coverage data on #{endpoint}")
+        rescue StandardError
+          logger.error("Failed to clear coverage on #{endpoint}, code: #{response&.code}, body: #{response&.body}")
+        end
+
+        # @param [String] endpoint
+        # @return [Hash, nil] coverage by file path, nil when the fetch failed
+        def fetch_coverage(endpoint)
+          response = nil
+          QA::Support::Retrier.retry_until(max_attempts: 1, sleep_interval: 2) do
+            response = get(endpoint, headers: headers_access_token)
+            coverage = JSON.parse(response.body)
+            next true if response.code == 200 && coverage.any?
+
+            if response.code != 200
+              logger.debug(
+                "Fetching coverage data from #{endpoint} failed, code: #{response.code}, body: #{response.body}"
+              )
+            end
+
+            logger.debug("Fetching coverage data from #{endpoint} failed, no coverage data") if coverage.empty?
+            false
+          end
+
+          coverage = JSON.parse(response.body)
+          logger.info("Fetched coverage data from #{endpoint}, #{coverage.size} files")
+          coverage
+        rescue StandardError
+          logger.error(
+            "Failed to fetch coverage data from #{endpoint}, code: #{response&.code}, body: #{response&.body}"
+          )
+          nil
+        end
+
+        # @param [String] prefix
+        # @return [String]
+        def tmp_file_path(prefix)
+          "tmp/#{prefix}-#{ENV['CI_JOB_NAME_SLUG'] || 'local'}-#{SecureRandom.hex(6)}.json"
+        end
 
         # Normalizes file paths from Coverband API to clean relative paths.
         # Coverband returns absolute paths like /builds/gitlab-org/gitlab/app/models/user.rb

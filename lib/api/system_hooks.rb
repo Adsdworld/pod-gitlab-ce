@@ -43,6 +43,13 @@ module API
                                                              'update events.'
         optional :enable_ssl_verification, type: Boolean, desc: 'If `true`, verifies the SSL certificate when the ' \
                                                             'hook is triggered.'
+        optional :log_successful_deliveries, type: Boolean, allow_blank: false,
+          desc: "If `true`, records successful deliveries in the hook's recent events. " \
+            "Defaults to `false` for new hooks. " \
+            "[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/643569) in GitLab 19.7."
+        optional :log_failed_deliveries, type: Boolean, allow_blank: false,
+          desc: "If `true`, records failed deliveries in the hook's recent events. Defaults to `true`. " \
+            "[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/643569) in GitLab 19.7."
         optional :push_events_branch_filter, type: String, desc: 'Filter push events by branch name.'
         optional :branch_filter_strategy, type: String, values: WebHook.branch_filter_strategies.keys,
           desc: 'Filter push events by branch. Defaults to `wildcard`.'
@@ -58,7 +65,7 @@ module API
 
       desc 'List all system hooks' do
         detail 'Lists all system hooks for the instance.'
-        success Entities::Hook
+        success Entities::SystemHook
         is_array true
         tags system_hooks_tags
       end
@@ -69,12 +76,12 @@ module API
       get do
         authorize! :read_webhook, :global
 
-        present paginate(hook_scope), with: Entities::Hook
+        present paginate(hook_scope), with: Entities::SystemHook
       end
 
       desc 'Retrieve a system hook' do
         detail 'Retrieves a specified system hook.'
-        success Entities::Hook
+        success Entities::SystemHook
         failure [
           { code: 404, message: 'Not found' }
         ]
@@ -87,14 +94,14 @@ module API
       get ":hook_id" do
         authorize! :read_webhook, :global
 
-        present find_hook, with: Entities::Hook
+        present find_hook, with: Entities::SystemHook
       end
 
       desc 'Create a system hook' do
         detail 'Creates a system hook. This endpoint has a rate limit of five requests per minute for each ' \
           'authenticated user. On GitLab Self-Managed and GitLab Dedicated, an administrator can change this ' \
           'limit in the application settings.'
-        success Entities::Hook
+        success Entities::SystemHook
         failure [
           { code: 400, message: 'Validation error' },
           { code: 404, message: 'Not found' },
@@ -118,7 +125,7 @@ module API
         result = WebHooks::CreateService.new(current_user).execute(hook_params, hook_scope, Current.organization)
 
         if result[:status] == :success
-          present result[:hook], with: Entities::Hook
+          present result[:hook], with: Entities::SystemHook
         else
           error!(result.message, result.http_status || 422)
         end
@@ -126,7 +133,7 @@ module API
 
       desc 'Update a system hook' do
         detail 'Updates a specified system hook.'
-        success Entities::Hook
+        success Entities::SystemHook
         failure [
           { code: 400, message: 'Validation error' },
           { code: 404, message: 'Not found' },
@@ -143,7 +150,7 @@ module API
       put ":hook_id" do
         authorize! :update_webhook, :global
 
-        update_hook(entity: Entities::Hook)
+        update_hook(entity: Entities::SystemHook)
       end
 
       mount ::API::Hooks::Test, with: {
@@ -160,7 +167,7 @@ module API
 
       desc 'Delete a system hook' do
         detail 'Deletes a specified system hook. Administrators only.'
-        success Entities::Hook
+        success Entities::SystemHook
         failure [
           { code: 404, message: 'Not found' }
         ]

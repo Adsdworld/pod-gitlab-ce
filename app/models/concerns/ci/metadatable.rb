@@ -45,13 +45,13 @@ module Ci
     end
 
     def degenerated?
-      self.options.blank?
+      options.blank?
     end
 
     def degenerate!
       self.class.transaction do
-        self.needs.all.delete_all
-        self.job_definition_instance&.destroy
+        needs.all.delete_all
+        job_definition_instance&.destroy
         yield if block_given?
       end
     end

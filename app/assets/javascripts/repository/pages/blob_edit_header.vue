@@ -2,6 +2,7 @@
 import { GlButton } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
 import axios from '~/lib/utils/axios_utils';
+import { isCommitSha } from '~/repository/utils/ref_type';
 import { __, sprintf } from '~/locale';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
 import CommitChangesModal from '~/repository/components/commit_changes_modal.vue';
@@ -84,6 +85,9 @@ export default {
     isForkEdit() {
       return this.targetProjectId !== this.projectId;
     },
+    isOnCommit() {
+      return isCommitSha(this.originalBranch);
+    },
     updateModalCommitMessage() {
       return this.isEditBlob
         ? sprintf(__('Edit %{name}'), { name: this.blobName })
@@ -100,6 +104,17 @@ export default {
         ? __('An error occurred editing the blob')
         : __('An error occurred creating the blob');
     },
+    mrMessage() {
+      if (this.isForkEdit) {
+        return __(
+          'You can now submit a merge request to get this change into the original project.',
+        );
+      }
+      if (this.isOnCommit) {
+        return __('You can now submit a merge request to get this change into the default branch.');
+      }
+      return __('You can now submit a merge request to get this change into the original branch.');
+    },
     successMessageForAlert() {
       return (isNewBranch, showMergeRequestHint) => {
         let message = __(
@@ -107,10 +122,7 @@ export default {
         );
 
         if (isNewBranch && showMergeRequestHint) {
-          const mrMessage = this.isForkEdit
-            ? __('You can now submit a merge request to get this change into the original project.')
-            : __('You can now submit a merge request to get this change into the original branch.');
-          message += ` ${mrMessage}`;
+          message += ` ${this.mrMessage}`;
         }
 
         return message;
@@ -142,7 +154,7 @@ export default {
     editBlob(originalFormData) {
       const filePathChanged = originalFormData.file_path !== this.originalFilePath;
 
-      if (filePathChanged || (this.isForkEdit && this.forkStartProjectId)) {
+      if (filePathChanged || this.isOnCommit || (this.isForkEdit && this.forkStartProjectId)) {
         // Use Commits API for file rename/move operations, and for direct fork edits
         // so the new branch can start from the upstream project
         return this.editBlobWithCommitsApi(originalFormData, { filePathChanged });
@@ -273,7 +285,7 @@ export default {
 
       if (this.shouldRedirectToExistingMR(resultingBranch)) {
         redirectToExistingMergeRequest({ url, projectPath, fromMergeRequestIid });
-      } else if (!this.canPushToBranch) {
+      } else if (!this.canPushToBranch && !this.isOnCommit) {
         if (shouldCreateNewMR) {
           this.saveMergeRequestSuccessAlert(url, resultingBranch, formData);
           redirectToForkMergeRequest({

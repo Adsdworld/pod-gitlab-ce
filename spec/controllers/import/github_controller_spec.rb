@@ -13,14 +13,12 @@ RSpec.describe Import::GithubController, feature_category: :importers do
   describe "GET new" do
     it_behaves_like 'a GitHub-ish import controller: GET new'
 
-    it "redirects to GitHub for an access token if logged in with GitHub" do
-      allow(controller).to receive(:logged_in_with_provider?).and_return(true)
-      expect(controller).to receive(:go_to_provider_for_permissions).and_call_original
-      allow(controller).to receive(:authorize_url).and_call_original
+    it "renders the landing page even when logged in with GitHub" do
+      expect(controller).not_to receive(:go_to_provider_for_permissions)
 
       get :new
 
-      expect(response).to have_gitlab_http_status(:found)
+      expect(response).to render_template(:new)
     end
 
     it "prompts for an access token if GitHub not configured" do
@@ -43,13 +41,588 @@ RSpec.describe Import::GithubController, feature_category: :importers do
     end
 
     it 'gets authorization url using oauth client' do
-      allow(controller).to receive(:logged_in_with_provider?).and_return(true)
       expect(controller).to receive(:go_to_provider_for_permissions).and_call_original
       expect_next_instance_of(OAuth2::Client) do |client|
         expect(client.auth_code).to receive(:authorize_url).and_call_original
       end
 
-      get :new
+      get :status
+    end
+  end
+
+  describe "reusing a stored GitHub credential" do
+    let(:access_token) { 'ghu_stored' }
+    let(:scopes) { 'repo,read:org' }
+    let(:refresh_token) { nil }
+    let(:expires_at) { nil }
+    let!(:credential) do
+      create(:import_user_credential, user: user, provider_account_xid: 583231, access_token: access_token,
+        refresh_token: refresh_token, scopes: scopes, expires_at: expires_at)
+    end
+
+    before do
+      stub_feature_flags(github_import_reuse_user_credential: true)
+      allow(controller).to receive(:github_import_configured?).and_return(true)
+      stub_request(:get, 'https://api.github.com/user')
+        .with(headers: { 'Authorization' => "token #{access_token}" })
+        .to_return(status: 200, body: { id: 583231, login: 'octocat' }.to_json, headers: { 'Content-Type' => 'application/json' })
+    end
+
+    context 'with a usable credential' do
+      it 'continues to status without redirecting to GitHub' do
+        expect(controller).not_to receive(:go_to_provider_for_permissions)
+
+        get :new
+
+        expect(response).to redirect_to(status_import_github_url)
+        expect(session[:github_access_token]).to be_nil
+        expect(session[:github_oauth_token]).to be(true)
+        expect(session[:github_reused_user_login]).to eq('octocat')
+        expect(session[:github_user_credential_id]).to eq(credential.id)
+      end
+
+      it 'reuses the credential on status without a session token' do
+        expect(controller).not_to receive(:go_to_provider_for_permissions)
+
+        get :status
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(session[:github_access_token]).to be_nil
+        expect(session[:github_user_credential_id]).to eq(credential.id)
+      end
+
+      it 'continues realtime changes without a session token' do
+        get :realtime_changes, format: :json
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(session[:github_access_token]).to be_nil
+      end
+
+      it 'does not check GitHub again on new while the credential is in use' do
+        session[:github_user_credential_id] = credential.id
+
+        expect(Import::Github::FindUsableUserCredentialService).not_to receive(:new)
+
+        get :new
+
+        expect(response).to redirect_to(status_import_github_url)
+      end
+
+      it 'does not check GitHub again on realtime polls while the credential is in use' do
+        get :new
+
+        expect(Import::Github::FindUsableUserCredentialService).not_to receive(:new)
+
+        get :realtime_changes, format: :json
+      end
+
+      it 'lists repos with the token from the stored credential' do
+        proxy = instance_double(Gitlab::GithubImport::Clients::Proxy,
+          repos: { repos: [], page_info: {}, count: 0 })
+        expect(Gitlab::GithubImport::Clients::Proxy).to receive(:new).with(access_token).and_return(proxy)
+
+        get :status, format: :json
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
+      it 'links the stored credential when creating an import' do
+        service = instance_double(Import::GithubService, :request_channel= => nil)
+        expect(Import::GithubService).to receive(:new).and_return(service)
+        expect(service).to receive(:execute).with(
+          hash_including(github_access_token: access_token, user_credential_id: credential.id), :github
+        ).and_return({ status: :error, http_status: :unprocessable_entity })
+
+        post :create, params: { target_namespace: user.namespace_path }, format: :json
+      end
+
+      it 'uses the most recently updated credential when there are several accounts' do
+        create(:import_user_credential, user: user, provider_account_xid: 99, access_token: 'ghu_older',
+          updated_at: 1.day.ago)
+        credential.update!(updated_at: 1.hour.ago)
+        stub_request(:get, 'https://api.github.com/user')
+          .with(headers: { 'Authorization' => 'token ghu_stored' })
+          .to_return(status: 200, body: { id: 583231, login: 'octocat' }.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        get :new
+
+        expect(session[:github_user_credential_id]).to eq(credential.id)
+      end
+
+      it 'forces OAuth when reauthorize is requested' do
+        expect(controller).to receive(:go_to_provider_for_permissions)
+
+        get :new, params: { reauthorize: true }
+
+        expect(session[:github_access_token]).to be_nil
+      end
+
+      it 'does not reuse the credential on status when reauthorize is requested' do
+        expect(controller).to receive(:go_to_provider_for_permissions)
+
+        get :status, params: { reauthorize: true }
+
+        expect(session[:github_access_token]).to be_nil
+      end
+
+      it 'exposes the reused login while the reused credential is in use' do
+        get :new
+
+        expect(controller.send(:reused_user_login)).to eq('octocat')
+      end
+
+      it 'leaves no refresh details in the session, even a stale one' do
+        session[:github_refresh_credentials] = { 'refresh_token' => 'ghr_earlier' }
+
+        get :new
+
+        expect(session[:github_access_token]).to be_nil
+        expect(session[:github_refresh_credentials]).to be_nil
+      end
+
+      it 'logs one reuse entry with the user ID and no token or login', :aggregate_failures do
+        expect(Gitlab::GithubImport::Logger).to receive(:info).once do |payload|
+          expect(payload).to include(Labkit::Fields::GL_USER_ID => user.id)
+          expect(payload.to_s).not_to include('ghu_stored', 'octocat')
+        end
+
+        get :new
+      end
+    end
+
+    context 'when impersonating' do
+      before do
+        session[:impersonator_id] = create(:admin).id
+      end
+
+      it 'does not reuse the stored credential on new' do
+        get :new
+
+        expect(response).to render_template(:new)
+        expect(session[:github_access_token]).to be_nil
+        expect(session[:github_reused_user_login]).to be_nil
+      end
+
+      it 'does not reuse the stored credential on status' do
+        expect(controller).to receive(:go_to_provider_for_permissions)
+
+        get :status
+
+        expect(session[:github_access_token]).to be_nil
+      end
+    end
+
+    context 'when a blank personal access token is in the session' do
+      before do
+        session[:github_access_token] = ''
+      end
+
+      it 'uses the token of the reused credential for the client' do
+        proxy = instance_double(Gitlab::GithubImport::Clients::Proxy,
+          repos: { repos: [], page_info: {}, count: 0 })
+        expect(Gitlab::GithubImport::Clients::Proxy).to receive(:new).with(access_token).and_return(proxy)
+
+        get :status, format: :json
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'when the reuse flag is turned off after a reuse' do
+      it 'redirects to status while the credential id is in the session' do
+        get :new
+        stub_feature_flags(github_import_reuse_user_credential: false)
+
+        get :new
+
+        expect(response).to redirect_to(status_import_github_url)
+      end
+    end
+
+    context 'when the session holds another user credential id' do
+      let(:other_user) { create(:user) }
+      let!(:other_credential) do
+        create(:import_user_credential, user: other_user, provider_account_xid: 4242, access_token: 'ghu_other',
+          scopes: scopes)
+      end
+
+      before do
+        # Leave the user without a usable credential of their own, so only the session ID could supply a token
+        credential.destroy!
+        session[:github_user_credential_id] = other_credential.id
+      end
+
+      it 'does not use the other user token and renders the landing page' do
+        expect(Gitlab::GithubImport::Clients::Proxy).not_to receive(:new).with('ghu_other')
+
+        get :new
+
+        expect(response).to render_template(:new)
+        expect(session[:github_access_token]).to be_nil
+        expect(session[:github_user_credential_id]).to be_nil
+      end
+
+      it 'does not list repos with the other user token' do
+        expect(Gitlab::GithubImport::Clients::Proxy).not_to receive(:new).with('ghu_other')
+
+        get :status, format: :json
+      end
+    end
+
+    context 'when the session holds a credential id that no longer exists' do
+      before do
+        credential.destroy!
+        session[:github_user_credential_id] = non_existing_record_id
+      end
+
+      it 'renders the landing page without a token' do
+        get :new
+
+        expect(response).to render_template(:new)
+        expect(session[:github_access_token]).to be_nil
+        expect(session[:github_user_credential_id]).to be_nil
+      end
+    end
+
+    context 'when a personal access token is already in the session' do
+      before do
+        session[:github_access_token] = 'glpat_personal'
+      end
+
+      it 'keeps the token and redirects to status without reusing or redirecting to GitHub' do
+        expect(controller).not_to receive(:go_to_provider_for_permissions)
+
+        get :new
+
+        expect(response).to redirect_to(status_import_github_url)
+        expect(session[:github_access_token]).to eq('glpat_personal')
+      end
+    end
+
+    context 'when the session holds only a reused credential id' do
+      before do
+        session[:github_user_credential_id] = credential.id
+      end
+
+      it 'redirects to status on a CI/CD project' do
+        get :new, params: { ci_cd_only: true }
+
+        expect(response).to have_gitlab_http_status(:redirect)
+        expect(response.location).to start_with(status_import_github_url)
+      end
+
+      it 'redirects to status when GitHub is not configured' do
+        allow(controller).to receive(:github_import_configured?).and_return(false)
+
+        get :new
+
+        expect(response).to redirect_to(status_import_github_url)
+      end
+    end
+
+    context 'when importing a CI/CD project' do
+      it 'does not reuse the credential or redirect' do
+        expect(controller).not_to receive(:go_to_provider_for_permissions)
+
+        get :new, params: { ci_cd_only: true }
+
+        expect(response).to render_template(:new)
+        expect(session[:github_access_token]).to be_nil
+      end
+
+      it 'does not reuse the credential on status' do
+        get :status, params: { ci_cd_only: true }
+
+        expect(session[:github_access_token]).to be_nil
+      end
+    end
+
+    context 'when a request reads the reused credential several times' do
+      render_views
+
+      it 'looks up the stored credential once' do
+        session[:github_user_credential_id] = credential.id
+
+        recorder = ActiveRecord::QueryRecorder.new { get :status }
+
+        expect(recorder.log.grep(/import_user_credentials/).size).to eq(1)
+      end
+
+      it 'sees a credential ID that is set after an earlier lookup' do
+        other_credential = create(:import_user_credential, user: user, provider_account_xid: 583232,
+          access_token: 'ghu_second', scopes: scopes)
+        session[:github_user_credential_id] = credential.id
+        expect(controller.send(:reused_user_credential)).to eq(credential)
+
+        session[:github_user_credential_id] = other_credential.id
+
+        expect(controller.send(:reused_user_credential)).to eq(other_credential)
+      end
+    end
+
+    context 'when a credential ID is already in the session' do
+      it 'returns true without asking GitHub again' do
+        session[:github_user_credential_id] = credential.id
+        expect(Import::Github::FindUsableUserCredentialService).not_to receive(:new)
+
+        expect(controller.send(:reuse_user_credential)).to be(true)
+      end
+    end
+
+    context 'when the reused credential id is cleared' do
+      it 'does not expose the reused login' do
+        get :new
+
+        session.delete(:github_user_credential_id)
+
+        expect(controller.send(:reused_user_login)).to be_nil
+      end
+    end
+
+    context 'when the listing rejects the reused token' do
+      before do
+        get :new
+        allow(controller).to receive(:client_repos_response).and_raise(listing_error)
+        get :status, format: :json
+      end
+
+      context 'when GitHub forbids the listing' do
+        let(:listing_error) { Octokit::Forbidden.new }
+
+        it 'drops the reused credential id' do
+          expect(session[:github_user_credential_id]).to be_nil
+        end
+
+        it 'renders the landing page on the next visit to new instead of redirecting back' do
+          expect(session[:github_access_token]).to be_nil
+
+          get :new
+
+          expect(response).to render_template(:new)
+          expect(session[:github_access_token]).to be_nil
+        end
+
+        it 'reuses the credential again after a fresh OAuth callback' do
+          allow_next_instance_of(OAuth2::Client) do |client|
+            allow(client).to receive_message_chain(:auth_code, :get_token)
+              .and_return(OAuth2::AccessToken.from_hash(client, { 'access_token' => 'ghu_new' }))
+          end
+          allow(Import::Github::StoreUserCredentialService).to receive(:new)
+            .and_return(instance_double(Import::Github::StoreUserCredentialService, execute: ServiceResponse.success))
+          stub_feature_flags(github_continuous_import: false)
+          session[:github_auth_state_key] = 'secret-state'
+
+          get :callback, params: { state: 'secret-state' }
+          session.delete(:github_access_token)
+          get :new
+
+          expect(session[:github_user_credential_id]).to eq(credential.id)
+        end
+      end
+
+      context 'when GitHub rate limits the listing' do
+        let(:listing_error) { Octokit::TooManyRequests.new(response_headers: { 'x-ratelimit-reset' => '0' }) }
+
+        it 'drops the reused credential id' do
+          expect(session[:github_user_credential_id]).to be_nil
+        end
+
+        it 'shows the rate limit alert' do
+          expect(flash[:alert]).to include('GitHub API rate limit exceeded')
+        end
+
+        it 'renders the landing page on the next visit to new instead of redirecting back' do
+          expect(session[:github_access_token]).to be_nil
+
+          get :new
+
+          expect(response).to render_template(:new)
+          expect(session[:github_access_token]).to be_nil
+        end
+      end
+
+      context 'when GitHub rejects the token on the listing' do
+        let(:listing_error) { Octokit::Unauthorized.new }
+
+        it 'drops the reused credential id' do
+          expect(session[:github_user_credential_id]).to be_nil
+        end
+
+        it 'renders the landing page on the next visit to new instead of redirecting back' do
+          expect(session[:github_access_token]).to be_nil
+
+          get :new
+
+          expect(response).to render_template(:new)
+          expect(session[:github_access_token]).to be_nil
+        end
+      end
+    end
+
+    context 'when the reuse flag is off' do
+      before do
+        stub_feature_flags(github_import_reuse_user_credential: false)
+        session[:github_access_token] = 'ghu_oauth'
+        session[:github_reused_user_login] = 'octocat'
+      end
+
+      it 'does not expose the account data' do
+        expect(controller.send(:reused_user_login)).to be_nil
+        expect(controller.send(:github_account_data)).to eq({})
+      end
+    end
+
+    context 'when the status page is ci_cd_only' do
+      it 'does not expose the account data' do
+        session[:github_access_token] = 'ghu_stored'
+        session[:github_reused_user_login] = 'octocat'
+
+        get :status, params: { ci_cd_only: true }
+
+        expect(controller.send(:github_account_data)).to eq({})
+      end
+    end
+
+    context 'when the status page is for a namespace' do
+      it 'keeps the namespace in the reauthorize link' do
+        group = create(:group)
+        group.add_owner(user)
+        session[:github_access_token] = 'ghu_stored'
+        session[:github_reused_user_login] = 'octocat'
+
+        get :status, params: { namespace_id: group.id }
+
+        expect(controller.send(:github_account_data)[:github_reauthorize_path])
+          .to eq(new_import_github_path(reauthorize: true, namespace_id: group.id))
+      end
+    end
+
+    context 'when reauthorizing' do
+      before do
+        session[:github_access_token] = 'ghu_stored'
+        session[:github_oauth_token] = true
+        session[:github_refresh_credentials] = { 'refresh_token' => 'ghr_stored' }
+        session[:github_reused_user_login] = 'octocat'
+        session[:github_user_credential_id] = credential.id
+      end
+
+      it 'clears the session token and redirects to GitHub without a GitHub identity' do
+        expect(controller).to receive(:go_to_provider_for_permissions)
+
+        get :new, params: { reauthorize: true }
+
+        expect(session[:github_access_token]).to be_nil
+        expect(session[:github_oauth_token]).to be_nil
+        expect(session[:github_refresh_credentials]).to be_nil
+        expect(session[:github_reused_user_login]).to be_nil
+        expect(session[:github_user_credential_id]).to be_nil
+      end
+
+      it 'asks GitHub for the account picker' do
+        expect_next_instance_of(OAuth2::Client) do |client|
+          expect(client.auth_code).to receive(:authorize_url)
+            .with(hash_including(prompt: 'select_account')).and_call_original
+        end
+
+        get :new, params: { reauthorize: true }
+      end
+    end
+
+    context 'when not reauthorizing' do
+      before do
+        stub_feature_flags(github_import_reuse_user_credential: false)
+      end
+
+      it 'does not ask GitHub for the account picker' do
+        expect_next_instance_of(OAuth2::Client) do |client|
+          expect(client.auth_code).to receive(:authorize_url)
+            .with(hash_not_including(:prompt)).and_call_original
+        end
+
+        get :status
+      end
+    end
+
+    context 'when the credential is not usable' do
+      shared_examples 'falls back to OAuth' do
+        it 'redirects to GitHub and does not put the stored token in the session' do
+          expect(controller).to receive(:go_to_provider_for_permissions)
+
+          get :status
+
+          expect(session[:github_access_token]).to be_nil
+        end
+      end
+
+      context 'when it lacks a required scope' do
+        let(:scopes) { 'repo' }
+
+        it_behaves_like 'falls back to OAuth'
+      end
+
+      context 'when it has a refresh token' do
+        let(:refresh_token) { 'ghr_stored' }
+
+        it_behaves_like 'falls back to OAuth'
+      end
+
+      context 'when it expires' do
+        let(:expires_at) { 1.hour.from_now }
+
+        it_behaves_like 'falls back to OAuth'
+      end
+
+      context 'when GitHub rejects the token' do
+        before do
+          stub_request(:get, 'https://api.github.com/user').to_return(status: 401)
+        end
+
+        it_behaves_like 'falls back to OAuth'
+      end
+    end
+
+    context 'when the feature flag is disabled' do
+      before do
+        stub_feature_flags(github_import_reuse_user_credential: false)
+      end
+
+      it 'renders the landing page without a token' do
+        expect(controller).not_to receive(:go_to_provider_for_permissions)
+
+        get :new
+
+        expect(response).to render_template(:new)
+        expect(session[:github_access_token]).to be_nil
+      end
+
+      it 'redirects to GitHub from status as before' do
+        expect(controller).to receive(:go_to_provider_for_permissions)
+
+        get :status
+      end
+    end
+
+    context 'when the OAuth flow completes' do
+      let(:oauth_token_response) { { 'access_token' => 'ghu_new' } }
+
+      before do
+        stub_feature_flags(github_continuous_import: false)
+        allow_next_instance_of(OAuth2::Client) do |client|
+          allow(client).to receive_message_chain(:auth_code, :get_token)
+            .and_return(OAuth2::AccessToken.from_hash(client, oauth_token_response))
+        end
+        session[:github_auth_state_key] = 'secret-state'
+        session[:github_reused_user_login] = 'octocat'
+      end
+
+      it 'stores the credential even with continuous import disabled' do
+        expect(Import::Github::StoreUserCredentialService).to receive(:new)
+          .and_return(instance_double(Import::Github::StoreUserCredentialService, execute: ServiceResponse.success))
+
+        get :callback, params: { state: 'secret-state' }
+
+        expect(session[:github_reused_user_login]).to be_nil
+      end
     end
   end
 
@@ -162,6 +735,8 @@ RSpec.describe Import::GithubController, feature_category: :importers do
       context 'when github_continuous_import is disabled' do
         before do
           stub_feature_flags(github_continuous_import: false)
+          # Unstubbed flags are on in specs; keep this example off the reuse store path
+          stub_feature_flags(github_import_reuse_user_credential: false)
         end
 
         it 'does not store the OAuth credential' do
@@ -179,6 +754,50 @@ RSpec.describe Import::GithubController, feature_category: :importers do
         get :callback, params: { state: valid_auth_state, namespace_id: namespace_id }
 
         expect(controller).to redirect_to(status_import_github_url(namespace_id: namespace_id))
+      end
+
+      context 'when the OAuth callback stores the credential' do
+        before do
+          stub_feature_flags(github_import_reuse_user_credential: true)
+          allow(Import::Github::StoreUserCredentialService).to receive(:new).and_call_original
+          stub_request(:get, 'https://api.github.com/user')
+            .with(headers: { 'Authorization' => "token #{token}" })
+            .to_return(status: 200, body: { id: 583231, login: 'octocat' }.to_json,
+              headers: { 'Content-Type' => 'application/json' })
+        end
+
+        it 'keeps the GitHub login in session for the status page' do
+          get :callback, params: { state: valid_auth_state }
+
+          expect(session[:github_reused_user_login]).to eq('octocat')
+        end
+
+        it 'keeps the stored credential id in session for the import' do
+          get :callback, params: { state: valid_auth_state }
+
+          expect(session[:github_user_credential_id]).to eq(Import::UserCredential.last.id)
+        end
+      end
+
+      context 'when impersonating during the OAuth callback' do
+        before do
+          stub_feature_flags(github_import_reuse_user_credential: true)
+          allow(Import::Github::StoreUserCredentialService).to receive(:new).and_call_original
+          stub_request(:get, 'https://api.github.com/user')
+            .with(headers: { 'Authorization' => "token #{token}" })
+            .to_return(status: 200, body: { id: 583231, login: 'octocat' }.to_json,
+              headers: { 'Content-Type' => 'application/json' })
+          session[:impersonator_id] = create(:admin).id
+        end
+
+        it 'does not store the credential or keep a login in session' do
+          expect(Import::Github::StoreUserCredentialService).not_to receive(:new)
+
+          expect { get :callback, params: { state: valid_auth_state } }.not_to change { Import::UserCredential.count }
+
+          expect(session[:github_access_token]).to eq(token)
+          expect(session[:github_reused_user_login]).to be_nil
+        end
       end
     end
   end
@@ -200,6 +819,14 @@ RSpec.describe Import::GithubController, feature_category: :importers do
       post :personal_access_token, params: { personal_access_token: 'pat' }
 
       expect(session[:github_refresh_credentials]).to be_nil
+    end
+
+    it 'clears the stored credential id from a previous OAuth session' do
+      session[:github_user_credential_id] = non_existing_record_id
+
+      post :personal_access_token, params: { personal_access_token: 'pat' }
+
+      expect(session[:github_user_credential_id]).to be_nil
     end
   end
 
@@ -248,10 +875,6 @@ RSpec.describe Import::GithubController, feature_category: :importers do
 
     context 'with OAuth' do
       let(:provider_token) { nil }
-
-      before do
-        allow(controller).to receive(:logged_in_with_provider?).and_return(true)
-      end
 
       context 'when OAuth config is missing' do
         before do
@@ -517,6 +1140,29 @@ RSpec.describe Import::GithubController, feature_category: :importers do
       end
 
       it 'does not pass them with a personal access token' do
+        expect_service_to_receive_access_params(github_access_token: session[:github_access_token])
+
+        post :create, params: { target_namespace: user.namespace_path }, format: :json
+      end
+
+      it 'passes the stored user credential id with OAuth' do
+        session[:github_oauth_token] = true
+        session[:github_user_credential_id] = non_existing_record_id
+
+        expect_service_to_receive_access_params(
+          github_access_token: session[:github_access_token],
+          refresh_token: 'ghr_token',
+          expires_at: 1,
+          refresh_token_expires_at: 2,
+          user_credential_id: non_existing_record_id
+        )
+
+        post :create, params: { target_namespace: user.namespace_path }, format: :json
+      end
+
+      it 'does not pass the stored user credential id with a personal access token' do
+        session[:github_user_credential_id] = non_existing_record_id
+
         expect_service_to_receive_access_params(github_access_token: session[:github_access_token])
 
         post :create, params: { target_namespace: user.namespace_path }, format: :json

@@ -39,6 +39,17 @@ describe('updateIssueCountAndWeight', () => {
     ]);
   });
 
+  it('keeps a count and weight that timed out on the server unknown', () => {
+    const timedOut = {
+      boardList: { ...listData.boardList, issuesCount: null, totalIssueWeight: null },
+    };
+    const cache = createCache(timedOut);
+
+    updateIssueCountAndWeight({ fromListId: 'from', toListId: 'to', issuable: issue, cache });
+
+    expect(cache.written).toEqual([timedOut, timedOut]);
+  });
+
   it('does not throw or write when a list is not in the cache yet', () => {
     const cache = createCache(null);
 

@@ -23,6 +23,30 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
           expect(subject.settings[:ssh_algorithms_hashes]).to be_empty
         end
 
+        it 'logs a warning and does not return anything if file is not readable' do
+          stub_pub_file(pub_file)
+
+          stub_file_read(pub_file, error: Errno::EACCES)
+
+          expect(Gitlab::AppLogger).to receive(:warn)
+            .with(message: 'Unable to read SSH host key', file: pub_file)
+            .exactly(InstanceConfiguration::SSH_ALGORITHMS.size).times
+
+          expect(subject.settings[:ssh_algorithms_hashes]).to be_empty
+        end
+
+        it 'logs a warning and does not return anything if file is a directory' do
+          stub_pub_file(pub_file)
+
+          stub_file_read(pub_file, error: Errno::EISDIR)
+
+          expect(Gitlab::AppLogger).to receive(:warn)
+            .with(message: 'Unable to read SSH host key', file: pub_file)
+            .exactly(InstanceConfiguration::SSH_ALGORITHMS.size).times
+
+          expect(subject.settings[:ssh_algorithms_hashes]).to be_empty
+        end
+
         it 'returns the md5 and sha256 if file valid and exists' do
           stub_pub_file(pub_file)
 
@@ -40,7 +64,7 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
         end
 
         it 'does not include disabled algorithm' do
-          Gitlab::CurrentSettings.current_application_settings.update!(dsa_key_restriction: ApplicationSetting::FORBIDDEN_KEY_VALUE)
+          Gitlab::CurrentSettings.update!(dsa_key_restriction: ApplicationSetting::FORBIDDEN_KEY_VALUE)
           stub_pub_file(pub_file)
 
           result = subject.settings[:ssh_algorithms_hashes]
@@ -60,6 +84,20 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
             expect(result).to be_present
             expect(result.map { |a| a[:md5] }).to all(be_nil)
             expect(result.map { |a| a[:sha256] }).to all(be_present)
+          end
+        end
+
+        context 'with a custom ssh_host_keys_dir' do
+          it 'reads host keys from the configured directory' do
+            Dir.mktmpdir do |dir|
+              FileUtils.cp(pub_file, File.join(dir, 'ssh_host_rsa_key.pub'))
+              stub_gitlab_shell_setting(ssh_host_keys_dir: dir)
+
+              result = subject.settings[:ssh_algorithms_hashes]
+
+              expect(result.map { |a| a[:name] }).to eq(%w[RSA])
+              expect(result.first[:sha256]).to eq(sha256)
+            end
           end
         end
 
@@ -110,7 +148,7 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
 
       describe '#size_limits' do
         before do
-          Gitlab::CurrentSettings.current_application_settings.update!(
+          Gitlab::CurrentSettings.update!(
             max_attachment_size: 100,
             receive_max_input_size: 20,
             max_import_size: 30,
@@ -120,7 +158,8 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
             max_pages_size: 60,
             snippet_size_limit: 70,
             max_import_remote_file_size: 80,
-            bulk_import_max_download_file_size: 90
+            bulk_import_max_download_file_size: 90,
+            max_import_record_size: 110
           )
         end
 
@@ -137,10 +176,11 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
           expect(size_limits[:snippet_size_limit]).to eq(70.bytes)
           expect(size_limits[:max_import_remote_file_size]).to eq(80.megabytes)
           expect(size_limits[:bulk_import_max_download_file_size]).to eq(90.megabytes)
+          expect(size_limits[:max_import_record_size]).to eq(110.megabytes)
         end
 
         it 'returns nil if receive_max_input_size not set' do
-          Gitlab::CurrentSettings.current_application_settings.update!(receive_max_input_size: nil)
+          Gitlab::CurrentSettings.update!(receive_max_input_size: nil)
 
           size_limits = subject.settings[:size_limits]
 
@@ -148,12 +188,13 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
         end
 
         it 'returns nil if set to 0 (unlimited)' do
-          Gitlab::CurrentSettings.current_application_settings.update!(
+          Gitlab::CurrentSettings.update!(
             max_import_size: 0,
             max_export_size: 0,
             max_pages_size: 0,
             max_import_remote_file_size: 0,
-            bulk_import_max_download_file_size: 0
+            bulk_import_max_download_file_size: 0,
+            max_import_record_size: 0
           )
 
           size_limits = subject.settings[:size_limits]
@@ -163,6 +204,7 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
           expect(size_limits[:max_pages_size]).to be_nil
           expect(size_limits[:max_import_remote_file_size]).to eq(0)
           expect(size_limits[:bulk_import_max_download_file_size]).to eq(0)
+          expect(size_limits[:max_import_record_size]).to eq(0)
         end
       end
 
@@ -193,6 +235,7 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
           create(:plan_limits,
             :default_plan,
             ci_pipeline_size: 1001,
+            ci_pipeline_inputs_count: 45,
             ci_pipeline_variables_count: 1009,
             ci_variable_value_size: 1010,
             ci_variable_file_value_size: 1011,
@@ -201,6 +244,9 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
             ci_pipeline_schedules: 1005,
             ci_needs_size_limit: 1006,
             ci_job_variables_count: 1012,
+            ci_project_variables_count: 1013,
+            ci_group_variables_count: 1014,
+            ci_pipeline_schedule_variables_count: 1015,
             ci_registered_group_runners: 1007,
             ci_registered_project_runners: 1008
           )
@@ -212,7 +258,11 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
           expect(ci_cd_size_limits[:Default]).to eq({
             ci_active_jobs: 1002,
             ci_job_variables_count: 1012,
+            ci_project_variables_count: 1013,
+            ci_group_variables_count: 1014,
             ci_needs_size_limit: 1006,
+            ci_pipeline_inputs_count: 45,
+            ci_pipeline_schedule_variables_count: 1015,
             ci_pipeline_schedules: 1005,
             ci_pipeline_size: 1001,
             ci_variable_file_value_size: 1011,
@@ -227,7 +277,7 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
 
       describe '#rate_limits' do
         before do
-          Gitlab::CurrentSettings.current_application_settings.update!(
+          Gitlab::CurrentSettings.update!(
             throttle_unauthenticated_enabled: false,
             throttle_unauthenticated_requests_per_period: 1001,
             throttle_unauthenticated_period_in_seconds: 1002,
@@ -255,6 +305,8 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
             project_download_export_limit: 1016,
             project_import_limit: 1017,
             github_gists_import_limit: 1052,
+            bitbucket_server_import_limit: 1055,
+            gitea_import_limit: 1056,
             group_export_limit: 1018,
             group_download_export_limit: 1019,
             group_import_limit: 1020,
@@ -298,7 +350,7 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
           )
         end
 
-        it 'returns rate limits from application settings' do
+        it 'returns rate limits from application settings', :aggregate_failures do
           rate_limits = subject.settings[:rate_limits]
 
           expect(rate_limits[:unauthenticated]).to eq({ enabled: false, requests_per_period: 1001, period_in_seconds: 1002 })
@@ -314,6 +366,8 @@ RSpec.describe InstanceConfiguration, feature_category: :configuration do
           expect(rate_limits[:project_export_download]).to eq({ enabled: true, requests_per_period: 1016, period_in_seconds: 60 })
           expect(rate_limits[:project_import]).to eq({ enabled: true, requests_per_period: 1017, period_in_seconds: 60 })
           expect(rate_limits[:github_gists_import]).to eq({ enabled: true, requests_per_period: 1052, period_in_seconds: 60 })
+          expect(rate_limits[:bitbucket_server_import]).to eq({ enabled: true, requests_per_period: 1055, period_in_seconds: 60 })
+          expect(rate_limits[:gitea_import]).to eq({ enabled: true, requests_per_period: 1056, period_in_seconds: 60 })
           expect(rate_limits[:group_export]).to eq({ enabled: true, requests_per_period: 1018, period_in_seconds: 60 })
           expect(rate_limits[:group_export_download]).to eq({ enabled: true, requests_per_period: 1019, period_in_seconds: 60 })
           expect(rate_limits[:group_import]).to eq({ enabled: true, requests_per_period: 1020, period_in_seconds: 60 })

@@ -19,6 +19,40 @@ RSpec.describe PasswordsController, :with_current_organization, feature_category
       expect(response).to be_ok
     end
 
+    context 'when the token does not match any user' do
+      let(:reset_password_token) { 'unknown-token' }
+
+      it 'redirects to password reset page' do
+        perform_request
+
+        expect(response).to redirect_to(new_user_password_url(user_email: ''))
+        expect(flash[:alert]).to eq('Your password reset token has expired.')
+      end
+    end
+
+    context 'when no token is passed' do
+      let(:reset_password_token) { nil }
+
+      it 'redirects to sign in with the Devise no-token message' do
+        perform_request
+
+        expect(response).to redirect_to(new_user_session_path)
+        expect(flash[:alert]).to eq(I18n.t('devise.passwords.no_token'))
+      end
+    end
+
+    context 'when the token digest is blank' do
+      before do
+        allow(Devise.token_generator).to receive(:digest).and_return(false)
+      end
+
+      it 'shows edit page' do
+        perform_request
+
+        expect(response).to be_ok
+      end
+    end
+
     context 'when reset password token has expired' do
       before do
         travel_to 100.days.ago do

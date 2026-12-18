@@ -407,10 +407,12 @@ RSpec.describe API::BulkImports, :with_current_organization, feature_category: :
             access_token: 'access_token'
           },
           entities: [
-            source_type: 'group_entity',
-            source_full_path: 'full_path',
-            destination_slug: 'destination_slug',
-            destination_namespace: 'destination_namespace'
+            {
+              source_type: 'group_entity',
+              source_full_path: 'full_path',
+              destination_slug: 'destination_slug',
+              destination_namespace: 'destination_namespace'
+            }
           ]
         }
       end
@@ -433,10 +435,12 @@ RSpec.describe API::BulkImports, :with_current_organization, feature_category: :
             access_token: 'access_token'
           },
           entities: [
-            source_type: 'group_entity',
-            source_full_path: 'full_path',
-            destination_slug: 'destination_slug',
-            destination_namespace: 'destination_namespace'
+            {
+              source_type: 'group_entity',
+              source_full_path: 'full_path',
+              destination_slug: 'destination_slug',
+              destination_namespace: 'destination_namespace'
+            }
           ]
         }
       end
@@ -462,10 +466,12 @@ RSpec.describe API::BulkImports, :with_current_organization, feature_category: :
             access_token: 'access_token'
           },
           entities: [
-            source_type: 'group_entity',
-            source_full_path: 'full_path',
-            destination_slug: 'destination_slug',
-            destination_namespace: 'destination_namespace'
+            {
+              source_type: 'group_entity',
+              source_full_path: 'full_path',
+              destination_slug: 'destination_slug',
+              destination_namespace: 'destination_namespace'
+            }
           ]
         }
       end

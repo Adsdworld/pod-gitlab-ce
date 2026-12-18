@@ -3,6 +3,7 @@
 class Snippets::ApplicationController < ApplicationController
   include FindSnippet
   include SnippetAuthorizations
+  include Snippets::OrganizationParams
 
   feature_category :source_code_management
 

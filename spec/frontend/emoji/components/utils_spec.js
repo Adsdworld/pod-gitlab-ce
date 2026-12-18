@@ -125,20 +125,10 @@ describe('getEmojiCategories', () => {
     getEmojiCategories.cache.clear();
   });
 
-  it('lists every name of a category without the preference', async () => {
+  it('shows one tile per plain emoji without a preference', async () => {
     const categories = await getEmojiCategories();
 
-    expect(categories[PEOPLE].emojis).toEqual([
-      [
-        'thumbsup',
-        'thumbsup_tone1',
-        'thumbsup_tone3',
-        'thumbsdown',
-        'thumbsdown_tone3',
-        UNMAPPED,
-        MIXED,
-      ],
-    ]);
+    expect(categories[PEOPLE].emojis).toEqual([['thumbsup', 'thumbsdown']]);
   });
 
   it('shows one tile per emoji in the preferred tone and leaves two-tone and unmapped names to search', async () => {

@@ -124,6 +124,7 @@ module Resolvers
           source: [:job_source],
           stuck: [:project],
           tags: [:job_definition],
+          job_description: [:job_definition],
           web_path: [:project],
           [:user_permissions, :read_job_artifacts] => [:job_artifacts_archive]
         }

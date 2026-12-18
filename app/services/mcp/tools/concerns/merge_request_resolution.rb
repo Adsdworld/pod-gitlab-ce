@@ -10,7 +10,7 @@ module Mcp
 
         def resolve_merge_request!(args)
           if args[:url].present?
-            match = ::MergeRequest.link_reference_pattern.match(args[:url])
+            match = ::MergeRequest.link_reference_pattern.match(args[:url].to_s)
             raise ArgumentError, "Invalid merge request URL: #{args[:url]}" unless match
 
             project = find_project("#{match[:namespace]}/#{match[:project]}")

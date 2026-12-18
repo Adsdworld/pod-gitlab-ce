@@ -26,6 +26,20 @@ RSpec.describe BranchRules::SquashOptions::UpdateService, feature_category: :sou
         expect(result).to be_success
         expect(result.payload).to eq(project.reload.project_setting)
       end
+
+      context 'when the project update fails' do
+        before do
+          allow_next_instance_of(::Projects::UpdateService) do |service|
+            allow(service).to receive(:execute).and_return({ status: :error, message: 'Update failed' })
+          end
+        end
+
+        it 'returns an error response with the project update message', :aggregate_failures do
+          expect(execute).to be_error
+          expect(execute.message).to eq('Update failed')
+          expect(project.reload.project_setting.squash_option).to eq('default_off')
+        end
+      end
     end
 
     context 'when the user is not authorized' do
@@ -53,9 +67,7 @@ RSpec.describe BranchRules::SquashOptions::UpdateService, feature_category: :sou
       let(:branch_rule) { create(:protected_branch, project: project) }
 
       before do
-        allow(Ability).to receive(:allowed?)
-          .with(current_user, :update_squash_option, branch_rule)
-          .and_return(true)
+        stub_ability(current_user, branch_rule, update_squash_option: true)
       end
 
       it 'returns an error response' do

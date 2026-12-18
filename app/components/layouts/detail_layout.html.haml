@@ -2,6 +2,9 @@
   - if heading?
     - c.with_heading do
       = heading
+  - if heading_wrapper?
+    - c.with_heading_wrapper do
+      = heading_wrapper
   - if actions?
     - c.with_actions do
       = actions
@@ -18,14 +21,14 @@
     - c.with_loading_skeleton do
       = render ::Layouts::DetailLayoutSkeletonComponent.new(sidebar: sidebar?, widgets: widgets?, activity: activity?)
 
-  .gl-detail-layout-container{ class: class_names('gl-detail-layout-container-has-sidebar': sidebar?), data: { testid: 'detail-layout-container' } }
+  .gl-detail-layout-container{ class: container_classes, data: { testid: 'detail-layout-container' } }
     - if sidebar? && @sidebar_first
-      .gl-detail-layout-sidebar{ data: { testid: 'detail-layout-sidebar' } }
+      %aside.gl-detail-layout-sidebar{ sidebar_attributes }
         = sidebar
     .gl-detail-layout-content{ data: { testid: 'detail-layout-content' } }
       = content
     - if sidebar? && !@sidebar_first
-      .gl-detail-layout-sidebar{ data: { testid: 'detail-layout-sidebar' } }
+      %aside.gl-detail-layout-sidebar{ sidebar_attributes }
         = sidebar
     - if widgets?
       .gl-detail-layout-widgets{ data: { testid: 'detail-layout-widgets' } }

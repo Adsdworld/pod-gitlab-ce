@@ -95,10 +95,16 @@ module Repositories
       objects
     end
 
+    def download_mode_param
+      params.permit(:download_mode)[:download_mode]
+    end
+
     def download_actions(object, lfs_object)
       lfs_file = lfs_object.file
-      if lfs_file.file_storage? || lfs_file.proxy_download_enabled?
+      if lfs_file.file_storage?
         proxy_download_actions(object)
+      elsif lfs_file.resolved_download_mode(requested_mode: download_mode_param) == :proxy
+        proxy_download_actions(object, explicit_proxy: lfs_file.default_download_mode != :proxy)
       else
         direct_download_actions(lfs_object)
       end
@@ -115,10 +121,13 @@ module Repositories
       }
     end
 
-    def proxy_download_actions(object)
+    def proxy_download_actions(object, explicit_proxy: false)
+      href = proxy_download_actions_download_path(object)
+      href = "#{href}?download_mode=proxy" if explicit_proxy
+
       {
         download: {
-          href: proxy_download_actions_download_path(object),
+          href: href,
           header: {
             Authorization: authorization_header
           }.compact
@@ -178,10 +187,9 @@ module Repositories
     end
 
     def authorization_header
-      strong_memoize(:authorization_header) do
-        lfs_auth_header || request.headers['Authorization']
-      end
+      lfs_auth_header || request.headers['Authorization']
     end
+    strong_memoize_attr :authorization_header
 
     def lfs_auth_header
       return unless user

@@ -23,14 +23,12 @@ module Ci
     private
 
     def validate!(artifact)
-      unless artifact&.dotenv?
-        raise ArgumentError, 'Artifact is not dotenv file type'
-      end
+      raise ArgumentError, 'Artifact is not dotenv file type' unless artifact&.dotenv?
 
-      unless artifact.file.size < dotenv_size_limit
-        raise SizeLimitError,
-          "Dotenv Artifact Too Big. Maximum Allowable Size: #{dotenv_size_limit}"
-      end
+      return if artifact.file.size < dotenv_size_limit
+
+      raise SizeLimitError,
+        "Dotenv Artifact Too Big. Maximum Allowable Size: #{dotenv_size_limit}"
     end
 
     def parse!(artifact)
@@ -45,7 +43,7 @@ module Ci
           key, value = scan_line!(line)
 
           variables[key] = Ci::JobVariable.new(
-            job_id: artifact.job_id,
+            job: artifact.job,
             source: :dotenv,
             key: key,
             value: value,

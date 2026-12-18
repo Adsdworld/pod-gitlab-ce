@@ -1,6 +1,6 @@
 ---
-source_checksum: 2c9e0bd0fabb535c
-distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
+source_checksum: 899a2bfce9479760
+distilled_at_sha: cf64a3d8f7ef3e3137b983ecedac825dcf82a0b3
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -62,6 +62,7 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 
 - Rely on the three automatic protections in `WebHookService` — auto-disabling, rate limiting, and recursion detection — when adding a new webhook type; no extra code is needed.
 - Preserve the `hook.executable?` check, rate-limiting via `Gitlab::ApplicationRateLimiter` (`:web_hook_calls`), and recursion-detection logic when changing webhook execution or delivery behavior.
+- Preserve the `Integrations::ExecutionBudget` limit on enqueueing `Integrations::ExecuteWorker` jobs (limit keys `:integration_executions` and `:integration_executions_datadog`) when changing integration execution; it is separate from `:web_hook_calls`, which excludes `ServiceHook`.
 
 ### Testing
 

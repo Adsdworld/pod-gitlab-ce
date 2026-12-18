@@ -19,13 +19,7 @@ export default {
   },
   inject: ['projectFullPath'],
   i18n: {
-    title: s__('Pages|Deployments'),
-    parallelDeploymentsTitle: s__('Pages|Parallel deployments'),
     noDeploymentsMessage: s__('Pages|No deployments yet'),
-    loadErrorMessage: s__(
-      'Pages|Some Pages deployments could not be loaded. Try reloading the page.',
-    ),
-    showInactiveLabel: s__('Pages|Show stopped deployments'),
   },
   data() {
     return {
@@ -162,20 +156,24 @@ export default {
     </gl-alert>
 
     <gl-alert v-if="hasError" variant="danger" :dismissible="false">
-      {{ $options.i18n.loadErrorMessage }}
+      {{ s__('Pages|Some Pages deployments could not be loaded. Try reloading the page.') }}
     </gl-alert>
 
-    <live-block :is-loading="!newestDeployment && $apollo.loading" :deployment="newestDeployment" />
+    <live-block
+      v-if="newestDeployment || $apollo.loading"
+      :is-loading="!newestDeployment && $apollo.loading"
+      :deployment="newestDeployment"
+    />
 
     <crud-component
-      :title="$options.i18n.title"
+      :title="s__('Pages|Deployments')"
       :is-loading="!primaryDeployments && $apollo.loading"
       data-testid="primary-deployment-list"
     >
       <template #actions>
         <gl-toggle
           v-model="showInactive"
-          :label="$options.i18n.showInactiveLabel"
+          :label="s__('Pages|Show stopped deployments')"
           label-position="left"
           data-testid="show-inactive-toggle"
         />
@@ -208,7 +206,7 @@ export default {
 
     <crud-component
       v-if="loadedParallelDeploymentsCount > 0"
-      :title="$options.i18n.parallelDeploymentsTitle"
+      :title="s__('Pages|Parallel deployments')"
       :is-loading="!parallelDeployments && $apollo.loading"
       data-testid="parallel-deployment-list"
     >

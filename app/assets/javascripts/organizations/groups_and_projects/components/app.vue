@@ -1,7 +1,6 @@
 <script>
 import { GlCollapsibleListbox } from '@gitlab/ui';
 import { isEqual, inRange } from 'lodash-es';
-import { __ } from '~/locale';
 import GroupsView from '~/organizations/shared/components/groups_view.vue';
 import ProjectsView from '~/organizations/shared/components/projects_view.vue';
 import NewGroupButton from '~/organizations/shared/components/new_group_button.vue';
@@ -32,11 +31,6 @@ import {
 
 export default {
   name: 'GroupsAndProjectsApp',
-  i18n: {
-    pageTitle: __('Groups and projects'),
-    displayListboxHeaderText: __('Display'),
-    filteredSearchPlaceholder: __('Search (3 character minimum)'),
-  },
   components: {
     FilteredSearchAndSort,
     GlCollapsibleListbox,
@@ -208,7 +202,7 @@ export default {
     <div
       class="page-title-holder gl-flex gl-flex-col @sm/panel:gl-flex-row @sm/panel:gl-items-center"
     >
-      <h1 class="page-title gl-text-size-h-display">{{ $options.i18n.pageTitle }}</h1>
+      <h1 class="page-title gl-text-size-h-display">{{ __('Groups and projects') }}</h1>
       <div class="gl-mb-4 gl-flex gl-gap-x-3 @sm/panel:gl-mb-0 @sm/panel:gl-ml-auto">
         <new-group-button category="secondary" />
         <new-project-button />
@@ -223,7 +217,7 @@ export default {
       :is-ascending="isAscending"
       :sort-options="$options.sortItems"
       :active-sort-option="activeSortItem"
-      :search-input-placeholder="$options.i18n.filteredSearchPlaceholder"
+      :search-input-placeholder="__('Search (3 character minimum)')"
       @filter="onFilter"
       @sort-direction-change="onSortDirectionChange"
       @sort-by-change="onSortByChange"
@@ -231,7 +225,7 @@ export default {
       <gl-collapsible-listbox
         :selected="displayListboxSelected"
         :items="$options.displayListboxItems"
-        :header-text="$options.i18n.displayListboxHeaderText"
+        :header-text="__('Display')"
         block
         toggle-class="@md/panel:gl-w-30"
         @select="onDisplayListboxSelect"

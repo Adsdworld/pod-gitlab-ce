@@ -203,12 +203,16 @@ describe('snippets/components/snippet_blob_actions_edit', () => {
         expect(getLastActions()).toEqual([]);
       });
 
-      it('emits an action when content changes again', async () => {
-        triggerBlobUpdate(0, { content });
+      describe('when content changes again', () => {
+        beforeEach(async () => {
+          triggerBlobUpdate(0, { content });
 
-        await nextTick();
+          await nextTick();
+        });
 
-        expect(getLastActions()).toEqual([testEntries.updated.diff]);
+        it('emits an action', () => {
+          expect(getLastActions()).toEqual([testEntries.updated.diff]);
+        });
       });
     });
   });
@@ -310,7 +314,7 @@ describe('snippets/components/snippet_blob_actions_edit', () => {
         const label = findLabel();
 
         expect(Boolean(label.attributes('state'))).toEqual(true);
-        expect(label.attributes('invalid-feedback')).toEqual(validationMessage);
+        expect(label.props('invalidFeedback')).toEqual(validationMessage);
       });
     });
 
@@ -321,7 +325,7 @@ describe('snippets/components/snippet_blob_actions_edit', () => {
         const label = findLabel();
 
         expect(Boolean(label.attributes('state'))).toEqual(false);
-        expect(label.attributes('invalid-feedback')).toEqual(validationMessage);
+        expect(label.props('invalidFeedback')).toEqual(validationMessage);
       });
     });
   });

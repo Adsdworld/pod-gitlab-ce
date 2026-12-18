@@ -148,8 +148,7 @@ RSpec.describe Snippets::BulkDestroyService, feature_category: :source_code_mana
 
     context 'when the user lacks delete_snippet on one of the snippets' do
       before do
-        allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(user, :delete_snippet, project_snippet).and_return(false)
+        stub_ability(user, project_snippet, delete_snippet: false)
       end
 
       it_behaves_like 'error is raised' do
@@ -224,7 +223,7 @@ RSpec.describe Snippets::BulkDestroyService, feature_category: :source_code_mana
     end
   end
 
-  def repository_exists?(snippet, path = snippet.disk_path + ".git")
+  def repository_exists?(snippet, path = "#{snippet.disk_path}.git")
     gitlab_shell.repository_exists?(snippet.snippet_repository.shard_name, path)
   end
 end

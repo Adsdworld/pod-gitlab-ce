@@ -21,11 +21,11 @@ module Onboarding
       return not_found unless explore_pages_available?
       return render json: { error: 'invalid panel' }, status: :unprocessable_entity unless valid_panel?
 
-      render json: Onboarding::FeatureLibrary::ExplorePagesBuilder.new(
+      render json: Onboarding::FeatureLibrary::ExplorePagesSerializer.new(
         user: current_user,
         resource: resource,
         panel: search_params[:panel]
-      ).execute
+      ).as_json
     end
 
     private
@@ -60,7 +60,7 @@ module Onboarding
     strong_memoize_attr :resource
 
     def explore_pages_available?
-      Onboarding::FeatureLibrary::ExplorePagesBuilder.available?(user: current_user, resource: resource)
+      Onboarding::FeatureLibrary::ExplorePagesSerializer.available?(user: current_user, resource: resource)
     end
 
     def valid_panel?

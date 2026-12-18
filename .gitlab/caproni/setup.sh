@@ -40,38 +40,77 @@ success(){
 }
 
 # Relies on globals: KUBECTL, PG_NAMESPACE, PG_POD.
+db_exists() {
+  local result
+  result=$($KUBECTL exec -n "$PG_NAMESPACE" "$PG_POD" -c postgres -- \
+    psql -X -U postgres -d postgres -tAc \
+      "SELECT 1 FROM pg_database WHERE datname='$1'" 2>/dev/null || true)
+  [[ "$result" =~ 1 ]]
+}
+
+# Relies on globals: KUBECTL, PG_NAMESPACE, PG_POD.
+allow_production_connections() {
+  $KUBECTL exec -n "$PG_NAMESPACE" "$PG_POD" -c postgres -- \
+    psql -X -U postgres -d postgres -qc \
+      "ALTER DATABASE gitlabhq_production ALLOW_CONNECTIONS true" >/dev/null 2>&1 || true
+}
+
+# Relies on globals: KUBECTL, PG_NAMESPACE, PG_POD.
 create_db_from_production() {
   local db_name="$1"
 
   echo ""
   echo "==> Creating $db_name database (if it does not exist)..."
 
-  local db_exists
-  db_exists=$($KUBECTL exec -n "$PG_NAMESPACE" "$PG_POD" -c postgres -- \
-    psql -U postgres -d postgres -tAc \
-      "SELECT 1 FROM pg_database WHERE datname='$db_name'" 2>/dev/null || true)
-
-  if [[ "$db_exists" =~ 1 ]]; then
+  if db_exists "$db_name"; then
+    allow_production_connections
     echo "  ✓ $db_name already exists – skipping creation."
     return 0
   fi
 
-  echo "  Terminating active sessions on gitlabhq_production..."
+  # CREATE DATABASE ... TEMPLATE fails while anything is connected to the template, and the
+  # in-cluster Puma and Sidekiq reconnect at once, so block new connections until the copy is done.
+  echo "  Blocking connections to gitlabhq_production and terminating active sessions..."
+  trap allow_production_connections EXIT
   local terminated
   terminated=$($KUBECTL exec -n "$PG_NAMESPACE" "$PG_POD" -c postgres -- \
-    psql -U postgres -d postgres -tAc \
-      "SELECT count(*) FROM (SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='gitlabhq_production' AND pid <> pg_backend_pid()) t" || echo "?")
+    psql -X -U postgres -d postgres -qtA \
+      -c "ALTER DATABASE gitlabhq_production ALLOW_CONNECTIONS false" \
+      -c "SELECT count(*) FROM (SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='gitlabhq_production' AND pid <> pg_backend_pid()) t" \
+      -c "CREATE DATABASE \"$db_name\" TEMPLATE gitlabhq_production OWNER \"gitlab-dev-stack\"" \
+      -c "ALTER DATABASE gitlabhq_production ALLOW_CONNECTIONS true" || echo "?")
+  allow_production_connections
+  trap - EXIT
   echo "  Terminated $terminated sessions."
 
-  echo "  Creating $db_name from template gitlabhq_production..."
-  if $KUBECTL exec -n "$PG_NAMESPACE" "$PG_POD" -c postgres -- \
-    psql -U postgres -d postgres -c \
-      "CREATE DATABASE \"$db_name\" TEMPLATE gitlabhq_production OWNER \"gitlab-dev-stack\""; then
+  if db_exists "$db_name"; then
     success "  ✓ $db_name created successfully."
   else
     error "Failed to create $db_name."
     exit 1
   fi
+}
+
+ready_pod() {
+  local label="$1"
+
+  echo >&2 ""
+  echo >&2 "==> Waiting for pods in $NAMESPACE with label $label to be Ready..."
+
+  # Two calls: kubectl before 1.36 keeps only the last --for, and condition=Ready alone fails at once when no pod matches.
+  if ! $KUBECTL wait --for=create pod -l "$label" -n "$NAMESPACE" --timeout="$POD_CREATE_TIMEOUT" >&2; then
+    error "No pod with label $label appeared in namespace '$NAMESPACE' within $POD_CREATE_TIMEOUT, or kubectl failed (see above)."
+    exit 1
+  fi
+
+  if ! $KUBECTL wait --for=condition=Ready pod -l "$label" -n "$NAMESPACE" --timeout="$POD_READY_TIMEOUT" >&2; then
+    error "Pods with label $label in namespace '$NAMESPACE' were not Ready within $POD_READY_TIMEOUT, or kubectl failed (see above)."
+    error "       Check: kubectl get pods -n $NAMESPACE -l $label"
+    exit 1
+  fi
+
+  $KUBECTL get pod -n "$NAMESPACE" -l "$label" \
+    --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}'
 }
 
 
@@ -118,110 +157,17 @@ echo "==> Namespace        : $NAMESPACE"
 [[ -n "$KUBE_CONTEXT" ]] && echo "==> Context          : $KUBE_CONTEXT"
 
 # ---------------------------------------------------------------------------
-# 1. Locate a running pod from the gitlab-webservice-default deployment
-#    Picks the first Running pod; aborts if none is found.
+# 1. Locate Ready webservice and sidekiq pods; aborts if none is Ready in time.
 # ---------------------------------------------------------------------------
 
-echo ""
-echo "==> Locating a running pod in $NAMESPACE with label $DEPLOYMENT_LABEL..."
+POD_CREATE_TIMEOUT="60s"
+POD_READY_TIMEOUT="240s"
 
-POD_NAME=""
-MAX_RETRIES=120
-RETRY_INTERVAL=2
-ATTEMPT=0
+POD_NAME=$(ready_pod "$DEPLOYMENT_LABEL")
+success "==> Found pod: $POD_NAME"
 
-# Waiting for pod to be found with label webservice
-# Logs pod name and status along with namespace if the pod is found but with status other than Running
-# Logs "Pod not found with label <label> in naespace <namespace>, retrying in Xs (attempt x/y)" if pod not found
-while [[ $ATTEMPT -lt $MAX_RETRIES ]]; do
-  POD_NAME=$(
-    $KUBECTL get pod -n "$NAMESPACE" \
-      -l "$DEPLOYMENT_LABEL" \
-      -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true
-  )
-
-  if [[ -z "$POD_NAME" ]]; then
-    ATTEMPT=$((ATTEMPT + 1))
-    if [[ $ATTEMPT -lt $MAX_RETRIES ]]; then
-      echo "Pod not found with label $DEPLOYMENT_LABEL in namespace $NAMESPACE, retrying in ${RETRY_INTERVAL}s (attempt $ATTEMPT/$MAX_RETRIES)..."
-      sleep "$RETRY_INTERVAL"
-    fi
-    continue
-  fi
-
-  POD_STATUS=$(
-    $KUBECTL get pod -n "$NAMESPACE" \
-      -l "$DEPLOYMENT_LABEL" \
-      -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true
-  )
-
-  if [[ "$POD_STATUS" == "Running" ]]; then
-    success "==> Found pod: $POD_NAME in $POD_STATUS status"
-    break
-  fi
-
-  ATTEMPT=$((ATTEMPT + 1))
-  if [[ $ATTEMPT -lt $MAX_RETRIES ]]; then
-    echo "Pod $POD_NAME status: $POD_STATUS, retrying in ${RETRY_INTERVAL}s (attempt $ATTEMPT/$MAX_RETRIES)..."
-    sleep "$RETRY_INTERVAL"
-  fi
-done
-
-if [[ -z "$POD_NAME" ]] || [[ "$POD_STATUS" != "Running" ]]; then
-  error "No Running webservice pod found in namespace '$NAMESPACE' after $((MAX_RETRIES * RETRY_INTERVAL))s."
-  error "       Check: kubectl get pods -n $NAMESPACE -l app=webservice" >&2
-  exit 1
-fi
-
-# ---------------------------------------------------------------------------
-# 1b. Locate a running pod from the gitlab-sidekiq-all-in-1-v2 deployment
-# ---------------------------------------------------------------------------
-
-echo ""
-echo "==> Locating a running pod in $NAMESPACE with label $SIDEKIQ_DEPLOYMENT_LABEL..."
-
-SIDEKIQ_POD_NAME=""
-ATTEMPT=0
-
-while [[ $ATTEMPT -lt $MAX_RETRIES ]]; do
-  SIDEKIQ_POD_NAME=$(
-    $KUBECTL get pod -n "$NAMESPACE" \
-      -l "$SIDEKIQ_DEPLOYMENT_LABEL" \
-      -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true
-  )
-
-  if [[ -z "$SIDEKIQ_POD_NAME" ]]; then
-    ATTEMPT=$((ATTEMPT + 1))
-    if [[ $ATTEMPT -lt $MAX_RETRIES ]]; then
-      echo "Pod not found with label $SIDEKIQ_DEPLOYMENT_LABEL in namespace $NAMESPACE, retrying in ${RETRY_INTERVAL}s (attempt $ATTEMPT/$MAX_RETRIES)..."
-      sleep "$RETRY_INTERVAL"
-    fi
-    continue
-  fi
-
-  SIDEKIQ_POD_STATUS=$(
-    $KUBECTL get pod -n "$NAMESPACE" \
-      -l "$SIDEKIQ_DEPLOYMENT_LABEL" \
-      -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true
-  )
-
-  if [[ "$SIDEKIQ_POD_STATUS" == "Running" ]]; then
-    success "==> Found pod: $SIDEKIQ_POD_NAME in $SIDEKIQ_POD_STATUS status"
-    break
-  fi
-
-  ATTEMPT=$((ATTEMPT + 1))
-  if [[ $ATTEMPT -lt $MAX_RETRIES ]]; then
-    echo "Pod $SIDEKIQ_POD_NAME status: $SIDEKIQ_POD_STATUS, retrying in ${RETRY_INTERVAL}s (attempt $ATTEMPT/$MAX_RETRIES)..."
-    sleep "$RETRY_INTERVAL"
-  fi
-done
-
-if [[ -z "$SIDEKIQ_POD_NAME" ]] || [[ "$SIDEKIQ_POD_STATUS" != "Running" ]]; then
-  error "No Running sidekiq pod found in namespace '$NAMESPACE' after $((MAX_RETRIES * RETRY_INTERVAL))s."
-  error "       Check: kubectl get pods -n $NAMESPACE -l $SIDEKIQ_DEPLOYMENT_LABEL" >&2
-  exit 1
-fi
+SIDEKIQ_POD_NAME=$(ready_pod "$SIDEKIQ_DEPLOYMENT_LABEL")
+success "==> Found pod: $SIDEKIQ_POD_NAME"
 
 # ---------------------------------------------------------------------------
 # 1c. Remove stale deprecated config files left over from older clusters.
@@ -571,8 +517,6 @@ for file in "${TEST_SECTION_FILES[@]}"; do
       path, example = ARGV
       config = YAML.safe_load(File.read(path), aliases: true)
       config["test"] = YAML.safe_load(File.read(example), aliases: true).fetch("test")
-      # Keep the default CSP: specs here load assets from the Vite dev server
-      config["test"]["gitlab"].delete("content_security_policy")
       File.write(path, config.to_yaml)
     ' "$file_path" "$GITLAB_DIR/config/gitlab.yml.example"
   elif [[ "$file" == "config/click_house.yml" ]]; then
@@ -662,19 +606,7 @@ if [[ -f "$WORKHORSE_TOML" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Remove leftover config/vite.gdk.json from earlier versions of this script.
-# ---------------------------------------------------------------------------
-
-VITE_GDK_JSON="$GITLAB_DIR/config/vite.gdk.json"
-if [[ -f "$VITE_GDK_JSON" ]]; then
-  echo ""
-  echo "==> Removing leftover config/vite.gdk.json from previous setup runs..."
-  rm -f "$VITE_GDK_JSON"
-  echo "  ✓ removed config/vite.gdk.json"
-fi
-
-# ---------------------------------------------------------------------------
-# 6a. Set duo_workflow.service_url before Puma and Sidekiq cache their config
+# 6. Set duo_workflow.service_url before Puma and Sidekiq cache their config
 #     at boot. Sidekiq reads config/gitlab-sidekiq.yml instead of gitlab.yml;
 #     without the setting it falls back to the cloud Duo Workflow Service.
 # ---------------------------------------------------------------------------

@@ -99,13 +99,21 @@ RSpec.describe Tooling::Danger::SidekiqArgs, feature_category: :tooling do
   end
 
   describe '#changed_worker_files' do
-    let(:base_expected_files) { %w[app/workers/a.rb app/workers/b.rb ee/app/workers/e.rb] }
+    let(:base_expected_files) do
+      %w[
+        app/workers/a.rb app/workers/b.rb ee/app/workers/e.rb
+        domains/cd/app/workers/d.rb domains/cd/ee/app/workers/f.rb
+      ]
+    end
 
     before do
       all_changed_files = %w[
         app/workers/a.rb
         app/workers/b.rb
         ee/app/workers/e.rb
+        domains/cd/app/workers/d.rb
+        domains/cd/ee/app/workers/f.rb
+        domains/cd/spec/workers/d_spec.rb
         spec/foo_spec.rb
         ee/spec/foo_spec.rb
         spec/bar_spec.rb
@@ -125,11 +133,19 @@ RSpec.describe Tooling::Danger::SidekiqArgs, feature_category: :tooling do
       it 'returns spec files without EE-specific files' do
         expect(specs.changed_worker_files(ee: :exclude)).not_to include(%w[ee/app/workers/e.rb])
       end
+
+      it 'returns CE domain worker files but not EE domain worker files' do
+        files = specs.changed_worker_files(ee: :exclude)
+
+        expect(files).to include('domains/cd/app/workers/d.rb')
+        expect(files).not_to include('domains/cd/ee/app/workers/f.rb')
+      end
     end
 
     context 'with include_ee: :only' do
       it 'returns EE-specific spec files only' do
-        expect(specs.changed_worker_files(ee: :only)).to match_array(%w[ee/app/workers/e.rb])
+        expect(specs.changed_worker_files(ee: :only))
+          .to match_array(%w[ee/app/workers/e.rb domains/cd/ee/app/workers/f.rb])
       end
     end
   end

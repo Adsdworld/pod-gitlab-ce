@@ -110,7 +110,7 @@ RSpec.describe InternalId do
       end
       normalized = seq.map { |i| i - seq.min }
 
-      expect(normalized).to eq((0..seq.size - 1).to_a)
+      expect(normalized).to eq((0..(seq.size - 1)).to_a)
     end
 
     context 'there are no instances to pass in' do

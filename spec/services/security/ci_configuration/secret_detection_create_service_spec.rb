@@ -75,6 +75,23 @@ RSpec.describe Security::CiConfiguration::SecretDetectionCreateService, :snowplo
 
           expect(result.status).to eq(:success)
         end
+
+        context 'when the repository is empty and no default branch name is configured' do
+          let(:project) { create(:project_empty_repo, maintainers: user) }
+          let(:fallback_branch_name) { Gitlab::DefaultBranch.value }
+
+          before do
+            stub_application_setting(default_branch_name: nil)
+          end
+
+          it 'commits to the fallback branch', :aggregate_failures do
+            expect(project.default_branch).to be_nil
+
+            expect(result.status).to eq(:success)
+            expect(result.payload[:branch]).to eq(fallback_branch_name)
+            expect(project.repository.blob_at(fallback_branch_name, '.gitlab-ci.yml')).to be_present
+          end
+        end
       end
 
       context 'with no commit_on_default parameter' do

@@ -8,9 +8,18 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
 
   let_it_be_with_reload(:project) { create(:project, :private) }
   let_it_be(:container_repository) { create(:container_repository, project: project) }
-  let_it_be(:container_repositories_delete_scheduled) { create_list(:container_repository, 2, :status_delete_scheduled, project: project) }
-  let_it_be(:container_repositories_delete_failed) { create_list(:container_repository, 2, :status_delete_failed, project: project) }
-  let_it_be(:container_repositories) { [container_repository, container_repositories_delete_scheduled, container_repositories_delete_failed].flatten }
+  let_it_be(:container_repositories_delete_scheduled) do
+    create_list(:container_repository, 2, :status_delete_scheduled, project: project)
+  end
+
+  let_it_be(:container_repositories_delete_failed) do
+    create_list(:container_repository, 2, :status_delete_failed, project: project)
+  end
+
+  let_it_be(:container_repositories) do
+    [container_repository, container_repositories_delete_scheduled, container_repositories_delete_failed].flatten
+  end
+
   let_it_be(:container_expiration_policy) { project.container_expiration_policy }
 
   let(:excluded_fields) { %w[pipeline jobs productAnalyticsState mlModels mergeTrains mlExperiments] }
@@ -51,11 +60,11 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
     end
   end
 
-  subject { post_graphql(query, current_user: user, variables: variables) }
+  subject(:post_query) { post_graphql(query, current_user: user, variables: variables) }
 
   it_behaves_like 'a working graphql query' do
     before do
-      subject
+      post_query
     end
 
     it 'matches the JSON schema' do
@@ -86,12 +95,13 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
       end
 
       it 'return the proper response' do
-        subject
+        post_query
 
         if access_granted
           expect(container_repositories_response.size).to eq(container_repositories.size)
           container_repositories_response.each do |repository_response|
-            expect(repository_response.dig('node', 'userPermissions', 'destroyContainerRepository')).to eq(destroy_container_repository)
+            expect(repository_response.dig('node', 'userPermissions', 'destroyContainerRepository'))
+              .to eq(destroy_container_repository)
           end
         else
           expect(container_repositories_response).to be_nil
@@ -100,7 +110,7 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
     end
   end
 
-  context 'limiting the number of repositories' do
+  context 'when limiting the number of repositories' do
     let(:limit) { 1 }
     let(:variables) do
       { path: project.full_path, n: limit }
@@ -117,13 +127,13 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
     end
 
     it 'only returns N repositories' do
-      subject
+      post_query
 
       expect(container_repositories_response.size).to eq(limit)
     end
   end
 
-  context 'filter by name' do
+  context 'when filtering by name' do
     let_it_be(:container_repository) { create(:container_repository, name: 'fooBar', project: project) }
 
     let(:name) { 'ooba' }
@@ -142,11 +152,13 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
     end
 
     before do
-      stub_container_registry_tags(repository: container_repository.path, tags: %w[tag4 tag5 tag6], with_manifest: false)
+      stub_container_registry_tags(
+        repository: container_repository.path, tags: %w[tag4 tag5 tag6], with_manifest: false
+      )
     end
 
     it 'returns the searched container repository' do
-      subject
+      post_query
 
       expect(container_repositories_response.size).to eq(1)
       expect(container_repositories_response.first.dig('node', 'id')).to eq(container_repository.to_global_id.to_s)
@@ -160,7 +172,7 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
   end
 
   it 'returns the total count of container repositories' do
-    subject
+    post_query
 
     expect(container_repositories_count_response).to eq(container_repositories.size)
   end
@@ -187,8 +199,12 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
     let_it_be(:container_repository5) { create(:container_repository, name: 'e', project: sort_project) }
 
     before do
-      stub_container_registry_tags(repository: container_repository1.path, tags: %w[tag1 tag1 tag3], with_manifest: false)
-      stub_container_registry_tags(repository: container_repository2.path, tags: %w[tag4 tag5 tag6], with_manifest: false)
+      stub_container_registry_tags(
+        repository: container_repository1.path, tags: %w[tag1 tag1 tag3], with_manifest: false
+      )
+      stub_container_registry_tags(
+        repository: container_repository2.path, tags: %w[tag4 tag5 tag6], with_manifest: false
+      )
       stub_container_registry_tags(repository: container_repository3.path, tags: %w[tag7 tag8], with_manifest: false)
       stub_container_registry_tags(repository: container_repository4.path, tags: %w[tag9], with_manifest: false)
       stub_container_registry_tags(repository: container_repository5.path, tags: %w[tag10 tag11], with_manifest: false)
@@ -201,7 +217,7 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
     end
 
     def pagination_results_data(data)
-      data.map { |container_repository| container_repository['name'] }
+      data.pluck('name')
     end
 
     context 'when sorting by name' do
@@ -209,7 +225,12 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
         it_behaves_like 'sorted paginated query' do
           let(:sort_param) { :NAME_ASC }
           let(:first_param) { 2 }
-          let(:all_records) { [container_repository2.name, container_repository1.name, container_repository4.name, container_repository3.name, container_repository5.name] }
+          let(:all_records) do
+            [
+              container_repository2.name, container_repository1.name, container_repository4.name,
+              container_repository3.name, container_repository5.name
+            ]
+          end
         end
       end
 
@@ -217,7 +238,12 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
         it_behaves_like 'sorted paginated query' do
           let(:sort_param) { :NAME_DESC }
           let(:first_param) { 2 }
-          let(:all_records) { [container_repository5.name, container_repository3.name, container_repository4.name, container_repository1.name, container_repository2.name] }
+          let(:all_records) do
+            [
+              container_repository5.name, container_repository3.name, container_repository4.name,
+              container_repository1.name, container_repository2.name
+            ]
+          end
         end
       end
     end
@@ -229,9 +255,11 @@ RSpec.describe 'getting container repositories in a project', feature_category: 
     end
 
     it 'returns true for the field "protectionRuleExists" for the protected container respository' do
-      subject
+      post_query
 
-      expect(container_repositories_response).to include 'node' => hash_including('path' => container_repository.path, 'protectionRuleExists' => true)
+      expect(container_repositories_response).to include(
+        'node' => hash_including('path' => container_repository.path, 'protectionRuleExists' => true)
+      )
 
       container_repositories_response
         .reject { |cr| cr.dig('node', 'path') == container_repository.path }

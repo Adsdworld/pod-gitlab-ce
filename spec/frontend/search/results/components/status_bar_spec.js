@@ -17,9 +17,6 @@ describe('GlobalSearchStatusBar', () => {
       fileCount: 1074,
       matchCount: 3000,
     },
-    hasError: false,
-    hasResults: true,
-    isLoading: false,
   };
 
   const defaultState = {
@@ -240,7 +237,6 @@ describe('GlobalSearchStatusBar', () => {
             fileCount: 0,
             matchCount: 0,
           },
-          hasResults: false,
         },
         initialState: {
           query: {

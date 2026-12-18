@@ -53,12 +53,16 @@ describe('Registry Search', () => {
       });
     });
 
-    it('emits filter-changed when value changes', () => {
-      mountComponent();
+    describe('when value changes', () => {
+      beforeEach(() => {
+        mountComponent();
 
-      findFilteredSearch().vm.$emit('input', 'foo');
+        findFilteredSearch().vm.$emit('input', 'foo');
+      });
 
-      expect(wrapper.emitted('filter-changed')).toEqual([['foo']]);
+      it('emits filter-changed', () => {
+        expect(wrapper.emitted('filter-changed')).toEqual([['foo']]);
+      });
     });
 
     it('emits filter-submit and query-changed on submit event', () => {

@@ -33,24 +33,43 @@ module Gitlab
           raise InvalidEvent, "Event being published is an instance of GitLab::EventStore::CloudEvent"
         end
 
-        subscriptions.fetch(event.class, []).each do |subscription|
-          subscription.consume_event(event)
+        instrument_publish(event.class, 1) do
+          subscriptions.fetch(event.class, []).each do |subscription|
+            subscription.consume_event(event)
+          end
         end
       end
 
       def publish_group(events)
+        return if events.empty?
+
         event_class = events.first.class
 
         unless events.all? { |e| e.class < Event && e.instance_of?(event_class) }
           raise InvalidEvent, "Not all events being published are valid"
         end
 
-        subscriptions.fetch(event_class, []).each do |subscription|
-          subscription.consume_events(events)
+        instrument_publish(event_class, events.size) do
+          subscriptions.fetch(event_class, []).each do |subscription|
+            subscription.consume_events(events)
+          end
         end
       end
 
       private
+
+      # @yield dispatches the events to every subscription
+      def instrument_publish(event_class, events_count)
+        start = ::Gitlab::Metrics::System.monotonic_time
+
+        yield
+
+        Metrics.observe_publish(
+          event_class: event_class,
+          events_count: events_count,
+          duration_s: ::Gitlab::Metrics::System.monotonic_time - start
+        )
+      end
 
       def lock!
         @subscriptions.freeze

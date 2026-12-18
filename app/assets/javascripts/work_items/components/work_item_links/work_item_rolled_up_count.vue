@@ -1,15 +1,10 @@
 <script>
 import { GlPopover, GlBadge, GlIcon } from '@gitlab/ui';
-import { __ } from '~/locale';
 import WorkItemTypeIcon from '~/work_items/components/work_item_type_icon.vue';
 import WorkItemRolledUpCountInfo from './work_item_rolled_up_count_info.vue';
 
 export default {
   name: 'WorkItemRolledUpCount',
-  i18n: {
-    countPermissionText: __('Roll up totals may reflect child items you don’t have access to.'),
-    noChildItemsText: __('No child items are currently assigned.'),
-  },
   components: {
     GlPopover,
     GlBadge,
@@ -123,8 +118,8 @@ export default {
           variant="subtle"
         />{{
           totalCountAllByType > 0
-            ? $options.i18n.countPermissionText
-            : $options.i18n.noChildItemsText
+            ? __('Roll up totals may reflect child items you don’t have access to.')
+            : __('No child items are currently assigned.')
         }}
       </div>
     </gl-popover>

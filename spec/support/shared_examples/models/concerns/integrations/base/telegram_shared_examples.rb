@@ -34,6 +34,20 @@ RSpec.shared_examples Integrations::Base::Telegram do
     end
   end
 
+  describe '#fields' do
+    subject(:field) { integration.fields.find { |f| f.name == 'disable_link_previews' } }
+
+    let(:integration) { build_stubbed(:telegram_integration) }
+
+    it 'includes the disable_link_previews checkbox' do
+      expect(field).to have_attributes(
+        type: :checkbox,
+        title: be_present,
+        help: be_present
+      )
+    end
+  end
+
   describe 'before_validation :set_webhook' do
     context 'when token is not present' do
       subject(:integration) { build(:telegram_integration, token: nil) }
@@ -143,11 +157,15 @@ RSpec.shared_examples Integrations::Base::Telegram do
       allow(Gitlab::HTTP).to receive(:post).and_return(response)
     end
 
+    def expect_formatted_and_plain_text_requests
+      [body_1, body_2].each do |body|
+        expect(Gitlab::HTTP).to receive(:post).with(integration.webhook,
+          { headers: header, body: Gitlab::Json.dump(body), max_bytes: an_instance_of(Integer) })
+      end
+    end
+
     it 'removes the parse mode if the first request fails with a bad request' do
-      expect(Gitlab::HTTP).to receive(:post).with(integration.webhook,
-        { headers: header, body: Gitlab::Json.dump(body_1), max_bytes: an_instance_of(Integer) })
-      expect(Gitlab::HTTP).to receive(:post).with(integration.webhook,
-        { headers: header, body: Gitlab::Json.dump(body_2), max_bytes: an_instance_of(Integer) })
+      expect_formatted_and_plain_text_requests
 
       integration.send(:notify, message, {})
     end
@@ -166,6 +184,32 @@ RSpec.shared_examples Integrations::Base::Telegram do
           { headers: header, body: Gitlab::Json.dump(body_1), max_bytes: an_instance_of(Integer) })
 
         expect(integration.send(:notify, message, {})).to eq(response)
+      end
+    end
+
+    context 'when link previews are disabled' do
+      subject(:integration) { build(:telegram_integration, disable_link_previews: true) }
+
+      let(:body_1) { super().merge(link_preview_options: { is_disabled: true }) }
+
+      it 'disables link previews in the formatted and the plain text requests' do
+        expect_formatted_and_plain_text_requests
+
+        integration.send(:notify, message, {})
+      end
+    end
+
+    context 'when link previews are not disabled' do
+      where(:disable_link_previews) { [false, 'false', '0', nil] }
+
+      with_them do
+        subject(:integration) { build(:telegram_integration, disable_link_previews: disable_link_previews) }
+
+        it 'sends both requests without link preview options' do
+          expect_formatted_and_plain_text_requests
+
+          integration.send(:notify, message, {})
+        end
       end
     end
   end

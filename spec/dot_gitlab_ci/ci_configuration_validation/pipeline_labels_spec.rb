@@ -221,6 +221,20 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
       end
     end
 
+    context 'when the MR changes Ruby files' do
+      where(:case_name, :mr_labels) do
+        'unlabelled' | []
+        'tier-2'     | ['pipeline::tier-2']
+        'tier-3'     | ['pipeline::tier-3']
+      end
+
+      with_them do
+        it 'resolves the rubocop job RUBY_VERSION to RUBY_VERSION_DEFAULT' do
+          expect(resolved_ruby_version('rubocop')).to eq('3.98.8')
+        end
+      end
+    end
+
     context 'when the MR targets a stable branch' do
       where(:target_branch) { %w[16-10-stable-ee 16-10-stable-jh] }
 

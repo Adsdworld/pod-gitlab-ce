@@ -2,11 +2,11 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Admin::Users::User', :enable_admin_mode, feature_category: :user_management, quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/24859' do
+RSpec.describe 'Admin::Users::User', :enable_admin_mode, feature_category: :user_management do
   include Features::AdminUsersHelpers
   include Spec::Support::Helpers::ModalHelpers
 
-  let_it_be(:user) { create(:omniauth_user, provider: 'twitter', extern_uid: '123456') }
+  let_it_be_with_reload(:user) { create(:omniauth_user, provider: 'twitter', extern_uid: '123456') }
   let_it_be(:current_user) { create(:admin) }
 
   before do
@@ -147,7 +147,7 @@ RSpec.describe 'Admin::Users::User', :enable_admin_mode, feature_category: :user
       end
 
       it "displays `Locked` next to user's name" do
-        expect(page).to have_content("#{locked_user.name} #{locked_user.email} Locked")
+        expect(page).to have_content("#{locked_user.name} #{s_('AdminUsers|Locked')}")
       end
 
       it 'allows a user to be unlocked from the `User administration dropdown', :js do
@@ -155,7 +155,7 @@ RSpec.describe 'Admin::Users::User', :enable_admin_mode, feature_category: :user
           click_action_in_user_dropdown(locked_user.id, 'Unlock')
         end
 
-        expect(page).not_to have_content("#{locked_user.name} Locked")
+        expect(page).not_to have_content("#{locked_user.name} #{s_('AdminUsers|Locked')}")
       end
     end
 
@@ -184,7 +184,7 @@ RSpec.describe 'Admin::Users::User', :enable_admin_mode, feature_category: :user
     end
 
     describe 'Email verification status' do
-      let_it_be(:secondary_email) do
+      let_it_be_with_reload(:secondary_email) do
         create :email, email: 'secondary@example.com', user: user
       end
 

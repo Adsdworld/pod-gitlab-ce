@@ -3,7 +3,7 @@
 module Types
   module Packages
     module Helm
-      # rubocop: disable Graphql/AuthorizeTypes
+      # rubocop: disable Graphql/AuthorizeTypes -- The type has no model of its own to authorize; the parent type is authorized
       class MaintainerType < BaseObject
         graphql_name 'PackageHelmMaintainerType'
         description 'Represents a Helm maintainer'
@@ -13,6 +13,7 @@ module Types
         field :name, GraphQL::Types::String, null: true, description: 'Name of the maintainer.'
         field :url, GraphQL::Types::String, null: true, description: 'URL of the maintainer.'
       end
+      # rubocop: enable Graphql/AuthorizeTypes
     end
   end
 end

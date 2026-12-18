@@ -5,7 +5,7 @@ FactoryBot.define do
     sequence(:name) { |n| "input_#{n}" }
     value { 'value' }
 
-    pipeline_schedule factory: :ci_pipeline_schedule
+    pipeline_schedule { association(:ci_pipeline_schedule, **@overrides.slice(:project).compact) }
     project { pipeline_schedule.project }
   end
 end

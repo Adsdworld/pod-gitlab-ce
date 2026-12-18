@@ -29,7 +29,7 @@ RSpec.describe BranchRules::DestroyService, feature_category: :source_code_manag
       it 'returns an access denied error response', :aggregate_failures do
         expect(execute).to be_error
         expect(execute.reason).to eq(:access_denied)
-        expect(execute.message).to eq('Failed to delete branch rule')
+        expect(execute.message).to eq(_('Failed to delete branch rule.'))
         expect(execute.payload[:errors]).to contain_exactly('Not allowed')
       end
     end
@@ -70,6 +70,11 @@ RSpec.describe BranchRules::DestroyService, feature_category: :source_code_manag
       # ee/spec/services/ee/branch_rules/destroy_service_spec.rb.
       it 'returns a service response' do
         expect(execute).to be_a(ServiceResponse)
+      end
+
+      it 'returns an error response', :aggregate_failures, unless: Gitlab.ee? do
+        expect(execute).to be_error
+        expect(execute.message).to eq(_('All branches rules cannot be deleted.'))
       end
     end
 

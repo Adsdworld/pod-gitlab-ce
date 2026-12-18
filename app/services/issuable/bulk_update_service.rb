@@ -2,9 +2,7 @@
 
 module Issuable
   class BulkUpdateService
-    include Gitlab::Allowable
-
-    RATE_LIMITED_TYPES = %w[issue epic].freeze
+    RATE_LIMITED_TYPES = %w[issue epic merge_request].freeze
 
     attr_accessor :parent, :current_user, :params
 
@@ -41,8 +39,17 @@ module Issuable
 
     def check_rate_limit!(type, item_count)
       return unless RATE_LIMITED_TYPES.include?(type)
+      return check_merge_requests_rate_limit!(item_count) if type == 'merge_request'
 
       ::WorkItems::BulkUpdateRateLimiter.new(user: current_user, item_count: item_count).check!
+    end
+
+    def check_merge_requests_rate_limit!(item_count)
+      key = :merge_requests_update
+      return unless ::Gitlab::ApplicationRateLimiter.throttled?(key, scope: { user: current_user }, cost: item_count)
+
+      raise ::RateLimitedService::RateLimitedError.new(key: key, rate_limiter: ::Gitlab::ApplicationRateLimiter),
+        ::Gitlab::ApplicationRateLimiter.throttled_error_message
     end
 
     def ids_from_params(issuable_ids)
@@ -54,9 +61,7 @@ module Issuable
     def set_update_params(type)
       params.slice!(*permitted_attrs(type))
 
-      if params[:assignee_ids] == [IssuableFinder::Params::NONE.to_s]
-        params[:assignee_ids] = []
-      end
+      params[:assignee_ids] = [] if params[:assignee_ids] == [IssuableFinder::Params::NONE.to_s]
     end
 
     def permitted_attrs(type)
@@ -78,7 +83,7 @@ module Issuable
       authorized_issuables = []
 
       items.each do |issuable|
-        next unless can?(current_user, :"update_#{type}", issuable)
+        next unless Ability.allowed?(current_user, :"update_#{type}", issuable)
 
         update_issuable(update_class, type, issuable)
 
@@ -98,7 +103,7 @@ module Issuable
         params: dup_params
       )
 
-      # The batch was already charged to both limits in check_rate_limit!, so its items skip the per-item check.
+      # The batch was already charged in check_rate_limit!, so its items skip the per-item check.
       return service.execute(issuable) unless RATE_LIMITED_TYPES.include?(type)
 
       service.execute_without_rate_limiting(issuable)

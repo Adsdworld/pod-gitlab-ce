@@ -11,7 +11,6 @@ class AsyncIndexesForTrackedContextBbm < Gitlab::Database::Migration[2.3]
 
   WHERE_CLAUSE = 'security_project_tracked_context_id IS NULL'
 
-  # rubocop:disable Migration/PreventIndexCreation -- tmp indexes for BBM https://gitlab.com/gitlab-org/gitlab/-/merge_requests/210728
   def up
     prepare_async_index :vulnerability_occurrences, :project_id,
       where: WHERE_CLAUSE,
@@ -29,7 +28,6 @@ class AsyncIndexesForTrackedContextBbm < Gitlab::Database::Migration[2.3]
       where: WHERE_CLAUSE,
       name: INDEX_VULN_HIST_STATS
   end
-  # rubocop:enable Migration/PreventIndexCreation
 
   def down
     unprepare_async_index :vulnerability_occurrences, :project_id, name: INDEX_VULN_OCCURRENCES

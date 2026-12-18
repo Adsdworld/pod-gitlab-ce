@@ -4,7 +4,7 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/performance/active_record_subtransactions'
 
 RSpec.describe RuboCop::Cop::Performance::ActiveRecordSubtransactions, feature_category: :database do
-  let(:message) { described_class::MSG }
+  let(:message) { 'Subtransactions should not be used. For more information see: https://gitlab.com/gitlab-org/gitlab/-/issues/338346' }
 
   context 'when calling #transaction with only requires_new: true' do
     it 'registers an offense' do

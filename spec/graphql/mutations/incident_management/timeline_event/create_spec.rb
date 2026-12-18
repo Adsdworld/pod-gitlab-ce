@@ -16,7 +16,7 @@ RSpec.describe Mutations::IncidentManagement::TimelineEvent::Create, feature_cat
   let(:query) { GraphQL::Query.new(empty_schema, document: nil, context: {}, variables: {}) }
   let(:context) { GraphQL::Query::Context.new(query: query, values: { current_user: current_user }) }
 
-  specify { expect(described_class).to require_graphql_authorizations(:admin_incident_management_timeline_event) }
+  specify { expect(described_class).to require_graphql_authorizations(:create_timeline_event) }
 
   describe '#resolve' do
     subject(:resolve) { mutation_for(project, current_user).resolve(incident_id: incident.to_global_id, **args) }

@@ -31,5 +31,9 @@ RSpec.shared_examples 'protected branch access' do
 
       expect(protected_ref).to have_received(:group)
     end
+
+    it 'does not error when protected_branch is nil' do
+      expect(described_class.new.protected_branch_group).to be_nil
+    end
   end
 end

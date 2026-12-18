@@ -272,7 +272,7 @@ Refer to [`strong_memoize.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/maste
 
 ## `RequestCache`
 
-Refer to [`request_cache.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/cache/request_cache.rb).
+Refer to [`request_cache.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/gems/gitlab-safe_request_store/lib/gitlab/safe_request_store/request_cache.rb).
 
 This module provides a simple way to cache values in RequestStore,
 and the cache key would be based on the class name, method name,
@@ -283,7 +283,7 @@ A simple example that only uses the instance level customized values is:
 
 ```ruby
 class UserAccess
-  extend Gitlab::Cache::RequestCache
+  extend Gitlab::SafeRequestStore::RequestCache
 
   request_cache_key do
     [user&.id, project&.id]
@@ -304,7 +304,7 @@ We can also set different strategies for different methods:
 
 ```ruby
 class Commit
-  extend Gitlab::Cache::RequestCache
+  extend Gitlab::SafeRequestStore::RequestCache
 
   def author
     User.find_by_any_email(author_email)

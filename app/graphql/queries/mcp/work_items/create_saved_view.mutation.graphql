@@ -1,0 +1,15 @@
+# @feature_category: mcp_server
+mutation createSavedViewMcp($input: WorkItemSavedViewCreateInput!) {
+  workItemSavedViewCreate(input: $input) {
+    savedView {
+      id
+      name
+      description
+      displaySettings
+      sort
+      isPrivate
+      shareUrl
+    }
+    errors
+  }
+}

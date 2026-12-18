@@ -10,7 +10,6 @@ module Gitlab
 
         include StageMethods
 
-        # project - An instance of Project.
         def import(_, project)
           @project = project
 

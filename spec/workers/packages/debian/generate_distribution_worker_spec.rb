@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Packages::Debian::GenerateDistributionWorker, feature_category: :package_registry do
   describe '#perform' do
-    subject { described_class.new.perform(container_type_as_string, distribution_id) }
+    subject(:perform_worker) { described_class.new.perform(container_type_as_string, distribution_id) }
 
     let(:container_type_as_string) { container_type.to_s }
     let(:distribution_id) { distribution.id }
@@ -25,7 +25,7 @@ RSpec.describe Packages::Debian::GenerateDistributionWorker, feature_category: :
                 .with(no_args)
             end
 
-            subject
+            perform_worker
           end
         end
 
@@ -36,7 +36,7 @@ RSpec.describe Packages::Debian::GenerateDistributionWorker, feature_category: :
             expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
             expect(::Packages::Debian::GenerateDistributionService).not_to receive(:new)
 
-            subject
+            perform_worker
           end
         end
 
@@ -47,12 +47,11 @@ RSpec.describe Packages::Debian::GenerateDistributionWorker, feature_category: :
             expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
             expect(::Packages::Debian::GenerateDistributionService).not_to receive(:new)
 
-            subject
+            perform_worker
           end
         end
 
-        context 'with valid parameters',
-          quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17065' do
+        context 'with valid parameters' do
           it_behaves_like 'an idempotent worker' do
             let(:job_args) { [container_type_as_string, distribution_id] }
 

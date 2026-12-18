@@ -206,6 +206,50 @@ describe('WorkItemDisplaySettingsDrawer', () => {
       });
     });
 
+    describe('when the list can be grouped', () => {
+      it.each`
+        listGroupBy | label
+        ${'none'}   | ${'None'}
+        ${'status'} | ${'Status'}
+      `('renders the group by row with $label above sort', ({ listGroupBy, label }) => {
+        createComponent({
+          props: {
+            viewMode: VIEW_MODE_LIST,
+            canGroupList: true,
+            listGroupBy,
+            sortOptions: [{ value: 'CREATED_DESC', text: 'Created date' }],
+          },
+        });
+
+        const children = [...findGroupByRow().element.parentElement.children];
+
+        expect(findGroupByRow().text()).toContain(label);
+        expect(children.indexOf(findGroupByRow().element)).toBeLessThan(
+          children.indexOf(findSort().element),
+        );
+      });
+
+      it('lets the group by page select none and re-emits group-by-change', () => {
+        createComponent({
+          props: {
+            viewMode: VIEW_MODE_LIST,
+            canGroupList: true,
+            listGroupBy: 'status',
+            page: DISPLAY_SETTINGS_PAGE_GROUP_BY,
+          },
+        });
+
+        expect(findGroupBy().props()).toMatchObject({
+          canSelectNone: true,
+          selectedGroupBy: 'status',
+        });
+
+        findGroupBy().vm.$emit('group-by-change', 'none');
+
+        expect(wrapper.emitted('group-by-change')).toEqual([['none']]);
+      });
+    });
+
     it('renders whichever page the page prop changes to, since the parent owns it', async () => {
       createComponent({ props: { open: true, viewMode: VIEW_MODE_BOARD } });
 
@@ -236,5 +280,18 @@ describe('WorkItemDisplaySettingsDrawer', () => {
 
       expect(findEmptyGroups().exists()).toBe(false);
     });
+
+    it.each`
+      listGroupBy | shown
+      ${'none'}   | ${false}
+      ${'status'} | ${true}
+    `(
+      'renders the row is $shown when the list is grouped by $listGroupBy',
+      ({ listGroupBy, shown }) => {
+        createComponent({ props: { viewMode: VIEW_MODE_LIST, canGroupList: true, listGroupBy } });
+
+        expect(findEmptyGroups().exists()).toBe(shown);
+      },
+    );
   });
 });

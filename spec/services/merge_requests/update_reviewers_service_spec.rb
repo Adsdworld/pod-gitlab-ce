@@ -254,18 +254,31 @@ RSpec.describe MergeRequests::UpdateReviewersService, feature_category: :code_re
 
     context 'when user has no set_merge_request_metadata permissions' do
       before do
-        allow(Ability).to receive(:allowed?).and_call_original
-
-        allow(Ability)
-          .to receive(:allowed?)
-          .with(user, :set_merge_request_metadata, merge_request)
-          .and_return(false)
+        stub_ability(user, merge_request, set_merge_request_metadata: false)
       end
 
       it 'does not update the MR reviewers' do
         expect { set_reviewers }
           .not_to change { merge_request.reload.reviewers.to_a }
       end
+    end
+  end
+
+  describe 'rate limiting', :clean_gitlab_redis_rate_limiting, :freeze_time do
+    before do
+      stub_application_setting(merge_requests_update_limit: 1)
+    end
+
+    it 'updates the reviewers when the limit is not exceeded' do
+      expect { service.execute(merge_request) }
+        .to change { merge_request.reload.reviewers }.from([user3]).to([user2])
+    end
+
+    it 'shares the merge request update limit' do
+      MergeRequests::UpdateService.new(project: project, current_user: user, params: { title: 'New title' })
+        .execute(merge_request)
+
+      expect { service.execute(merge_request) }.to raise_error(RateLimitedService::RateLimitedError)
     end
   end
 end

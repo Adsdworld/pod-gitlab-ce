@@ -9,6 +9,8 @@ module Types
           graphql_name 'WorkItemWidgetErrorTrackingStackTraceContext'
           description 'Represents details about a line of code of the stack trace'
 
+          authorize_granular_token parent_authorizes: :read_work_item
+
           field :line_number, GraphQL::Types::Int,
             null: true,
             description: 'Line number of code.', method: :first

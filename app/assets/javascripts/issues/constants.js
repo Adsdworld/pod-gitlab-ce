@@ -33,8 +33,7 @@ export const TYPE_MERGE_REQUEST = 'merge_request';
 export const TYPE_MILESTONE = 'milestone';
 export const TYPE_TEST_CASE = 'test_case';
 
-export const NAMESPACE_GROUP = 'group';
-export const NAMESPACE_PROJECT = 'project';
+export { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/vue_shared/constants';
 
 export const issuableStatusText = {
   [STATUS_UPCOMING]: __('Upcoming'),

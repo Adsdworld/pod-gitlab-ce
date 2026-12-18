@@ -29,9 +29,15 @@ module Gitlab
 
         override :trigger
         def trigger(event_name, args, object, **options)
-          return super unless rate_limit_policy(event_name)&.throttled?(args, object)
+          subscription = subscription_class(event_name)
+          policy = subscription&.rate_limit_policy
+          return super unless policy
+
+          scope = policy.scope_for(args, object)
+          return super unless policy.throttled?(scope)
 
           DroppedEvents.count(event_name, :rate_limited)
+          DroppedEvents.log_rate_limited(subscription, policy.key, scope)
           nil
         end
 
@@ -62,7 +68,7 @@ module Gitlab
             object = load_message(object.message, object.context, envelope)
           end
 
-          return super(subscription_id, event, object) unless Envelope.wrapped?(object)
+          return super unless Envelope.wrapped?(object)
 
           super(subscription_id, event, Envelope.new(object).payload)
         end
@@ -70,10 +76,6 @@ module Gitlab
         private
 
         # An unknown field returns nil here, so that `super` raises graphql-ruby's own error for it.
-        def rate_limit_policy(event_name)
-          subscription_class(event_name)&.rate_limit_policy
-        end
-
         def subscription_class(event_name)
           @schema.subscription.get_field(normalize_name(event_name))&.resolver
         end

@@ -9,7 +9,10 @@ module DependencyProxy
 
       def execute
         return ServiceResponse.error(message: 'Access Denied', http_status: 403) unless allowed?
-        return ServiceResponse.error(message: 'Dependency proxy image TTL Policy not found', http_status: 404) unless dependency_proxy_image_ttl_policy
+
+        unless dependency_proxy_image_ttl_policy
+          return ServiceResponse.error(message: 'Dependency proxy image TTL Policy not found', http_status: 404)
+        end
 
         if dependency_proxy_image_ttl_policy.update(dependency_proxy_image_ttl_policy_params)
           ServiceResponse.success(payload: { dependency_proxy_image_ttl_policy: dependency_proxy_image_ttl_policy })

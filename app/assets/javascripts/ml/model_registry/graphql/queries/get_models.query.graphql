@@ -30,7 +30,7 @@ query getModels(
         author {
           id
           name
-          webUrl
+          webPath
           avatarUrl
         }
         latestVersion {

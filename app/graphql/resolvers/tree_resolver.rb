@@ -2,6 +2,8 @@
 
 module Resolvers
   class TreeResolver < BaseResolver
+    include ::Repositories::ReadRateLimitable
+
     type Types::Tree::TreeType, null: true
 
     calls_gitaly!
@@ -24,6 +26,8 @@ module Resolvers
     alias_method :repository, :object
 
     def resolve(**args)
+      check_repository_read_rate_limit!(repository.project)
+
       return unless repository.exists?
 
       ref = args[:ref].presence || :head

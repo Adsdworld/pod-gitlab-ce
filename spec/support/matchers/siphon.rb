@@ -35,7 +35,7 @@ RSpec::Matchers.define :match_database_schema do |table_config|
 
   failure_message do
     if @db_config.nil?
-      "expected database '#{@database}' to be 'main', 'sec', or 'ci'"
+      "expected database '#{@database}' to be one of #{Gitlab::Database.all_database_names.join(', ')}"
     else
       "expected database '#{@database}' to have gitlab_schema '#{@gitlab_schema}', it was #{@db_config.gitlab_schemas}"
     end
@@ -256,6 +256,56 @@ RSpec::Matchers.define :have_correct_replication_target do |clickhouse_table_nam
 
   failure_message do |content|
     "expected #{content['table']} to have correct replication target, but:\n  " + @errors.join("\n  ")
+  end
+end
+
+RSpec::Matchers.define :have_correct_consistency_checks do |pg_table|
+  # `ch_column_names` is provided by the including example group (delegated via the matcher's method_missing).
+  match do |content|
+    @errors = []
+    replication_targets = Array(content['replication_targets'])
+
+    replication_targets.each do |target|
+      next if target['name'] == 'clickhouse_main' || !target.key?('consistency_checks')
+
+      @errors << "consistency_checks is only supported on the clickhouse_main target, found on '#{target['name']}'"
+    end
+
+    target = replication_targets.find { |t| t['name'] == 'clickhouse_main' }
+    checks = Array(target&.dig('consistency_checks'))
+    next @errors.empty? if checks.empty?
+
+    postgresql_primary_keys = ApplicationRecord.connection.primary_keys(pg_table)
+    postgresql_columns = ApplicationRecord.connection.columns(pg_table).map(&:name)
+    clickhouse_columns = ch_column_names(target['target'])
+
+    checks.each do |check|
+      columns = Array(check['columns'])
+      identifier = check['identifier']
+
+      missing_primary_keys = postgresql_primary_keys - columns
+      if missing_primary_keys.any?
+        @errors << "consistency check '#{identifier}' is missing PG primary keys: #{missing_primary_keys.join(', ')}"
+      end
+
+      missing_in_pg = columns - postgresql_columns
+      if missing_in_pg.any?
+        @errors << "consistency check '#{identifier}' has columns not present in the PG table " \
+          "'#{pg_table}': #{missing_in_pg.join(', ')}"
+      end
+
+      missing_in_ch = columns - clickhouse_columns
+      if missing_in_ch.any?
+        @errors << "consistency check '#{identifier}' has columns not present in the ClickHouse table " \
+          "'#{target['target']}': #{missing_in_ch.join(', ')}"
+      end
+    end
+
+    @errors.empty?
+  end
+
+  failure_message do |content|
+    "expected #{content['table']} to have correct consistency checks, but:\n  " + @errors.join("\n  ")
   end
 end
 

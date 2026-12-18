@@ -54,7 +54,7 @@ module RuboCop
 
         def to_table(headers, content)
           table = "| #{headers.join(' | ')} |\n"
-          table += "| #{headers.map { |header| ('-' * header.length) }.join(' | ')} |\n"
+          table += "| #{headers.map { |header| '-' * header.length }.join(' | ')} |\n"
 
           content.each do |row|
             table += "| #{row.join(' | ')} |\n"

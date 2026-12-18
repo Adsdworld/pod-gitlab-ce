@@ -15,7 +15,9 @@ title: Value stream analytics
 Value stream analytics calculates the duration of every stage of your software development process.
 You can measure how much time it takes to go from an idea to production by tracking merge request or issue events.
 
-You can configure value stream analytics for groups and projects.
+You can configure value stream analytics for a group and its projects.
+
+Value stream analytics is available only for group namespaces. It cannot be configured for personal namespaces.
 
 Use value stream analytics to identify:
 
@@ -30,8 +32,6 @@ Value stream analytics helps businesses:
 - Visualize their end-to-end DevSecOps workstreams.
 - Identify and solve inefficiencies.
 - Optimize their workstreams to deliver more value, faster (for example, [reducing merge request review time](https://about.gitlab.com/blog/how-we-reduced-mr-review-time-with-value-stream-management/)).
-
-For a click-through demo, see [the Value Stream Management product tour](https://gitlab.navattic.com/vsm).
 
 Value stream analytics has a hierarchical structure:
 
@@ -51,6 +51,12 @@ Value stream analytics includes the following lifecycle metrics:
 - **Cycle time**: Median time between when an issue is first [referenced in the commit message](../../project/issues/crosslinking_issues.md#from-commit-messages) of a merge request and when that referenced issue is closed. You must include `#` followed by the issue number (for example, `#123`) in the commit message, otherwise no data is displayed. Cycle time is typically shorter than lead time because the merge request is created after the first commit.
 - **New issues**: Number of new issues created.
 - **Deploys**: Total number of deployments to production.
+- **Deployment frequency**: Average number of deployments to production per day.
+
+In GitLab Premium and Ultimate, **Deploys** and **Deployment frequency** are calculated with
+DORA data and count only successful deployments to
+environments in the `production` tier. In GitLab Free, they count all successful deployments
+in the project.
 
 ### DORA metrics
 
@@ -61,20 +67,15 @@ Value stream analytics includes the following lifecycle metrics:
 
 {{< /details >}}
 
-Value stream analytics includes the following [DORA](../../analytics/dora_metrics.md) metrics:
+In addition to deployment frequency, value stream analytics includes the following
+[DORA](../../analytics/dora_metrics.md) metrics:
 
-- Deployment frequency
 - Lead time for changes
 - Time to restore service
 - Change failure rate
 
 DORA metrics are calculated based on data from the
 [DORA API](../../../api/dora/metrics.md).
-
-If you have a GitLab Premium or Ultimate subscription:
-
-- The number of successful deployments is calculated with DORA data.
-- The data is filtered based on environment and environment tier.
 
 ## Value streams
 
@@ -369,11 +370,11 @@ To view lifecycle metrics:
       - In the **From** field, select a start date.
       - In the **To** field, select an end date.
 
-To view the [Value Streams Dashboard](../../analytics/value_streams_dashboard.md) and [DORA metrics](../../analytics/dora_metrics.md):
+To view the [value stream dashboard](../../analytics/value_streams_dashboard.md) and [DORA metrics](../../analytics/dora_metrics.md):
 
 1. In the top bar, select **Search or go to** and find your project or group.
 1. In the left sidebar, select **Analyze** > **Value stream analytics**.
-1. Below the **Filter results** text box, in the **Lifecycle metrics** row, select **Value Streams Dashboard / DORA**.
+1. Below the **Filter results** text box, in the **Lifecycle metrics** row, select **Value stream dashboard (DORA)**.
 1. Optional. To open the new page, append this path `/analytics/dashboards/value_streams_dashboard` to the group URL
    (for example, `https://gitlab.com/groups/gitlab-org/-/analytics/dashboards/value_streams_dashboard`).
 
@@ -621,7 +622,7 @@ Value stream analytics offers features for projects and groups, with availabilit
 | Stage time chart                                     | {{< yes >}}                                                                                           | {{< yes >}}                             | {{< no >}}                   |
 | Total time chart                                     | {{< yes >}}                                                                                           | {{< yes >}}                             | {{< no >}}                   |
 | Task by type chart                                   | {{< yes >}}                                                                                           | {{< no >}}                              | {{< no >}}                   |
-| DORA Metrics                                         | {{< yes >}}                                                                                           | {{< yes >}}                             | {{< no >}}                   |
+| DORA metrics                                         | {{< yes >}} Ultimate only                                                                             | {{< yes >}} Ultimate only               | {{< no >}}                   |
 | Cycle time and lead time summary (Lifecycle metrics) | {{< yes >}}                                                                                           | {{< yes >}}                             | {{< no >}}                   |
 | New issues, commits, and deploys (Lifecycle metrics) | {{< yes >}} Excluding commits                                                                        | {{< yes >}}                             | {{< yes >}}                  |
 | Uses aggregated backend                              | {{< yes >}}                                                                                           | {{< yes >}}                             | {{< no >}}                   |

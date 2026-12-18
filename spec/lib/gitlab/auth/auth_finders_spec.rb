@@ -15,7 +15,11 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
   let_it_be(:project, freeze: true) { create(:project, :private, developers: user) }
   let_it_be(:pipeline, freeze: true) { create(:ci_pipeline, project: project) }
   let_it_be(:job, freeze: true) { create(:ci_build, :running, pipeline: pipeline, user: user) }
-  let_it_be(:failed_job, freeze: true) { create(:ci_build, :failed, pipeline: pipeline, user: user) }
+  # Issued while the job ran: a stopped job no longer exposes its token.
+  let_it_be(:failed_job_token, freeze: true) do
+    build = create(:ci_build, :running, pipeline: pipeline, user: user)
+    build.token.tap { build.update!(status: :failed) }
+  end
 
   let_it_be(:project2, freeze: true) { create(:project, :private, developers: user) }
   let_it_be(:pipeline2, freeze: true) { create(:ci_pipeline, project: project2) }
@@ -46,7 +50,7 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
     env['HTTP_AUTHORIZATION'] = "Bearer #{token}"
   end
 
-  shared_examples 'find user from job token' do |without_job_token_allowed|
+  shared_examples 'find user from job token' do |without_job_token_allowed, error = Gitlab::Auth::UnauthorizedError|
     context 'when route is allowed to be authenticated', :request_store do
       let(:route_authentication_setting) { { job_token_allowed: true } }
 
@@ -54,7 +58,7 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
         let(:token) { 'invalid token' }
 
         it "returns an Unauthorized exception" do
-          expect { auth_subject }.to raise_error(Gitlab::Auth::UnauthorizedError)
+          expect { auth_subject }.to raise_error(error)
           expect(@current_authenticated_job).to be_nil
         end
       end
@@ -71,10 +75,10 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
       end
 
       context 'with a job that is not running' do
-        let(:token) { failed_job.token }
+        let(:token) { failed_job_token }
 
         it 'returns an Unauthorized exception' do
-          expect { auth_subject }.to raise_error(Gitlab::Auth::UnauthorizedError)
+          expect { auth_subject }.to raise_error(error)
           expect(@current_authenticated_job).to be_nil
         end
       end
@@ -83,7 +87,7 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
         let(:token) { [job.token, 'invalid token'] }
 
         it "returns an Unauthorized exception" do
-          expect { auth_subject }.to raise_error(Gitlab::Auth::UnauthorizedError)
+          expect { auth_subject }.to raise_error(error)
           expect(@current_authenticated_job).to be_nil
         end
       end
@@ -98,7 +102,7 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
         case without_job_token_allowed
         when :error
           it 'returns an Unauthorized exception' do
-            expect { auth_subject }.to raise_error(Gitlab::Auth::UnauthorizedError)
+            expect { auth_subject }.to raise_error(error)
             expect(@current_authenticated_job).to be_nil
           end
         when :user
@@ -219,12 +223,27 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
 
     subject(:auth_subject) { find_user_from_bearer_token }
 
+    context 'with a JWT job token created under an instance prefix that is no longer configured' do
+      let(:route_authentication_setting) { { job_token_allowed: true } }
+
+      before do
+        stub_application_setting(instance_token_prefix: 'acme')
+        set_bearer_token(::Ci::JobToken::Jwt.encode(job))
+        stub_application_setting(instance_token_prefix: 'beta')
+      end
+
+      it 'returns the job user' do
+        expect(auth_subject).to eq(user)
+        expect(@current_authenticated_job).to eq(job)
+      end
+    end
+
     context 'when the token is passed as an oauth token' do
       before do
         set_bearer_token(token)
       end
 
-      it_behaves_like 'find user from job token', :error
+      it_behaves_like 'find user from job token', :error, Gitlab::Auth::TokenNotFoundError
     end
 
     context 'with oauth token' do
@@ -313,6 +332,20 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
           set_param(:feed_token, 'invalid_token')
 
           expect { find_user_from_feed_token(:rss) }.to raise_error(Gitlab::Auth::UnauthorizedError)
+        end
+      end
+
+      context 'when routable format feed_token param is provided' do
+        include ::TokenAuthenticatableMatchers
+
+        let(:feed_user) { create(:user, feed_token: nil) }
+
+        it 'returns user if valid feed_token' do
+          feed_token = feed_user.feed_token
+          set_param(:feed_token, feed_token)
+
+          expect(feed_token).to be_a_routable_token
+          expect(find_user_from_feed_token(:rss)).to eq feed_user
         end
       end
 
@@ -660,8 +693,18 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
           set_bearer_token('invalid_20byte_token')
         end
 
-        it 'returns exception' do
-          expect { find_personal_access_token }.to raise_error(Gitlab::Auth::UnauthorizedError)
+        it 'raises TokenNotFoundError after the OAuth and personal access token lookups find nothing' do
+          expect { find_user_from_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+        end
+
+        context 'when the api_invalid_token_for_unknown_token feature flag is disabled' do
+          before do
+            stub_feature_flags(api_invalid_token_for_unknown_token: false)
+          end
+
+          it 'raises TokenNotFoundError all the same' do
+            expect { find_user_from_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+          end
         end
       end
 
@@ -763,7 +806,32 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
           stub_iam_revocation_check_failure
         end
 
-        it_behaves_like 'a revoked IAM token'
+        it 'raises RevocationCheckUnavailableError and records the failure' do
+          expect { find_user_from_access_token }.to raise_error(Gitlab::Auth::RevocationCheckUnavailableError)
+
+          expect(Gitlab::ApplicationContext.current).to include(
+            'meta.auth_fail_reason' => 'revocation_check_unavailable',
+            'meta.auth_fail_token_id' => a_string_starting_with('Authn::Tokens::IamOauthToken/')
+          )
+        end
+
+        it 'does not record the failure without save_auth_context' do
+          expect { validate_and_save_access_token!(save_auth_context: false) }
+            .to raise_error(Gitlab::Auth::RevocationCheckUnavailableError)
+
+          expect(Gitlab::ApplicationContext.current).not_to include('meta.auth_fail_reason')
+        end
+
+        context 'when the token expired within the JWT clock-skew leeway' do
+          let(:iam_jwt_token) do
+            create_iam_access_token(user: user, scopes: iam_scopes, expires_at: 10.seconds.ago,
+              issuer: iam_issuer, private_key: private_key, kid: kid)
+          end
+
+          it 'raises ExpiredError' do
+            expect { find_user_from_access_token }.to raise_error(Gitlab::Auth::ExpiredError)
+          end
+        end
       end
     end
   end
@@ -931,6 +999,29 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
         resolve_access_token
       end
     end
+
+    context 'with a personal access token without a prefix sent as a Bearer token' do
+      let_it_be(:personal_access_token, freeze: true) { create(:personal_access_token, :no_prefix, user: user) }
+
+      before do
+        set_bearer_token(personal_access_token.token)
+      end
+
+      it 'finds it when the OAuth lookup raises TokenNotFoundError', :aggregate_failures do
+        expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+        expect(resolve_access_token).to eq(personal_access_token)
+      end
+    end
+
+    context 'with a Bearer token neither lookup finds' do
+      before do
+        set_bearer_token('invalid_20byte_token')
+      end
+
+      it 'raises TokenNotFoundError' do
+        expect { resolve_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+      end
+    end
   end
 
   describe '#revoke_token_family' do
@@ -998,12 +1089,70 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
 
         expect(find_personal_access_token).to be_nil
       end
+
+      it 'returns nil if PAT looks like a build token with an instance prefix that is no longer configured' do
+        set_header('SCRIPT_NAME', nil)
+        set_header('PATH_INFO', '/api/v4/jobs/1')
+        set_header(described_class::PRIVATE_TOKEN_HEADER, "otherprefix-#{::Ci::Build::TOKEN_PREFIX}ABCD")
+
+        expect(find_personal_access_token).to be_nil
+      end
     end
 
-    it 'returns exception if invalid personal_access_token' do
-      set_header(described_class::PRIVATE_TOKEN_HEADER, 'invalid_token')
+    context 'with a personal access token GitLab cannot find' do
+      before do
+        set_header(described_class::PRIVATE_TOKEN_HEADER, 'invalid_token')
+      end
 
-      expect { find_personal_access_token }.to raise_error(Gitlab::Auth::UnauthorizedError)
+      it 'raises TokenNotFoundError' do
+        expect { find_personal_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+      end
+
+      context 'when the api_invalid_token_for_unknown_token feature flag is disabled' do
+        before do
+          stub_feature_flags(api_invalid_token_for_unknown_token: false)
+        end
+
+        it 'raises TokenNotFoundError all the same' do
+          expect { find_personal_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+        end
+      end
+    end
+  end
+
+  describe '#personal_access_token_for' do
+    let(:token) { personal_access_token.token }
+
+    it 'resolves the token once per request and hands out the same record' do
+      Gitlab::SafeRequestStore.ensure_request_store do
+        first = personal_access_token_for(token)
+
+        expect(PersonalAccessToken).not_to receive(:find_by_token)
+        expect(personal_access_token_for(token)).to equal(first)
+      end
+    end
+
+    it 'keys the memo by token, so a second token resolves on its own' do
+      other_token = create(:personal_access_token)
+
+      Gitlab::SafeRequestStore.ensure_request_store do
+        expect(personal_access_token_for(token)).to eq(personal_access_token)
+        expect(personal_access_token_for(other_token.token)).to eq(other_token)
+      end
+    end
+
+    it 'does not carry the record over to the next request' do
+      first = Gitlab::SafeRequestStore.ensure_request_store { personal_access_token_for(token) }
+      second = Gitlab::SafeRequestStore.ensure_request_store { personal_access_token_for(token) }
+
+      expect(second).to eq(first)
+      expect(second).not_to equal(first)
+    end
+
+    it 'resolves the token on every call outside a request' do
+      expect(PersonalAccessToken).to receive(:find_by_token).twice.and_call_original
+
+      2.times { personal_access_token_for(token) }
     end
   end
 
@@ -1063,8 +1212,18 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
         set_bearer_token('invalid_token')
       end
 
-      it 'returns exception if invalid oauth_access_token' do
-        expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::UnauthorizedError)
+      it 'raises TokenNotFoundError' do
+        expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+      end
+
+      context 'when the api_invalid_token_for_unknown_token feature flag is disabled' do
+        before do
+          stub_feature_flags(api_invalid_token_for_unknown_token: false)
+        end
+
+        it 'raises TokenNotFoundError all the same' do
+          expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
+        end
       end
     end
 
@@ -1124,8 +1283,8 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
           allow(Authn::IamAuthService).to receive(:enabled?).and_return(false)
         end
 
-        it 'raises UnauthorizedError' do
-          expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::UnauthorizedError)
+        it 'raises TokenNotFoundError, as the Doorkeeper lookup finds no token' do
+          expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
         end
       end
 
@@ -1134,8 +1293,8 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
           stub_feature_flags(iam_svc_oauth: false)
         end
 
-        it 'raises UnauthorizedError' do
-          expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::UnauthorizedError)
+        it 'raises TokenNotFoundError, as the Doorkeeper lookup finds no token' do
+          expect { find_oauth_access_token }.to raise_error(Gitlab::Auth::TokenNotFoundError)
         end
       end
 
@@ -1719,7 +1878,7 @@ RSpec.describe Gitlab::Auth::AuthFinders, feature_category: :system_access do
       it { is_expected.to eq(job) }
 
       context 'when the job is not running' do
-        let(:token) { failed_job.token }
+        let(:token) { failed_job_token }
 
         it 'raises UnauthorizedError' do
           expect { auth_subject }.to raise_error(Gitlab::Auth::UnauthorizedError)

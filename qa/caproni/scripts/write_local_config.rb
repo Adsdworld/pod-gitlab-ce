@@ -25,7 +25,13 @@ module WriteLocalConfig
     fragments << 'caproni.openbao.yaml' if qa_scenario == 'Test::Integration::SecretsManager'
     fragments << 'caproni.duo-agent-platform.yaml' if qa_scenario == DUO_AGENT_PLATFORM_SCENARIO
     fragments << 'caproni.relative-url.yaml' unless relative_url_root.to_s.empty?
-    fragments << 'caproni.coverband.yaml' if coverband_enabled == 'true'
+
+    if coverband_enabled == 'true'
+      fragments << 'caproni.coverband.yaml'
+      # After caproni.oidc-consumer.yaml, which declares the consumer it overrides
+      fragments << 'caproni.oidc-consumer-coverband.yaml' if qa_scenario == 'Test::Integration::OAuth'
+    end
+
     fragments << 'caproni.istanbul.yaml' if babel_env == 'istanbul'
 
     config = { 'variables' => { 'BASE_DOMAIN' => domain } }

@@ -42,7 +42,7 @@ describe('Renamed Diff Viewer', () => {
 
     wrapper = mnt(Renamed, {
       propsData: { ...defaultProps, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   }
 
@@ -72,7 +72,7 @@ describe('Renamed Diff Viewer', () => {
       expect(findLoadingIcon().exists()).toBe(true);
     });
 
-    it('calls the switchToFullDiffFromRenamedFile action when the method is triggered', () => {
+    it('calls the switchToFullDiffFromRenamedFile action with the diff file', () => {
       findShowFullDiffBtn().vm.$emit('click', event);
 
       expect(useLegacyDiffs().switchToFullDiffFromRenamedFile).toHaveBeenCalledWith({
@@ -140,11 +140,13 @@ describe('Renamed Diff Viewer', () => {
   });
 
   describe('when the diff path contains traversal segments (#security)', () => {
+    beforeEach(() => {
+      createRenamedComponent({ props: { diffFile: { ...diffFile, view_path: undefined } } });
+    });
+
     // The backend drops view_path for such paths, so there is nothing to link to
     // and the link would otherwise render as a control that does nothing.
     it('does not render the link', () => {
-      createRenamedComponent({ props: { diffFile: { ...diffFile, view_path: undefined } } });
-
       expect(findShowFullDiffBtn().exists()).toBe(false);
       expect(findPlainText().text()).toBe('File renamed with no changes.');
     });

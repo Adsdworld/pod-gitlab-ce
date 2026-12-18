@@ -4,7 +4,7 @@ module Gitlab
   module WebHooks
     module RecursionDetection
       class UUID
-        HEADER = "#{::Gitlab::WebHooks::GITLAB_EVENT_HEADER}-UUID"
+        HEADER = "#{::Gitlab::WebHooks::GITLAB_EVENT_HEADER}-UUID".freeze
 
         include Singleton
 

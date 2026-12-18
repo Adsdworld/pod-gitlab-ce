@@ -3,14 +3,17 @@
 .caproni-deploy-cmd:
   # Paths are absolute: .qa-install does `cd qa` partway through before_script.
   script:
-    # Best effort: caproni fetches the chart itself when nothing is cached
-    - |
-      cached_chart="${CNG_HELM_REPOSITORY_CACHE}/gitlab-${GITLAB_HELM_CHART_REF}.tgz"
-      if [ -f "${cached_chart}" ]; then export GITLAB_CHART_PACKAGE="${cached_chart}"; fi
-    # nip.io, not /etc/hosts: sibling dind containers have their own hosts file
-    - GITLAB_DOMAIN="$(getent hosts docker | awk '{ print $1 }' | head -n1).nip.io"
+    # nip.io for sibling dind containers, which have their own hosts file. /etc/hosts too, so
+    # this container skips the runner's flaky resolver. Keep the host loop below in sync with
+    # additional_hostnames in qa/caproni/caproni*.yaml by hand
+    - docker_ip="$(getent hosts docker | awk '{ print $1 }' | head -n1)"
+    - GITLAB_DOMAIN="${docker_ip}.nip.io"
     - export GITLAB_DOMAIN
     - $CI_PROJECT_DIR/qa/caproni/scripts/write_local_config.rb
+    - |
+      for host in gitlab registry kas openbao consumer; do
+        echo "${docker_ip} ${host}.${GITLAB_DOMAIN}" >> /etc/hosts
+      done
     - |
       if [ "${QA_SCENARIO}" = "Test::Integration::OAuth" ]; then
         # Opaque strings on both sides: the consumer's provider secret gets them in
@@ -26,6 +29,10 @@
       seeders="admin_token"
       if [ "${QA_SCENARIO}" = "Test::Integration::OAuth" ]; then
         seeders="${seeders} oidc_application"
+        # The Coverband formatter reads the consumer's coverage with the same admin token
+        if [ "${COVERBAND_ENABLED}" = "true" ]; then
+          seeders="${seeders} consumer_admin_token"
+        fi
       fi
       if [ "${QA_SCENARIO}" = "QA::EE::Scenario::Test::Integration::DuoAgentPlatform" ]; then
         seeders="${seeders} gitlab_duo"
@@ -42,12 +49,24 @@
       # https://gitlab.com/gitlab-org/caproni/-/issues/184
       up_log="$(mktemp)"
       if ! otel_span --kind deploy --attempt 1 caproni-deploy -- caproni -c "${CAPRONI_CONFIG}" --debug up 2>&1 | tee "${up_log}"; then
-        # Retry only runner network and port errors, not GitLab readiness failures
-        grep -qE 'starting cluster:|lookup [^ ]+ on 127\.0\.0\.11:53|FetchReference' "${up_log}" \
-          || { echo "caproni up failed on a non-network error, not retrying" >&2; exit 1; }
-        echo "caproni up hit a runner network or port error, retrying once" >&2
-        caproni -c "${CAPRONI_CONFIG}" destroy || true
-        # The destroyed cluster may already be seeded, so seed the new one
+        # Retry only runner network and port errors, not GitLab readiness failures.
+        # Also retry a CRD that Helm 4's kstatus waiter never sees as established:
+        # https://gitlab.com/gitlab-org/gitlab/-/jobs/18453893190
+        if grep -qE 'starting cluster:|lookup [^ ]+ on 127\.0\.0\.11:53|FetchReference|CustomResourceDefinition//[^ ]+ not ready\. status: InProgress' "${up_log}"; then
+          echo "caproni up hit a runner network, port, or CRD wait error, retrying once" >&2
+          caproni -c "${CAPRONI_CONFIG}" destroy || true
+        # A chart download answered with a transient status, such as GitHub's 618 for
+        # an expired release asset link, but not a 404 for a wrong version. Helm fails
+        # it before it creates the release, so up runs again on the same cluster:
+        # https://gitlab.com/gitlab-org/gitlab/-/jobs/18505505206
+        elif grep -qE 'failed to fetch https?://[^ ]+ : (408|429|5[0-9]{2}|618)\b' "${up_log}"; then
+          echo "caproni up hit a chart download error, rerunning it on the same cluster" >&2
+        else
+          echo "caproni up failed on a non-retryable error, not retrying" >&2
+          exit 1
+        fi
+        # A destroyed cluster may already be seeded, and the seeder's wait has to cover
+        # the second up, so start it again
         kill "${seed_pid}" 2>/dev/null || true
         start_seed
         otel_span --kind deploy --attempt 2 caproni-deploy -- caproni -c "${CAPRONI_CONFIG}" --debug up
@@ -87,8 +106,7 @@
   stage: test
   extends:
     - .e2e-test-base
-    # For CNG_HELM_REPOSITORY_CACHE: the chart the orchestrator packaged, if any
-    - .cng-qa-cache
+    - .qa-cache
   needs:
     - job: build-cng-env
     - job: build-cng
@@ -153,8 +171,7 @@
       - qa/tmp
       - qa/*.log
     exclude:
-      # Already cached, and in the chart project
-      - qa/tmp/helm-cng/**/*
       # Envoy logs request paths, and the suite sends ?private_token=
       - qa/tmp/cluster-logs/*.envoy.log
+      - qa/tmp/cluster-logs/*.envoy.previous.log
   allow_failure: true

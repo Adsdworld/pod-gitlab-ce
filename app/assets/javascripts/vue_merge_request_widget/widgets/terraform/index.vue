@@ -11,7 +11,12 @@ import {
 import { InternalEvents } from '~/tracking';
 import MrWidget from '~/vue_merge_request_widget/components/widget/widget.vue';
 import { EXTENSION_ICONS } from '../../constants';
-import { terraformInvalidCount, terraformRows, terraformSummary } from './utils';
+import {
+  terraformInvalidCount,
+  terraformRows,
+  terraformStatusIcon,
+  terraformSummary,
+} from './utils';
 
 export default {
   name: 'WidgetTerraform',
@@ -36,10 +41,6 @@ export default {
       collapsedData: null,
     };
   },
-  i18n: {
-    loading: s__('Terraform|Loading Terraform reports…'),
-    error: s__('Terraform|Failed to load Terraform reports'),
-  },
   computed: {
     terraformReportsPath() {
       return this.mr.terraformReportsPath;
@@ -49,6 +50,9 @@ export default {
     },
     summary() {
       return terraformSummary(this.collapsedData);
+    },
+    statusIconName() {
+      return terraformStatusIcon(this.collapsedData);
     },
     hasReportsTab() {
       return Boolean(this.mr.reportsTabPath);
@@ -81,7 +85,7 @@ export default {
         .then((res) => {
           this.collapsedData = res.data;
           if (!normalizeHeaders(res.headers)['POLL-INTERVAL']) {
-            this.$emit('loaded', terraformInvalidCount(res.data), this.$options.WARNING_ICON);
+            this.$emit('loaded', terraformInvalidCount(res.data), terraformStatusIcon(res.data));
           }
 
           return res;
@@ -94,8 +98,6 @@ export default {
         });
     },
   },
-
-  WARNING_ICON: EXTENSION_ICONS.warning,
 };
 </script>
 
@@ -103,9 +105,9 @@ export default {
   <mr-widget
     :level="level"
     :action-buttons="actionButtons"
-    :error-text="$options.i18n.error"
-    :status-icon-name="$options.WARNING_ICON"
-    :loading-text="$options.i18n.loading"
+    :error-text="s__('Terraform|Failed to load Terraform reports')"
+    :status-icon-name="statusIconName"
+    :loading-text="s__('Terraform|Loading Terraform reports…')"
     :widget-name="$options.name"
     :is-collapsible="hasReportsTab ? false : Boolean(collapsedData)"
     :expand-button-label="s__('Terraform|Expand Terraform report details')"

@@ -60,7 +60,6 @@ module API
           { code: 401, message: 'Unauthorized' },
           { code: 404, message: 'Not Found' }
         ]
-        is_array true
         tags %w[container_registry]
       end
       params do
@@ -179,7 +178,7 @@ module API
         message = 'This request has already been made. You can run this at most once an hour for a given container repository'
         render_api_error!(message, 400) unless obtain_new_cleanup_container_lease
 
-        # rubocop:disable CodeReuse/Worker
+        # rubocop:disable CodeReuse/Worker -- The cleanup runs in the background and is triggered by this endpoint
         CleanupContainerRepositoryWorker.perform_async(current_user.id, repository.id,
           declared_params.except(:repository_id))
         # rubocop:enable CodeReuse/Worker
@@ -229,7 +228,7 @@ module API
       end
       route_setting :authorization, permissions: :delete_container_repository_tag, boundary_type: :project, skip_job_token_policies: true
       delete ':id/registry/repositories/:repository_id/tags/:tag_name', requirements: REPOSITORY_ENDPOINT_REQUIREMENTS do
-        authorize_destroy_container_image_tag!
+        authorize_delete_container_repository_tag!
 
         result = ::Projects::ContainerRepository::DeleteTagsService
           .new(repository.project, current_user, tags: [declared_params[:tag_name]])
@@ -256,8 +255,8 @@ module API
         authorize! :read_container_image, repository
       end
 
-      def authorize_destroy_container_image_tag!
-        authorize! :destroy_container_image_tag, tag
+      def authorize_delete_container_repository_tag!
+        authorize! :delete_container_repository_tag, tag
       end
 
       def authorize_admin_container_image!

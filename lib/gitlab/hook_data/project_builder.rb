@@ -46,7 +46,7 @@ module Gitlab
         if include_deprecated_owner
           # When this is removed, also remove the `deprecated_owner` method
           # See https://gitlab.com/gitlab-org/gitlab/-/issues/350603
-          owner = project.deprecated_owner
+          owner = deprecated_owner
 
           payload.merge!(
             owner_name: owner.try(:name),
@@ -55,6 +55,12 @@ module Gitlab
         end
 
         payload
+      end
+
+      def deprecated_owner
+        # Kept in order to maintain webhook structures until we remove owner_name and owner_email
+        # See https://gitlab.com/gitlab-org/gitlab/-/issues/350603
+        project.group || project.namespace.try(:owner)
       end
 
       def owners_data

@@ -5,12 +5,12 @@ module Issues
     def execute(duplicate_issue, canonical_issue)
       return if canonical_issue.blank?
       return if canonical_issue == duplicate_issue
-      return unless can?(current_user, :update_issue, duplicate_issue)
-      return unless can?(current_user, :create_note, canonical_issue)
+      return unless Ability.allowed?(current_user, :update_issue, duplicate_issue)
+      return unless Ability.allowed?(current_user, :create_note, canonical_issue)
 
       create_issue_duplicate_note(duplicate_issue, canonical_issue)
 
-      if can?(current_user, :update_issue, canonical_issue)
+      if Ability.allowed?(current_user, :update_issue, canonical_issue)
         create_issue_canonical_note(canonical_issue, duplicate_issue)
       end
 

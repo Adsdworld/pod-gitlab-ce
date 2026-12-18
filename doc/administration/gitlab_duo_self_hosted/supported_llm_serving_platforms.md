@@ -554,7 +554,7 @@ For more information, see [Amazon Bedrock Guardrails](https://docs.aws.amazon.co
 
 {{< /history >}}
 
-[Amazon Bedrock Mantle](https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-mantle.html) is an
+[Amazon Bedrock Mantle](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-responses-api.html) is an
 OpenAI API-compatible inference service from AWS.
 Configure Amazon Bedrock Mantle with the API platform like other OpenAI-compatible endpoints.
 

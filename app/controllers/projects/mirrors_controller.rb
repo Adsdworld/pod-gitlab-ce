@@ -10,7 +10,7 @@ class Projects::MirrorsController < Projects::ApplicationController
 
   layout "project_settings"
 
-  feature_category :source_code_management
+  feature_category :repository_services
 
   def show
     redirect_to_repository_settings(project, anchor: 'js-push-remote-settings')
@@ -138,19 +138,21 @@ class Projects::MirrorsController < Projects::ApplicationController
 
   def mirror_params_attributes
     [
-      remote_mirrors_attributes: %i[
-        url
-        id
-        enabled
-        only_protected_branches
-        keep_divergent_refs
-        auth_method
-        user
-        password
-        ssh_known_hosts
-        regenerate_ssh_private_key
-        _destroy
-      ]
+      {
+        remote_mirrors_attributes: %i[
+          url
+          id
+          enabled
+          only_protected_branches
+          keep_divergent_refs
+          auth_method
+          user
+          password
+          ssh_known_hosts
+          regenerate_ssh_private_key
+          _destroy
+        ]
+      }
     ]
   end
 

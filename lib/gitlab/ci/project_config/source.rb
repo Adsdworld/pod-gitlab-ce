@@ -57,7 +57,13 @@ module Gitlab
         end
 
         def ci_yaml_include(config)
-          YAML.dump('include' => [config.merge(include_inputs)])
+          include_config = { 'include' => [config.merge(include_inputs)] }
+
+          if Feature.enabled?(:ci_yaml_dumper_quote_disallowed_scalars, project)
+            ::Gitlab::Ci::Config::Yaml::Dumper.dump(include_config)
+          else
+            YAML.dump(include_config)
+          end
         end
 
         def include_inputs

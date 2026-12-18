@@ -48,36 +48,76 @@ RSpec.describe WorkItemPolicy, :aggregate_failures, feature_category: :team_plan
 
       it_behaves_like 'checks abilities for project level work items'
 
-      it 'checks non-member abilities' do
-        # disallowed
-        expect(permissions(non_member_user, project_work_item)).to be_disallowed(
-          :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
-          :admin_parent_link, :admin_work_item_link, :create_note, :report_spam, :move_work_item, :clone_work_item,
-          :summarize_comments
-        )
-        expect(permissions(non_member_user, project_confidential_work_item)).to be_disallowed(
-          :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
-          :admin_parent_link, :admin_work_item_link, :create_note, :report_spam, :move_work_item, :clone_work_item,
-          :summarize_comments
-        )
+      context 'when checking non-member abilities' do
+        context 'with non_member_user on project_work_item' do
+          subject { permissions(non_member_user, project_work_item) }
+
+          it 'denies the permissions' do
+            expect_disallowed(
+              :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
+              :update_work_item_hierarchy, :admin_work_item_link, :create_note, :report_spam, :move_work_item, :clone_work_item
+            )
+          end
+
+          it 'denies summarize_comments', if: Gitlab.ee? do
+            expect_disallowed(:summarize_comments)
+          end
+        end
+
+        context 'with non_member_user on project_confidential_work_item' do
+          subject { permissions(non_member_user, project_confidential_work_item) }
+
+          it 'denies the permissions' do
+            expect_disallowed(
+              :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
+              :update_work_item_hierarchy, :admin_work_item_link, :create_note, :report_spam, :move_work_item, :clone_work_item
+            )
+          end
+
+          it 'denies summarize_comments', if: Gitlab.ee? do
+            expect_disallowed(:summarize_comments)
+          end
+        end
       end
 
-      it 'checks non-admin abilities for spam reporting' do
-        expect(permissions(guest, project_work_item)).to be_disallowed(:report_spam)
-        expect(permissions(non_member_user, project_work_item)).to be_disallowed(:report_spam)
+      context 'when checking non-admin abilities for spam reporting' do
+        context 'with guest on project_work_item' do
+          subject { permissions(guest, project_work_item) }
+
+          it { expect_disallowed(:report_spam) }
+        end
+
+        context 'with non_member_user on project_work_item' do
+          subject { permissions(non_member_user, project_work_item) }
+
+          it { expect_disallowed(:report_spam) }
+        end
       end
 
-      it 'checks admin abilities for spam reporting', :enable_admin_mode do
-        expect(permissions(admin, project_work_item)).to be_allowed(:report_spam)
-        expect(permissions(admin, project_confidential_work_item)).to be_allowed(:report_spam)
+      context 'when checking admin abilities for spam reporting', :enable_admin_mode do
+        context 'with admin on project_work_item' do
+          subject { permissions(admin, project_work_item) }
+
+          it { expect_allowed(:report_spam) }
+        end
+
+        context 'with admin on project_confidential_work_item' do
+          subject { permissions(admin, project_confidential_work_item) }
+
+          it { expect_allowed(:report_spam) }
+        end
       end
 
-      it 'checks admin_work_item_link and admin_parent_link permissions with incident work items for guest members' do
-        expect(permissions(guest, incident)).to be_disallowed(:admin_work_item_link, :admin_parent_link)
+      context 'when checking admin_work_item_link and update_work_item_hierarchy permissions with incident work items for guest members' do
+        subject { permissions(guest, incident) }
+
+        it { expect_disallowed(:admin_work_item_link, :update_work_item_hierarchy) }
       end
 
-      it 'checks admin_work_item_link and admin_parent_link permissions with non-incident work items for guest members' do
-        expect(permissions(guest, project_work_item)).to be_allowed(:admin_work_item_link, :admin_parent_link)
+      context 'when checking admin_work_item_link and update_work_item_hierarchy permissions with non-incident work items for guest members' do
+        subject { permissions(guest, project_work_item) }
+
+        it { expect_allowed(:admin_work_item_link, :update_work_item_hierarchy) }
       end
     end
 
@@ -94,36 +134,64 @@ RSpec.describe WorkItemPolicy, :aggregate_failures, feature_category: :team_plan
 
       it_behaves_like 'checks abilities for project level work items'
 
-      it 'checks non-member abilities' do
-        # allowed
-        expect(permissions(non_member_user, project_work_item)).to be_allowed(
-          :read_work_item, :read_issue, :read_note, :create_note
-        )
+      context 'when checking non-member abilities' do
+        context 'with non_member_user on project_work_item' do
+          subject { permissions(non_member_user, project_work_item) }
 
-        # disallowed
-        expect(permissions(non_member_user, project_work_item)).to be_disallowed(
-          :admin_work_item, :update_work_item, :delete_work_item,
-          :admin_parent_link, :admin_work_item_link, :report_spam, :move_work_item, :clone_work_item,
-          :summarize_comments
-        )
-        expect(permissions(non_member_user, project_confidential_work_item)).to be_disallowed(
-          :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
-          :admin_parent_link, :admin_work_item_link, :create_note, :report_spam, :move_work_item, :clone_work_item,
-          :summarize_comments
-        )
+          it { expect_allowed(:read_work_item, :read_issue, :read_note, :create_note) }
+
+          it 'denies the permissions' do
+            expect_disallowed(
+              :admin_work_item, :update_work_item, :delete_work_item, :update_work_item_hierarchy, :admin_work_item_link,
+              :report_spam, :move_work_item, :clone_work_item
+            )
+          end
+
+          it 'denies summarize_comments', if: Gitlab.ee? do
+            expect_disallowed(:summarize_comments)
+          end
+        end
+
+        context 'with non_member_user on project_confidential_work_item' do
+          subject { permissions(non_member_user, project_confidential_work_item) }
+
+          it 'denies the permissions' do
+            expect_disallowed(
+              :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
+              :update_work_item_hierarchy, :admin_work_item_link, :create_note, :report_spam, :move_work_item, :clone_work_item
+            )
+          end
+
+          it 'denies summarize_comments', if: Gitlab.ee? do
+            expect_disallowed(:summarize_comments)
+          end
+        end
       end
 
-      it 'checks admin abilities for spam reporting', :enable_admin_mode do
-        expect(permissions(admin, project_work_item)).to be_allowed(:report_spam)
-        expect(permissions(admin, project_confidential_work_item)).to be_allowed(:report_spam)
+      context 'when checking admin abilities for spam reporting', :enable_admin_mode do
+        context 'with admin on project_work_item' do
+          subject { permissions(admin, project_work_item) }
+
+          it { expect_allowed(:report_spam) }
+        end
+
+        context 'with admin on project_confidential_work_item' do
+          subject { permissions(admin, project_confidential_work_item) }
+
+          it { expect_allowed(:report_spam) }
+        end
       end
 
-      it 'checks admin_work_item_link and admin_parent_link permissions with incident work items for guest members' do
-        expect(permissions(guest, incident_work_item)).to be_disallowed(:admin_work_item_link, :admin_parent_link)
+      context 'when checking admin_work_item_link and update_work_item_hierarchy permissions with incident work items for guest members' do
+        subject { permissions(guest, incident_work_item) }
+
+        it { expect_disallowed(:admin_work_item_link, :update_work_item_hierarchy) }
       end
 
-      it 'checks admin_work_item_link and admin_parent_link permissions with non-incident work items for guest members' do
-        expect(permissions(non_member_user, project_work_item)).to be_disallowed(:admin_work_item_link, :admin_parent_link)
+      context 'when checking admin_work_item_link and update_work_item_hierarchy permissions with non-incident work items for guest members' do
+        subject { permissions(non_member_user, project_work_item) }
+
+        it { expect_disallowed(:admin_work_item_link, :update_work_item_hierarchy) }
       end
     end
   end
@@ -146,18 +214,30 @@ RSpec.describe WorkItemPolicy, :aggregate_failures, feature_category: :team_plan
 
         # non-member abilities checks are extracted separately from shared examples because behaviour is different
         # between public and private groups when group level work items licence is enabled.
-        it 'checks non-member abilities' do
-          # disallowed
-          expect(permissions(non_member_user, work_item)).to be_disallowed(
-            :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
-            :admin_parent_link, :set_work_item_metadata, :admin_work_item_link, :create_note,
-            :move_work_item, :clone_work_item, :summarize_comments
-          )
-          expect(permissions(non_member_user, confidential_work_item)).to be_disallowed(
-            :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
-            :admin_parent_link, :set_work_item_metadata, :admin_work_item_link, :create_note,
-            :move_work_item, :clone_work_item, :summarize_comments
-          )
+        context 'when checking non-member abilities' do
+          context 'with non_member_user on work_item' do
+            subject { permissions(non_member_user, work_item) }
+
+            it 'denies the permissions' do
+              expect_disallowed(
+                :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
+                :update_work_item_hierarchy, :set_work_item_metadata, :admin_work_item_link, :create_note, :move_work_item,
+                :clone_work_item, :summarize_comments
+              )
+            end
+          end
+
+          context 'with non_member_user on confidential_work_item' do
+            subject { permissions(non_member_user, confidential_work_item) }
+
+            it 'denies the permissions' do
+              expect_disallowed(
+                :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
+                :update_work_item_hierarchy, :set_work_item_metadata, :admin_work_item_link, :create_note, :move_work_item,
+                :clone_work_item, :summarize_comments
+              )
+            end
+          end
         end
       end
     end
@@ -179,22 +259,31 @@ RSpec.describe WorkItemPolicy, :aggregate_failures, feature_category: :team_plan
 
         # non-member abilities checks are extracted separately from shared examples because behaviour is different
         # between public and private groups when group level work items licence is enabled.
-        it 'checks non-member abilities' do
-          # allowed
-          expect(permissions(non_member_user, work_item)).to be_allowed(
-            :read_work_item, :read_issue, :read_note, :create_note
-          )
+        context 'when checking non-member abilities' do
+          context 'with non_member_user on work_item' do
+            subject { permissions(non_member_user, work_item) }
 
-          # disallowed
-          expect(permissions(non_member_user, work_item)).to be_disallowed(
-            :admin_work_item, :update_work_item, :delete_work_item, :admin_parent_link, :set_work_item_metadata,
-            :admin_work_item_link, :move_work_item, :clone_work_item, :summarize_comments
-          )
-          expect(permissions(non_member_user, confidential_work_item)).to be_disallowed(
-            :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
-            :admin_parent_link, :set_work_item_metadata, :admin_work_item_link, :create_note,
-            :move_work_item, :clone_work_item, :summarize_comments
-          )
+            it { expect_allowed(:read_work_item, :read_issue, :read_note, :create_note) }
+
+            it 'denies the permissions' do
+              expect_disallowed(
+                :admin_work_item, :update_work_item, :delete_work_item, :update_work_item_hierarchy, :set_work_item_metadata,
+                :admin_work_item_link, :move_work_item, :clone_work_item, :summarize_comments
+              )
+            end
+          end
+
+          context 'with non_member_user on confidential_work_item' do
+            subject { permissions(non_member_user, confidential_work_item) }
+
+            it 'denies the permissions' do
+              expect_disallowed(
+                :read_work_item, :read_issue, :read_note, :admin_work_item, :update_work_item, :delete_work_item,
+                :update_work_item_hierarchy, :set_work_item_metadata, :admin_work_item_link, :create_note, :move_work_item,
+                :clone_work_item, :summarize_comments
+              )
+            end
+          end
         end
       end
     end
@@ -214,23 +303,38 @@ RSpec.describe WorkItemPolicy, :aggregate_failures, feature_category: :team_plan
       end
     end
 
-    it 'disallows administering and linking work items in an archived project' do
-      work_item = create(:work_item, project: archived_project)
+    context 'with a work item in an archived project' do
+      let(:work_item) { create(:work_item, project: archived_project) }
 
-      expect(permissions(member, work_item)).to be_disallowed(:admin_work_item, :admin_work_item_link, :admin_parent_link)
+      subject { permissions(member, work_item) }
+
+      it 'disallows administering and linking work items in an archived project' do
+        expect_disallowed(:admin_work_item, :admin_work_item_link, :update_work_item_hierarchy)
+      end
     end
 
-    it 'disallows administering and linking work items in a project whose group is scheduled for deletion' do
-      work_item = create(:work_item, project: pending_deletion_project)
+    context 'with a work item in a project whose group is scheduled for deletion' do
+      let(:work_item) { create(:work_item, project: pending_deletion_project) }
 
-      expect(permissions(member, work_item)).to be_disallowed(:admin_work_item, :admin_work_item_link, :admin_parent_link)
+      subject { permissions(member, work_item) }
+
+      it 'disallows administering and linking work items in a project whose group is scheduled for deletion' do
+        expect_disallowed(:admin_work_item, :admin_work_item_link, :update_work_item_hierarchy)
+      end
     end
 
-    it 'disallows linking group level work items in a group scheduled for deletion', if: Gitlab.ee? do
-      stub_licensed_features(epics: true)
-      work_item = create(:work_item, :group_level, namespace: pending_deletion_group)
+    context 'with a group level work item in a group scheduled for deletion', if: Gitlab.ee? do
+      let(:work_item) { create(:work_item, :group_level, namespace: pending_deletion_group) }
 
-      expect(permissions(member, work_item)).to be_disallowed(:admin_work_item_link, :admin_parent_link)
+      before do
+        stub_licensed_features(epics: true)
+      end
+
+      subject { permissions(member, work_item) }
+
+      it 'disallows linking group level work items in a group scheduled for deletion' do
+        expect_disallowed(:admin_work_item_link, :update_work_item_hierarchy)
+      end
     end
   end
 end

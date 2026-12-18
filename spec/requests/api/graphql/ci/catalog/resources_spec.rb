@@ -130,6 +130,22 @@ RSpec.describe 'Query.ciCatalogResources', feature_category: :pipeline_compositi
     end
   end
 
+  describe 'excludeVerificationLevel argument' do
+    let(:query) do
+      graphql_query_for('ciCatalogResources', { excludeVerificationLevel: :GITLAB_MAINTAINED }, 'nodes { id }')
+    end
+
+    before do
+      public_resource.update!(verification_level: :gitlab_maintained)
+    end
+
+    it 'leaves out the resources with that verification level' do
+      post_query
+
+      expect(graphql_data_at(:ciCatalogResources, :nodes)).to contain_exactly(a_graphql_entity_for(private_resource))
+    end
+  end
+
   describe 'catalog resources topics' do
     it 'returns array if there are no topics set' do
       post_graphql(query, current_user: user)
@@ -411,9 +427,188 @@ RSpec.describe 'Query.ciCatalogResources', feature_category: :pipeline_compositi
     with_them do
       it 'keeps the per-resource limit within the page size' do
         expect(Ci::Catalog::Resources::Version).to receive(:versions_for_catalog_resources)
-          .with(anything, limit: limit).and_call_original
+          .with(anything, limit: limit, preload_components: false).and_call_original
 
         versions_for("first: #{first}", 'nodes { name }')
+      end
+    end
+
+    context 'when the page is not a bare first' do
+      let(:selection) do
+        'count pageInfo { hasNextPage hasPreviousPage startCursor endCursor } nodes { name author { id } }'
+      end
+
+      def loaded_versions
+        loaded = 0
+        callback = ->(*, payload) do
+          loaded += payload[:record_count] if payload[:class_name] == Ci::Catalog::Resources::Version.name
+        end
+
+        ActiveSupport::Notifications.subscribed(callback, 'instantiation.active_record') { yield }
+
+        loaded
+      end
+
+      it 'loads only the versions on the page' do
+        expect(loaded_versions { versions_for('last: 1', 'nodes { name }') }).to eq(1)
+      end
+
+      it 'counts every version without loading them' do
+        expect(loaded_versions { expect(versions_for('first: 1', 'count')).to eq({ 'count' => 3 }) }).to eq(0)
+      end
+
+      where(:versions_args) do
+        [
+          'last: 1',
+          'last: 5',
+          'first: 1, last: 1',
+          'first: 2, after: "%{cursor}"',
+          'last: 1, before: "%{cursor}"',
+          'first: 1, after: "%{cursor}", before: "%{cursor}"'
+        ]
+      end
+
+      with_them do
+        it 'returns the same page and cursors as loading every version' do
+          cursor = versions_for('first: 1', 'pageInfo { endCursor }').dig('pageInfo', 'endCursor')
+          args = format(versions_args, cursor: cursor)
+          windowed = versions_for(args, selection)
+
+          stub_feature_flags(ci_catalog_windowed_versions_loading: false)
+
+          expect(versions_for(args, selection)).to eq(windowed)
+        end
+      end
+
+      context 'when ci_catalog_windowed_versions_loading is disabled' do
+        before do
+          stub_feature_flags(ci_catalog_windowed_versions_loading: false)
+        end
+
+        it 'loads every version' do
+          expect(loaded_versions { versions_for('last: 1', 'nodes { name }') }).to eq(3)
+        end
+      end
+    end
+  end
+
+  describe 'component include paths' do
+    let(:ctx) { { current_user: user } }
+
+    def query_for(versions_args, version_fields = 'path')
+      graphql_query_for(:ciCatalogResources, {}, <<~GQL)
+        nodes { versions(#{versions_args}) { nodes { #{version_fields} components { nodes { includePath } } } } }
+      GQL
+    end
+
+    def create_resource_with_components
+      resource = create(:ci_catalog_resource, :published,
+        project: create(:project, :public, namespace: create(:group, developers: user)))
+      version = create(:ci_catalog_resource_version, catalog_resource: resource, semver: '1.0.0')
+      create_list(:ci_catalog_resource_component, 2, version: version)
+    end
+
+    def control_for(query)
+      2.times { create_resource_with_components }
+      run_with_clean_state(query, context: ctx)
+
+      ActiveRecord::QueryRecorder.new { run_with_clean_state(query, context: ctx) }
+    end
+
+    it 'does not query per resource for a bare first' do
+      query = query_for('first: 1')
+      control = control_for(query)
+
+      2.times { create_resource_with_components }
+
+      expect { run_with_clean_state(query, context: ctx) }.not_to exceed_query_limit(control)
+    end
+
+    it 'queries only the page per resource for other pages', :aggregate_failures do
+      query = query_for('last: 1')
+      control = control_for(query)
+
+      2.times { create_resource_with_components }
+
+      recorder = ActiveRecord::QueryRecorder.new { run_with_clean_state(query, context: ctx) }
+      project_queries = ->(log) { log.count { |sql| sql.match?(/FROM "(projects|routes)"/) } }
+
+      expect(recorder.count).to eq(control.count + 2)
+      expect(project_queries.call(recorder.log)).to eq(project_queries.call(control.log))
+    end
+
+    it 'also queries the releases per resource when a field reads them' do
+      query = query_for('last: 1', 'path author { id }')
+      control = control_for(query)
+
+      2.times { create_resource_with_components }
+
+      recorder = ActiveRecord::QueryRecorder.new { run_with_clean_state(query, context: ctx) }
+
+      expect(recorder.count).to eq(control.count + (2 * 2))
+    end
+
+    it 'returns the same component cursors whether or not the flag is enabled' do
+      create_resource_with_components
+      query = graphql_query_for(:ciCatalogResources, {}, <<~GQL)
+        nodes { versions(first: 1) { nodes { components(first: 1) { pageInfo { endCursor } } } } }
+      GQL
+
+      windowed = run_with_clean_state(query, context: ctx).to_h
+
+      stub_feature_flags(ci_catalog_windowed_versions_loading: false)
+
+      expect(run_with_clean_state(query, context: ctx).to_h).to eq(windowed)
+    end
+  end
+
+  describe 'granular token authorization' do
+    let_it_be(:other_resource) { create(:ci_catalog_resource, :published, project: project) }
+
+    let(:query) { 'query { ciCatalogResources { nodes { id } } }' }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+    let(:resource_ids) { graphql_data_at(:ciCatalogResources, :nodes).pluck('id') }
+    let(:read_catalog_resource) do
+      ::Authz::PermissionGroups::Assignable.preferred_for_permission(:read_catalog_resource).name
+    end
+
+    context 'with a legacy token' do
+      let(:pat) { create(:personal_access_token, user: user) }
+
+      it 'returns every resource the user can read', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(resource_ids).to match_array(
+          [private_resource, other_resource, public_resource].map { |resource| global_id_of(resource).to_s }
+        )
+      end
+    end
+
+    context 'with a granular token that holds read_catalog_resource on one project' do
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(private_project),
+          permissions: [read_catalog_resource])
+      end
+
+      it 'drops the private resources of the other projects the user can read', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(resource_ids).to match_array(
+          [private_resource, public_resource].map { |resource| global_id_of(resource).to_s }
+        )
+      end
+    end
+
+    context 'with a granular token without read_catalog_resource' do
+      let(:pat) { create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(private_project)) }
+
+      it 'returns only the public resource', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(resource_ids).to contain_exactly(global_id_of(public_resource).to_s)
       end
     end
   end

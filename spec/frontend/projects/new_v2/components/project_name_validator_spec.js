@@ -98,6 +98,13 @@ describe('Project name availability alert', () => {
     });
   });
 
+  it('emits on-loading while the availability query runs', async () => {
+    await createComponent({ projectName: 'Test 1' });
+    await waitForQuery();
+
+    expect(wrapper.emitted('on-loading')).toEqual([[true], [false]]);
+  });
+
   describe('when namespace path is missing', () => {
     it('query does not run', async () => {
       const mockHandler = jest.fn();

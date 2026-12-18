@@ -11,6 +11,14 @@ RSpec.describe ::Gitlab::XmlConverter do
     context "when the xml is valid" do
       let(:xml_data) { '<root><key>value</key></root>' }
 
+      it 'allows the caller to update the document before conversion' do
+        converter = described_class.new(xml_data) do |document|
+          document.at_xpath('/root/key').content = 'updated'
+        end
+
+        expect(converter.to_h).to eq('root' => { 'key' => 'updated' })
+      end
+
       it "parses the xml with huge option" do
         expect(Nokogiri).to receive(:XML).and_wrap_original do |original_method, *args, &block|
           expect(block).to be(Proc.new(&:huge))
@@ -18,6 +26,14 @@ RSpec.describe ::Gitlab::XmlConverter do
         end
 
         expect(to_h).to eq('root' => { 'key' => 'value' })
+      end
+    end
+
+    context 'when text appears alongside child elements' do
+      let(:xml_data) { '<root>Text<child>one</child><child>two</child></root>' }
+
+      it 'keeps the child elements and their text' do
+        expect(to_h.fetch('root')).to include('child' => %w[one two])
       end
     end
 
@@ -41,7 +57,7 @@ RSpec.describe ::Gitlab::XmlConverter do
       let(:xml_data) { '' }
 
       it "returns nil" do
-        expect(to_h).to eq(nil)
+        expect(to_h).to be_nil
       end
     end
   end

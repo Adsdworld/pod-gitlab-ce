@@ -228,11 +228,12 @@ RSpec.describe API::Issues, :aggregate_failures, feature_category: :team_plannin
       expect(json_response['confidential']).to be_falsy
       expect(json_response['assignee']['name']).to eq(user2.name)
       expect(json_response['assignees'].first['name']).to eq(user2.name)
+      expect(json_response['lock_version']).to be_an(Integer)
     end
 
     context 'when creating an issue with labels past the work item labels limit' do
       before do
-        stub_const('Issue::MAX_NUMBER_OF_LABELS', 1)
+        stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
       end
 
       it 'returns 400 and does not create the issue', :aggregate_failures do
@@ -1056,22 +1057,25 @@ RSpec.describe API::Issues, :aggregate_failures, feature_category: :team_plannin
           'milestone_id' => {
             type: 'integer',
             description: 'Global ID of a milestone to assign to the issue. Set to `0` or leave empty to unassign the ' \
-              'milestone.'
+              'milestone. To find the ID, retrieve an issue that has the milestone assigned and use its ' \
+              '`milestone.id` value.'
           },
           'milestone' => {
             type: 'string',
-            description: 'The title of a project or ancestor-group milestone to assign the issue to.'
+            description: 'The title of a project or ancestor-group milestone to assign the issue to. The title is ' \
+              'matched exactly and is case-sensitive.'
           },
           'labels' => {
             type: 'string',
             description: 'Comma-separated list of label names. `None` means no labels are assigned. `Any` means at ' \
               'least one label is assigned. `No+Label` (deprecated) means no labels are assigned. Set to an empty ' \
               'string to unassign all labels. If a label does not already exist, this creates a new project label ' \
-              'and assigns it to the issue. Predefined names are case-insensitive.'
+              'and assigns it to the issue. Predefined names are case-insensitive. An issue cannot have more than ' \
+              '100 labels.'
           },
           'confidential' => {
             type: 'boolean',
-            description: 'If `true`, the issue is confidential.'
+            description: 'If `true`, the issue is confidential. If not set, a new issue is not confidential.'
           }
         },
         required: %w[id title],

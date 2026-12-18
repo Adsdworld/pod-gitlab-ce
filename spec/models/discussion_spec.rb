@@ -83,7 +83,7 @@ RSpec.describe Discussion, feature_category: :team_planning do
   end
 
   describe '#cache_key' do
-    let(:notes_sha) { Digest::SHA1.hexdigest("#{subject.notes[0].post_processed_cache_key}:#{subject.notes[1].post_processed_cache_key}:#{subject.notes[2].post_processed_cache_key}") }
+    let(:notes_sha) { Digest::SHA1.hexdigest(subject.notes.map(&:post_processed_cache_key).join(':')) }
 
     it 'returns the cache key' do
       expect(subject.cache_key).to eq("#{described_class::CACHE_VERSION}:#{subject.id}:#{notes_sha}:")

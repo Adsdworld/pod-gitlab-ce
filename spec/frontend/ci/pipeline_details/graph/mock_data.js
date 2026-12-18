@@ -45,94 +45,6 @@ export const mockPipelinePermissions = {
   },
 };
 
-const downstream = {
-  nodes: [
-    {
-      id: 175,
-      iid: '38',
-      path: '/root/elemenohpee/-/pipelines/175',
-      retryable: true,
-      cancelable: false,
-      status: {
-        id: '70',
-        group: 'success',
-        label: 'passed',
-        icon: 'status_success',
-        text: 'Success',
-        __typename: 'DetailedStatus',
-      },
-      sourceJob: {
-        name: 'test_c',
-        id: '71',
-        retried: false,
-        __typename: 'CiJob',
-      },
-      project: {
-        id: 'gid://gitlab/Project/25',
-        name: 'elemenohpee',
-        fullPath: 'root/elemenohpee',
-        __typename: 'Project',
-      },
-      __typename: 'Pipeline',
-      multiproject: true,
-    },
-    {
-      id: 181,
-      iid: '27',
-      path: '/root/abcd-dag/-/pipelines/181',
-      retryable: true,
-      cancelable: false,
-      status: {
-        id: '72',
-        group: 'success',
-        label: 'passed',
-        icon: 'status_success',
-        text: 'Success',
-        __typename: 'DetailedStatus',
-      },
-      sourceJob: {
-        id: '73',
-        name: 'test_d',
-        retried: true,
-        __typename: 'CiJob',
-      },
-      project: {
-        id: 'gid://gitlab/Project/23',
-        name: 'abcd-dag',
-        fullPath: 'root/abcd-dag',
-        __typename: 'Project',
-      },
-      __typename: 'Pipeline',
-      multiproject: false,
-    },
-  ],
-};
-
-const upstream = {
-  id: 161,
-  iid: '24',
-  path: '/root/abcd-dag/-/pipelines/161',
-  retryable: true,
-  cancelable: false,
-  status: {
-    id: '74',
-    group: 'success',
-    label: 'passed',
-    icon: 'status_success',
-    text: 'Success',
-    __typename: 'DetailedStatus',
-  },
-  sourceJob: null,
-  project: {
-    id: 'gid://gitlab/Project/23',
-    name: 'abcd-dag',
-    fullPath: 'root/abcd-dag',
-    __typename: 'Project',
-  },
-  __typename: 'Pipeline',
-  multiproject: true,
-};
-
 export const wrappedPipelineReturn = {
   data: {
     project: {
@@ -257,14 +169,6 @@ export const wrappedPipelineReturn = {
 };
 
 export const generateResponse = (raw, mockPath) => unwrapPipelineData(mockPath, raw.data);
-
-export const pipelineWithUpstreamDownstream = (base) => {
-  const pip = { ...base };
-  pip.data.project.pipeline.downstream = downstream;
-  pip.data.project.pipeline.upstream = upstream;
-
-  return generateResponse(pip, 'root/abcd-dag');
-};
 
 export const mapCallouts = (callouts) =>
   callouts.map((callout) => {

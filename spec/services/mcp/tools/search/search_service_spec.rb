@@ -129,7 +129,8 @@ RSpec.describe Mcp::Tools::Search::SearchService, feature_category: :mcp_server 
       let(:arguments) { { scope: 'work_items', search: 'test query' } }
 
       it 'selects the global search tool' do
-        expect(mock_tool_global).to receive(:execute).with(request: request, params: params).and_return(mock_response)
+        expect(mock_tool_global).to receive(:execute)
+          .with(request: request, params: params, reject_unknown_arguments: false).and_return(mock_response)
 
         result = service.execute(request: request, params: params)
 
@@ -145,7 +146,7 @@ RSpec.describe Mcp::Tools::Search::SearchService, feature_category: :mcp_server 
 
       it 'selects the group search tool and transforms arguments' do
         expect(mock_tool_group).to receive(:execute).with(request: request,
-          params: transformed_params).and_return(mock_response)
+          params: transformed_params, reject_unknown_arguments: false).and_return(mock_response)
 
         result = service.execute(request: request, params: params)
 
@@ -161,7 +162,7 @@ RSpec.describe Mcp::Tools::Search::SearchService, feature_category: :mcp_server 
 
       it 'selects the project search tool and transforms arguments' do
         expect(mock_tool_project).to receive(:execute).with(request: request,
-          params: transformed_params).and_return(mock_response)
+          params: transformed_params, reject_unknown_arguments: false).and_return(mock_response)
 
         result = service.execute(request: request, params: params)
 
@@ -180,13 +181,121 @@ RSpec.describe Mcp::Tools::Search::SearchService, feature_category: :mcp_server 
 
       it 'prioritizes project search over group search' do
         expect(mock_tool_project).to receive(:execute).with(request: request,
-          params: transformed_params).and_return(mock_response)
+          params: transformed_params, reject_unknown_arguments: false).and_return(mock_response)
 
         result = service.execute(request: request, params: params)
 
         expect(result).to eq(
           mock_response.merge(dispatch: { tool_name: 'gitlab_search_in_project' })
         )
+      end
+    end
+
+    describe 'scope validation by search level' do
+      let_it_be(:user) { create(:user) }
+      let_it_be(:group) { create(:group, developers: [user]) }
+      let_it_be(:project) { create(:project, group: group) }
+
+      before do
+        service.set_cred(current_user: user)
+      end
+
+      shared_examples 'rejects the scope before dispatch' do |expected_message|
+        it 'returns a bad request error and executes no sub-tool' do
+          tools.each { |tool| allow(tool).to receive(:execute) }
+
+          result = service.execute(request: request, params: params)
+
+          expect(result[:isError]).to be true
+          expect(result[:reason]).to eq(:bad_request)
+          expect(result[:content].first[:text]).to include(*expected_message)
+          tools.each { |tool| expect(tool).not_to have_received(:execute) }
+        end
+      end
+
+      context 'with a project-only scope and no container' do
+        let(:arguments) { { scope: 'blobs', search: 'test query' } }
+
+        it_behaves_like 'rejects the scope before dispatch',
+          ["scope 'blobs' is not available for instance-wide search", 'Valid scopes:', 'provide project_id']
+      end
+
+      context 'with a project-only scope and a group_id' do
+        let(:arguments) { { scope: 'commits', search: 'test query', group_id: group.full_path } }
+
+        it_behaves_like 'rejects the scope before dispatch',
+          ["scope 'commits' is not available for group search", 'Valid scopes:', 'provide project_id']
+      end
+
+      context 'with a global-only scope and a project_id' do
+        let(:arguments) { { scope: 'snippet_titles', search: 'test query', project_id: project.full_path } }
+
+        it_behaves_like 'rejects the scope before dispatch',
+          ["scope 'snippet_titles' is not available for project search", 'Valid scopes:']
+
+        it 'gives no hint because no narrower level supports the scope' do
+          result = service.execute(request: request, params: params)
+
+          expect(result[:content].first[:text]).not_to include('To use this scope')
+        end
+      end
+
+      context 'with a project-only scope and a project_id' do
+        let(:arguments) { { scope: 'commits', search: 'test query', project_id: project.full_path } }
+
+        it 'dispatches to the project search tool' do
+          expect(mock_tool_project).to receive(:execute).and_return(mock_response)
+
+          result = service.execute(request: request, params: params)
+
+          expect(result[:dispatch]).to eq(tool_name: 'gitlab_search_in_project')
+        end
+      end
+
+      context 'with a container that cannot be resolved' do
+        let(:arguments) { { scope: 'commits', search: 'test query', group_id: 'missing-group' } }
+
+        it 'leaves the scope to the search endpoint' do
+          expect(mock_tool_group).to receive(:execute).and_return(mock_response)
+
+          result = service.execute(request: request, params: params)
+
+          expect(result[:dispatch]).to eq(tool_name: 'gitlab_search_in_group')
+        end
+      end
+
+      context 'with a container the user cannot read' do
+        let_it_be(:private_group) { create(:group, :private) }
+        let(:arguments) { { scope: 'commits', search: 'test query', group_id: private_group.full_path } }
+
+        it 'leaves the scope to the search endpoint' do
+          expect(mock_tool_group).to receive(:execute).and_return(mock_response)
+
+          result = service.execute(request: request, params: params)
+
+          expect(result[:dispatch]).to eq(tool_name: 'gitlab_search_in_group')
+        end
+      end
+
+      context 'with work_items at every level' do
+        {
+          mock_tool_global: -> { {} },
+          mock_tool_group: -> { { group_id: group.full_path } },
+          mock_tool_project: -> { { project_id: project.full_path } }
+        }.each do |tool_name, container|
+          context "with #{tool_name}" do
+            let(:arguments) { { scope: 'work_items', search: 'test query', **instance_exec(&container) } }
+
+            it 'is accepted' do
+              tool = public_send(tool_name)
+              expect(tool).to receive(:execute).and_return(mock_response)
+
+              result = service.execute(request: request, params: params)
+
+              expect(result[:isError]).to be false
+            end
+          end
+        end
       end
     end
 

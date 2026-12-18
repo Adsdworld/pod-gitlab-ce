@@ -3,7 +3,7 @@
 module ExpandVariables
   VariableExpansionError = Class.new(StandardError)
 
-  VARIABLES_REGEXP = /\$([a-zA-Z_][a-zA-Z0-9_]*)|\${\g<1>}|%\g<1>%/
+  VARIABLES_REGEXP = /\$([a-zA-Z_][a-zA-Z0-9_]*+)|\${\g<1>}|%\g<1>%/
 
   class << self
     def expand(value, variables, expand_file_refs: true, fail_on_masked: false)

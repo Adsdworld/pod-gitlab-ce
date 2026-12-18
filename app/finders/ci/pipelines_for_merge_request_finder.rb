@@ -86,7 +86,7 @@ module Ci
     end
 
     def triggered_for_branch
-      source_project.all_pipelines.ci_branch_sources.for_branch(source_branch)
+      ::Ci::ProjectPipelines.new(source_project).all_pipelines(branch: source_branch).ci_branch_sources
     end
 
     def sort(pipelines)

@@ -77,8 +77,15 @@ RSpec.describe Branches::DeleteMergedService, feature_category: :source_code_man
     context 'open merge requests' do
       it 'does not delete branches from open merge requests' do
         forked_project = fork_project(project)
-        create(:merge_request, :opened, source_project: project, target_project: project, source_branch: 'branch-merged', target_branch: 'master')
-        create(:merge_request, :opened, source_project: forked_project, target_project: project, target_branch: 'improve/awesome', source_branch: 'master')
+        create(
+          :merge_request, :skip_diff_creation, :opened,
+          source_project: project, target_project: project, source_branch: 'branch-merged', target_branch: 'master'
+        )
+        create(
+          :merge_request, :skip_diff_creation, :opened,
+          source_project: forked_project, target_project: project,
+          target_branch: 'improve/awesome', source_branch: 'master'
+        )
 
         service.execute
 

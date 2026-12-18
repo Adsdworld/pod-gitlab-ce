@@ -3,15 +3,15 @@ import { getStorageTabMetadata } from '../utils';
 import { parseProjectProvideData } from './utils';
 
 export const getProjectStorageTabMetadata = () => {
-  const ProjectStorageApp = () => {
+  const ProjectStorageUsageApp = () => {
     const component = import(
-      /* webpackChunkName: 'uq_storage_project' */ './components/project_storage_app.vue'
+      /* webpackChunkName: 'uq_storage_project' */ './components/project_storage_usage_app.vue'
     );
     return createAsyncTabContentWrapper(component);
   };
 
   return getStorageTabMetadata({
-    vueComponent: ProjectStorageApp,
+    vueComponent: ProjectStorageUsageApp,
     parseProvideData: parseProjectProvideData,
   });
 };

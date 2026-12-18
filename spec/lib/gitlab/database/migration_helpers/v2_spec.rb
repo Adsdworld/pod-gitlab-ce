@@ -354,7 +354,7 @@ RSpec.describe Gitlab::Database::MigrationHelpers::V2, feature_category: :databa
     let(:env) { { 'DISABLE_LOCK_RETRIES' => 'true' } }
 
     it 'sets the migration class name in the logs' do
-      model.with_lock_retries(env: env, logger: in_memory_logger) {}
+      model.with_lock_retries(env: env, logger: in_memory_logger) { nil }
 
       buffer.rewind
       expect(buffer.read).to include("\"class_name\":\"#{model.class}\"")
@@ -368,7 +368,7 @@ RSpec.describe Gitlab::Database::MigrationHelpers::V2, feature_category: :databa
         expect(Gitlab::Database::WithLockRetries).to receive(:new).and_return(with_lock_retries)
         expect(with_lock_retries).to receive(:run).with(raise_on_exhaustion: raise_on_exhaustion)
 
-        model.with_lock_retries(env: env, logger: in_memory_logger, raise_on_exhaustion: raise_on_exhaustion) {}
+        model.with_lock_retries(env: env, logger: in_memory_logger, raise_on_exhaustion: raise_on_exhaustion) { nil }
       end
     end
 
@@ -377,7 +377,7 @@ RSpec.describe Gitlab::Database::MigrationHelpers::V2, feature_category: :databa
       expect(Gitlab::Database::WithLockRetries).to receive(:new).and_return(with_lock_retries)
       expect(with_lock_retries).to receive(:run).with(raise_on_exhaustion: true)
 
-      model.with_lock_retries(env: env, logger: in_memory_logger) {}
+      model.with_lock_retries(env: env, logger: in_memory_logger) { nil }
     end
 
     it 'defaults to disallowing sub-transactions' do
@@ -385,7 +385,7 @@ RSpec.describe Gitlab::Database::MigrationHelpers::V2, feature_category: :databa
       expect(Gitlab::Database::WithLockRetries).to receive(:new).with(hash_including(allow_savepoints: false)).and_return(with_lock_retries)
       expect(with_lock_retries).to receive(:run).with(raise_on_exhaustion: true)
 
-      model.with_lock_retries(env: env, logger: in_memory_logger) {}
+      model.with_lock_retries(env: env, logger: in_memory_logger) { nil }
     end
 
     context 'when in transaction' do
@@ -421,7 +421,7 @@ RSpec.describe Gitlab::Database::MigrationHelpers::V2, feature_category: :databa
 
         it 'raises an exception' do
           expect do
-            model.with_lock_retries(env: env, logger: in_memory_logger) {}
+            model.with_lock_retries(env: env, logger: in_memory_logger) { nil }
           end.to raise_error(error_msg)
         end
       end

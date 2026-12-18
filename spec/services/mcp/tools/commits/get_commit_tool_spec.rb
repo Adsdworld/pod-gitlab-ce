@@ -19,11 +19,11 @@ RSpec.describe Mcp::Tools::Commits::GetCommitTool, feature_category: :mcp_server
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('project')
+    it 'does not register an explicit operation name' do
+      expect(tool.operation_name).to be_nil
     end
 
     it 'loads the committed GraphQL operation' do

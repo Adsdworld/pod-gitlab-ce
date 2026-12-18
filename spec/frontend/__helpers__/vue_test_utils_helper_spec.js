@@ -35,7 +35,7 @@ describe('Vue test utils helpers', () => {
         ${undefined}
         ${1}
         ${''}
-      `('should warn with an error when the wrapper is $wrapper', ({ wrapper }) => {
+      `('should warn with an error for the wrapper $wrapper', ({ wrapper }) => {
         extendedWrapper(wrapper);
         /* eslint-disable no-console */
         expect(console.warn).toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe('Vue test utils helpers', () => {
         expect(mockComponent.findByTestId(testId).findByTestId(nestedTestId).exists()).toBe(true);
       });
 
-      it('does not throw when the finder itself finds nothing', () => {
+      it('does not throw for a finder with no match', () => {
         // VTU (both Vue 2's `ErrorWrapper` and Vue 3's throwing Proxy) only guarantees
         // `exists()` on a miss; chaining a further finder off it is not something either
         // library supports, so the contract here is just "extending a miss is safe".

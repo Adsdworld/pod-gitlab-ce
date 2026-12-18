@@ -67,6 +67,27 @@ describe('Terraform extension', () => {
     expect(wrapper.emitted('loaded')[0]).toContain(2);
   });
 
+  describe.each`
+    responseType                   | response                                             | icon
+    ${'only valid reports'}        | ${{ 0: validPlanWithName, 1: validPlanWithoutName }} | ${'success'}
+    ${'valid and invalid reports'} | ${{ 0: validPlanWithName, 1: invalidPlanWithName }}  | ${'warning'}
+    ${'no reports'}                | ${{}}                                                | ${'warning'}
+  `('when it receives $responseType', ({ response, icon }) => {
+    beforeEach(async () => {
+      mockPollingApi(HTTP_STATUS_OK, response, {});
+      createComponent();
+      await waitForPromises();
+    });
+
+    it(`shows the ${icon} icon`, () => {
+      expect(findWidget().props('statusIconName')).toBe(icon);
+    });
+
+    it(`emits the ${icon} icon to the grouped widget`, () => {
+      expect(wrapper.emitted('loaded')[0][1]).toBe(icon);
+    });
+  });
+
   it('does not emit loaded while the report is parsing', async () => {
     mockPollingApi(HTTP_STATUS_NO_CONTENT, '', { 'poll-interval': 3000 });
     createComponent();
@@ -106,6 +127,11 @@ describe('Terraform extension', () => {
         await waitForPromises();
 
         expect(findListItem(0).text()).toContain('A Terraform report failed to generate.');
+      });
+
+      it('shows the failed icon and emits failed to the grouped widget', () => {
+        expect(wrapper.emitted('loaded')[0]).toEqual([0, 'failed']);
+        expect(wrapper.findByTestId('status-failed-icon').exists()).toBe(true);
       });
     });
 

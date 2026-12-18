@@ -2,7 +2,7 @@
 
 helper.all_changed_files.each do |filename|
   next unless filename.end_with?('.rb')
-  next if filename.start_with?('spec/', 'ee/spec/', 'jh/spec/')
+  next if filename.match?(::Tooling::Danger::SpecOnly::SPEC_FILE_REGEX)
 
   bulk_database_actions.add_suggestions_for(filename)
 end

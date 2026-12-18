@@ -5,7 +5,7 @@ module Types
     class RunnerAccessLevelEnum < BaseEnum
       graphql_name 'CiRunnerAccessLevel'
 
-      ::Ci::Runner.access_levels.keys.each do |type|
+      ::Ci::Runner.access_levels.each_key do |type|
         value type.upcase,
           description: "A runner that is #{type.tr('_', ' ')}.",
           value: type

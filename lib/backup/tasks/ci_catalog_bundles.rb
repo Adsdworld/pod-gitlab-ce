@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class CiCatalogBundles < Task
-      def self.id = 'ci_catalog_bundles'
+      def self.id
+        'ci_catalog_bundles'
+      end
 
       def human_name
         _('CI catalog bundles')

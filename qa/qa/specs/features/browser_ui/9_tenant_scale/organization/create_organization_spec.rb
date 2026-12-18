@@ -21,7 +21,7 @@ module QA
         Runtime::Feature.enable(:org_stage_experimental)
         example.run
         Runtime::Feature.disable(:org_stage_experimental)
-        Runtime::Feature.disable(:ui_for_organizations)
+        Runtime::Feature.remove(:ui_for_organizations)
       end
 
       it 'is created' do

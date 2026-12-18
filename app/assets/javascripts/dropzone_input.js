@@ -11,8 +11,6 @@ import PasteMarkdownTable from './behaviors/markdown/paste_markdown_table';
 import axios from './lib/utils/axios_utils';
 import csrf from './lib/utils/csrf';
 
-Dropzone.autoDiscover = false;
-
 /**
  * Return the error message string from the given response.
  *
@@ -94,6 +92,8 @@ export default function dropzoneInput(form, config = { parallelUploads: 2 }) {
     uploadMultiple: false,
     headers: csrf.headers,
     previewContainer: false,
+    // GitLab shows no previews. A thumbnail of an image the browser cannot decode emits `error`.
+    createImageThumbnails: false,
     ...config,
     dragover: () => {
       $mdArea.addClass('is-dropzone-hover');

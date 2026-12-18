@@ -9,7 +9,7 @@ export const getAuthorFromCommit = (commit) => {
   if (commit.author) {
     return {
       username: commit.author.name,
-      path: commit.author.webUrl,
+      path: commit.author.webPath,
       avatar_url: commit.author.avatarUrl,
     };
   }
@@ -31,7 +31,7 @@ export const getCommitFromDeploymentNode = (deploymentNode) => {
   }
   return {
     title: deploymentNode.commit.message,
-    commitUrl: deploymentNode.commit.webUrl,
+    commitUrl: deploymentNode.commit.webPath,
     shortSha: deploymentNode.commit.shortId,
     tag: deploymentNode.tag,
     commitRef: {

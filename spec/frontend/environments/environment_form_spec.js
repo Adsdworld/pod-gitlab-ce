@@ -172,10 +172,14 @@ describe('~/environments/components/form.vue', () => {
       });
     });
 
-    it('submits when the form does', async () => {
-      await wrapper.findByRole('form', { title: 'environment' }).trigger('submit');
+    describe('when the form is submitted', () => {
+      beforeEach(async () => {
+        await wrapper.findByRole('form', { title: 'environment' }).trigger('submit');
+      });
 
-      expect(wrapper.emitted('submit')).toEqual([[]]);
+      it('emits submit', () => {
+        expect(wrapper.emitted('submit')).toEqual([[]]);
+      });
     });
   });
 
@@ -274,12 +278,16 @@ describe('~/environments/components/form.vue', () => {
       });
     });
 
-    it('sets the markdown value when provided', () => {
-      wrapper = createWrapper({
-        environment: { name: 'production', externalUrl: '', description: 'some-description' },
+    describe('when a description is provided', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({
+          environment: { name: 'production', externalUrl: '', description: 'some-description' },
+        });
       });
 
-      expect(findMarkdownField().props('value')).toBe('some-description');
+      it('sets the markdown value', () => {
+        expect(findMarkdownField().props('value')).toBe('some-description');
+      });
     });
 
     it('emits changes on user input', async () => {
@@ -446,16 +454,18 @@ describe('~/environments/components/form.vue', () => {
       expect(findNamespaceSelector().props('namespace')).toBe('agent');
     });
 
-    it('clears namespace selector when another agent was selected', async () => {
-      expect(findNamespaceSelector().props('namespace')).toBe('agent');
+    describe('when another agent was selected', () => {
+      beforeEach(async () => {
+        findAgentSelector().vm.$emit('select', '1');
+        await nextTick();
+      });
 
-      findAgentSelector().vm.$emit('select', '1');
-      await nextTick();
-
-      expect(findNamespaceSelector().props('namespace')).toBe(null);
+      it('clears namespace selector', () => {
+        expect(findNamespaceSelector().props('namespace')).toBe(null);
+      });
     });
 
-    it('renders the flux resource selector when the namespace is selected', () => {
+    it('renders the flux resource selector', () => {
       expect(findFluxResourceSelector().props()).toEqual({
         namespace: 'agent',
         fluxResourcePath: '',

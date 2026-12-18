@@ -44,7 +44,7 @@ RSpec.describe Organizations::CreateService, feature_category: :organization do
           expect(created_organization.path).to eq(params[:path])
           expect(created_organization.description).to eq(params[:description])
           expect(created_organization.avatar.filename).to eq(avatar_filename)
-          expect(created_organization.owner?(current_user)).to be(true)
+          expect(::Organizations::OrganizationUser.owner?(created_organization, current_user)).to be(true)
         end
       end
 

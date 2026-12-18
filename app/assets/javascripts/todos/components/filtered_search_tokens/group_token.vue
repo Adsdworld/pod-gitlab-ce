@@ -1,5 +1,4 @@
 <script>
-import { __ } from '~/locale';
 import Api from '~/api';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
 import searchTodosGroupsQuery from '../queries/search_todos_groups.query.graphql';
@@ -7,9 +6,6 @@ import AsyncToken from './async_token.vue';
 
 export default {
   name: 'GroupToken',
-  i18n: {
-    suggestionsFetchError: __('There was a problem fetching groups.'),
-  },
   components: {
     AsyncToken,
   },
@@ -43,7 +39,7 @@ export default {
   <async-token
     :fetch-suggestions="fetchGroups"
     :fetch-active-token-value="fetchGroup"
-    :suggestions-fetch-error="$options.i18n.suggestionsFetchError"
+    :suggestions-fetch-error="__('There was a problem fetching groups.')"
     v-bind="$attrs"
     v-on="glListeners()"
   >

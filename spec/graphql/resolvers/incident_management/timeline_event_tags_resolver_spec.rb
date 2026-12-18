@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Resolvers::IncidentManagement::TimelineEventTagsResolver do
+RSpec.describe Resolvers::IncidentManagement::TimelineEventTagsResolver, feature_category: :incident_management do
   include GraphqlHelpers
 
   let_it_be(:current_user) { create(:user) }

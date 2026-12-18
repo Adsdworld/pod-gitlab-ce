@@ -106,23 +106,10 @@ RSpec.describe AuthorizedProjectUpdate::ProjectRecalculateService, '#execute', f
 
         execute
       end
-
-      context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-        before do
-          stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-        end
-
-        it 'refreshes the blocked users too' do
-          execute
-
-          expect(project.project_authorizations.where(user: [blocked_member, blocked_non_member]).pluck(:user_id))
-            .to contain_exactly(blocked_member.id)
-        end
-      end
     end
   end
 
-  shared_examples 'logging the refresh' do |shared_write_path:|
+  shared_examples 'logging the refresh' do
     let_it_be(:user) { create(:user) }
 
     before do
@@ -143,8 +130,7 @@ RSpec.describe AuthorizedProjectUpdate::ProjectRecalculateService, '#execute', f
         'project_refresh.requested_add_count': 1,
         'project_refresh.requested_remove_count': 0,
         'project_refresh.rows_added_count': 1,
-        'project_refresh.rows_deleted_count': 0,
-        'project_refresh.shared_write_path': shared_write_path
+        'project_refresh.rows_deleted_count': 0
       )
     end
 
@@ -164,44 +150,60 @@ RSpec.describe AuthorizedProjectUpdate::ProjectRecalculateService, '#execute', f
       execute
     end
 
+    it 'logs a lock timeout instead of raising' do
+      allow_next_instance_of(Authz::ProjectAuthorizations::RecalculateProjectService) do |service|
+        allow(service).to receive(:execute).and_raise(ActiveRecord::LockWaitTimeout, 'lock timeout')
+      end
+      allow(Gitlab::AppJsonLogger).to receive(:warn).and_call_original
+
+      expect { execute }.not_to raise_error
+      expect(Gitlab::AppJsonLogger).to have_received(:warn)
+        .with(hash_including(event: 'project_authorizations_refresh_lock_timeout'))
+    end
+
     it_behaves_like 'recalculating the project'
-    it_behaves_like 'logging the refresh', shared_write_path: true
-  end
-
-  context 'when authz_project_refresh_write_path is on for another project only' do
-    before do
-      stub_feature_flags(authz_project_refresh_write_path: create(:project))
-    end
-
-    it 'keeps the old path for this project' do
-      expect(Authz::ProjectAuthorizations::RecalculateProjectService).not_to receive(:new)
-
-      execute
-    end
+    it_behaves_like 'logging the refresh'
   end
 
   context 'when called inside a transaction' do
-    it 'keeps the old path, which the shared path refuses to run in' do
+    subject(:execute) { ProjectAuthorization.transaction { described_class.new(project).execute } }
+
+    it 'writes through the shared path once the transaction commits' do
+      allow(Authz::ProjectAuthorizations::RecalculateProjectService).to receive(:new).and_call_original
+
+      ProjectAuthorization.transaction do
+        described_class.new(project).execute
+
+        expect(Authz::ProjectAuthorizations::RecalculateProjectService).not_to have_received(:new)
+      end
+
+      expect(Authz::ProjectAuthorizations::RecalculateProjectService).to have_received(:new).with(project.id)
+    end
+
+    it 'writes nothing when the transaction rolls back' do
       expect(Authz::ProjectAuthorizations::RecalculateProjectService).not_to receive(:new)
 
-      ProjectAuthorization.transaction { execute }
-    end
-  end
+      ProjectAuthorization.transaction do
+        described_class.new(project).execute
 
-  context 'when authz_project_refresh_write_path is disabled' do
-    before do
-      stub_feature_flags(authz_project_refresh_write_path: false)
+        raise ActiveRecord::Rollback
+      end
     end
 
-    it 'reads the current authorizations from the primary' do
-      session = ::Gitlab::Database::LoadBalancing::SessionMap.current(ProjectAuthorization.load_balancer)
+    it 'logs a lock timeout from the write after commit instead of failing the caller' do
+      allow_next_instance_of(Authz::ProjectAuthorizations::RecalculateProjectService) do |service|
+        allow(service).to receive(:execute).and_raise(ActiveRecord::LockWaitTimeout, 'lock timeout')
+      end
+      allow(Gitlab::AppJsonLogger).to receive(:warn).and_call_original
 
-      expect(session).to receive(:use_primary).and_call_original
-
-      execute
+      expect { execute }.not_to raise_error
+      expect(Gitlab::AppJsonLogger).to have_received(:warn).with(hash_including(
+        event: 'project_authorizations_refresh_lock_timeout',
+        Labkit::Fields::GL_PROJECT_ID.to_sym => project.id
+      ))
     end
 
     it_behaves_like 'recalculating the project'
-    it_behaves_like 'logging the refresh', shared_write_path: false
+    it_behaves_like 'logging the refresh'
   end
 end

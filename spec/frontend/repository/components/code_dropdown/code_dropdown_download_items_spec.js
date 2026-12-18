@@ -1,5 +1,5 @@
 import { shallowMount } from '@vue/test-utils';
-import { GlButton, GlButtonGroup, GlDisclosureDropdownItem } from '@gitlab/ui';
+import { GlButton, GlButtonGroup } from '@gitlab/ui';
 import CodeDropdownDownloadItems from '~/repository/components/code_dropdown/code_dropdown_download_items.vue';
 
 describe('CodeDropdownDownloadItem', () => {
@@ -12,7 +12,7 @@ describe('CodeDropdownDownloadItem', () => {
 
   const findAllGlButtons = () => wrapper.findAllComponents(GlButton);
   const findGlButtonAtIndex = (index) => findAllGlButtons().at(index);
-  const findDropdownItem = () => wrapper.findComponent(GlDisclosureDropdownItem);
+  const findListItem = () => wrapper.find('li');
   const findButtonGroup = () => wrapper.findComponent(GlButtonGroup);
 
   const createComponent = (props = { items }) => {
@@ -29,14 +29,18 @@ describe('CodeDropdownDownloadItem', () => {
 
   it('renders correctly', () => {
     expect(wrapper.exists()).toBe(true);
-    expect(findDropdownItem().exists()).toBe(true);
+    expect(findListItem().exists()).toBe(true);
     expect(findButtonGroup().exists()).toBe(true);
+  });
+
+  it('does not make the list item a tab stop, so focus goes straight to the buttons', () => {
+    expect(findListItem().attributes('tabindex')).toBeUndefined();
   });
 
   it('does not render when items prop is an empty array', () => {
     createComponent({ items: [] });
     expect(wrapper.exists()).toBe(true);
-    expect(findDropdownItem().exists()).toBe(false);
+    expect(findListItem().exists()).toBe(false);
     expect(findButtonGroup().exists()).toBe(false);
   });
 

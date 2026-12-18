@@ -119,7 +119,7 @@ RSpec.describe "deleting designs", feature_category: :design_management do
     end
   end
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :delete_design do
+  it_behaves_like 'authorizing granular token permissions for GraphQL', [:delete_design, :read_design] do
     let(:user) { reporter }
     let(:boundary_object) { project }
     let(:request) do
@@ -127,7 +127,7 @@ RSpec.describe "deleting designs", feature_category: :design_management do
         graphql_mutation(
           :design_management_delete,
           { project_path: project.full_path, iid: issue.iid, filenames: designs.map(&:filename) },
-          'errors'
+          'version { id } errors'
         ),
         token: { personal_access_token: pat }
       )

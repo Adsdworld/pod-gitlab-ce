@@ -189,7 +189,7 @@ export default {
       <template #cell(summary)="{ item }">
         <runner-summary-cell :runner="item">
           <template v-if="glSlots()['runner-name']" #runner-name="{ runner }">
-            <slot name="runner-name" :runner="runner"></slot>
+            <slot name="runner-name" :runner="runner" />
           </template>
         </runner-summary-cell>
       </template>
@@ -210,7 +210,7 @@ export default {
       </template>
 
       <template v-if="glSlots()['runner-actions-cell']" #cell(actions)="{ item }">
-        <slot name="runner-actions-cell" :runner="item"></slot>
+        <slot name="runner-actions-cell" :runner="item" />
       </template>
     </gl-table-lite>
 

@@ -94,7 +94,7 @@ export default {
     branchRulesPath: { default: '' },
     branchesPath: { default: '' },
     canAdminGroupProtectedBranches: { default: false },
-    canAdminProtectedBranches: { default: false },
+    canUpdateProtectedBranches: { default: false },
     canDeleteCustomBranchRule: { default: false },
     canReadProtectedBranches: { default: false },
     groupSettingsRepositoryPath: { default: '' },
@@ -282,7 +282,7 @@ export default {
     canDeleteRule() {
       return this.isAllProtectedBranchesRule
         ? this.canDeleteCustomBranchRule
-        : this.canAdminProtectedBranches;
+        : this.canUpdateProtectedBranches;
     },
     showDeleteRuleBtn() {
       return (
@@ -614,7 +614,7 @@ export default {
       <crud-component :title="$options.i18n.ruleTarget" data-testid="rule-target-card">
         <template #actions>
           <gl-button
-            v-if="!isPredefinedRule && canAdminProtectedBranches"
+            v-if="!isPredefinedRule && canUpdateProtectedBranches"
             v-gl-modal="$options.editModalId"
             data-testid="edit-rule-name-button"
             size="small"
@@ -656,7 +656,7 @@ export default {
           :users="mergeAccessLevels.users"
           :groups="mergeAccessLevels.groups"
           :empty-state-copy="$options.i18n.allowedToMergeEmptyState"
-          :is-edit-available="canAdminProtectedBranches"
+          :is-edit-available="canUpdateProtectedBranches"
           :is-group-level="isGroupLevelProtection"
           data-testid="allowed-to-merge-content"
           @edit="openAllowedToMergeDrawer"
@@ -681,7 +681,7 @@ export default {
           :deploy-keys="pushAccessLevels.deployKeys"
           :empty-state-copy="$options.i18n.allowedToPushEmptyState"
           :help-text="$options.i18n.allowedToPushDescription"
-          :is-edit-available="canAdminProtectedBranches"
+          :is-edit-available="canUpdateProtectedBranches"
           :is-group-level="isGroupLevelProtection"
           data-testid="allowed-to-push-content"
           @edit="openAllowedToPushAndMergeDrawer"

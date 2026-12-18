@@ -64,10 +64,9 @@ module Gitlab
         end
         strong_memoize_attr :import_attributes
 
+        # @note Replaces every assignee, so an assignee removed on GitHub is removed here too.
         def set_merge_request_assignees(merge_request)
-          assignee_id = user_finder.user_id_for(pull_request[:assignee], ghost: false)
-
-          merge_request.assignee_ids = [assignee_id] if assignee_id
+          merge_request.assignee_ids = merge_request_assignee_map.keys
         end
 
         def insert_git_data(merge_request, already_exists)
@@ -81,12 +80,28 @@ module Gitlab
         def push_placeholder_references(merge_request)
           push_reference(project, merge_request, :author_id, pull_request.author&.id)
 
-          # we only import one PR assignee
-          assignee = merge_request.merge_request_assignees.first
-          push_reference(project, assignee, :user_id, pull_request.assignee&.id) if assignee
+          merge_request.merge_request_assignees.each do |assignee|
+            push_reference(project, assignee, :user_id, merge_request_assignee_map[assignee.user_id])
+          end
         end
 
         private
+
+        # @note Maps GitLab user IDs to GitHub user IDs. Users past the license limit are not looked up,
+        #   so no source user is created for them.
+        def merge_request_assignee_map
+          limit = project.allows_multiple_merge_request_assignees? ? Float::INFINITY : 1
+
+          Array(pull_request.assignees).each_with_object({}) do |assignee, map|
+            break map if map.size >= limit
+
+            gitlab_user_id = user_finder.user_id_for(assignee, ghost: false)
+            next unless gitlab_user_id
+
+            map[gitlab_user_id] = assignee[:id]
+          end
+        end
+        strong_memoize_attr :merge_request_assignee_map
 
         # Creates the merge request and returns its ID.
         #

@@ -75,9 +75,7 @@ module Gitlab
       def store(worker_klass)
         worker_metadata = generate_worker_metadata(worker_klass)
         @rule_evaluators.each do |evaluator|
-          if evaluator.matcher.match?(worker_metadata)
-            return evaluator.store_name.presence
-          end
+          return evaluator.store_name.presence if evaluator.matcher.match?(worker_metadata)
         end
 
         nil
@@ -100,7 +98,9 @@ module Gitlab
         end
 
         routing_rules.map do |rule_tuple|
-          raise InvalidRoutingRuleError, "Routing rule `#{rule_tuple.inspect}` is invalid" unless valid_routing_rule?(rule_tuple)
+          unless valid_routing_rule?(rule_tuple)
+            raise InvalidRoutingRuleError, "Routing rule `#{rule_tuple.inspect}` is invalid"
+          end
 
           selector, destination_queue, destination_store = rule_tuple
           RuleEvaluator.new(

@@ -165,13 +165,22 @@ module Admin
 
     def run_check(check_type)
       worker_class = WORKER_CONFIGS[check_type][:worker]
+      # Read before scheduling: when deduplication drops the job because an earlier run is still
+      # queued, that run has not written yet, so the page waits for a result from another job.
+      previous_job_id = cached_job_id(check_type)
       job_id = worker_class.perform_async
 
       if job_id
         render json: { status: 'scheduled', job_id: job_id }
       else
-        render json: { error: 'Failed to schedule job' }, status: :internal_server_error
+        render json: { status: 'already_scheduled', previous_job_id: previous_job_id }
       end
+    end
+
+    def cached_job_id(check_type)
+      results_json = Rails.cache.read(WORKER_CONFIGS[check_type][:cache_key])
+
+      Gitlab::Json::SafeParser.parse(results_json).dig('metadata', 'job_id') if results_json.present?
     end
 
     def check_results(check_type)

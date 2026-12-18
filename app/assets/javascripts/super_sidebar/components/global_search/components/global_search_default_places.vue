@@ -33,7 +33,6 @@ export default {
     EXPLORE_TITLE: s__('GlobalSearch|Explore'),
     PROFILE_TITLE: s__('GlobalSearch|Profile'),
     PREFERENCES_TITLE: s__('GlobalSearch|Preferences'),
-    ADMIN_AREA_TITLE: s__('GlobalSearch|Admin area'),
   },
   components: {
     GlDisclosureDropdownGroup,
@@ -74,7 +73,7 @@ export default {
         ...(this.showAdminAreaLink
           ? [
               {
-                title: this.$options.i18n.ADMIN_AREA_TITLE,
+                title: s__('GlobalSearch|Admin area'),
                 link: adminRootPath({ organizationPath: null }),
               },
             ]

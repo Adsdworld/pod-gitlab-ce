@@ -62,8 +62,12 @@ module NavHelper
     current_controller?('issues') && @issue&.show_as_work_item?
   end
 
+  def incident_page?
+    current_controller?('issues', 'incidents') && !!@issue&.incident_type_issue?
+  end
+
   def skip_right_sidebar_classes?
-    merge_request_sidebar? || work_item_epic_page? || new_issue_look?
+    merge_request_sidebar? || work_item_epic_page? || new_issue_look? || incident_page?
   end
 end
 

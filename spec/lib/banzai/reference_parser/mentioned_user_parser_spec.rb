@@ -46,6 +46,53 @@ RSpec.describe Banzai::ReferenceParser::MentionedUserParser, feature_category: :
 
         expect_gathered_references(subject.gather_references([link]), [user], [link], [link])
       end
+
+      context 'for a user that does not exist' do
+        before do
+          link['data-user'] = non_existing_record_id.to_s
+        end
+
+        it 'returns an empty list of users' do
+          expect_gathered_references(subject.gather_references([link]), [], [link], [])
+        end
+
+        it 'returns no IDs' do
+          expect(subject.gather_references([link], ids_only: true)[:visible]).to be_empty
+        end
+      end
+
+      context 'when the current organization is isolated' do
+        let_it_be_with_reload(:current_organization) { create(:organization) }
+        let_it_be(:organization_project) do
+          create(:project, group: create(:group, organization: current_organization),
+            organization: current_organization)
+        end
+
+        let_it_be(:organization_user) { create(:user, organization: current_organization) }
+        let_it_be(:other_user) { create(:user) }
+
+        let(:render_context) { Banzai::RenderContext.new(organization_project, organization_user) }
+
+        subject(:parser) { described_class.new(render_context) }
+
+        include_context 'with an isolated current organization'
+
+        def gathered_ids(mentioned_user)
+          link['data-user'] = mentioned_user.id.to_s
+
+          render_context.reference_resolver.resolving do
+            parser.gather_references([link], ids_only: true)[:visible]
+          end
+        end
+
+        it 'returns the IDs of users from the organization' do
+          expect(gathered_ids(organization_user)).to contain_exactly(organization_user.id.to_s)
+        end
+
+        it 'returns no IDs for users from another organization' do
+          expect(gathered_ids(other_user)).to be_empty
+        end
+      end
     end
   end
 end

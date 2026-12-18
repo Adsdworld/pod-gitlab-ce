@@ -31,7 +31,7 @@ module Gitlab
         end
 
         @flaky_examples = flaky_examples
-        super(flaky_examples)
+        super
       end
 
       def write(file_path)
@@ -47,7 +47,7 @@ module Gitlab
       end
 
       def prune_outdated(days: OUTDATED_DAYS_THRESHOLD)
-        outdated_date_threshold = Time.now - (3600 * 24 * days)
+        outdated_date_threshold = Time.now.utc - (3600 * 24 * days)
         recent_flaky_examples = flaky_examples.dup
           .delete_if do |_uid, flaky_example|
             last_flaky_at = flaky_example.to_h[:last_flaky_at]

@@ -50,9 +50,13 @@ describe('CreatedPersonalAccessToken', () => {
     });
   });
 
-  it('enables the `done` button when the copy button is clicked', async () => {
-    await findInputCopyToggleVisibility().vm.$emit('copied');
+  describe('when the copy button is clicked', () => {
+    beforeEach(async () => {
+      await findInputCopyToggleVisibility().vm.$emit('copied');
+    });
 
-    expect(findDoneButton().props('disabled')).toBe(false);
+    it('enables the `done` button', () => {
+      expect(findDoneButton().props('disabled')).toBe(false);
+    });
   });
 });

@@ -60,7 +60,7 @@ export default {
     errorMessageBodyAlert() {
       if (this.singleErrorPackage) {
         return sprintf(
-          this.$options.i18n.errorMessageBodyAlert,
+          s__('PackageRegistry|%{message}. Delete this package and try again.'),
           { message: this.singleErrorPackage.statusMessage || ERRORED_PACKAGE_TEXT },
           false,
         );
@@ -108,9 +108,6 @@ export default {
     reportToSentry(error) {
       Sentry.captureException(error);
     },
-  },
-  i18n: {
-    errorMessageBodyAlert: s__('PackageRegistry|%{message}. Delete this package and try again.'),
   },
 };
 </script>

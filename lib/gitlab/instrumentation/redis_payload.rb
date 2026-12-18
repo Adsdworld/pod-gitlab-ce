@@ -3,8 +3,6 @@
 module Gitlab
   module Instrumentation
     module RedisPayload
-      include ::Gitlab::Utils::StrongMemoize
-
       def payload
         to_lazy_payload.transform_values do |value|
           result = value.call
@@ -15,7 +13,7 @@ module Gitlab
       private
 
       def to_lazy_payload
-        strong_memoize(:to_lazy_payload) do
+        @to_lazy_payload ||= begin
           key_prefix = storage_key ? "redis_#{storage_key}" : 'redis'
           key_prefix += "_#{shard_key}" if shard_key && shard_key != RedisBase::DEFAULT_SHARD_KEY
 

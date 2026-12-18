@@ -2,6 +2,11 @@
 
 module MergeRequests
   class UpdateReviewersService < UpdateService
+    # Overrides #execute without calling super, so it needs its own prepend to be rate limited.
+    prepend RateLimitedService
+
+    rate_limit key: :merge_requests_update, opts: { scope: { user: :current_user } }
+
     def execute(merge_request)
       return merge_request unless Ability.allowed?(current_user, :set_merge_request_metadata, merge_request)
 

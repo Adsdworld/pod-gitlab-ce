@@ -40,6 +40,9 @@ exclude_file_globs.concat extension_globs
 # These have own specs
 exclude_file_globs.concat %w[qa/* gems/* vendor/*]
 
+# SimpleCov skips these, so undercover would report every change in them at 0%
+exclude_file_globs.concat %w[bin/* ee/bin/*]
+
 args = %W[-c #{compare_base} -s #{coverage_file_path} --exclude-files #{exclude_file_globs.join(',')} --no-hint]
 
 # CI checks out the commit without local changes. Comparing commits avoids diffing

@@ -20,7 +20,7 @@ module Gitlab
         end
 
         def finder(project = nil)
-          Gitlab::Template::Finders::GlobalTemplateFinder.new(self.base_dir, self.extension, self.categories)
+          Gitlab::Template::Finders::GlobalTemplateFinder.new(base_dir, extension, categories)
         end
       end
     end

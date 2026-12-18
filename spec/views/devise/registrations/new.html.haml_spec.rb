@@ -34,6 +34,21 @@ RSpec.describe 'devise/registrations/new', feature_category: :system_access do
     it { is_expected.to have_tracking(action: tracking_action, label: tracking_label) }
     it { is_expected.to have_content(_('Continue with:')) }
     it { is_expected.to have_css('form[action="/users/auth/github"]') }
+
+    context 'when the button starts the iam_ provider' do
+      before do
+        stub_feature_flags(iam_federated_login: true)
+        allow(view).to receive(:enabled_button_based_providers_for_signup).and_return(['iam_github'])
+        allow_next_instance_of(ActionDispatch::Routing::RoutesProxy) do |routes|
+          allow(routes).to receive(:user_iam_github_omniauth_authorize_path) do |params = {}|
+            ['/users/auth/iam_github', params.presence&.to_query].compact.join('?')
+          end
+        end
+      end
+
+      it { is_expected.to have_tracking(action: 'github_sso', label: tracking_label) }
+      it { is_expected.to have_css('form[action="/users/auth/iam_github"] [data-provider="github"]') }
+    end
   end
 
   context 'without broadcast messaging' do

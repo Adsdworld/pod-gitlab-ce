@@ -1,8 +1,6 @@
 ---
 GraphQL/ExtractType:
   Exclude:
-    - 'app/graphql/mutations/ci/job_artifact/bulk_destroy.rb'
-    - 'app/graphql/mutations/ci/runner/bulk_delete.rb'
     - 'app/graphql/types/access_levels/user_type.rb'
     - 'app/graphql/types/achievements/user_achievement_type.rb'
     - 'app/graphql/types/analytics/cycle_analytics/value_streams/stage_type.rb'

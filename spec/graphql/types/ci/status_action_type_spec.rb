@@ -21,6 +21,13 @@ RSpec.describe Types::Ci::StatusActionType do
     expect(described_class).to have_graphql_fields(*expected_fields)
   end
 
+  it 'skips granular token authorization because the parent authorizes' do
+    directive = described_class.directives.find { |d| d.is_a?(::Directives::Authz::GranularScope) }
+
+    expect(directive.arguments[:skip_reason]).to eq('parent_authorizes')
+    expect(directive.arguments[:parent_authorizes]).to eq(%w[read_pipeline])
+  end
+
   describe 'id field' do
     it 'correctly renders the field' do
       stage = build(:ci_stage, status: :skipped)

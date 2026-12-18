@@ -100,8 +100,7 @@ module Gitlab
         params '~label1 ~"label 2"'
         types ::Issuable
         condition do
-          quick_action_target.persisted? &&
-            quick_action_target.labels.any? &&
+          (!quick_action_target.persisted? || quick_action_target.labels.any?) &&
             Ability.allowed?(current_user, :"set_#{quick_action_target.to_ability_name}_metadata", quick_action_target)
         end
         command :unlabel, :remove_label do |labels_param = nil|
@@ -137,8 +136,7 @@ module Gitlab
         params '~label1 ~"label 2"'
         types ::Issuable
         condition do
-          quick_action_target.persisted? &&
-            quick_action_target.labels.any? &&
+          (!quick_action_target.persisted? || quick_action_target.labels.any?) &&
             Ability.allowed?(current_user, :"set_#{quick_action_target.to_ability_name}_metadata", quick_action_target)
         end
         command :relabel do |labels_param|
@@ -210,9 +208,7 @@ module Gitlab
           match[1] if match
         end
         command :react, :award do |name|
-          if name && quick_action_target.user_can_award?(current_user)
-            @updates[:emoji_award] = name
-          end
+          @updates[:emoji_award] = name if name && quick_action_target.user_can_award?(current_user)
         end
 
         desc { _("Add %{shrug}") % { shrug: SHRUG } }

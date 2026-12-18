@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_dependency 'alert_management'
-
 module AlertManagement
   class Alert < ApplicationRecord
     include IidRoutes
@@ -167,13 +165,12 @@ module AlertManagement
     # Representation of the alert's payload. Avoid accessing
     # #payload attribute directly.
     def parsed_payload
-      strong_memoize(:parsed_payload) do
-        Gitlab::AlertManagement::Payload.parse(project, payload, monitoring_tool: monitoring_tool)
-      end
+      Gitlab::AlertManagement::Payload.parse(project, payload, monitoring_tool: monitoring_tool)
     end
+    strong_memoize_attr :parsed_payload
 
     def to_ability_name
-      'alert_management_alert'
+      'alert'
     end
 
     private

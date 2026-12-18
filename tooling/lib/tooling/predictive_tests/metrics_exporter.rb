@@ -5,6 +5,7 @@ require_relative "changed_files"
 require_relative "mapping_fetcher"
 
 require_relative "../helpers/file_handler"
+require_relative "../domains"
 require_relative "../find_changes"
 
 require "logger"
@@ -39,7 +40,7 @@ module Tooling
       # @return [Integer] default spec runtime for tracking purposes
       DEFAULT_SPEC_RUNTIME_SECONDS = 0
       # @return [Regexp] feature spec path (system tests), also under domains/<name>/
-      FEATURE_SPEC_PATH = %r{\A(?:domains/[^/]+/)?(?:ee/)?spec/features/}
+      FEATURE_SPEC_PATH = %r{\A#{Tooling::Domains::PATH_PREFIX}(?:ee/)?spec/features/}
 
       def initialize(
         test_type:,

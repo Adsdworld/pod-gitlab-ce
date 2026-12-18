@@ -29,7 +29,7 @@ RSpec.describe Projects::RawController, feature_category: :source_code_managemen
       end
     end
 
-    context 'regular filename' do
+    context 'with regular filename' do
       let(:file_path) { 'master/CONTRIBUTING.md' }
 
       it 'delivers ASCII file' do
@@ -56,7 +56,7 @@ RSpec.describe Projects::RawController, feature_category: :source_code_managemen
       include_examples 'limited number of Gitaly request'
     end
 
-    context 'image header' do
+    context 'with image header' do
       let(:file_path) { 'master/files/images/6049019_460s.jpg' }
 
       it 'leaves image content disposition' do

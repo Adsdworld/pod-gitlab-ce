@@ -70,21 +70,25 @@ describe('Job Row', () => {
       createComponent();
     });
 
-    it.each`
+    describe.each`
       action             | event           | eventName           | expectedPayload
       ${'hovers'}        | ${'mouseover'}  | ${'on-mouse-enter'} | ${[defaultProps.jobName]}
       ${'focuses'}       | ${'focus'}      | ${'on-mouse-enter'} | ${[defaultProps.jobName]}
       ${'removes hover'} | ${'mouseleave'} | ${'on-mouse-leave'} | ${[]}
       ${'blurs'}         | ${'blur'}       | ${'on-mouse-leave'} | ${[]}
-    `('emits $eventName when user $action the job row', ({ event, eventName, expectedPayload }) => {
-      if (event === 'focus') {
-        findJobRow().element.dispatchEvent(new FocusEvent(event));
-      } else {
-        findJobRow().trigger(event);
-      }
+    `('when user $action the job row', ({ event, eventName, expectedPayload }) => {
+      beforeEach(() => {
+        if (event === 'focus') {
+          findJobRow().element.dispatchEvent(new FocusEvent(event));
+        } else {
+          findJobRow().trigger(event);
+        }
+      });
 
-      expect(wrapper.emitted(eventName)).toHaveLength(1);
-      expect(wrapper.emitted(eventName)[0]).toEqual(expectedPayload);
+      it(`emits ${eventName}`, () => {
+        expect(wrapper.emitted(eventName)).toHaveLength(1);
+        expect(wrapper.emitted(eventName)[0]).toEqual(expectedPayload);
+      });
     });
   });
 });

@@ -241,9 +241,8 @@ module RelativePositioning
   # This method is used during rebalancing - override it to customise the update
   # logic:
   def update_relative_siblings(relation, range, delta)
-    # Only the range predicate uses the flag-aware column (Issue -> work_item_positions when
-    # the read flag is on) so it hits the positioning index; the SET still writes the model's
-    # own relative_position, table-qualified to disambiguate the joined table.
+    # The range predicate uses `relative_positioning_column`; the SET writes the model's own
+    # column, table-qualified to disambiguate a joined table.
     position = self.class.arel_table[:relative_position]
 
     relation

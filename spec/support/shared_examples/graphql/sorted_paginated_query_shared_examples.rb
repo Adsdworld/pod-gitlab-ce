@@ -81,7 +81,7 @@ RSpec.shared_examples 'sorted paginated query' do |conditions = {}|
 
     def pagination_results_data(nodes)
       if defined?(super)
-        super(nodes)
+        super
       else
         nodes.map { |n| n.dig(*node_path) }
       end

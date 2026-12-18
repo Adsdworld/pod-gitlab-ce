@@ -7,7 +7,7 @@ query getCiCatalogResourceComponents($fullPath: ID!, $version: String) {
     versions(name: $version, first: 1) {
       nodes {
         id
-        components {
+        components(first: 100) {
           nodes {
             id
             name

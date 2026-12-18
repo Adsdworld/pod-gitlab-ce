@@ -12,7 +12,7 @@ module ContainerRegistry
       ].freeze
 
       def execute
-        unless can?(current_user, :create_container_repository_protection_rule, project)
+        unless Ability.allowed?(current_user, :create_container_repository_protection_rule, project)
           error_message = _('Unauthorized to create a container registry protection rule')
           return service_response_error(message: error_message)
         end

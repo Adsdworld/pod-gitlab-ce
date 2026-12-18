@@ -1,10 +1,6 @@
 <script>
 import { createAlert } from '~/alert';
 import { s__ } from '~/locale';
-import {
-  popCreateReleaseNotification,
-  popCreateReleaseWarnings,
-} from '~/releases/release_notification_service';
 import oneReleaseQuery from '../graphql/queries/one_release.query.graphql';
 import { convertGraphQLRelease } from '../util';
 import ReleaseBlock from './release_block.vue';
@@ -66,10 +62,6 @@ export default {
         this.showFlash(error);
       },
     },
-  },
-  mounted() {
-    popCreateReleaseNotification(this.projectPath);
-    popCreateReleaseWarnings(this.projectPath);
   },
   methods: {
     showFlash(error) {

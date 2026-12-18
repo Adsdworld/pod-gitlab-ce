@@ -21,7 +21,7 @@ module QA
         retry_on_fail do
           push = push_new_file('oversize_file_1.bin', wait_for_push: true)
 
-          expect(push.output).not_to have_content 'remote: fatal: pack exceeds maximum allowed size'
+          expect(push.output).not_to include('remote: fatal: pack exceeds maximum allowed size')
         end
       end
 

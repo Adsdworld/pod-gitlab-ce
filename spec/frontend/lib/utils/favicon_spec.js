@@ -15,10 +15,9 @@ describe('~/lib/utils/favicon', () => {
   `('$fnName', ({ fn, managerFn, args }) => {
     const call = () => fn(...args);
 
-    it('initializes only once when called', async () => {
+    it('initializes only once across repeated calls', async () => {
       expect(FaviconOverlayManager.initialize).not.toHaveBeenCalled();
 
-      // Call twice so we can make sure initialize is only called once
       await call();
       await call();
 

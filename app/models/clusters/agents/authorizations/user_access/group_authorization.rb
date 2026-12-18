@@ -16,9 +16,9 @@ module Clusters
             with(groups_with_direct_membership_cte(user).to_arel)
               .with(all_groups_with_membership_cte.to_arel)
               .joins('INNER JOIN all_groups_with_membership ON ' \
-                     'all_groups_with_membership.id = agent_user_access_group_authorizations.group_id')
+                'all_groups_with_membership.id = agent_user_access_group_authorizations.group_id')
               .select('DISTINCT ON (id) agent_user_access_group_authorizations.*, ' \
-                      'all_groups_with_membership.access_level AS access_level')
+                'all_groups_with_membership.access_level AS access_level')
               .order('id, access_level DESC')
           }
 
@@ -50,9 +50,9 @@ module Clusters
 
             def all_groups_with_membership
               ::Group.joins('INNER JOIN groups_with_direct_membership ON ' \
-                            'namespaces.traversal_ids @> ARRAY[groups_with_direct_membership.id]')
+                'namespaces.traversal_ids @> ARRAY[groups_with_direct_membership.id]')
                      .select('namespaces.id AS id, ' \
-                             'groups_with_direct_membership.access_level AS access_level')
+                       'groups_with_direct_membership.access_level AS access_level')
             end
 
             def groups_with_direct_membership_cte(user)

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_dependency 'gitlab/auth/devise/strategies/combined_two_factor_authenticatable'
+require 'gitlab/auth/devise/strategies/combined_two_factor_authenticatable'
 
 # Use this hook to configure devise mailer, warden hooks and so forth. The first
 # four configuration values can also be set straight in your models.
@@ -254,7 +254,5 @@ Devise.setup do |config|
     end
   end
 
-  if Gitlab::Auth.omniauth_enabled?
-    Gitlab::OmniauthInitializer.new(config).execute(Gitlab.config.omniauth.providers)
-  end
+  Gitlab::OmniauthInitializer.new(config).execute(Gitlab.config.omniauth.providers) if Gitlab::Auth.omniauth_enabled?
 end

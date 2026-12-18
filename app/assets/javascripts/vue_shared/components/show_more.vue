@@ -1,6 +1,5 @@
 <script>
 import { GlButton } from '@gitlab/ui';
-import { __ } from '~/locale';
 
 export default {
   name: 'ShowMore',
@@ -31,10 +30,6 @@ export default {
       this.showMore = !this.showMore;
     },
   },
-  i18n: {
-    showMore: __('Show more'),
-    showLess: __('Show less'),
-  },
 };
 </script>
 <template>
@@ -43,7 +38,7 @@ export default {
       <slot :item="item" :is-last="i + 1 === listedItems.length"></slot>
     </template>
     <gl-button v-if="biggerThanLimit" variant="link" @click="toggle">{{
-      showMore ? $options.i18n.showLess : $options.i18n.showMore
+      showMore ? __('Show less') : __('Show more')
     }}</gl-button>
   </div>
 </template>

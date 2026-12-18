@@ -66,6 +66,8 @@ module MergeRequests
         merge_request_activity_counter.track_mr_including_ci_config(user: mr.author, merge_request: mr)
       end
 
+      publish_pushed_events
+
       execute_async_workers
 
       true
@@ -126,8 +128,7 @@ module MergeRequests
         merge_request.merge_commit_sha = sha
         merge_request.merged_commit_sha = sha
 
-        source = source_merge_request(merge_source_resolvers[merge_request.target_branch], sha) ||
-          commits_by_sha[sha]
+        source = merge_source_resolvers[merge_request.target_branch].resolve(sha) || commits_by_sha[sha]
 
         MergeRequests::PostMergeService
           .new(project: merge_request.target_project, current_user: @current_user)
@@ -162,21 +163,6 @@ module MergeRequests
       {}
     end
 
-    def source_merge_request(merge_source_resolver, sha)
-      return merge_source_resolver.resolve(sha) if Feature.enabled?(:merge_source_resolver, @project)
-
-      # Only the merged MRs without the event source would be considered
-      # to avoid associating it with other MRs that we may have marked as merged here.
-      MergeRequestsFinder.new(
-        @current_user,
-        project_id: @project.id,
-        merged_without_event_source: true,
-        state: 'merged',
-        sort: 'merged_at',
-        commit_sha: sha
-      ).execute.first
-    end
-
     # Link LFS objects that exists in forks but does not exists in merge requests
     # target project
     def link_forks_lfs_objects
@@ -195,11 +181,9 @@ module MergeRequests
       merge_requests = @project.merge_requests.opened
         .by_source_or_target_branch(@push.branch_name)
         .preload_project_and_latest_diff
-        .preload_merge_data(@project)
 
       merge_requests_from_forks = merge_requests_for_forks
         .preload_project_and_latest_diff
-        .preload_merge_data(@project)
 
       merge_requests_array = merge_requests.to_a + merge_requests_from_forks.to_a
       filtered_merge_requests = filter_merge_requests(merge_requests_array)
@@ -372,7 +356,10 @@ module MergeRequests
         anchor: 'merge-request-dropped-from-the-merge-train'
       )
 
-      abort_auto_merge(merge_request, "the source branch was updated. [Learn more](#{learn_more_url}).")
+      # Not `merge`: that action forces the cross-reference check, which hides
+      # notes with a URL when the project has an external issue tracker.
+      abort_auto_merge(merge_request, "the source branch was updated. [Learn more](#{learn_more_url}).",
+        note_action: 'auto_merge_aborted_source_branch_updated')
     end
 
     def abort_ff_merge_requests_with_auto_merges
@@ -388,13 +375,12 @@ module MergeRequests
       end
 
       merge_requests_with_auto_merge_enabled_to(@push.branch_name).each do |merge_request|
-        unless merge_request.auto_merge_strategy == AutoMergeService::STRATEGY_MERGE_WHEN_CHECKS_PASS
-          next
-        end
+        next unless merge_request.auto_merge_strategy == AutoMergeService::STRATEGY_MERGE_WHEN_CHECKS_PASS
 
         next unless merge_request.should_be_rebased?
 
-        abort_auto_merge_with_todo(merge_request, 'the target branch was updated.')
+        abort_auto_merge_with_todo(merge_request, 'the target branch was updated.',
+          note_action: 'auto_merge_aborted_target_branch_updated')
       end
     end
 
@@ -469,6 +455,21 @@ module MergeRequests
         existing_commits_data,
         total_existing
       )
+    end
+
+    def publish_pushed_events
+      return if @push.branch_removed? || @push.oldrev == @push.newrev
+
+      events = merge_requests_for_source_branch.map do |merge_request|
+        MergeRequests::PushedCloudEvent.build(
+          merge_request: merge_request,
+          current_user: @current_user,
+          oldrev: @push.oldrev,
+          newrev: @push.newrev
+        )
+      end
+
+      Gitlab::EventStore.publish_group(events) if events.any?
     end
 
     def mark_mr_as_draft_from_commits(merge_request)

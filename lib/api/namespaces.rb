@@ -16,6 +16,12 @@ module API
       def custom_namespace_present_options(_namespaces = nil)
         {}
       end
+
+      def check_namespace_read_rate_limit!(key)
+        return unless Feature.enabled?(:namespace_topic_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(key)
+      end
     end
 
     prepend_mod_with('API::Namespaces') # rubocop: disable Cop/InjectEnterpriseEditionModule
@@ -45,6 +51,8 @@ module API
       end
       route_setting :authorization, permissions: :read_namespace, boundary_type: :user
       get feature_category: :groups_and_projects, urgency: :low do
+        check_namespace_read_rate_limit!(:namespaces_api)
+
         owned_only = params[:owned_only] == true
 
         namespaces = current_user.admin ? Namespace.all : current_user.namespaces(owned_only: owned_only)
@@ -80,6 +88,8 @@ module API
       end
       route_setting :authorization, permissions: :read_namespace, boundary_type: :user
       get ':id', requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS, feature_category: :groups_and_projects, urgency: :low do
+        check_namespace_read_rate_limit!(:namespace_api)
+
         user_namespace = find_namespace!(params[:id])
 
         present user_namespace, with: Entities::Namespace, current_user: current_user

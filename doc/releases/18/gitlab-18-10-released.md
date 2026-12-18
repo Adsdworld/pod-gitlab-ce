@@ -262,7 +262,7 @@ Previously, blob search was limited to a single project, or required specifying 
 
 - Tier: Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated, GitLab Dedicated for Government
-- Links: [Documentation](../../user/model_context_protocol/mcp_server_tools.md#manage_pipeline) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/583826)
+- Links: [Documentation](../../user/model_context_protocol/mcp_server_tools_ci.md#manage_pipeline) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/583826)
 
 {{< /details >}}
 
@@ -280,7 +280,7 @@ If you want to see other GitLab MCP sever tools, let us know in the [feedback is
 
 - Tier: Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated, GitLab Dedicated for Government
-- Links: [Documentation](../../user/duo_agent_platform/flows/custom.md#enable-a-flow) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/590573)
+- Links: [Documentation](../../user/duo_agent_platform/flows/custom.md#turn-on-a-flow) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/590573)
 
 {{< /details >}}
 
@@ -330,7 +330,7 @@ Customers can now configure Anthropic models hosted on Vertex AI for use with Gi
 
 - Tier: Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated, GitLab Dedicated for Government
-- Links: [Documentation](../../user/duo_agent_platform/agents/custom.md#enable-an-agent) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/588012)
+- Links: [Documentation](../../user/duo_agent_platform/agents/custom.md#turn-on-an-agent) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/588012)
 
 {{< /details >}}
 

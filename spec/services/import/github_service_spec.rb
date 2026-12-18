@@ -314,6 +314,138 @@ RSpec.describe Import::GithubService, feature_category: :importers do
 
       expect(result[:project].import_data.credentials.keys).to contain_exactly(:user, :password)
     end
+
+    context 'with a stored user credential' do
+      let(:credential) { create(:import_user_credential, user: user, access_token: 'ghp_complex-token') }
+      let(:oauth_params) { access_params.merge(user_credential_id: credential.id) }
+
+      it 'links the import to the credential and still stores the token in the import copy' do
+        result = github_importer.execute(oauth_params, :github)
+
+        expect(result[:project].reload.import_data.data).to include('user_credential_id' => credential.id)
+        expect(result[:project].import_data.credentials[:user]).to eq('ghp_complex-token')
+      end
+
+      it 'does not link a credential that has an expiring token' do
+        credential.update!(refresh_token: 'ghr_token', expires_at: 1.hour.from_now)
+
+        result = github_importer.execute(oauth_params, :github)
+
+        expect(result[:project].reload.import_data.data).not_to include('user_credential_id')
+      end
+
+      it 'does not link a credential that belongs to another user, even with the same token' do
+        other_credential = create(:import_user_credential, user: create(:user), access_token: 'ghp_complex-token')
+
+        result = github_importer.execute(access_params.merge(user_credential_id: other_credential.id), :github)
+
+        expect(result[:project].reload.import_data.data).not_to include('user_credential_id')
+      end
+
+      it 'does not link when the flag is off' do
+        stub_feature_flags(github_import_reuse_user_credential: false)
+
+        result = github_importer.execute(oauth_params, :github)
+
+        expect(result[:project].reload.import_data.data).not_to include('user_credential_id')
+      end
+
+      it 'does not link a credential stored for another host than the repository' do
+        credential.update!(provider_host: 'ghe.example.com')
+
+        result = github_importer.execute(oauth_params, :github)
+
+        expect(result[:project].reload.import_data.data).not_to include('user_credential_id')
+      end
+
+      it 'does not link when the token differs from the credential token' do
+        result = github_importer.execute(oauth_params.merge(github_access_token: 'ghu_rotated'), :github)
+
+        expect(result[:project].reload.import_data.data).not_to include('user_credential_id')
+      end
+
+      it 'does not link when the clone URL is for another host than the credential' do
+        allow(github_importer).to receive(:repo)
+          .and_return(repository_double.merge(clone_url: 'https://ghe.example.com/test/vim.git'))
+
+        result = github_importer.execute(oauth_params, :github)
+
+        expect(result[:project].reload.import_data.data).not_to include('user_credential_id')
+      end
+
+      it 'does not link when the clone URL cannot be parsed' do
+        allow(github_importer).to receive(:repo).and_return(repository_double.merge(clone_url: 'http://['))
+
+        expect(github_importer.send(:linkable_credential?, credential, access_params)).to be(false)
+      end
+
+      it 'does not link when the repository has no clone URL' do
+        allow(github_importer).to receive(:repo).and_return(repository_double.merge(clone_url: nil))
+
+        expect(github_importer.send(:linkable_credential?, credential, access_params)).to be(false)
+      end
+
+      it 'does not link when the clone URL has no host' do
+        allow(github_importer).to receive(:repo).and_return(repository_double.merge(clone_url: 'vim.git'))
+
+        expect(github_importer.send(:linkable_credential?, credential, access_params)).to be(false)
+      end
+    end
+  end
+
+  describe 'repository object format' do
+    let(:object_format_name) { 'sha256' }
+    let(:provider) { :gitea }
+    let(:repository_double) do
+      {
+        name: 'vim',
+        description: 'test',
+        full_name: 'test/vim',
+        clone_url: 'https://gitea.example.com/test/vim.git',
+        private: false,
+        has_wiki: false,
+        object_format_name: object_format_name
+      }
+    end
+
+    subject(:import_data) { github_importer.execute(access_params, provider)[:project].reload.import_data.data }
+
+    before do
+      stub_application_setting(import_sources: %w[github gitea])
+      allow(Gitlab::GithubImport::Settings).to receive(:new).and_call_original
+      allow(github_importer).to receive_messages(repo: repository_double, authorized?: true)
+      allow(client).to receive_message_chain(:octokit, :repository).and_return({ status: 200 })
+    end
+
+    it 'stores the SHA256 object format of a Gitea source' do
+      expect(import_data).to include('repository_object_format' => 'sha256')
+    end
+
+    context 'when the Gitea source is SHA1' do
+      let(:object_format_name) { 'sha1' }
+
+      it { is_expected.not_to have_key('repository_object_format') }
+    end
+
+    context 'when the Gitea server does not report an object format' do
+      let(:object_format_name) { nil }
+
+      it { is_expected.not_to have_key('repository_object_format') }
+    end
+
+    context 'when the support_sha256_repositories feature flag is disabled' do
+      before do
+        stub_feature_flags(support_sha256_repositories: false)
+      end
+
+      it { is_expected.not_to have_key('repository_object_format') }
+    end
+
+    context 'when the provider is GitHub' do
+      let(:provider) { :github }
+
+      it { is_expected.not_to have_key('repository_object_format') }
+    end
   end
 
   def forbidden_token_error

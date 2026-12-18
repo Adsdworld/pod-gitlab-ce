@@ -488,7 +488,7 @@ Customers Portal:
   - Company name
   - Licensee name
   - Licensee email
-- Historical [maximum user count](manage_seats.md#self-managed-billing-and-usage)
+- Historical [maximum user count](manage_seats.md#gitlab-self-managed-billing-and-usage)
 - [Billable users count](manage_seats.md#billable-users)
 - GitLab version
 - Hostname

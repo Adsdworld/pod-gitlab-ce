@@ -48,7 +48,7 @@ RSpec.describe Packages::Conan::Metadatum, feature_category: :package_registry d
     end
 
     describe '#ensure_username_with_channel' do
-      let_it_be(:package, freeze: false) { create(:conan_package) }
+      let_it_be_with_reload(:package) { create(:conan_package, without_package_files: true) }
 
       let(:metadatum) { package.conan_metadatum }
 
@@ -73,18 +73,24 @@ RSpec.describe Packages::Conan::Metadatum, feature_category: :package_registry d
   end
 
   describe '#recipe' do
-    let(:package) { create(:conan_package) }
+    let(:package) { create(:conan_package, without_package_files: true) }
 
     it 'returns the recipe' do
-      expect(package.conan_recipe).to eq("#{package.name}/#{package.version}@#{package.conan_metadatum.package_username}/#{package.conan_metadatum.package_channel}")
+      expect(package.conan_recipe).to eq(
+        "#{package.name}/#{package.version}@#{package.conan_metadatum.package_username}/" \
+          "#{package.conan_metadatum.package_channel}"
+      )
     end
   end
 
   describe '#recipe_url' do
-    let(:package) { create(:conan_package) }
+    let(:package) { create(:conan_package, without_package_files: true) }
 
     it 'returns the recipe url' do
-      expect(package.conan_recipe_path).to eq("#{package.name}/#{package.version}/#{package.conan_metadatum.package_username}/#{package.conan_metadatum.package_channel}")
+      expect(package.conan_recipe_path).to eq(
+        "#{package.name}/#{package.version}/#{package.conan_metadatum.package_username}/" \
+          "#{package.conan_metadatum.package_channel}"
+      )
     end
   end
 

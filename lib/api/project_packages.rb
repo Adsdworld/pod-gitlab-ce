@@ -167,7 +167,7 @@ module API
       route_setting :authorization, permissions: :delete_package, boundary_type: :project,
         job_token_policies: :admin_packages
       delete ':id/packages/:package_id' do
-        authorize_destroy_package!(user_project)
+        authorize_delete_package!(user_project)
 
         destroy_conditionally!(package) do |package|
           result = ::Packages::MarkPackageForDestructionService.new(container: package, current_user: current_user).execute

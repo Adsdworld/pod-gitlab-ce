@@ -1,17 +1,11 @@
 <script>
 import { GlAvatarLabeled, GlBadge, GlTruncateText } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import { ORGANIZATION_STATE_UNCONFIRMED } from '~/organizations/shared/constants';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 
 export default {
   name: 'OrganizationsListItem',
-  i18n: {
-    showMore: __('Show more'),
-    showLess: __('Show less'),
-    unconfirmed: s__('Organization|Unconfirmed'),
-  },
   truncateTextToggleButtonProps: { class: '!gl-text-sm' },
   components: {
     GlAvatarLabeled,
@@ -54,15 +48,15 @@ export default {
     >
       <template v-if="isUnconfirmed" #meta>
         <div class="gl-p-1">
-          <gl-badge variant="warning">{{ $options.i18n.unconfirmed }}</gl-badge>
+          <gl-badge variant="warning">{{ s__('Organization|Unconfirmed') }}</gl-badge>
         </div>
       </template>
       <gl-truncate-text
         v-if="organization.descriptionHtml"
         :lines="2"
         :mobile-lines="2"
-        :show-more-text="$options.i18n.showMore"
-        :show-less-text="$options.i18n.showLess"
+        :show-more-text="__('Show more')"
+        :show-less-text="__('Show less')"
         :toggle-button-props="$options.truncateTextToggleButtonProps"
         class="gl-mt-2 gl-max-w-88"
       >

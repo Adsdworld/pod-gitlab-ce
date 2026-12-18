@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class Packages < Task
-      def self.id = 'packages'
+      def self.id
+        'packages'
+      end
 
       def human_name
         _('packages')

@@ -35,7 +35,7 @@ module Tasks
               puts '#'
               puts '##########'
 
-              abort
+              abort # rubocop:disable Rails/Exit -- used only in rake tasks
             end
           end
 

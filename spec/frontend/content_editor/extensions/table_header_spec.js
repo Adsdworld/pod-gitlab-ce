@@ -114,9 +114,9 @@ describe('content_editor/extensions/table_header', () => {
       expect(tiptapEditor.commands[command]()).toBe(true);
 
       expect(alignments()).toEqual([
-        ['left', align, 'left'],
-        ['left', align, 'left'],
-        ['left', align, 'left'],
+        [null, align, null],
+        [null, align, null],
+        [null, align, null],
       ]);
     });
   });
@@ -146,8 +146,8 @@ describe('content_editor/extensions/table_header', () => {
 
   it.each`
     anchor     | head       | expected
-    ${'Item'}  | ${'Qty'}   | ${['right', 'right', 'left']}
-    ${'Price'} | ${'Qty'}   | ${['left', 'right', 'right']}
+    ${'Item'}  | ${'Qty'}   | ${['right', 'right', null]}
+    ${'Price'} | ${'Qty'}   | ${[null, 'right', 'right']}
     ${'Item'}  | ${'Price'} | ${['right', 'right', 'right']}
   `(
     'aligns every column a cell selection from "$anchor" to "$head" spans',
@@ -176,9 +176,9 @@ describe('content_editor/extensions/table_header', () => {
     expect(tiptapEditor.state.selection).toBeInstanceOf(CellSelection);
     expect(tiptapEditor.state.selection.ranges).toHaveLength(3);
     expect(alignments()).toEqual([
-      ['left', 'right', 'left'],
-      ['left', 'right', 'left'],
-      ['left', 'right', 'left'],
+      [null, 'right', null],
+      [null, 'right', null],
+      [null, 'right', null],
     ]);
   });
 
@@ -221,8 +221,8 @@ below
     `);
 
     expect(alignments()).toEqual([
-      ['left', 'center', 'right'],
-      ['left', 'center', 'right'],
+      [null, 'center', 'right'],
+      [null, 'center', 'right'],
     ]);
     expect(serialize()).toBe(
       `

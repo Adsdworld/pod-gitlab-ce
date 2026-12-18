@@ -33,6 +33,74 @@ RSpec.describe Ci::CreateCommitStatusService, :clean_gitlab_redis_cache, feature
       expect(response.reason).to eq(:conflict)
       expect(response.message).to eq('Another update to this commit status is in progress')
     end
+
+    context 'when the commit does not exist' do
+      let(:params) { { state: 'pending', sha: 'invalid_sha' } }
+
+      it 'returns a not_found ServiceResponse', :aggregate_failures do
+        expect(response).to be_error
+        expect(response.http_status).to eq(:not_found)
+        expect(response.message).to eq('404 Commit Not Found')
+      end
+    end
+
+    context 'when the state is missing' do
+      let(:params) { {} }
+
+      it 'returns a bad_request ServiceResponse', :aggregate_failures do
+        expect(response).to be_error
+        expect(response.http_status).to eq(:bad_request)
+        expect(response.message).to eq('State is required')
+      end
+    end
+
+    context 'when a pipeline_id is specified' do
+      let(:pipeline) { create(:ci_pipeline, project: project, sha: commit.id, ref: 'master') }
+      let(:pipeline_id) { pipeline.id }
+      let(:params) { { state: 'pending', sha: commit.id, ref: 'master', pipeline_id: pipeline_id } }
+
+      context 'when the pipeline does not exist' do
+        let(:pipeline_id) { non_existing_record_id }
+
+        it 'returns a not_found ServiceResponse', :aggregate_failures do
+          expect(response).to be_error
+          expect(response.http_status).to eq(:not_found)
+          expect(response.message).to eq('404 Pipeline for pipeline_id, sha and ref Not Found')
+        end
+      end
+
+      context 'when the pipeline has configuration errors' do
+        let(:pipeline) do
+          create(:ci_pipeline, :invalid_config_error, project: project, sha: commit.id, ref: 'master')
+        end
+
+        it 'returns a bad_request ServiceResponse', :aggregate_failures do
+          expect(response).to be_error
+          expect(response.http_status).to eq(:bad_request)
+          expect(response.message).to eq('Cannot add status to pipeline with configuration errors')
+        end
+      end
+
+      context 'when the pipeline has too many jobs' do
+        before do
+          plan_limits.update!(ci_pipeline_size: 1)
+          create(:ci_build, pipeline: pipeline)
+        end
+
+        it 'does not check the job limit before the lock and returns a conflict ServiceResponse', :aggregate_failures do
+          expect(response).to be_error
+          expect(response.reason).to eq(:conflict)
+          expect(response.message).to eq('Another update to this commit status is in progress')
+        end
+      end
+
+      context 'when the pipeline is valid' do
+        it 'still needs the lock and returns a conflict ServiceResponse', :aggregate_failures do
+          expect(response).to be_error
+          expect(response.reason).to eq(:conflict)
+        end
+      end
+    end
   end
 
   context 'when the ref is ambiguous' do
@@ -61,6 +129,7 @@ RSpec.describe Ci::CreateCommitStatusService, :clean_gitlab_redis_cache, feature
           expect(job.target_url).to be_nil
           expect(job.description).to be_nil
           expect(job.pipeline_id).not_to be_nil
+          expect(job.project).to be(project)
 
           expect(CommitStatus.find(job.id)).to be_api_failure if status == 'failed'
 
@@ -766,6 +835,26 @@ RSpec.describe Ci::CreateCommitStatusService, :clean_gitlab_redis_cache, feature
         expect(response).to be_success
         expect(::Ci::Pipeline.last.tag).to be false
       end
+    end
+  end
+
+  describe 'lock retry interval' do
+    let(:service_params) { { sha: sha, ref: 'master', state: 'success' } }
+    let(:service) { described_class.new(project, user, service_params) }
+    let(:response) { service.execute(optional_commit_status_params: {}) }
+
+    it 'polls at a short, random interval and retries up to the helper cap' do
+      random_sleep = 0.15
+      allow(service).to receive(:rand).with(0.1..0.2).and_return(random_sleep)
+
+      expect(service).to receive(:in_lock).with(
+        an_instance_of(String),
+        ttl: 1.minute,
+        sleep_sec: satisfy { |sleep_sec| sleep_sec.call(1) == random_sleep },
+        retries: 64
+      ).and_call_original
+
+      expect(response).to be_success
     end
   end
 

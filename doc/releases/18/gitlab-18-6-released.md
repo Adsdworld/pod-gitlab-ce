@@ -134,7 +134,7 @@ Terraform deployments across multiple environments, and any workflow requiring p
 - Tier: Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 - Add-ons: Duo Core, Duo Pro, Duo Enterprise
-- Links: [Documentation](../../user/duo_agent_platform/agents/foundational_agents/security_analyst_agent.md) | [Related epic](https://gitlab.com/groups/gitlab-org/-/epics/19659)
+- Links: [Documentation](../../user/application_security/security_analyst_agent.md) | [Related epic](https://gitlab.com/groups/gitlab-org/-/epics/19659)
 
 {{< /details >}}
 

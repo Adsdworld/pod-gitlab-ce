@@ -1,6 +1,10 @@
 import { GlPopover } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import SectionHeader from '~/explore/analytics_dashboards/components/section_header.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 
 describe('SectionHeader', () => {
   /** @type {import('helpers/vue_test_utils_helper').ExtendedWrapper} */
@@ -74,6 +78,23 @@ describe('SectionHeader', () => {
 
     it('renders the tooltip description inside the popover', () => {
       expect(findPopover().text()).toBe(tooltip.description);
+    });
+  });
+
+  describe.each`
+    style        | hasRule
+    ${'classic'} | ${false}
+    ${'modern'}  | ${true}
+  `('in the $style style', ({ style, hasRule }) => {
+    beforeEach(() => {
+      wrapper = shallowMountExtended(SectionHeader, {
+        propsData: { title: 'Adoption tiers' },
+        provide: { [CHART_STYLER_INJECTION_KEY]: createStyler(style) },
+      });
+    });
+
+    it(`${hasRule ? 'runs' : 'does not run'} the title into a rule`, () => {
+      expect(wrapper.findByTestId('section-header-rule').exists()).toBe(hasRule);
     });
   });
 });

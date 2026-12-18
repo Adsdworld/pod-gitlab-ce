@@ -24,6 +24,11 @@ RSpec.describe Members::UnassignIssuables::BaseService, feature_category: :user_
   end
 
   it 'requires subclasses to implement payload' do
-    expect { service.send(:payload, processed: 0, skipped: 0, still_assigned: 0) }.to raise_error(NotImplementedError)
+    expect do
+      service.send(
+        :payload,
+        processed: 0, skipped: 0, still_assigned: 0, batches: 0, lookup_duration_s: 0.0, update_duration_s: 0.0
+      )
+    end.to raise_error(NotImplementedError)
   end
 end

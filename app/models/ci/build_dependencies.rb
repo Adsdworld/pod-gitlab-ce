@@ -32,16 +32,15 @@ module Ci
 
     # Dependencies local to the given pipeline
     def local
-      strong_memoize(:local) do
-        next [] if no_local_dependencies_specified?
-        next [] unless processable.pipeline_id # we don't have any dependency when creating the pipeline
+      return [] if no_local_dependencies_specified?
+      return [] unless processable.pipeline_id # we don't have any dependency when creating the pipeline
 
-        deps = model_class.where(pipeline_id: processable.pipeline_id, partition_id: processable.partition_id).latest
-        deps = find_dependencies(processable, deps)
+      deps = model_class.where(pipeline_id: processable.pipeline_id, partition_id: processable.partition_id).latest
+      deps = find_dependencies(processable, deps)
 
-        from_dependencies(deps).to_a
-      end
+      from_dependencies(deps).to_a
     end
+    strong_memoize_attr :local
 
     def find_dependencies(processable, deps)
       if processable.scheduling_type_dag?
@@ -117,6 +116,8 @@ module Ci
     # (id, partition_id) of the requested pipelines that are in this pipeline's hierarchy.
     # The limit lets the query stop once every requested id is found.
     def cross_pipeline_pairs
+      return [] unless processable.pipeline_id # the pipeline is not saved yet, so it has no hierarchy
+
       ids = expanded_cross_pipeline_dependencies.map { |spec| spec.fetch(:pipeline) }.uniq
 
       same_family_pipeline_pairs.where(pipeline_id: ids).limit(ids.size).pluck(:pipeline_id, :partition_id)
@@ -208,10 +209,9 @@ module Ci
     end
 
     def specified_cross_pipeline_dependencies
-      strong_memoize(:specified_cross_pipeline_dependencies) do
-        specified_cross_dependencies.select { |dep| dep[:pipeline] && dep[:artifacts] }
-      end
+      specified_cross_dependencies.select { |dep| dep[:pipeline] && dep[:artifacts] }
     end
+    strong_memoize_attr :specified_cross_pipeline_dependencies
 
     def specified_cross_dependencies
       Array(processable.options[:cross_dependencies])

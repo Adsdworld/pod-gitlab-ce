@@ -148,7 +148,9 @@ module IssuableActions
   end
 
   def discussions
-    finder = Issuable::DiscussionsListService.new(current_user, issuable, finder_params_for_issuable)
+    finder = Issuable::DiscussionsListService.new(
+      current_user, issuable, finder_params_for_issuable, preload_duo_associations: true
+    )
     discussion_notes = finder.execute
 
     yield discussion_notes if block_given?
@@ -189,7 +191,7 @@ module IssuableActions
   strong_memoize_attr :notes_filter
 
   def discussion_cache_context
-    [current_user&.cache_key, project.team.human_max_access(current_user&.id), 'v2'].join(':')
+    [current_user&.cache_key, project.team.human_max_access(current_user&.id), 'v3'].join(':')
   end
 
   def discussion_serializer
@@ -218,7 +220,7 @@ module IssuableActions
   end
 
   def authorize_destroy_issuable!
-    access_denied! unless can?(current_user, :"destroy_#{issuable.to_ability_name}", issuable)
+    access_denied! unless can?(current_user, :"delete_#{issuable.to_ability_name}", issuable)
   end
 
   def authorize_admin_issuable!

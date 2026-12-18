@@ -11,8 +11,8 @@ Learn how to connect GitLab to Google Cloud and create a GitLab pipeline using r
 
 1. To run the commands on this page, set up the `gcloud` CLI in one of the following development environments:
 
-   - [Cloud Shell](https://cloud.google.com/shell/docs/using-cloud-shell)
-   - [Local shell](https://cloud.google.com/sdk/docs/install)
+   - [Cloud Shell](https://docs.cloud.google.com/shell/docs/using-cloud-shell)
+   - [Local shell](https://docs.cloud.google.com/sdk/docs/install-sdk)
 
 1. Create or select a Google Cloud project.
 
@@ -33,7 +33,7 @@ Learn how to connect GitLab to Google Cloud and create a GitLab pipeline using r
    ```
 
    Replace `PROJECT_ID` with your Google Cloud project name.
-1. [Make sure that billing is enabled for your Google Cloud project](https://cloud.google.com/billing/docs/how-to/verify-billing-enabled#console).
+1. [Make sure that billing is enabled for your Google Cloud project](https://docs.cloud.google.com/billing/docs/how-to/verify-billing-enabled#console).
 1. Enable the Compute Engine and Artifact Registry APIs:
 
    ```shell
@@ -42,7 +42,7 @@ Learn how to connect GitLab to Google Cloud and create a GitLab pipeline using r
 
 1. Set up the GitLab on Google Cloud integration by following the
    instructions in [Google Cloud Workload Identity Federation and IAM policies](../../integration/google_cloud_iam.md).
-1. [Create a standard mode Docker format Artifact Registry repository](https://cloud.google.com/artifact-registry/docs/repositories/create-repos#create).
+1. [Create a standard mode Docker format Artifact Registry repository](https://docs.cloud.google.com/artifact-registry/docs/repositories/create-repos#create).
 1. Connect your Artifact Registry repository to your GitLab project by following the
    instructions in [Set up the Google Artifact Registry in a GitLab project](../../user/project/integrations/google_artifact_management.md).
 
@@ -203,13 +203,14 @@ Replace the following:
 
 ### Delete your Google Cloud project
 
-**Caution**: Deleting a project has the following effects:
-
-- Everything in the project is deleted. If you used an existing project for the tasks in this document, when
-  you delete it, you also delete any other work you've done in the project.
-- Custom project IDs are lost. When you created this project, you might have created a custom project ID that
-  you want to use in the future. To preserve the URLs that use the project ID, such as an appspot.com URL, delete selected
-  resources inside the project instead of deleting the whole project.
+> [!warning]
+> Deleting a project has the following effects:
+>
+> - Everything in the project is deleted. If you used an existing project for the tasks in this document, when
+>   you delete it, you also delete any other work you've done in the project.
+> - Custom project IDs are lost. When you created this project, you might have created a custom project ID that
+>   you want to use in the future. To preserve the URLs that use the project ID, such as an appspot.com URL, delete selected
+>   resources inside the project instead of deleting the whole project.
 
 If you plan to explore multiple architectures, tutorials, or quick start tutorials on Google Cloud, reusing projects can help you
 avoid exceeding project quota limits.

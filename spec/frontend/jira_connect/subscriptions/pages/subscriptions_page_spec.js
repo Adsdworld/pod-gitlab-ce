@@ -25,7 +25,7 @@ describe('SubscriptionsPage', () => {
     if (initialState) store.$patch(initialState);
 
     wrapper = shallowMount(SubscriptionsPage, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: { hasSubscriptions: false, ...props },
       stubs: {
         GlEmptyState,

@@ -25,7 +25,7 @@ module RegisterDateTimeWithTimeZone
   # `t.datetime_with_timezone`.
   class << self
     def initialize_type_map(mapping = type_map)
-      super mapping
+      super
 
       register_class_with_precision(
         mapping,

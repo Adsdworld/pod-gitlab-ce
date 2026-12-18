@@ -77,7 +77,9 @@ module Gitlab
     def match?(text)
       return false if text.nil?
 
-      scan(text).present?
+      # scan_regexp keeps results in line with #scan, which never matches when
+      # the wrapped pattern fails to compile (for example, an unclosed \Q).
+      scan_regexp.match?(text)
     end
 
     # Prefer this to wrapping the pattern in \A...\z, which anchors only the

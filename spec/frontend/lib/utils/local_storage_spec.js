@@ -50,15 +50,20 @@ describe('Local Storage Utils', () => {
       expect(localStorage.getItem(TEST_KEY)).toBe(STRING_VALUE);
     });
 
-    it('warns when saving non-string values with asString=true', () => {
-      saveStorageValue(TEST_KEY, OBJECT_VALUE, true);
-      expect(spy).toHaveBeenCalled();
-      expect(localStorage.getItem(TEST_KEY)).toBe('[object Object]');
+    describe('when saving a non-string value with asString=true', () => {
+      beforeEach(() => {
+        saveStorageValue(TEST_KEY, OBJECT_VALUE, true);
+      });
+
+      it('logs a warning and stores the stringified object', () => {
+        expect(spy).toHaveBeenCalled();
+        expect(localStorage.getItem(TEST_KEY)).toBe('[object Object]');
+      });
     });
   });
 
   describe('getStorageValue', () => {
-    it('returns { exists: false } when key does not exist', () => {
+    it('returns { exists: false } for a missing key', () => {
       const result = getStorageValue('nonexistent_key');
       expect(result).toEqual({ exists: false });
     });
@@ -114,18 +119,20 @@ describe('Local Storage Utils', () => {
       expect(localStorage.getItem(TEST_KEY)).toBeNull();
     });
 
-    it('does not affect other keys when removing a specific key', () => {
-      // Setup
+    describe('when removing a specific key', () => {
       const OTHER_KEY = 'other_key';
-      localStorage.setItem(TEST_KEY, 'test value');
-      localStorage.setItem(OTHER_KEY, 'other value');
 
-      // Test
-      removeStorageValue(TEST_KEY);
+      beforeEach(() => {
+        localStorage.setItem(TEST_KEY, 'test value');
+        localStorage.setItem(OTHER_KEY, 'other value');
 
-      // Verify
-      expect(localStorage.getItem(TEST_KEY)).toBeNull();
-      expect(localStorage.getItem(OTHER_KEY)).toBe('other value');
+        removeStorageValue(TEST_KEY);
+      });
+
+      it('does not affect other keys', () => {
+        expect(localStorage.getItem(TEST_KEY)).toBeNull();
+        expect(localStorage.getItem(OTHER_KEY)).toBe('other value');
+      });
     });
   });
 
@@ -155,7 +162,7 @@ describe('Local Storage Utils', () => {
     });
   });
 
-  describe('when window.localStorage is not available', () => {
+  describe('without window.localStorage', () => {
     useWithoutLocalStorage();
 
     it('getStorageValue returns { exists: false }', () => {
@@ -202,7 +209,7 @@ describe('Local Storage Utils', () => {
       sessionStorage.clear();
     });
 
-    it('returns { exists: false } when key does not exist', () => {
+    it('returns { exists: false } for a missing key', () => {
       const result = getSessionStorageValue('nonexistent_key');
       expect(result).toEqual({ exists: false });
     });
@@ -253,15 +260,20 @@ describe('Local Storage Utils', () => {
       expect(sessionStorage.getItem(TEST_KEY)).toBeNull();
     });
 
-    it('does not affect other keys when removing a specific key', () => {
+    describe('when removing a specific key', () => {
       const OTHER_KEY = 'other_key';
-      sessionStorage.setItem(TEST_KEY, 'test value');
-      sessionStorage.setItem(OTHER_KEY, 'other value');
 
-      removeSessionStorageValue(TEST_KEY);
+      beforeEach(() => {
+        sessionStorage.setItem(TEST_KEY, 'test value');
+        sessionStorage.setItem(OTHER_KEY, 'other value');
 
-      expect(sessionStorage.getItem(TEST_KEY)).toBeNull();
-      expect(sessionStorage.getItem(OTHER_KEY)).toBe('other value');
+        removeSessionStorageValue(TEST_KEY);
+      });
+
+      it('does not affect other keys', () => {
+        expect(sessionStorage.getItem(TEST_KEY)).toBeNull();
+        expect(sessionStorage.getItem(OTHER_KEY)).toBe('other value');
+      });
     });
   });
 

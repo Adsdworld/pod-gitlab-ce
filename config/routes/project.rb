@@ -117,7 +117,7 @@ constraints(Projects::ProjectUrlConstraint.new) do
             post :reset_cache
             put :reset_registration_token
             post :create_deploy_token, path: 'deploy_token/create', to: 'repository#create_deploy_token'
-            get :runner_setup_scripts, format: :json
+            get :runner_setup_scripts
             get :export_job_token_authorizations, defaults: { format: :csv }
           end
 
@@ -130,6 +130,7 @@ constraints(Projects::ProjectUrlConstraint.new) do
           resources :integrations, constraints: { id: %r{[^/]+} }, only: [:index, :edit, :update] do
             member do
               put :test
+              put :delivery_logging
             end
 
             resources :hook_logs, only: [:show], controller: :integration_hook_logs do
@@ -161,7 +162,7 @@ constraints(Projects::ProjectUrlConstraint.new) do
             end
 
             collection do
-              get :inactive, format: :json
+              get :inactive
             end
           end
 
@@ -191,7 +192,7 @@ constraints(Projects::ProjectUrlConstraint.new) do
           collection do
             delete :leave
 
-            get :invite_search, format: :json
+            get :invite_search
           end
 
           member do
@@ -340,8 +341,6 @@ constraints(Projects::ProjectUrlConstraint.new) do
 
             # This route is also defined in gitlab-workhorse. Make sure to update accordingly.
             get '/terminal.ws/authorize', to: 'environments#terminal_websocket_authorize', format: false
-
-            get '/prometheus/api/v1/*proxy_path', to: 'environments/prometheus_api#prometheus_proxy', as: :prometheus_api
           end
 
           collection do
@@ -407,9 +406,9 @@ constraints(Projects::ProjectUrlConstraint.new) do
         end
 
         namespace :design_management do
-          namespace :designs, path: 'designs/:design_id(/:sha)', constraints: ->(params) { params[:sha].nil? || Gitlab::Git.commit_id?(params[:sha]) } do
+          namespace :designs, path: 'designs/:design_id(/:sha)', constraints: ->(req) { req.params[:sha].nil? || Gitlab::Git.commit_id?(req.params[:sha]) } do
             resource :raw_image, only: :show
-            resources :resized_image, only: :show, constraints: ->(params) { ::DesignManagement::DESIGN_IMAGE_SIZES.include?(params[:id]) }
+            resources :resized_image, only: :show, constraints: ->(req) { ::DesignManagement::DESIGN_IMAGE_SIZES.include?(req.params[:id]) }
           end
         end
 
@@ -417,7 +416,7 @@ constraints(Projects::ProjectUrlConstraint.new) do
           to: 'snippets/blobs#raw',
           format: false,
           as: :snippet_blob_raw,
-          constraints: { snippet_id: /\d+/, ref: %r{[^\/]+} }
+          constraints: { snippet_id: /\d+/, ref: %r{[^/]+} }
 
         draw_all :issues
         draw_all :merge_requests
@@ -478,7 +477,7 @@ constraints(Projects::ProjectUrlConstraint.new) do
         end
 
         namespace :harbor do
-          resources :repositories, only: [:index, :show], constraints: { id: %r{[a-zA-Z./:0-9_\-]+} } do
+          resources :repositories, only: [:index, :show], constraints: { id: %r{[a-zA-Z./:0-9_-]+} } do
             resources :artifacts, only: [:index] do
               resources :tags, only: [:index]
             end
@@ -606,8 +605,6 @@ constraints(Projects::ProjectUrlConstraint.new) do
 
       resources :notes, only: [:create, :destroy, :update], concerns: :awardable, constraints: { id: /\d+/ } do # rubocop: disable Cop/PutProjectRoutesUnderScope
         member do
-          post :resolve # rubocop:todo Cop/PutProjectRoutesUnderScope
-          delete :resolve, action: :unresolve # rubocop:todo Cop/PutProjectRoutesUnderScope
           get :outdated_line_change # rubocop:todo Cop/PutProjectRoutesUnderScope
         end
       end

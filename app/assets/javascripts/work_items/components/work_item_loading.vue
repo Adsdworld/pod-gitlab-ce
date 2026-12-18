@@ -9,11 +9,19 @@ export default {
   components: {
     WorkItemNotesLoading,
   },
+  props: {
+    sidebar: {
+      type: Boolean,
+      required: false,
+      default: true,
+    },
+  },
 };
 </script>
 
 <template>
-  <div>
+  <div role="status">
+    <span class="gl-sr-only">{{ __('Loading') }}</span>
     <div class="gl-mb-5" data-testid="work-title-and-meta-loading">
       <div
         class="gl-animate-skeleton-loader gl-mb-2 gl-h-8 gl-w-88 gl-max-w-full gl-rounded-base"
@@ -23,7 +31,11 @@ export default {
         <div class="gl-animate-skeleton-loader gl-my-2 gl-h-4 gl-w-13 gl-rounded-base"></div>
       </div>
     </div>
-    <div class="work-item-overview" data-testid="work-item-two-column-loading">
+    <div
+      class="work-item-overview"
+      :class="{ 'sidebar-hidden': !sidebar }"
+      data-testid="work-item-two-column-loading"
+    >
       <section>
         <!--- START work item description -->
         <div class="gl-mb-6 gl-mt-5" data-testid="work-item-description-loading">
@@ -68,6 +80,7 @@ export default {
 
       <!--- START work item attributes wrapper md/lg screens -->
       <aside
+        v-if="sidebar"
         class="work-item-overview-right-sidebar gl-hidden @md/panel:!gl-block"
         data-testid="work-item-attributes-mdup-loading"
       >

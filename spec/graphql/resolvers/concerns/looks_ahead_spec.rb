@@ -23,7 +23,7 @@ RSpec.describe LooksAhead do
       end
 
       def unconditional_includes
-        [project: :group]
+        [{ project: :group }]
       end
 
       def preloads

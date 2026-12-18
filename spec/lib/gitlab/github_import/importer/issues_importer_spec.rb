@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Gitlab::GithubImport::Importer::IssuesImporter, feature_category: :importers do
   let(:project) { build(:project, id: 4, import_source: 'foo/bar') }
   let(:client) { instance_double(Gitlab::GithubImport::Client) }
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00) }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0) }
   let(:updated_at) { Time.new(2017, 1, 1, 12, 15) }
 
   let(:github_issue) do

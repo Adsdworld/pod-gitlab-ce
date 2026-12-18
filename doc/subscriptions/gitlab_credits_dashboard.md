@@ -51,12 +51,15 @@ The dashboard displays summary cards of key metrics:
 - Current month usage: Total GitLab Credits used in the current month (if you have a monthly commitment)
 - Included credits: Total credits included with your subscription (if you have a monthly commitment)
 - Committed credits: Credits from your monthly commitment pool (if applicable)
-- Monthly waivers: Remaining credits from waivers (if applicable)
-- On-demand usage: Credits consumed beyond your included and committed amounts.
+- Monthly waivers: Remaining credits from monthly waivers (if applicable)
+- On-demand usage: Credits consumed beyond your included, committed, and waiver amounts.
   If you have enough waiver credits to offset all on-demand credits, the GitLab Credits Dashboard hides
   the **On-Demand** card and displays the **Monthly Waiver** card instead.
 - Usage control status: Whether individual users have been blocked from
   Agent Platform access due to reaching their per-user credit cap.
+
+The GitLab Duo Agent Platform Impact dashboard also shows credit consumption, but calculates it differently.
+For more information, see [comparison with the GitLab Credits dashboard](../user/analytics/dap_impact_dashboard.md#comparison-with-the-gitlab-credits-dashboard).
 
 ## In GitLab
 
@@ -105,13 +108,14 @@ The dashboard counts non-billable usage in:
 - The **Usage by product** tab, including the **Share** of each product.
 - The user drill-down view, in the **Total credits used** card and the usage events list.
 
-The **Billable** value in the **Total credit usage** chart counts billable credits only, so it matches the Customers Portal dashboard.
+The **Used** value in the **Total credit usage** chart counts credits consumed from your credit balance, including trial credits.
+The value does not include non-billable usage.
 
 The **Total credit usage** chart displays:
 
-- **Billable**: Number of billable credits used
+- **Used**: Number of credits used from your credit balance
 - **Non-billable**: Number of non-billable credits used, shown only when the selected period includes non-billable usage
-- **Stacked bars**: Daily credits used, with **Billable usage** and **Non-billable usage** reasons as separate series
+- **Stacked bars**: Daily credits used, with **Credits used** and **Non-billable usage** reasons as separate series
 
 The chart displays the following non-billable usage series:
 
@@ -122,7 +126,7 @@ The chart displays the following non-billable usage series:
 | **Non-billable usage (Other)** | Usage that was not billed for any other reason. |
 
 The chart displays only the reasons for usage in the selected period.
-If non-billable usage data is temporarily unavailable, the dashboard displays billable usage only.
+If non-billable usage data is temporarily unavailable, the dashboard displays used credits only.
 
 ### GitLab Orbit usage
 
@@ -165,7 +169,7 @@ because one query can span many projects.
 
 Prerequisites:
 
-- To view detailed usage information, you must be a billing account manager.
+- For detailed usage information: The billing account manager role.
 
 1. Sign in to [Customers Portal](https://customers.gitlab.com/).
 1. By the relevant subscription, select **GitLab Credits dashboard**.
@@ -178,7 +182,7 @@ Prerequisites:
 
 Prerequisites:
 
-- You must have the Owner role for the group.
+- The Owner role for the group.
 
 1. In the top bar, select **Search or go to** and find your top-level group.
 1. Select **Settings** > **GitLab Credits**.
@@ -190,8 +194,8 @@ Prerequisites:
 
 Prerequisites:
 
-- You must be an administrator.
-- Your instance must synchronize your subscription data with GitLab.
+- Administrator access.
+- Subscription data synchronized with GitLab.
 
 1. In the upper-right corner, select **Admin**.
 1. In the left sidebar, select **GitLab Credits**.
@@ -216,18 +220,20 @@ To display it, you must enable this setting for your [group](../user/group/manag
 
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/22817) in GitLab 19.5.
 - Non-billable usage [introduced](https://gitlab.com/groups/gitlab-org/-/work_items/24080) in GitLab 19.6.
+- Daily credit cap usage [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/274584) in GitLab 19.7.
 
 {{< /history >}}
 
 You can track the GitLab Credits you consume in a top-level group in the **Your GitLab Credits usage** page.
-The dashboard reports only credit consumption.
-It does not show your remaining credits or a credit cap.
+The dashboard does not show your remaining credits or your monthly credit cap.
 
 **Your GitLab Credits usage** displays:
 
 - Your usage for the current billing period, billed and non-billable.
+- If a daily credit cap applies to you, your usage today against the cap.
+  Your daily usage resets at 00:00 UTC.
 - A chart of your daily credit consumption for the selected date range and products.
-  The chart displays your billed usage and your non-billable usage as separate series, with the same reasons as the group dashboard.
+  The chart displays your used credits and your non-billable usage as separate series, with the same reasons as the group dashboard.
 - **Total usage**: Total number of credits used (billed and non-billable) in the selected date range and products.
 - **Daily average usage**: Average number of credits used (billed and non-billable) in a day for the selected date range and products.
 - **Peak day usage**: The highest number of credits (billed and non-billable) consumed in a single day for the selected date range and products.
@@ -236,7 +242,7 @@ If your non-billable usage data is temporarily unavailable, the page displays yo
 
 Prerequisites:
 
-- You must be a member of a top-level group with a subscription that includes GitLab Credits.
+- Membership in a top-level group with a subscription that includes GitLab Credits.
 
 To view your GitLab Credits usage:
 
@@ -263,8 +269,9 @@ To help you identify where credits are consumed, the **Usage by user** tab
 on the GitLab Credits dashboard displays an **Automated flow** badge next to
 the rows that represent non-human subjects.
 Rows without the badge represent human users.
-A human user's row can also include usage from flows they started, even though that usage
-is billed to the namespace.
+On GitLab.com, usage billed to the namespace after December 7, 2026, appears on the service account's row.
+Earlier usage on GitLab.com, and namespace-billed usage on GitLab Self-Managed and GitLab Dedicated,
+can appear on the row of the user who started the flow.
 
 The display of the **Automated flow** badge is controlled by the setting **Display GitLab Credits user data**,
 which is available for [groups](../user/group/manage.md#display-gitlab-credits-user-data)
@@ -290,30 +297,32 @@ The following cap types are available:
 | Cap type | Applies to | Credit sources counted | Managed through |
 |---|---|---|---|
 | Subscription cap | All users on the subscription | On-demand only | Customers Portal |
-| Flat user cap | Individual users (default limit) | All, for human subject usage | User interface, GraphQL API |
-| Per-user override | A specific user's total usage, including their included credits. Overrides the flat cap. A user can therefore consume up to whichever is larger: their included allocation, or their cap. | All, for human subject usage | User interface, GraphQL API |
+| Default monthly cap | Individual users (default limit) | All, for human subject usage | User interface, GraphQL API |
+| Per-user override | A specific user's total usage, including their included credits. Overrides the default cap. A user can therefore consume up to whichever is larger: their included allocation, or their cap. | All, for human subject usage | User interface, GraphQL API |
 
 When on-demand usage in the current billing period reaches or exceeds the configured cap,
 all credit-based features
 are suspended for all users on that subscription or instance, and GitLab sends an email notification to billing account managers. For user caps,
 only the individual user who reached their cap is suspended.
 
-Flat user caps and per-user override caps apply to usage beyond a user's included allocation.
-While a user still has included credits, they can continue to consume their included credits
+Default monthly caps and monthly per-user overrides count a user's total usage, including their included credits,
+but they are enforced only after the user's included credits are exhausted.
+While a user still has included credits, they can continue to consume them
 even after their usage reaches the cap.
-The cap is enforced only after the user's included credits are exhausted.
+To let a user consume a set number of credits beyond their included allocation,
+set their cap to their included allocation plus that number.
 
-Users who have reached their cap are unable to access Agent Platform features
+Users who have reached their monthly cap are unable to access Agent Platform features
 until the cap is raised or the next billing period begins.
 
-Usage counters reset automatically at the start of each billing period.
+Monthly usage counters reset automatically at the start of each billing period.
 Cap values persist across billing periods unless changed.
 
 Caps are enforced using the most recent usage data available. Because data
 is not real time, limited additional GitLab Credits usage may occur before
 enforcement takes effect.
 
-Caps do not stop users from consuming their included GitLab Credits. Enforcement begins per user, and only after that user's included allocation is exhausted. Until then, the user retains full GitLab Duo Agent Platform access regardless of the cap value, including a cap of `0`.
+Monthly caps do not stop users from consuming their included GitLab Credits. Enforcement begins per user, and only after that user's included allocation is exhausted. Until then, the user retains full GitLab Duo Agent Platform access regardless of the cap value, including a cap of `0`.
 
 To stop all GitLab Credits consumption immediately, regardless of included
 balances, [remove the GitLab Duo seat](subscription-add-ons.md#assign-and-remove-gitlab-duo-seats-in-bulk)
@@ -327,13 +336,14 @@ How the cap value is applied then depends on the cap type:
 
 - A subscription cap applies to on-demand usage only. The cap is the amount of on-demand usage allowed across the subscription, in addition to every user's included credits.
   If the cap is set below the currently reported total on-demand usage for the current billing period, the cap is considered reached immediately on the next enforcement check.
-- A per-user cap applies to a user's total usage, including their included credits, for usage the user triggers directly. A user can therefore consume up to whichever is larger: their included allocation, or their cap.
+- A per-user cap applies to the total usage billed to a user, including their included credits.
+  A user can therefore consume up to whichever is larger: their included allocation, or their cap.
 
 > [!note]
-> Usage from [GitLab Duo Agent Platform flows](../user/duo_agent_platform/_index.md)
-> that run as a service account is billed to the namespace, not to the user,
-> and does not count toward the user's flat cap or per-user override.
-> This usage can still appear in the user's **Total credits used**,
+> Usage billed to the namespace from [GitLab Duo Agent Platform flows](../user/duo_agent_platform/_index.md)
+> does not count toward a user's default cap or per-user override.
+> On GitLab.com before December 7, 2026, and on GitLab Self-Managed and GitLab Dedicated,
+> this usage can still appear in the user's **Total credits used**,
 > so their displayed usage can exceed their cap without the user being blocked.
 > To limit this usage, set a subscription cap
 > or remove the user's GitLab Duo seat.
@@ -348,16 +358,17 @@ For a subscription cap, consider a subscription that has 10 users, each with 100
 - A user who has already used all 100 of their included credits is blocked from Agent Platform features immediately (on the next enforcement check), because any further usage would be on-demand.
 - A user who has only used 40 of their included credits can continue using Agent Platform features and consume their remaining 60 included credits. The `0` cap does not apply to them yet.
 
-For a per-user cap, consider a user that has 24 included GitLab Credits.
+For a per-user cap, consider a user that has 16 included GitLab Credits.
 
-- With a per-user cap of `50`, the user is blocked after 50 credits in total, 26 credits beyond their included allocation.
-- With a per-user cap of `10`, the user is blocked after 24 credits, when their included allocation is exhausted.
+- With a per-user cap of `50`, the user is blocked after 50 credits in total, 34 credits beyond their included allocation.
+- With a per-user cap of `10`, the user is blocked after 16 credits, when their included allocation is exhausted.
+- To let the user consume 100 credits beyond their included allocation, set their cap to `116`.
 
 ### Set a subscription usage cap
 
 Prerequisites:
 
-- You must be a billing account manager.
+- The billing account manager role.
 
 To set a subscription usage cap:
 
@@ -372,19 +383,16 @@ To disable the cap, turn off the **Set on-demand credit cap** toggle. When disab
 no subscription on-demand credit cap is enforced, and behavior falls back to
 existing billing behavior.
 
-You can use the GraphQL API to [view usage caps](../api/graphql/reference/objects.md#gitlabsubscriptionbudgetcaps) and set a [flat user-level cap](../api/graphql/reference/mutations.md#upsertflatusercap) or a [per-user override cap](../api/graphql/reference/mutations.md#upsertuserbudgetcapoverrides).
+You can use the GraphQL API to [view usage caps](../api/graphql/reference/objects.md#gitlabsubscriptionbudgetcaps) and set a [default monthly cap](../api/graphql/reference/mutations.md#upsertflatusercap) or a [per-user override cap](../api/graphql/reference/mutations.md#upsertuserbudgetcapoverrides).
 
 ### Manage credit caps
 
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/628559) in GitLab 19.4 [with a feature flag](../administration/feature_flags/_index.md) named `credit_caps_ui`. Enabled by default.
+- Feature flag `credit_caps_ui` [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273125) in GitLab 19.7.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 To manage credit caps:
 
@@ -418,26 +426,26 @@ Prerequisites:
 
 On the **Credit caps** page, you can set the following:
 
-- **Flat user cap**: A default credit cap for all users on the subscription.
-- **Per-user cap overrides**: A specific cap for individual users that overrides the flat user cap.
+- **Default caps**: A default monthly credit cap for all users on the subscription.
+- **Per-user cap overrides**: A specific cap for individual users that overrides the default caps.
 
-#### Set a flat user cap
+#### Set a default monthly cap
 
-To set a flat user cap that applies to all users by default:
+To set a default monthly cap that applies to all users:
 
-1. Enter the maximum number of GitLab Credits a user can consume per billing period.
-1. Turn on the toggle to enable enforcement.
+1. Under **Default caps**, in **Monthly cap**, enter the maximum number of GitLab Credits a user can consume per billing period.
+1. Turn on the **Enforce monthly cap** toggle.
 1. Select **Save**.
 
 #### Set per-user cap overrides
 
 You can add, update, and turn off cap overrides for individual users.
-The **Per-user cap overrides** section is displayed only when you save a flat user cap value.
-You can leave flat user cap enforcement turned off.
+The **Per-user cap overrides** section is displayed only when you save a default cap value.
+You can leave default cap enforcement turned off.
 
 Prerequisites:
 
-- A [flat user cap](#set-a-flat-user-cap) value.
+- A default monthly cap value.
 
 To add an override:
 
@@ -505,8 +513,69 @@ alex.garcia,250,false
 To bulk update per-user cap overrides:
 
 1. Under **Per-user cap overrides**, select **Bulk update**.
-1. In the modal, paste a CSV list.
+1. In the dialog, paste a CSV list.
 1. Select **Save**.
+
+#### Set daily user caps
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272630) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `credit_caps_daily_cap`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+A daily user cap limits the GitLab Credits a user can consume in one day.
+Usage resets every day at 00:00 UTC.
+You can set a default daily cap for all users and daily cap overrides for specific users.
+
+A daily cap counts all credits the user consumes that day, including their included credits.
+When a user reaches their daily cap, they cannot use credit-based features until 00:00 UTC.
+To unblock them sooner, raise or turn off their daily cap.
+Their monthly cap still applies, and whichever cap the user reaches first blocks them.
+On the **Usage by user** tab, a user who reached their daily cap has the status **Blocked usage**.
+
+To set a default daily cap:
+
+1. Under **Default caps**, in **Daily cap**, enter the maximum number of GitLab Credits a user can consume per day.
+1. Turn on the **Enforce daily cap** toggle.
+1. Select **Save**.
+
+When the default daily cap is turned off, no daily caps are enforced, including daily cap overrides.
+
+After you save a default daily cap value, you can set daily caps for individual users.
+To add an override, select **Add override** and enter a **Daily cap**.
+You can set a monthly cap, a daily cap, or both.
+
+To update a daily cap override:
+
+1. Under **Per-user cap overrides**, adjust the **Daily cap** value for the user.
+1. In the **Daily status** column, turn the **Enabled** toggle on or off.
+1. Select **Save**.
+
+When a daily cap override is turned off, the default daily cap applies to that user.
+
+To set daily caps with a [bulk update](#bulk-update-overrides), add two optional columns to a row:
+
+| Column | Type | Accepted values |
+|--------|------|-----------------|
+| `daily_cap` | Number | Non-negative number, or empty to keep the daily cap unchanged. |
+| `daily_enabled` | Boolean | `true`, `True`, `TRUE`, `false`, `False`, `FALSE`. Empty when `daily_cap` is empty. |
+
+In a row with five columns, you can also leave `cap` and `enabled` empty to keep the monthly cap unchanged.
+The header row with daily caps is `username,cap,enabled,daily_cap,daily_enabled`.
+
+For example:
+
+```plaintext
+username,cap,enabled,daily_cap,daily_enabled
+sidney.jones,500,true,50,true
+zhang.wei,,,25,true
+alex.garcia,250,false,,
+```
 
 ## Usage control status
 
@@ -526,13 +595,15 @@ The **Usage control status** column displays the status **Blocked usage** only w
 GitLab enforces the cap after the user's included credits are exhausted.
 A user who has reached their cap but still has included credits has the status **Regular usage**,
 because they can continue to consume their included credits.
+A [daily user cap](#set-daily-user-caps) counts included credits.
+A user who reaches their daily cap has the status **Blocked usage**, even with included credits left.
 
 The column displays one of the following statuses:
 
 | Status | Description |
 |--------|-------------|
 | **Regular usage** | The user has not reached their credit cap, or has reached their cap but still has included credits, and can use GitLab Duo Agent Platform features. |
-| **Blocked usage** | The user has exhausted their included credits and reached their per-user cap. The cap is either the flat user cap set for all users on the subscription, or a per-user override cap set specifically for them. |
+| **Blocked usage** | The user has exhausted their included credits and reached their per-user cap. The cap is either the default cap set for all users on the subscription, or a per-user override cap set specifically for them. |
 
 The dashboard does not display which type of cap blocked a user.
 To determine the cap type, use the [GraphQL API](../api/graphql/reference/objects.md#gitlabsubscriptionusageblockedstatus).
@@ -540,7 +611,7 @@ To determine the cap type, use the [GraphQL API](../api/graphql/reference/object
 The **Usage control status** column displays only per-user caps.
 The subscription on-demand cap applies to the entire subscription, not to individual users, and is not listed in this column.
 
-The status reflects only the usage the user triggers directly.
+The status reflects only the usage billed to the user.
 Rows with the **Automated flow** badge represent non-human subjects
 and never display **Blocked usage**, because per-user caps do not apply to them.
 
@@ -592,6 +663,7 @@ On the user view page:
 
 - [Introduced](https://gitlab.com/gitlab-org/customers-gitlab-com/-/work_items/14504) in GitLab 18.10.
 - Background export with a per-event detail file [introduced](https://gitlab.com/gitlab-org/customers-gitlab-com/-/work_items/18963) in GitLab 19.4.
+- Non-billable usage [added](https://gitlab.com/gitlab-org/customers-gitlab-com/-/work_items/19770) to usage data export files in GitLab 19.7.
 
 {{< /history >}}
 
@@ -599,19 +671,102 @@ You can export the credit usage data for a subscription in Customers Portal.
 The export runs in the background, and GitLab emails you a link to download the result.
 The download link expires after seven days.
 
-The download is a ZIP file that contains two CSV files:
+The download is a ZIP file that contains:
 
-- A daily summary file that lists the usage events and credits used on each day of the selected period.
-- A per-event file with one row for each billable event, including the product, flow type, session, user ID,
-  namespace, project, credits used, and token counts.
+- `usage_daily_rollup.csv`: A daily summary with one row for each day and namespace in the selected period.
+- `usage_events.csv`: A per-event file with one row for each billable and non-billable event.
+- `manifest.json`: The export parameters, the row count of each file, and a note on how the files reconcile.
 
 Each export covers a period of up to 31 days.
 
 Prerequisites:
 
-- You must be a billing account manager.
+- The billing account manager role.
 
 1. Sign in to [Customers Portal](https://customers.gitlab.com/).
 1. By the relevant subscription, select **GitLab Credits dashboard**.
 1. From the **Usage period** dropdown list, select the period you want to export data for.
 1. Select **Export usage data**.
+
+### Daily usage summary file
+
+The `usage_daily_rollup.csv` file has one row for each day and namespace with usage.
+`total_credits_used` and its breakdown count billed usage only, which matches the Customers Portal dashboard.
+Non-billable usage is listed in separate columns, one for each reason, and is not
+included in `total_credits_used`.
+
+| Column | Description |
+|--------|-------------|
+| `date` | Day of the usage, in `YYYY-MM-DD` format. |
+| `subscription_id` | Subscription name. |
+| `subscription_name` | Subscription name. |
+| `namespace_id` | ID of the top-level group the usage belongs to. Empty for GitLab Self-Managed and GitLab Dedicated. |
+| `flow_type` | Not populated. |
+| `action_code` | Not populated. |
+| `usage_events` | Number of billed usage events. |
+| `total_credits_used` | Billed credits used. The sum of the commitment, waiver, trial, on-demand, and included columns. |
+| `commitment_credits_used` | Credits drawn from the monthly commitment pool. |
+| `waiver_credits_used` | Credits covered by a waiver. |
+| `trial_credits_used` | Credits covered by trial credits. |
+| `on_demand_credits_used` | Credits billed as on-demand usage. |
+| `included_credits_used` | Credits covered by per-user included credits. |
+| `free_monthly_allocation_used` | Not populated. |
+| `non_billable_promo_credits_used` | Credits used by **Non-billable usage (Promotional)**. |
+| `non_billable_beta_credits_used` | Credits used by **Non-billable usage (Beta)**. |
+| `non_billable_other_credits_used` | Credits used by **Non-billable usage (Other)**. |
+| `usage_period_start` | First day of the exported period. |
+| `usage_period_end` | Last day of the exported period. |
+| `data_freshness_timestamp` | Time of the most recent billed usage for the subscription, in ISO 8601 format. This value does not depend on the exported period. |
+
+### Usage events file
+
+The `usage_events.csv` file has one row for each usage event that used credits.
+Billable rows reconcile to `total_credits_used` in the daily summary for the same day.
+An event enriched after the daily summary is generated can appear in a later daily total.
+Non-billable rows reconcile to the `non_billable_<skip_reason>_credits_used` column for the same day and reason.
+
+Non-billable rows are included only for events that belong to a credit-based feature,
+same as for the **Total credit usage** chart.
+
+| Column | Description |
+|--------|-------------|
+| `event_id` | Unique ID of the usage event. |
+| `event_timestamp_utc` | Time of the event, in ISO 8601 format (UTC). |
+| `event_type` | Type of the event as recorded by the billing system. |
+| `product` | Credit-based feature the event belongs to, for example `duo_agent_platform`. |
+| `flow_type` | Flow type of the event. |
+| `session_id` | ID of the GitLab Duo Agent Platform session, if the event has one. |
+| `user_id` | ID of the user who triggered the event. |
+| `username` | Not populated. |
+| `namespace_id` | ID of the namespace the event occurred in. |
+| `project_id` | ID of the project the event occurred in, if any. |
+| `credits_used` | Credits used by the event, to four decimal places. |
+| `billable` | `true` if the event was billed, `false` if it was not. |
+| `skip_reason` | Why the event was not billed: `promo`, `beta`, or `other`. Empty for billable rows. |
+| `quantity` | Quantity of the event in its unit of measure. |
+| `unit_of_measure` | Unit the quantity is measured in. |
+| `llm_call_count` | Number of model calls in the event. `0` for events without model calls. |
+| `prompt_tokens` | Prompt tokens across all model calls. Empty for events without model calls. |
+| `completion_tokens` | Completion tokens across all model calls. Empty for events without model calls. |
+| `total_tokens` | Sum of prompt and completion tokens. Empty for events without model calls. |
+| `models_used` | Models used, separated by `;`. Empty for events without model calls. |
+| `flex_capability` | Flex capability the event was billed under. Empty for subscriptions without Flex. |
+| `subscription_name` | Subscription name. |
+| `schema_version` | Version of the file format. `2` for files that include the `billable` and `skip_reason` columns. |
+
+## Opt in to the new efficiencies
+
+If your subscription started on or after November 19, 2026, it already uses the
+[new efficiencies](gitlab_credits.md#credit-multipliers), and you do not need to opt in.
+
+If your subscription started before November 19, 2026, you can opt in to the new efficiencies.
+You cannot undo opting in.
+
+Prerequisites:
+
+- The billing account manager role.
+
+1. Sign in to [Customers Portal](https://customers.gitlab.com/).
+1. By the relevant subscription, select **GitLab Credits dashboard**.
+   For a [GitLab Flex](gitlab_flex.md) subscription, select **Flex dashboard** instead.
+1. On the banner at the top of the page, select **Switch to request-size pricing**.

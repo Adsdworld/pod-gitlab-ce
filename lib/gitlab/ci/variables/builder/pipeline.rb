@@ -115,6 +115,13 @@ module Gitlab
                 variables.append(key: 'CI_MERGE_REQUEST_DIFF_BASE_SHA', value: merge_request_diff.base_commit_sha)
               end
 
+              # The target project is the actor so that fork pipelines, which run in the source project, follow it.
+              append_variable(variables, key: 'CI_MERGE_REQUEST_PIPELINE_BASE_SHA') do
+                if Feature.enabled?(:ci_merge_request_pipeline_base_sha, pipeline.merge_request.target_project)
+                  merge_request_pipeline_base_sha
+                end
+              end
+
               variables.concat(pipeline.merge_request.predefined_variables)
             end
           end
@@ -133,6 +140,24 @@ module Gitlab
             pipeline.merge_request_diff
           end
           strong_memoize_attr :merge_request_diff
+
+          # @return [String, nil] the target branch commit that the pipeline builds on.
+          #   A two-dot diff from it to CI_COMMIT_SHA shows only the changes of the merge request.
+          def merge_request_pipeline_base_sha
+            return pipeline.target_sha if pipeline.target_sha.present?
+            return merge_request_diff.base_commit_sha if merge_request_diff&.base_commit_sha.present?
+
+            # No viewable diff has the pipeline commit as head, for example in an empty merge request,
+            # whose merge base is the pipeline commit itself.
+            merge_request = pipeline.merge_request
+            target_branch_sha = merge_request.target_branch_sha
+            return unless target_branch_sha
+
+            merge_request.target_project.repository.merge_base(pipeline.sha, target_branch_sha)
+          rescue Gitlab::Git::Repository::NoRepository
+            nil
+          end
+          strong_memoize_attr :merge_request_pipeline_base_sha
 
           def non_default_branch_pipeline?
             pipeline.branch? && !pipeline.default_branch?
@@ -186,7 +211,7 @@ module Gitlab
           strong_memoize_attr :git_commit_description
 
           def truncate_in_bytes(text, max_size)
-            text.byteslice(0, max_size)
+            text.truncate_bytes(max_size, omission: '')
           end
 
           def append_variable(variables, key:, &block)

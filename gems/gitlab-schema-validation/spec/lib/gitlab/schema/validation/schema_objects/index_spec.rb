@@ -7,7 +7,7 @@ RSpec.describe Gitlab::Schema::Validation::SchemaObjects::Index, feature_categor
   let(:name) { 'index_name' }
   let(:table_name) { 'achievements' }
 
-  include_examples 'schema objects assertions for', 'index_stmt'
+  it_behaves_like 'schema objects assertions for', 'index_stmt'
 
   describe '#attachment' do
     let(:parsed_stmt) { PgQuery.parse(statement).tree.stmts.first.stmt.index_stmt }

@@ -56,27 +56,32 @@ describe('ObjectStorageFields', () => {
   describe('emits', () => {
     beforeEach(() => createComponent({ props: { value: mockValue } }));
 
-    it.each`
+    describe.each`
       field              | findField              | event       | eventPayload      | key
       ${'access key ID'} | ${findAccessKeyId}     | ${'input'}  | ${'NEWKEY'}       | ${'accessKeyId'}
       ${'secret key'}    | ${findSecretAccessKey} | ${'input'}  | ${'new-secret'}   | ${'secretAccessKey'}
       ${'region'}        | ${findRegion}          | ${'input'}  | ${'us-east-2'}    | ${'region'}
       ${'bucket name'}   | ${findBucketName}      | ${'input'}  | ${'other-bucket'} | ${'bucketName'}
       ${'path style'}    | ${findPathStyle}       | ${'change'} | ${false}          | ${'pathStyle'}
-    `(
-      'when $field changes the entire config object with only $field changed',
-      ({ findField, event, eventPayload, key }) => {
+    `('when $field changes', ({ findField, event, eventPayload, key }) => {
+      beforeEach(() => {
         findField().vm.$emit(event, eventPayload);
+      });
 
+      it('emits the entire config object with only that field changed', () => {
         expect(wrapper.emitted('input')).toEqual([[{ ...mockValue, [key]: eventPayload }]]);
-      },
-    );
+      });
+    });
 
-    it('a copy of config object when a field changes and leaves value prop unchanged', () => {
-      findAccessKeyId().vm.$emit('input', 'NEWKEY');
+    describe('when a field changes', () => {
+      beforeEach(() => {
+        findAccessKeyId().vm.$emit('input', 'NEWKEY');
+      });
 
-      expect(wrapper.emitted('input')[0][0]).not.toBe(mockValue);
-      expect(mockValue.accessKeyId).toBe('AKIAEXAMPLE');
+      it('emits a copy of the config object and leaves the value prop unchanged', () => {
+        expect(wrapper.emitted('input')[0][0]).not.toBe(mockValue);
+        expect(mockValue.accessKeyId).toBe('AKIAEXAMPLE');
+      });
     });
   });
 
@@ -166,10 +171,14 @@ describe('ObjectStorageFields', () => {
       expect(wrapper.findByTestId('extra-field').exists()).toBe(true);
     });
 
-    it('renders nothing when no slot content is given', () => {
-      createComponent({ mountFn: mountExtended });
+    describe('when no slot content is given', () => {
+      beforeEach(() => {
+        createComponent({ mountFn: mountExtended });
+      });
 
-      expect(wrapper.findByTestId('extra-field').exists()).toBe(false);
+      it('renders nothing', () => {
+        expect(wrapper.findByTestId('extra-field').exists()).toBe(false);
+      });
     });
   });
 });

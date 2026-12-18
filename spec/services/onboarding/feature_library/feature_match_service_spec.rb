@@ -251,5 +251,61 @@ RSpec.describe Onboarding::FeatureLibrary::FeatureMatchService, feature_category
         end
       end
     end
+
+    describe 'search resolution tracking' do
+      let_it_be(:user) { create(:user) }
+      let_it_be(:project) { create(:project) }
+      let_it_be(:group) { create(:group) }
+
+      let(:panel) { 'project' }
+      let(:resource) { project }
+      let(:service) { described_class.new(query: query, panel: panel, user: user, resource: resource) }
+
+      using RSpec::Parameterized::TableSyntax
+
+      where(:query, :label) do
+        'pull request'             | 'exact_map'
+        'how do i create a ticket' | 'keyword_extract'
+        'completelyrandom'         | 'no_match'
+      end
+
+      with_them do
+        it 'tracks the resolving tier' do
+          expect { service.execute }
+            .to trigger_internal_events('resolve_feature_library_search')
+            .with(user: user, project: project, additional_properties: { label: label })
+        end
+      end
+
+      context 'with a group panel' do
+        let(:panel) { 'group' }
+        let(:resource) { group }
+        let(:query) { 'ticket' }
+
+        it 'tracks the event with the namespace' do
+          expect { service.execute }
+            .to trigger_internal_events('resolve_feature_library_search')
+            .with(user: user, namespace: group, additional_properties: { label: 'exact_map' })
+        end
+      end
+
+      context 'without a user' do
+        let(:query) { 'ticket' }
+
+        it 'does not track the event' do
+          expect { described_class.new(query: query, panel: panel, resource: resource).execute }
+            .not_to trigger_internal_events('resolve_feature_library_search')
+        end
+      end
+
+      context 'with an invalid panel' do
+        let(:panel) { 'invalid_panel' }
+        let(:query) { 'ticket' }
+
+        it 'does not track the event' do
+          expect { service.execute }.not_to trigger_internal_events('resolve_feature_library_search')
+        end
+      end
+    end
   end
 end

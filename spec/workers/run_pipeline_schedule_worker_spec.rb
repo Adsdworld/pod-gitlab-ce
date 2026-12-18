@@ -303,6 +303,17 @@ RSpec.describe RunPipelineScheduleWorker, feature_category: :pipeline_compositio
           expect(worker.perform(pipeline_schedule.id, user.id)).to eq(service_response)
         end
 
+        it 'does not persist a pipeline after the input limit is lowered', :aggregate_failures do
+          project.actual_limits.update!(ci_pipeline_inputs_count: 1)
+
+          expect do
+            response = worker.perform(pipeline_schedule.id, user.id, 'scheduling' => true)
+
+            expect(response).to be_error
+            expect(response.message).to include('There cannot be more than 1 inputs')
+          end.not_to change { pipeline_schedule.pipelines.count }
+        end
+
         it 'enqueues PipelineCreationMetricsWorker with inputs count' do
           expect(Ci::PipelineCreationMetricsWorker)
             .to receive(:perform_async).with(kind_of(Integer), 2, anything, anything)

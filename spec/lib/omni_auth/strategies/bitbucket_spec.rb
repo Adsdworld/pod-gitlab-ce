@@ -3,7 +3,7 @@
 require 'spec_helper'
 require 'securerandom'
 
-RSpec.describe OmniAuth::Strategies::Bitbucket do
+RSpec.describe OmniAuth::Strategies::Bitbucket, feature_category: :system_access do
   subject(:strategy) { described_class.new({}) }
 
   let(:raw_info) do

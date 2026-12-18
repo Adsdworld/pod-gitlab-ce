@@ -12,12 +12,10 @@ RSpec.describe Mcp::Tools::Pipelines::GetPipelineTool, :request_store, feature_c
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('project')
-    end
+    it_behaves_like 'an MCP GraphQL tool that infers its root field', 'project'
   end
 
   describe '#build_variables' do
@@ -100,8 +98,73 @@ RSpec.describe Mcp::Tools::Pipelines::GetPipelineTool, :request_store, feature_c
         ref: 'master',
         sha: pipeline.sha,
         source: 'push',
-        web_url: Gitlab::Utils.append_path(Gitlab.config.gitlab.url, "/#{project.full_path}/-/pipelines/#{pipeline.id}")
+        web_url: Gitlab::Utils.append_path(
+          Gitlab.config.gitlab.base_url, "/#{project.full_path}/-/pipelines/#{pipeline.id}"
+        )
       })
+      expect(result[:structuredContent]).not_to have_key(:poll_after_seconds)
+    end
+
+    describe 'poll_after_seconds hint' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:status, :hint_expected) do
+        :created                | true
+        :canceling              | true
+        :scheduled              | true
+        :preparing              | true
+        :pending                | true
+        :running                | true
+        :waiting_for_callback   | true
+        :waiting_for_resource   | true
+        :success                | false
+        :failed                 | false
+        :canceled               | false
+        :skipped                | false
+        :manual                 | false
+      end
+
+      with_them do
+        let(:pipeline_with_status) { create(:ci_pipeline, project: project, status: status) }
+        let(:params) { { id: project.full_path, pipeline_id: pipeline_with_status.id } }
+
+        it 'handles poll_after_seconds appropriately' do
+          result = tool.execute
+
+          expect(result[:isError]).to be(false)
+
+          if hint_expected
+            expect(result[:structuredContent][:poll_after_seconds]).to eq(30)
+          else
+            expect(result[:structuredContent]).not_to have_key(:poll_after_seconds)
+          end
+        end
+      end
+    end
+
+    context 'when the instance uses a relative URL root' do
+      let_it_be(:relative_url_job) { create(:ci_build, :success, pipeline: pipeline, name: 'rspec') }
+      let(:params) { super().merge(include: ['jobs']) }
+
+      before do
+        stub_config_setting(
+          url: 'https://gitlab.example.com/gitlab',
+          base_url: 'https://gitlab.example.com',
+          relative_url_root: '/gitlab'
+        )
+        stub_default_url_options(script_name: '/gitlab')
+      end
+
+      it 'returns pipeline and job URLs without duplicating the relative URL root', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:structuredContent][:web_url]).to eq(
+          "https://gitlab.example.com/gitlab/#{project.full_path}/-/pipelines/#{pipeline.id}"
+        )
+        expect(result[:structuredContent][:jobs].first[:web_url]).to eq(
+          "https://gitlab.example.com/gitlab/#{project.full_path}/-/jobs/#{relative_url_job.id}"
+        )
+      end
     end
 
     context 'when the pipeline is a child pipeline' do
@@ -167,7 +230,7 @@ RSpec.describe Mcp::Tools::Pipelines::GetPipelineTool, :request_store, feature_c
             status: 'failed',
             allow_failure: false,
             web_url: Gitlab::Utils.append_path(
-              Gitlab.config.gitlab.url, "/#{project.full_path}/-/jobs/#{failed_build.id}"
+              Gitlab.config.gitlab.base_url, "/#{project.full_path}/-/jobs/#{failed_build.id}"
             )
           )
         )
@@ -218,6 +281,7 @@ RSpec.describe Mcp::Tools::Pipelines::GetPipelineTool, :request_store, feature_c
         expect(result[:structuredContent][:downstream_pipelines]).to contain_exactly(
           hash_including(id: downstream_pipeline.id, project_full_path: downstream_project.full_path)
         )
+        expect(result[:structuredContent][:downstream_pipelines].first).not_to have_key(:poll_after_seconds)
       end
 
       context 'when the user cannot read the downstream pipeline' do

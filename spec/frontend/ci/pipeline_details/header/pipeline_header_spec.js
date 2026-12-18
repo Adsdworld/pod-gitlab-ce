@@ -239,7 +239,7 @@ describe('Pipeline header', () => {
       expect(findPipelineUserLink().classes()).toContain('js-user-link');
       expect(findPipelineUserLink().attributes('data-user-id')).toBe(userId);
       expect(findPipelineUserLink().attributes('data-username')).toBe(user.username);
-      expect(findPipelineUserLink().attributes('href')).toBe(user.webUrl);
+      expect(findPipelineUserLink().attributes('href')).toBe(user.webPath);
     });
   });
 
@@ -557,21 +557,23 @@ describe('Pipeline header', () => {
     });
 
     describe('delete action', () => {
-      it('should call delete-pipeline Mutation with pipeline id when modal is submitted', async () => {
-        await createComponent();
+      describe('when modal is submitted', () => {
+        beforeEach(() => createComponent());
 
-        clickActionButton('delete-pipeline', pipelineHeaderSuccess.data.project.pipeline.id);
+        it('should call delete-pipeline Mutation with pipeline id', async () => {
+          clickActionButton('delete-pipeline', pipelineHeaderSuccess.data.project.pipeline.id);
 
-        await nextTick();
+          await nextTick();
 
-        expect(findHeaderActions().props('isDeleting')).toBe(true);
-        expect(deleteMutationHandlerSuccess).toHaveBeenCalledWith({
-          id: pipelineHeaderSuccess.data.project.pipeline.id,
+          expect(findHeaderActions().props('isDeleting')).toBe(true);
+          expect(deleteMutationHandlerSuccess).toHaveBeenCalledWith({
+            id: pipelineHeaderSuccess.data.project.pipeline.id,
+          });
+
+          await waitForPromises();
+
+          expect(findHeaderActions().props('isDeleting')).toBe(false);
         });
-
-        await waitForPromises();
-
-        expect(findHeaderActions().props('isDeleting')).toBe(false);
       });
 
       it('tracks the delete pipeline confirmation', async () => {
@@ -670,29 +672,35 @@ describe('Pipeline header', () => {
       resetFavicon.mockClear();
     });
 
-    it('sets favicon overlay when pipeline has a favicon', async () => {
-      await createComponent();
+    describe('when pipeline has a favicon', () => {
+      beforeEach(() => createComponent());
 
-      const {
-        data: {
-          project: {
-            pipeline: { detailedStatus },
+      it('sets favicon overlay', () => {
+        const {
+          data: {
+            project: {
+              pipeline: { detailedStatus },
+            },
           },
-        },
-      } = pipelineHeaderSuccess;
+        } = pipelineHeaderSuccess;
 
-      expect(setFaviconOverlay).toHaveBeenCalledWith(detailedStatus.favicon);
+        expect(setFaviconOverlay).toHaveBeenCalledWith(detailedStatus.favicon);
+      });
     });
 
-    it('resets favicon when component is destroyed', async () => {
-      await createComponent();
+    describe('when component is destroyed', () => {
+      beforeEach(async () => {
+        await createComponent();
 
-      wrapper.destroy();
+        wrapper.destroy();
+      });
 
-      expect(resetFavicon).toHaveBeenCalled();
+      it('resets favicon', () => {
+        expect(resetFavicon).toHaveBeenCalled();
+      });
     });
 
-    it('sets the favicon from the pipeline status', async () => {
+    it('sets the favicon overlay of a running pipeline', async () => {
       await createComponent({
         handlers: [
           [getPipelineDetailsQuery, runningHandler],
@@ -700,15 +708,40 @@ describe('Pipeline header', () => {
         ],
       });
 
-      const {
-        data: {
-          project: {
-            pipeline: { detailedStatus },
-          },
-        },
-      } = pipelineHeaderRunning;
+      expect(setFaviconOverlay).toHaveBeenLastCalledWith(
+        pipelineHeaderRunning.data.project.pipeline.detailedStatus.favicon,
+      );
+    });
 
-      expect(setFaviconOverlay).toHaveBeenCalledWith(detailedStatus.favicon);
+    describe('when a status update arrives', () => {
+      const { ciPipelineStatusUpdated } = mockPipelineStatusUpdatedResponse.data;
+
+      beforeEach(async () => {
+        const mockSubscription = createMockSubscription();
+        await createComponent({
+          handlers: [
+            [getPipelineDetailsQuery, runningHandler],
+            [pipelineHeaderStatusUpdatedSubscription, () => mockSubscription],
+          ],
+        });
+
+        mockSubscription.next({
+          data: {
+            ciPipelineStatusUpdated: {
+              ...ciPipelineStatusUpdated,
+              id: pipelineHeaderRunning.data.project.pipeline.id,
+            },
+          },
+        });
+        await waitForPromises();
+      });
+
+      it('updates the status and favicon', () => {
+        expect(findStatus().props('status')).toMatchObject({ text: 'Passed' });
+        expect(setFaviconOverlay).toHaveBeenLastCalledWith(
+          ciPipelineStatusUpdated.detailedStatus.favicon,
+        );
+      });
     });
   });
 

@@ -12,7 +12,7 @@ RSpec.describe 'Group merge requests page', :js, feature_category: :code_review_
 
   include_examples 'project features apply to issuables', MergeRequest
 
-  context 'archived issuable' do
+  context 'for archived issuable' do
     let(:project_archived) { create(:project, :archived, :merge_requests_enabled, :repository, group: group) }
     let(:issuable_archived) { create(:merge_request, source_project: project_archived, target_project: project_archived, title: 'issuable of an archived project') }
 
@@ -53,7 +53,7 @@ RSpec.describe 'Group merge requests page', :js, feature_category: :code_review_
     it { expect(page).to have_content issuable.title[0..80] }
   end
 
-  context 'group filtered search', :js do
+  context 'for group filtered search', :js do
     let(:user2) { user_outside_group }
 
     before do
@@ -93,7 +93,7 @@ RSpec.describe 'Group merge requests page', :js, feature_category: :code_review_
     end
   end
 
-  context 'empty state with no merge requests' do
+  context 'for empty state with no merge requests' do
     before do
       MergeRequest.delete_all
     end

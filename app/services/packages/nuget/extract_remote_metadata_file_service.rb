@@ -60,7 +60,7 @@ module Packages
       end
 
       def process_zip_entries(zip)
-        while (entry = zip.get_next_entry) # rubocop:disable Lint/AssignmentInCondition
+        while (entry = zip.get_next_entry) # rubocop:disable Lint/AssignmentInCondition -- Idiomatic way to iterate the zip entries
           next unless entry.name.end_with?(METADATA_FILE_EXTENSION)
 
           raise ExtractionError, 'nuspec file too big' if entry.size > MAX_FILE_SIZE

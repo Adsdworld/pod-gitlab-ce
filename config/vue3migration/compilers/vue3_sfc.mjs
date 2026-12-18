@@ -4,13 +4,13 @@
  * This wraps @vue/compiler-sfc and injects our custom template compiler
  * to apply AST transformations needed for Vue 2 compatibility.
  *
- * Used by @vitejs/plugin-vue when VUE_VERSION=3.
+ * Used by @vitejs/plugin-vue.
  */
 
-import * as defaultCompiler from '@vue/compiler-sfc';
+import * as defaultCompiler from 'vue/compiler-sfc';
 import vue3TemplateCompiler from './vue3_template.js';
 
-export * from '@vue/compiler-sfc';
+export * from 'vue/compiler-sfc';
 
 export function compileTemplate(options) {
   return defaultCompiler.compileTemplate({

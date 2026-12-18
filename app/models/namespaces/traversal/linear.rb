@@ -197,12 +197,12 @@ module Namespaces
       end
 
       def parent=(obj)
-        super(obj)
+        super
         set_traversal_ids
       end
 
       def parent_id=(id)
-        super(id)
+        super
         set_traversal_ids
       end
 
@@ -249,8 +249,8 @@ module Namespaces
       # we just joined. In most cases the two hierarchies will be the same.
       def lock_both_roots
         parent_ids = [
-          parent_id_was || self.id,
-          parent_id || self.id
+          parent_id_was || id,
+          parent_id || id
         ].compact
 
         roots = Gitlab::ObjectHierarchy
@@ -266,13 +266,9 @@ module Namespaces
       def lineage(top: nil, bottom: nil, hierarchy_order: nil, skope: self.class)
         raise UnboundedSearch, 'Must bound search by either top or bottom' unless top || bottom
 
-        if top
-          skope = skope.where("traversal_ids @> ('{?}')", top.id)
-        end
+        skope = skope.where("traversal_ids @> ('{?}')", top.id) if top
 
-        if bottom
-          skope = skope.where(id: bottom.traversal_ids)
-        end
+        skope = skope.where(id: bottom.traversal_ids) if bottom
 
         # The original `with_depth` attribute in ObjectHierarchy increments as you
         # walk away from the "base" namespace. This direction changes depending on

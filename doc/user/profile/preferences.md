@@ -15,13 +15,10 @@ title: Profile preferences
 {{< history >}}
 
 - Tabs [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/257460) in GitLab 19.6 [with a flag](../../administration/feature_flags/_index.md) named `preferences_tabs`. Disabled by default.
+- Tabs [enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/issues/631894) in GitLab 19.6.
+- Tabs [generally available](https://gitlab.com/gitlab-org/gitlab/-/issues/631894) in GitLab 19.7. Feature flag `preferences_tabs` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of the tabbed layout is controlled by a feature flag.
-> For more information, see the history.
-> Without tabs, the same sections appear on one page.
 
 You can update your preferences to change the look and feel of GitLab.
 
@@ -304,6 +301,26 @@ To maintain the indentation when you press the <kbd>Enter</kbd> key:
 1. On the **Editing** tab, in the **Markdown** section, select the **Maintain indentation** checkbox.
 1. Select **Save changes**.
 
+### Insert line breaks instead of new paragraphs
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/427590) in GitLab 19.7.
+
+{{< /history >}}
+
+Insert a line break when you press <kbd>Shift</kbd>+<kbd>Enter</kbd> in the rich text editor.
+By default, this shortcut starts a new paragraph.
+
+To insert line breaks:
+
+1. In the upper-right corner, select your avatar.
+1. Select {{< ui text="CurrentUser|Preferences" >}}.
+1. On the {{< ui text="Preferences|Editing" >}} tab,
+   in the {{< ui text="Preferences|Markdown" >}} section,
+   select the {{< ui text="Preferences|Use Shift+Enter to insert a line break" >}} checkbox.
+1. Select {{< ui text="Save changes" >}}.
+
 ### Turn off emoji autocomplete
 
 By default, when you type a colon (`:`) in a description or comment box, GitLab suggests
@@ -323,13 +340,9 @@ To turn off emoji autocomplete:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/633107) in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named `emoji_skin_tone_preference`. Disabled by default.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/issues/633111) in GitLab 19.7. Feature flag `emoji_skin_tone_preference` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-> This feature is available for testing, but not ready for production use.
 
 Emoji that show people or hands come in five skin tone variants.
 Choose the skin tone that GitLab uses for these emoji by default, in the emoji picker and in emoji autocomplete.
@@ -571,7 +584,7 @@ You must be the administrator of the GitLab instance to configure GitLab with So
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/151352) as a [beta](../../policy/development_stages_support.md#beta) in GitLab 17.0 [with feature flags](../../administration/feature_flags/_index.md) named `web_ide_oauth` and `web_ide_extensions_marketplace`. Disabled by default.
 - `web_ide_oauth` [enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/163181) in GitLab 17.4.
 - `web_ide_extensions_marketplace` [enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/issues/459028) in GitLab 17.4.
-- `web_ide_oauth` [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/167464) in GitLab 17.5.
+- Feature flag `web_ide_oauth` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/433324) in GitLab 17.5.
 - Enabled by default for [workspaces](../workspace/_index.md) in GitLab 17.6. Workspaces do not require any feature flags for the extension marketplace to be available.
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/508996) the `vscode_extension_marketplace_settings` [feature flag](../../administration/feature_flags/_index.md) in GitLab 17.10. Disabled by default.
 - `web_ide_extensions_marketplace` [enabled on GitLab Self-Managed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/184662), and `vscode_extension_marketplace_settings` [enabled on GitLab.com and GitLab Self-Managed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/184662) in GitLab 17.11.

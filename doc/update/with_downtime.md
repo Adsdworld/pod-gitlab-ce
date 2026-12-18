@@ -23,6 +23,9 @@ To upgrade a multi-node GitLab instance with downtime:
 
 Before you begin an upgrade with downtime, [consider your downtime options](downtime_options.md).
 
+> [!note]
+> If your instance uses Geo, start with [Upgrading the Geo sites](../administration/geo/replication/upgrading_the_geo_sites.md).
+
 ## Shut down the GitLab application
 
 Before upgrading, you must stop writes to the database by shutting down the GitLab application. The process is different

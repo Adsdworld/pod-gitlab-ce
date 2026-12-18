@@ -22,11 +22,11 @@ To set up the Google Cloud integration:
 To set up the integration, you must:
 
 - Have a GitLab project where you have the Maintainer or Owner role.
-- Have the [Owner](https://cloud.google.com/iam/docs/understanding-roles#owner) IAM role on the
+- Have the [Owner](https://docs.cloud.google.com/iam/docs/roles-overview#basic) IAM role on the
   Google Cloud projects that you want to use.
-- Have [billing enabled for your Google Cloud project](https://cloud.google.com/billing/docs/how-to/verify-billing-enabled#confirm_billing_is_enabled_on_a_project).
+- Have [billing enabled for your Google Cloud project](https://docs.cloud.google.com/billing/docs/how-to/verify-billing-enabled#confirm_billing_is_enabled_on_a_project).
 - Have a Google Artifact Registry repository with Docker format and Standard mode.
-- Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install)
+- Install the [Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install-sdk)
   and [Terraform](https://developer.hashicorp.com/terraform/install).
 
 ## Secure your usage with Google Cloud Identity and Access Management (IAM)
@@ -49,7 +49,7 @@ After this step, you can view your Google Cloud artifacts in GitLab.
 1. Select **Google Artifact Registry**.
 1. Under **Enable integration**, select the **Active** checkbox.
 1. Complete the fields:
-   - **[Google Cloud project ID](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects)**:
+   - **[Google Cloud project ID](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers)**:
      The ID of the Google Cloud project where your Artifact Registry repository is located.
    - **Repository name**: The name of your Artifact Registry repository.
    - **Repository location**: The location of your Artifact Registry repository.

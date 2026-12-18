@@ -4,6 +4,7 @@ import { mountExtended } from 'helpers/vue_test_utils_helper';
 import List from '~/custom_emoji/components/list.vue';
 import routes from '~/custom_emoji/routes';
 import DeleteItem from '~/custom_emoji/components/delete_item.vue';
+import IndexLayout from '~/vue_shared/components/index_layout.vue';
 import { CUSTOM_EMOJI } from '../mock_data';
 
 jest.mock('~/lib/utils/datetime/locale_dateformat', () => ({
@@ -36,11 +37,56 @@ function createComponent(propsData = {}) {
   });
 }
 
-describe('Custom emoji settings list component', () => {
-  it('renders table of custom emoji', () => {
-    createComponent();
+const findIndexLayout = () => wrapper.findComponent(IndexLayout);
+const findNewButton = () => wrapper.findByTestId('new-custom-emoji-button');
+const findTable = () => wrapper.findByRole('table');
 
-    expect(wrapper.element).toMatchSnapshot();
+describe('Custom emoji settings list component', () => {
+  describe('layout', () => {
+    beforeEach(() => {
+      createComponent();
+    });
+
+    it('renders the index layout with the page heading and description', () => {
+      expect(findIndexLayout().props()).toMatchObject({
+        heading: 'Custom emoji',
+        description: 'Custom emoji will be available to use in every project in the group.',
+        loading: false,
+      });
+    });
+
+    it('renders one row for each custom emoji', () => {
+      expect(findTable().findAll('tbody tr')).toHaveLength(CUSTOM_EMOJI.length);
+      expect(findTable().text()).toContain(':confused_husky:');
+    });
+  });
+
+  describe('when loading', () => {
+    beforeEach(() => {
+      createComponent({ loading: true });
+    });
+
+    it('passes the loading state to the index layout', () => {
+      expect(findIndexLayout().props('loading')).toBe(true);
+    });
+
+    it('does not render the table', () => {
+      expect(findTable().exists()).toBe(false);
+    });
+  });
+
+  describe.each`
+    count | caption
+    ${1}  | ${'1 custom emoji'}
+    ${3}  | ${'3 custom emoji'}
+  `('with a count of $count', ({ count, caption }) => {
+    beforeEach(() => {
+      createComponent({ count });
+    });
+
+    it(`names the table "${caption}" in its caption`, () => {
+      expect(findTable().find('caption').text()).toBe(caption);
+    });
   });
 
   describe('user permissions', () => {
@@ -53,9 +99,16 @@ describe('Custom emoji settings list component', () => {
       ({ createCustomEmoji, visible }) => {
         createComponent({ userPermissions: { createCustomEmoji } });
 
-        expect(wrapper.findByTestId('action-primary').exists()).toBe(visible);
+        expect(findNewButton().exists()).toBe(visible);
       },
     );
+
+    it('links the create new button to the new custom emoji page', () => {
+      createComponent();
+
+      expect(findNewButton().attributes('href')).toBe('/new');
+      expect(findNewButton().text()).toBe('New custom emoji');
+    });
   });
 
   describe('pagination', () => {

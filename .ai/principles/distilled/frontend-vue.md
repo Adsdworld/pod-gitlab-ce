@@ -1,6 +1,6 @@
 ---
-source_checksum: bf6b6ed41ff24b44
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: e7199dde9e291335
+distilled_at_sha: 181e757c6115422b6b78d6e0052f22b5b2b0f8bc
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -113,6 +113,11 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Use `toEqual` when asserting multiple props; use `toMatchObject` over `expect.objectContaining` for partial prop checks
 - Use `assertProps` helper to test props validation failures
 - Use `stubs` option to properly stub async child components in `shallowMount`; ensure async child components have a `name` option
+
+### Code Comments
+
+- Explain the reason for a workaround or edge case. DO NOT restate what the code does.
+- Link a technical debt issue when a comment calls for follow-up.
 
 ### Pajamas Component Usage
 

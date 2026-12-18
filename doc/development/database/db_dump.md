@@ -17,7 +17,7 @@ large database imports.
 
 ```shell
 # On STAGING
-echo "postgresql['checkpoint_segments'] = 64" | sudo tee -a /etc/gitlab/gitlab.rb
+echo "postgresql['max_wal_size'] = '3GB'" | sudo tee -a /etc/gitlab/gitlab.rb
 sudo touch /etc/gitlab/skip-auto-reconfigure
 sudo gitlab-ctl reconfigure
 sudo gitlab-ctl stop puma

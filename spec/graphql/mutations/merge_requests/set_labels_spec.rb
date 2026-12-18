@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Mutations::MergeRequests::SetLabels, feature_category: :api do
   include GraphqlHelpers
 
-  let(:merge_request) { create(:merge_request) }
+  let(:merge_request) { create(:merge_request, :skip_diff_creation) }
   let(:user) { create(:user) }
   let(:query) { GraphQL::Query.new(empty_schema, document: nil, context: {}, variables: {}) }
   let(:context) { GraphQL::Query::Context.new(query: query, values: { current_user: user }) }

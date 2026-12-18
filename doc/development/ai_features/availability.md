@@ -74,6 +74,38 @@ This cascading behavior means:
    - When locked, child entities cannot override the parent setting
    - This effectively disables GitLab Duo features for the entire hierarchy below that point
 
+### Code Suggestions setting
+
+`duo_code_suggestions_enabled` is a second cascading setting. The setting turns off Code Suggestions
+alone, and the rest of GitLab Duo stays on. The setting follows the same hierarchy and lock rules as
+`duo_features_enabled`. When `duo_code_suggestions_availability` is set to `false`, GitLab also sets
+`lock_duo_code_suggestions_enabled`, so projects and subgroups cannot opt back in.
+The instance setting is always locked when the setting is off, because the Code Suggestions API
+checks the instance value before any group value.
+
+The `access_code_suggestions` rules in `GlobalPolicy` (instance value), `ProjectPolicy`, and
+`GroupPolicy` enforce the setting. When the setting is off, the Code Suggestions API returns `403`
+with `error: code_suggestions_disabled`, so IDE clients can show a specific message. GraphQL exposes
+the effective value for a project as `Project.duoCodeSuggestionsEnabled`.
+
+On GitLab.com, a request can name a project outside the namespace that the usage is billed to, for
+example a personal project. `ProjectPolicy` also refuses that request when the billed namespace has
+the setting off, so a group that turns the setting off stops the usage of its users in all projects.
+The `enabled` endpoint and the GraphQL field still report the value of the requested project.
+
+On GitLab.com, `currentUser.duoCodeSuggestionsAvailable` returns `false` when every top-level group
+of the user, and every namespace with a GitLab Duo seat for the user, has the setting off. Released
+IDE extensions read this field when they start, and then they do not request suggestions.
+
+On GitLab Self-Managed, the `completions` and `direct_access` requests check the instance value
+only, because the policy subject is `:global` there. A group that turns the setting off still
+cascades the value to its projects, and the `enabled` endpoint and the GraphQL field report that
+value. The API does not enforce that group value: `completions` and `direct_access` still serve
+the group. Only a client that reads the GraphQL field or the `enabled` endpoint stops its requests,
+and an older client does not. When an administrator turns the instance setting back on, GitLab
+rewrites every group and project row to on, like the other cascading Duo settings. A group set to
+**Always off** keeps its value, and so does everything below it.
+
 ## Feature Accessibility By Context
 
 ### Where Users Can Access GitLab Duo Features
@@ -117,11 +149,16 @@ rather than being "owned" by any specific group.
 Disabling GitLab Duo features (`duo_features_enabled: false`) in a group:
 
 - Does not revoke GitLab Duo access for group members who have GitLab Duo licenses
-- Only prevents licensed users from using GitLab Duo features with resources belonging to that group
+- Only prevents users from using GitLab Duo features on that group's pages or with its resources
 
 #### Example Scenario
 
-If a user has a GitLab Duo license but belongs to a group where GitLab Duo features are set to "Always off", they can still:
+If a user can use GitLab Duo Chat but belongs to a group where GitLab Duo features are set to "Always off",
+they cannot use Chat on the pages of that group or its projects.
+The Chat panel shows a disabled state.
+Chat is also unavailable to users the group's Chat access rules exclude.
+
+Outside that group, the user can still:
 
 - Use GitLab Duo Chat for questions about issues in free projects
 - Ask GitLab Duo Chat general coding questions or questions about GitLab
@@ -139,8 +176,8 @@ flowchart TD
     B -->|No| C[Cannot use GitLab Duo]
     B -->|Yes| D{Has GitLab Duo Pro/Enterprise license?}
     D -->|No| E[Cannot use GitLab Duo]
-    D -->|Yes| F{Using GitLab Duo with specific
-                 group/project resource?}
+    D -->|Yes| F{On a group/project page, or using
+                 a group/project resource?}
     F -->|No| G[Can use GitLab Duo]
     F -->|Yes| H{Group/Project has
                  GitLab Duo features enabled?}
@@ -190,8 +227,8 @@ flowchart TD
     F -->|Yes| H{Using Chat or
                  Code Suggestions in IDE?}
     H -->|No| I[Cannot use GitLab Duo]
-    H -->|Yes| J{Using GitLab Duo with specific
-                 group/project resource?}
+    H -->|Yes| J{On a group/project page, or using
+                 a group/project resource?}
     J -->|No| K[Can use GitLab Duo]
     J -->|Yes| L{Group/Project has
                  GitLab Duo features enabled?}
@@ -246,8 +283,8 @@ flowchart TD
     B -->|Yes| C[Cannot use GitLab Duo]
     B -->|No| D{Has GitLab Duo Pro/Enterprise license?}
     D -->|No| E[Cannot use GitLab Duo]
-    D -->|Yes| F{Using GitLab Duo with specific
-                 group/project resource?}
+    D -->|Yes| F{On a group/project page, or using
+                 a group/project resource?}
     F -->|No| G[Can use GitLab Duo]
     F -->|Yes| H{Group/Project has
                  GitLab Duo features enabled?}
@@ -269,7 +306,7 @@ Instance administrators can:
 - Enable GitLab Duo Core ("on") - Every user in the instance automatically receives a GitLab Duo Core seat
 - Disable GitLab Duo Core ("off") - No users in the instance have GitLab Duo Core seats
 
-##### License Tier Differences in Self-Managed and Dedicated Instances
+##### License Tier Differences
 
 The same feature differentiation between GitLab Duo Core, GitLab Duo Pro, and GitLab Duo Enterprise applies to GitLab Self-Managed and dedicated instances:
 
@@ -294,8 +331,8 @@ flowchart TD
     F -->|Yes| H{Using Chat or
                  Code Suggestions in IDE?}
     H -->|No| I[Cannot use GitLab Duo]
-    H -->|Yes| J{Using GitLab Duo with specific
-                 group/project resource?}
+    H -->|Yes| J{On a group/project page, or using
+                 a group/project resource?}
     J -->|No| K[Can use GitLab Duo]
     J -->|Yes| L{Group/Project has
                  GitLab Duo features enabled?}

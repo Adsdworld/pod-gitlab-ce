@@ -392,6 +392,24 @@ RSpec.describe API::Ci::PipelineSchedules, feature_category: :continuous_integra
           expect(response).to return_pipeline_schedule_pipelines_successfully
         end
 
+        it 'avoids N+1 queries' do
+          get api(url, user)
+
+          control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(url, user) }
+
+          create_list(:ci_pipeline, 2, project: project, pipeline_schedule: pipeline_schedule, source: :schedule)
+
+          expect { get api(url, user) }.not_to exceed_all_query_limit(control)
+        end
+
+        it 'reuses the requested project for the pipelines' do
+          path_url = "/projects/#{CGI.escape(project.full_path)}/pipeline_schedules/#{pipeline_schedule.id}/pipelines"
+          recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(path_url, user) }
+
+          # The request looks the project up by path, so a lookup by id is a pipeline loading it again
+          expect(recorder).not_to load_project_by_id
+        end
+
         context 'when sorting' do
           it 'allows to sort pipelines ascending' do
             get api("#{url}?sort=asc", user)
@@ -1261,6 +1279,39 @@ RSpec.describe API::Ci::PipelineSchedules, feature_category: :continuous_integra
 
           expect(response).to have_gitlab_http_status(:bad_request)
           expect(json_response['message']).to have_key('key')
+        end
+      end
+
+      context 'when a plan limit is exceeded' do
+        before do
+          project.update!(ci_pipeline_variables_minimum_override_role: :developer)
+        end
+
+        it 'does not create the variable when the count limit is reached' do
+          create(:ci_pipeline_schedule_variable, pipeline_schedule: pipeline_schedule)
+          project.actual_limits.update!(ci_pipeline_schedule_variables_count: 1)
+
+          expect do
+            post api(url, developer), params: params
+          end.not_to change { pipeline_schedule.variables.count }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']['base']).to contain_exactly(
+            a_string_including('The number of pipeline schedule variables exceeds the limit of 1')
+          )
+        end
+
+        it 'does not create the variable when the value size limit is exceeded' do
+          project.actual_limits.update!(ci_variable_value_size: 1)
+
+          expect do
+            post api(url, developer), params: params
+          end.not_to change { pipeline_schedule.variables.count }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']['base']).to contain_exactly(
+            a_string_including("Value for variable #{params[:key]} exceeds the 1 B limit")
+          )
         end
       end
 

@@ -55,7 +55,7 @@ module WebIde
       private
 
       def application_settings
-        ::Gitlab::CurrentSettings.current_application_settings
+        ::Gitlab::CurrentSettings.writable_application_settings
       end
 
       def default_settings

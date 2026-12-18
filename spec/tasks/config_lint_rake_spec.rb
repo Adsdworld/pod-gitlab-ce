@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe 'ConfigLint', :silence_stdout do
+RSpec.describe 'ConfigLint', :silence_stdout, feature_category: :tooling do
   let(:config_lint) { ConfigLint }
   let(:files) { ['lib/support/fake.sh'] }
 

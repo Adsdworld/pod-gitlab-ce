@@ -3,7 +3,6 @@
 module Timelogs
   class BaseService
     include BaseServiceUtility
-    include Gitlab::Utils::StrongMemoize
 
     attr_accessor :current_user
 

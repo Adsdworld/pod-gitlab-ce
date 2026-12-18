@@ -105,6 +105,24 @@ RSpec.describe DiffFileEntity, feature_category: :code_review_workflow do
     end
   end
 
+  describe '#viewer' do
+    context 'when the external diff is missing' do
+      before do
+        allow(diff_file).to receive_messages(
+          external_diff_missing?: true,
+          diff_lines_for_serializer: nil,
+          added_lines: 3,
+          removed_lines: 1
+        )
+      end
+
+      it 'reports the missing diff instead of a whitespace-only change', :aggregate_failures do
+        expect(subject[:viewer][:whitespace_only]).to be(false)
+        expect(subject[:viewer][:error]).to eq(:external_diff_missing)
+      end
+    end
+  end
+
   it 'exposes code_review_id' do
     expect(subject[:code_review_id]).to match(/\A[0-9a-f]{40}\z/)
   end

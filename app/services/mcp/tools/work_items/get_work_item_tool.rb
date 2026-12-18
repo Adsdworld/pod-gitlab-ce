@@ -4,15 +4,28 @@ module Mcp
   module Tools
     module WorkItems
       class GetWorkItemTool < BaseTool
+        extend Gitlab::Utils::Override
+        include Mcp::Tools::Concerns::CursorPagination
+
         DEFAULT_NOTES_PAGE_SIZE = 100
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'workItem',
           graphql_operation: load_graphql('work_items/get_work_item.query.graphql')
         }
 
+        def governed_containers
+          [resolve_work_item_parent]
+        end
+
         def build_variables
           facets = Array(params[:include]).map(&:to_s)
+
+          # Together they exceed the GraphQL max complexity (253 > 250 at 100 per page).
+          if facets.include?('notes') && facets.include?('discussions')
+            raise ArgumentError,
+              'notes and discussions cannot be combined in include. Request one of them, ' \
+                'then the other in a second call.'
+          end
 
           {
             id: resolve_work_item_id,
@@ -21,35 +34,30 @@ module Mcp
             includeRelatedMergeRequests: facets.include?('related_merge_requests'),
             **notes_pagination_variables(facets),
             **discussions_variables(facets),
-            # The canonical params win over the deprecated aliases kept for
-            # callers of the replaced DAP tool.
             relatedMergeRequestsFirst: params[:related_merge_requests_first] ||
-              params[:mr_page_size] || Mcp::Tools::Concerns::CursorPagination::DEFAULT_PAGE_SIZE,
-            relatedMergeRequestsAfter: params[:related_merge_requests_after] || params[:mr_pagination_cursor]
+              Mcp::Tools::Concerns::CursorPagination::DEFAULT_PAGE_SIZE,
+            relatedMergeRequestsAfter: params[:related_merge_requests_after]
           }.compact
         end
 
         private
 
-        # A GraphQL connection rejects mixed directions, so fail fast with an
-        # actionable message instead of surfacing the raw connection error.
-        # Skipped entirely without the notes facet: agents reuse arguments
-        # across calls, and stray pagination params must not fail other reads.
+        override :default_page_size
+        def default_page_size
+          DEFAULT_NOTES_PAGE_SIZE
+        end
+
         def notes_pagination_variables(facets)
           return {} unless facets.include?('notes')
 
-          backward = params[:notes_last].present? || params[:notes_before].present?
-          forward = params[:notes_first].present? || params[:notes_after].present?
+          pagination_params = {
+            first: params[:notes_first],
+            after: params[:notes_after],
+            last: params[:notes_last],
+            before: params[:notes_before]
+          }
 
-          if backward && forward
-            raise ArgumentError, 'Provide notes_first/notes_after or notes_last/notes_before, not both directions'
-          end
-
-          if backward
-            { notesLast: params[:notes_last] || DEFAULT_NOTES_PAGE_SIZE, notesBefore: params[:notes_before] }
-          else
-            { notesFirst: params[:notes_first] || DEFAULT_NOTES_PAGE_SIZE, notesAfter: params[:notes_after] }
-          end
+          resolve_pagination_direction(pagination_params).transform_keys { |key| :"notes#{key.to_s.camelize}" }
         end
 
         # The discussions connection only pages forward, so there is no last/before pair here.

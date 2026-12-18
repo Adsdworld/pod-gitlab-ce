@@ -40,9 +40,7 @@ FactoryBot.define do
     end
 
     after(:build) do |protected_tag, evaluator|
-      if evaluator.default_access_level
-        protected_tag.create_access_levels.new(access_level: Gitlab::Access::MAINTAINER)
-      end
+      protected_tag.create_access_levels.new(access_level: Gitlab::Access::MAINTAINER) if evaluator.default_access_level
     end
   end
 end

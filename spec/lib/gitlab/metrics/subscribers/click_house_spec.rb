@@ -76,6 +76,27 @@ RSpec.describe Gitlab::Metrics::Subscribers::ClickHouse, :request_store, feature
       expect(described_class.duration).to eq(0.123457)
     end
 
+    describe 'user budget' do
+      before do
+        allow(ClickHouse::QueryLimiting::UserBudget).to receive(:charge_current_user!)
+      end
+
+      it 'charges a select with the logged statistics' do
+        allow(ClickHouse::ReadOnlyMarker).to receive(:active?).and_return(true)
+
+        subscriber.sql(build_event(duration_ms: 250.0, statistics: summary_statistics))
+
+        expect(ClickHouse::QueryLimiting::UserBudget).to have_received(:charge_current_user!)
+          .with(read_bytes: 1024, read_rows: 30, duration_s: 0.25)
+      end
+
+      it 'does not charge an execute' do
+        subscriber.sql(build_event(duration_ms: 250.0, statistics: summary_statistics))
+
+        expect(ClickHouse::QueryLimiting::UserBudget).not_to have_received(:charge_current_user!)
+      end
+    end
+
     context 'when the request store is not active' do
       before do
         allow(Gitlab::SafeRequestStore).to receive(:active?).and_return(false)

@@ -240,9 +240,6 @@ RSpec.describe 'GitLab Markdown', :aggregate_failures, feature_category: :markdo
       stub_application_setting(plantuml_enabled: true, plantuml_url: 'http://localhost:8080')
       stub_application_setting(kroki_enabled: true, kroki_url: 'http://localhost:8000')
 
-      allow(Feature).to receive(:disabled?).and_call_original
-      allow(Feature).to receive(:disabled?).with(:use_css_language_classes, feat.project).and_return(true)
-
       markdown(feat.raw_markdown, context)
     end
   end
@@ -315,7 +312,7 @@ RSpec.describe 'GitLab Markdown', :aggregate_failures, feature_category: :markdo
       expect(doc).to parse_mermaid
     end
 
-    it 'includes AttributeFilter' do
+    it 'applies attribute lists' do
       img = doc.at_css('img[alt="Sized Image"]')
 
       expect(img.attr('width')).to eq('75%')

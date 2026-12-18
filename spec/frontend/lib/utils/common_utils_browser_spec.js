@@ -61,40 +61,48 @@ describe('common_utils browser specific specs', () => {
       document.body.removeChild(el);
     });
 
-    it('returns true when provided `el` is in viewport', () => {
-      el.setAttribute('style', `position: absolute; right: ${window.innerWidth + 0.2};`);
-      mockBoundingClientRect(el, {
-        x: 8,
-        y: 8,
-        width: 0,
-        height: 0,
-        top: 8,
-        right: 8,
-        bottom: 8,
-        left: 8,
+    describe('when the element is in the viewport', () => {
+      beforeEach(() => {
+        el.setAttribute('style', `position: absolute; right: ${window.innerWidth + 0.2};`);
+        mockBoundingClientRect(el, {
+          x: 8,
+          y: 8,
+          width: 0,
+          height: 0,
+          top: 8,
+          right: 8,
+          bottom: 8,
+          left: 8,
+        });
+
+        document.body.appendChild(el);
       });
 
-      document.body.appendChild(el);
-
-      expect(commonUtils.isInViewport(el)).toBe(true);
+      it('returns true', () => {
+        expect(commonUtils.isInViewport(el)).toBe(true);
+      });
     });
 
-    it('returns false when provided `el` is not in viewport', () => {
-      el.setAttribute('style', 'position: absolute; top: -1000px; left: -1000px;');
-      mockBoundingClientRect(el, {
-        x: -1000,
-        y: -1000,
-        width: 0,
-        height: 0,
-        top: -1000,
-        right: -1000,
-        bottom: -1000,
-        left: -1000,
+    describe('when the element is not in the viewport', () => {
+      beforeEach(() => {
+        el.setAttribute('style', 'position: absolute; top: -1000px; left: -1000px;');
+        mockBoundingClientRect(el, {
+          x: -1000,
+          y: -1000,
+          width: 0,
+          height: 0,
+          top: -1000,
+          right: -1000,
+          bottom: -1000,
+          left: -1000,
+        });
+
+        document.body.appendChild(el);
       });
 
-      document.body.appendChild(el);
-
-      expect(commonUtils.isInViewport(el)).toBe(false);
+      it('returns false', () => {
+        expect(commonUtils.isInViewport(el)).toBe(false);
+      });
     });
   });
 });

@@ -41,6 +41,10 @@ module Resolvers
       [merge_request, args]
     end
 
+    def preload
+      :project
+    end
+
     def project
       merge_request.source_project
     end

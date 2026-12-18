@@ -395,6 +395,42 @@ To modify this setting:
 1. Expand **Import and export settings**.
 1. Set another value for **Maximum decompressed file size for archives from imports (MiB)**.
 
+## Maximum size of a single record in import files
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/631025) in GitLab 19.7.
+
+{{< /history >}}
+
+When you import a project or group by using [file exports](../../user/project/settings/import_export.md),
+[direct transfer](../../user/group/import/_index.md), or
+[offline transfer](../../user/import/gitlab_instances/offline-transfer-migrations.md), you can specify the
+maximum size of a single record in the import files.
+A record is one line in a newline-delimited JSON (NDJSON) file, such as a merge request
+with all of its notes and diffs.
+The default value is 50 MiB.
+
+If a record is larger than this limit, GitLab reports the following error:
+
+```plaintext
+JSON exceeds 50 MiB limit on line 2 in merge_requests.ndjson
+```
+
+With direct transfer and offline transfer, GitLab skips the record and imports the rest of the file.
+With file exports, the import fails.
+
+Each record is loaded into memory during import. Raising this limit increases the memory that Sidekiq uses for each
+import job. The limit also protects the instance from oversized records, so raise it only as much as you need.
+If you set the limit to `0`, GitLab does not check the record size, and a single record can use all available memory.
+
+To modify this setting:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="General" >}}.
+1. Expand {{< ui text="Import and export settings" >}}.
+1. Set another value for {{< ui text="Import|Maximum size of a single record in import files (MiB)" >}}. Set to `0` for no size limit.
+
 ## Timeout for decompressing archived files
 
 When you [import a project](../../user/project/settings/import_export.md), you can specify the maximum timeout for decompressing imported archives. The default value is 210 seconds.
@@ -486,8 +522,9 @@ For more information, see [application settings API](../../api/settings.md).
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/599092) in GitLab 19.4
-  [with a feature flag](../feature_flags/_index.md) named `limit_concurrent_project_exports`. Disabled by default.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/250244) in GitLab 19.4
+  [with a feature flag](../feature_flags/_index.md) named `limit_concurrent_project_exports`.
+- [Enabled by default](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273045) in GitLab 19.7.
 
 {{< /history >}}
 

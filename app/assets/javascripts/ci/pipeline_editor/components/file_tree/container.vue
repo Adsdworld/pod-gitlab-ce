@@ -38,7 +38,7 @@ export default {
       class="gl-mb-3 gl-rounded-base gl-bg-strong gl-px-3 gl-py-2"
     >
       <span class="file-row-name gl-str-truncated" :title="ciConfigPath">
-        <file-icon class="file-row-icon" :file-name="ciConfigPath" />
+        <file-icon :file-name="ciConfigPath" />
         <span data-testid="current-config-filename">{{ ciConfigPath }}</span>
       </span>
     </div>

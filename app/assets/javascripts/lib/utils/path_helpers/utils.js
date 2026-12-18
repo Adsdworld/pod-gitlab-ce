@@ -60,3 +60,13 @@ export const splitProjectFullPath = (projectFullPath) => {
 
   return { namespacePath, projectPath };
 };
+
+// Splits `projectFullPath` for the private `namespaceProject` helper that
+// `buildPath` returns. The helper is created on each call.
+export const withProjectFullPath = (buildPath) => (projectFullPath, ...args) => {
+  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
+
+  const namespaceProjectPath = buildPath();
+
+  return namespaceProjectPath(namespacePath, projectPath, ...args);
+};

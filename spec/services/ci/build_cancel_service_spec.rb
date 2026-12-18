@@ -24,6 +24,51 @@ RSpec.describe Ci::BuildCancelService, feature_category: :continuous_integration
           expect(response).to be_success
           expect(response.payload.reload).to be_canceled
         end
+
+        it 'creates a job intervention record', :aggregate_failures do
+          expect { execute }.to change { Ci::JobIntervention.count }.by(1)
+
+          intervention = Ci::JobIntervention.find_by(job_id: build.id, partition_id: build.partition_id)
+          expect(intervention).to be_present
+          expect(intervention.user_id).to eq(user.id)
+          expect(intervention.project_id).to eq(project.id)
+          expect(intervention.canceled_at).to be_present
+          expect(intervention.cancellation_reason).to eq('user_canceled')
+        end
+
+        it 'does not record when the cancel transition fails', :aggregate_failures do
+          allow(build).to receive(:cancel).and_return(false)
+
+          expect { execute }.not_to change { Ci::JobIntervention.count }
+        end
+
+        context 'when recording the intervention fails' do
+          before do
+            allow(Ci::JobIntervention).to receive(:record_cancellation).and_raise(StandardError, 'boom')
+          end
+
+          it 'still cancels the build and tracks the error', :aggregate_failures do
+            expect(Gitlab::ErrorTracking).to receive(:track_exception)
+              .with(an_instance_of(StandardError), project_id: project.id, job_id: build.id)
+
+            response = execute
+
+            expect(response).to be_success
+            expect(response.payload.reload).to be_canceled
+          end
+        end
+      end
+
+      context 'when track_job_interventions is disabled' do
+        let!(:build) { create(:ci_build, :cancelable, pipeline: pipeline) }
+
+        before do
+          stub_feature_flags(track_job_interventions: false)
+        end
+
+        it 'does not create a job intervention record' do
+          expect { execute }.not_to change { Ci::JobIntervention.count }
+        end
       end
 
       context 'when build is not cancelable' do
@@ -33,7 +78,7 @@ RSpec.describe Ci::BuildCancelService, feature_category: :continuous_integration
           response = execute
 
           expect(response).to be_error
-          expect(response.http_status).to eq(:unprocessable_entity)
+          expect(response.reason).to eq(:unprocessable_entity)
         end
       end
 
@@ -44,18 +89,19 @@ RSpec.describe Ci::BuildCancelService, feature_category: :continuous_integration
           response = execute
 
           expect(response).to be_error
-          expect(response.http_status).to eq(:unprocessable_entity)
+          expect(response.reason).to eq(:unprocessable_entity)
         end
 
         context 'for a force_cancel request' do
           let(:force_execute) { described_class.new(build, user, true).execute }
+          let_it_be(:other_user) { create(:user) }
 
           context 'as a developer on the project' do
             it 'responds with unprocessable entity', :aggregate_failures do
               response = force_execute
 
               expect(response).to be_error
-              expect(response.http_status).to eq(:unprocessable_entity)
+              expect(response.reason).to eq(:unprocessable_entity)
             end
           end
 
@@ -70,6 +116,28 @@ RSpec.describe Ci::BuildCancelService, feature_category: :continuous_integration
               expect(response).to be_success
               expect(response.payload.reload).to be_canceled
             end
+
+            it 'creates a force_canceled job intervention record', :aggregate_failures do
+              expect { force_execute }.to change { Ci::JobIntervention.count }.by(1)
+
+              intervention = Ci::JobIntervention.find_by(job_id: build.id, partition_id: build.partition_id)
+              expect(intervention.cancellation_reason).to eq('force_canceled')
+              expect(intervention.user_id).to eq(user.id)
+            end
+
+            context 'when the job was already canceled by someone else' do
+              before do
+                Ci::JobIntervention.record_cancellation(build: build, user: other_user)
+              end
+
+              it 'overwrites the reason and user on the existing row', :aggregate_failures do
+                expect { force_execute }.not_to change { Ci::JobIntervention.count }
+
+                intervention = Ci::JobIntervention.find_by(job_id: build.id, partition_id: build.partition_id)
+                expect(intervention.cancellation_reason).to eq('force_canceled')
+                expect(intervention.user_id).to eq(user.id)
+              end
+            end
           end
         end
       end
@@ -82,7 +150,7 @@ RSpec.describe Ci::BuildCancelService, feature_category: :continuous_integration
         response = execute
 
         expect(response).to be_error
-        expect(response.http_status).to eq(:forbidden)
+        expect(response.reason).to eq(:forbidden)
       end
     end
 
@@ -163,7 +231,7 @@ RSpec.describe Ci::BuildCancelService, feature_category: :continuous_integration
         end
 
         it 'counts the rejected call against the bucket', :aggregate_failures do
-          expect(cancel.http_status).to eq(:forbidden)
+          expect(cancel.reason).to eq(:forbidden)
 
           expect(cancel(other_build).reason).to eq(:rate_limited)
         end

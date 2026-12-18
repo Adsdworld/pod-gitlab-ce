@@ -146,4 +146,41 @@ describe('Delete merged branches component', () => {
       expect(findFormInput().props('value')).toBe('');
     });
   });
+
+  describe('with a translated confirmation message', () => {
+    const enterConfirmation = async (value) => {
+      findFormInput().vm.$emit('input', value);
+      await nextTick();
+    };
+
+    beforeEach(() => {
+      jest.replaceProperty(
+        DeleteMergedBranches.i18n,
+        'confirmationMessage',
+        'Gib zur Bestätigung Folgendes ein: %{code}.',
+      );
+      createComponent(shallowMountExtended, stubsData);
+    });
+
+    it('renders the untranslated delete keyword inside the translated message', () => {
+      expect(findModal().text()).toContain('Gib zur Bestätigung Folgendes ein: delete.');
+      expect(
+        findModal()
+          .findAll('code')
+          .map((code) => code.text()),
+      ).toContain('delete');
+    });
+
+    it('keeps the button disabled when the translated delete keyword is entered', async () => {
+      await enterConfirmation('löschen');
+
+      expect(findConfirmationButton().props('disabled')).toBe(true);
+    });
+
+    it('enables the button when the delete keyword is entered with different casing and surrounding whitespace', async () => {
+      await enterConfirmation(' DELETE ');
+
+      expect(findConfirmationButton().props('disabled')).toBe(false);
+    });
+  });
 });

@@ -6,7 +6,10 @@ module Types
     class GroupType < BaseObject
       graphql_name 'CiGroup'
 
+      authorize_granular_token parent_authorizes: :read_pipeline_stage
+
       field :detailed_status, Types::Ci::DetailedStatusType, null: true,
+        directives: granular_scope_directive(permissions: :read_pipeline, boundary: :project, boundary_type: :project),
         description: 'Detailed status of the group.'
       field :id, GraphQL::Types::String, null: false,
         description: 'ID for a group.'
@@ -21,5 +24,6 @@ module Types
         object.detailed_status(context[:current_user])
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

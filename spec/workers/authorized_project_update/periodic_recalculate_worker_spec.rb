@@ -9,7 +9,7 @@ RSpec.describe AuthorizedProjectUpdate::PeriodicRecalculateWorker, feature_categ
     feature_flag: :defer_safety_net_auth_refresh_on_wal_rate,
     gitlab_schema: :gitlab_main_org,
     delay_by: 5.minutes,
-    indicators: [Gitlab::Database::HealthStatus::Indicators::WalRate]
+    indicators: Gitlab::Database::HealthStatus::GLOBAL_INDICATORS
 
   describe '#perform' do
     context 'when the feature flag `do_not_run_safety_net_auth_refresh_jobs` is disabled' do

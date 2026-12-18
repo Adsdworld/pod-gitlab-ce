@@ -22,11 +22,19 @@ module TreeHelper
     project.repository.branch_exists?(ref)
   end
 
+  # Changes made at a commit SHA are committed to a new branch started from that commit.
+  def on_editable_commit?(project = @project, ref = @ref)
+    Gitlab::Git.commit_id?(ref.to_s) &&
+      !on_top_of_branch?(project, ref) &&
+      can?(current_user, :push_code, project) &&
+      project.repository.commit(ref).present?
+  end
+
   def can_edit_tree?(project = nil, ref = nil)
     project ||= @project
     ref ||= @ref
 
-    return false unless on_top_of_branch?(project, ref)
+    return false unless on_top_of_branch?(project, ref) || on_editable_commit?(project, ref)
 
     can_collaborate_with_project?(project, ref: ref)
   end
@@ -34,7 +42,7 @@ module TreeHelper
   def tree_edit_branch(project = @project, ref = @ref)
     return unless can_edit_tree?(project, ref)
 
-    patch_branch_name(ref)
+    patch_branch_name(Gitlab::Git.commit_id?(ref.to_s) ? Commit.truncate_sha(ref) : ref)
   end
 
   # Generate a patch branch name that should look like:
@@ -58,6 +66,17 @@ module TreeHelper
   def edit_in_new_fork_notice
     _("You're not allowed to make changes to this project directly. " \
       "A fork of this project has been created that you can make changes in, so you can submit a merge request.")
+  end
+
+  def edit_in_existing_fork_notice
+    _("You're not allowed to make changes to this project directly. " \
+      "You already have a fork of this project that you can make changes in, so you can submit a merge request.")
+  end
+
+  def edit_in_existing_fork_notice_now
+    _("You're not allowed to make changes to this project directly. " \
+      "You already have a fork of this project, which is still being prepared. " \
+      "When it's ready, you can make changes in it and submit a merge request.")
   end
 
   def path_breadcrumbs(max_links = 6)
@@ -90,7 +109,7 @@ module TreeHelper
     attrs = {
       selected_branch: selected_branch(project, ref),
       can_push_code: can?(current_user, :push_code, project).to_s,
-      can_push_to_branch: user_access(project).can_push_to_branch?(ref).to_s,
+      can_push_to_branch: (on_top_of_branch?(project, ref) && user_access(project).can_push_to_branch?(ref)).to_s,
       can_collaborate: can_collaborate_with_project?(project).to_s,
       new_blob_path: project_new_blob_path(project, ref),
       upload_path: project_create_blob_path(project, ref),
@@ -118,9 +137,8 @@ module TreeHelper
           namespace_key: current_user.namespace.id,
           continue: continue_param.merge({
             to: request.fullpath,
-            notice: _("%{edit_in_new_fork_notice} Try to create a new directory again.") % {
-              edit_in_new_fork_notice: edit_in_new_fork_notice
-            }
+            notice: format(_("%{edit_in_new_fork_notice} Try to create a new directory again."),
+              edit_in_new_fork_notice: edit_in_new_fork_notice)
           })
         ),
         fork_upload_blob_path: project_forks_path(
@@ -128,9 +146,8 @@ module TreeHelper
           namespace_key: current_user.namespace.id,
           continue: continue_param.merge({
             to: request.fullpath,
-            notice: _("%{edit_in_new_fork_notice} Try to upload a file again.") % {
-              edit_in_new_fork_notice: edit_in_new_fork_notice
-            }
+            notice: format(_("%{edit_in_new_fork_notice} Try to upload a file again."),
+              edit_in_new_fork_notice: edit_in_new_fork_notice)
           })
         )
       )
@@ -169,8 +186,8 @@ module TreeHelper
     }
   end
 
-  def repository_single_vue_app_enabled?(project)
-    Feature.enabled?(:repository_single_vue_app, project)
+  def repository_single_vue_app_enabled?
+    Feature.enabled?(:repository_single_vue_app, current_user)
   end
 
   # Single deduplicated payload for #js-repository-app. `suggested_target_branch` is the
@@ -192,12 +209,13 @@ module TreeHelper
       ref: ref,
       escaped_ref: ActionDispatch::Journey::Router::Utils.escape_path(ref),
       ref_type: ref_type.to_s,
+      ambiguous_ref: @is_ambiguous_ref.present?.to_s,
       root_ref: repository.root_ref,
       suggested_target_branch: breadcrumbs[:selected_branch],
       breadcrumbs: breadcrumbs.except(:selected_branch),
       history_link: project_commits_path(project, ref),
       can_download_code: can?(current_user, :download_code, project).to_s,
-      has_revs_file: (!repository.ignore_revs_file_blob.nil?).to_s,
+      has_revs_file: repository.ignore_revs_file?.to_s,
       compare_path: compare_path(project, repository, ref),
       ssh_url: ssh_enabled? ? ssh_clone_url_to_repo(project) : '',
       http_url: http_enabled? ? http_clone_url_to_repo(project) : '',
@@ -226,7 +244,7 @@ module TreeHelper
       full_name: project.name_with_namespace,
       ref_type: @ref_type,
       can_download_code: can?(current_user, :download_code, project).to_s,
-      has_revs_file: (!project.repository.ignore_revs_file_blob.nil?).to_s
+      has_revs_file: project.repository.ignore_revs_file?.to_s
     }
   end
 
@@ -241,8 +259,6 @@ module TreeHelper
   end
 
   def custom_code_dropdown_clients_for(project)
-    return [] unless Feature.enabled?(:custom_code_dropdown_clients, project)
-
     ssh_url = ssh_enabled? ? ssh_clone_url_to_repo(project) : nil
     http_url = http_enabled? ? http_clone_url_to_repo(project) : nil
 

@@ -237,6 +237,9 @@ RSpec.shared_examples 'deduplicating jobs when scheduling' do |strategy_name|
         strategy: :until_executed,
         reschedulable?: false
       )
+      allow(fake_duplicate_job).to receive(:read_and_delete_latest_wal_locations!) do
+        fake_duplicate_job.latest_wal_locations
+      end
     end
 
     it 'updates job hash with dedup_wal_locations' do

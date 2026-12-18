@@ -31,7 +31,7 @@ module Achievements
 
     def allowed?
       user_achievements.all? do |user_achievement|
-        Ability.allowed?(current_user, :update_owned_user_achievement, user_achievement)
+        Ability.allowed?(current_user, :reorder_achievement, user_achievement)
       end
     end
 

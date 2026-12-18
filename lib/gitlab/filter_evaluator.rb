@@ -54,7 +54,7 @@ module Gitlab
         # Hook payloads can be SimpleDelegators around the hash, so duck-type rather than is_a?(Hash).
         unless value.respond_to?(:key?)
           Gitlab::AppLogger.debug(
-            class: name,
+            Labkit::Fields::CLASS_NAME => name,
             message: 'Filter rule path segment not traversable, rule will not match',
             field: path,
             stopped_at: key

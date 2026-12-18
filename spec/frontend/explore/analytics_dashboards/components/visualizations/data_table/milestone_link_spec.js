@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { GlLink } from '@gitlab/ui';
 import MilestoneLink from '~/explore/analytics_dashboards/components/visualizations/data_table/milestone_link.vue';
 
 describe('MilestoneLink', () => {
@@ -11,5 +12,13 @@ describe('MilestoneLink', () => {
 
     expect(wrapper.text()).toBe(title);
     expect(wrapper.attributes('href')).toBe(webPath);
+  });
+
+  describe('without a milestone', () => {
+    it('renders no link', () => {
+      const wrapper = mount(MilestoneLink);
+
+      expect(wrapper.findComponent(GlLink).exists()).toBe(false);
+    });
   });
 });

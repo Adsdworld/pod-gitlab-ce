@@ -1,7 +1,4 @@
-import MockAdapter from 'axios-mock-adapter';
 import { createTestingPinia } from '@pinia/testing';
-import axios from '~/lib/utils/axios_utils';
-import { HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_OK } from '~/lib/utils/http_status';
 import { getDiffFileMock } from 'jest/diffs/mock_data/diff_file';
 import { discussionMock } from 'jest/notes/mock_data';
 import { INLINE_DIFF_LINES_KEY } from '~/diffs/constants';
@@ -25,58 +22,6 @@ describe('Legacy MR Notes', () => {
   });
 
   describe('actions', () => {
-    describe('setEndpoints', () => {
-      it('sets endpoints', () => {
-        const endpoints = { endpointA: 'a' };
-
-        store.setEndpoints(endpoints);
-
-        expect(store.endpoints).toEqual(endpoints);
-      });
-    });
-
-    describe('fetchMrMetadata', () => {
-      const mrMetadata = { meta: true, data: 'foo' };
-      const metadata = 'metadata';
-      const endpoints = { metadata };
-      let mock;
-
-      beforeEach(async () => {
-        await store.setEndpoints(endpoints);
-
-        mock = new MockAdapter(axios);
-
-        mock.onGet(metadata).reply(HTTP_STATUS_OK, mrMetadata);
-      });
-
-      afterEach(() => {
-        mock.restore();
-      });
-
-      it('should fetch the data from the API', async () => {
-        await store.fetchMrMetadata();
-
-        await axios.waitForAll();
-
-        expect(mock.history.get).toHaveLength(1);
-        expect(mock.history.get[0].url).toBe(metadata);
-      });
-
-      it('should set the fetched data into state', async () => {
-        await store.fetchMrMetadata();
-
-        expect(store.mrMetadata).toEqual(mrMetadata);
-      });
-
-      it('should set failedToLoadMetadata flag when request fails', async () => {
-        mock.onGet(metadata).reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
-
-        await store.fetchMrMetadata();
-
-        expect(store.failedToLoadMetadata).toBe(true);
-      });
-    });
-
     describe('toggleAllVisibleDiscussions', () => {
       beforeEach(() => {
         const diff = getDiffFileMock();
@@ -105,16 +50,6 @@ describe('Legacy MR Notes', () => {
         store[mutationTypes.SET_ACTIVE_TAB]('diffs');
         store.toggleAllVisibleDiscussions();
         expect(mock).toHaveBeenCalled();
-      });
-    });
-
-    describe(mutationTypes.SET_ENDPOINTS, () => {
-      it('should set the endpoints value', () => {
-        const endpoints = { endpointA: 'A', endpointB: 'B' };
-
-        store[mutationTypes.SET_ENDPOINTS](endpoints);
-
-        expect(store.endpoints).toEqual(endpoints);
       });
     });
 

@@ -24,17 +24,40 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestNotesTool, feature_cate
     resolved_discussion_note.discussion.resolve!(user)
   end
 
+  describe 'cursor-only backward pagination' do
+    let(:params) { super().merge(before: 'previous_page') }
+
+    it 'uses the notes page size and retains the backward cursor' do
+      expect(tool.build_variables.slice(:first, :after, :last, :before))
+        .to eq(last: 100, before: 'previous_page')
+    end
+  end
+
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('project')
+    it 'does not set an explicit operation name' do
+      expect(tool.operation_name).to be_nil
     end
 
     it 'exposes the built query as the GraphQL operation for version 0.1.0' do
       expect(tool.graphql_operation).to eq(described_class.build_query)
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by the merge request project' do
+      expect(tool.governed_containers).to contain_exactly(project)
+    end
+
+    context 'with a merge request URL' do
+      let(:params) { { url: Gitlab::UrlBuilder.build(merge_request) } }
+
+      it 'governs by the merge request project' do
+        expect(tool.governed_containers).to contain_exactly(project)
+      end
     end
   end
 
@@ -98,7 +121,7 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestNotesTool, feature_cate
       note = nodes.first
 
       expect(note.keys).to match_array(
-        %w[id webUrl body system internal createdAt updatedAt author position discussion]
+        %w[id webUrl body system internal createdAt updatedAt author position suggestions discussion]
       )
       expect(note['discussion'].keys).to match_array(%w[id resolvable resolved resolvedBy])
       expect(note['webUrl']).to include("#note_#{note['id'].split('/').last}")
@@ -110,6 +133,39 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestNotesTool, feature_cate
       expect(resolved_note['discussion']['resolvedBy']['username']).to eq(user.username)
 
       expect(nodes.map { |n| n['body'] }).to include('changed the description')
+    end
+
+    it 'continues backward using only the returned start cursor', :aggregate_failures do
+      result = described_class.new(current_user: user, params: params.merge(last: 1), access_token: nil).execute
+      last_page = result[:structuredContent]['notes']
+      cursor = last_page['pageInfo']['startCursor']
+
+      result = described_class.new(current_user: user, params: params.merge(before: cursor), access_token: nil).execute
+      previous_page = result[:structuredContent]['notes']
+
+      expect(result[:isError]).to be(false)
+      expect(previous_page['nodes'].pluck('id')).to include(note1.to_global_id.to_s)
+      expect(previous_page['nodes'].pluck('id')).not_to include(last_page['nodes'].first['id'])
+    end
+
+    context 'when a note has a suggestion' do
+      let_it_be(:project) { create(:project, :public, :repository) }
+      let_it_be(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+      let_it_be(:suggestion_note) do
+        create(:diff_note_on_merge_request, noteable: merge_request, project: project, author: user)
+      end
+
+      let_it_be(:suggestion) { create(:suggestion, note: suggestion_note) }
+
+      it 'returns the suggestion id as an integer', :aggregate_failures do
+        result = tool.execute
+        note = result[:structuredContent]['notes']['nodes'].find { |n| n['id'] == suggestion_note.to_global_id.to_s }
+
+        expect(result[:isError]).to be(false)
+        expect(note['suggestions']['nodes']).to contain_exactly(
+          { 'id' => suggestion.id, 'toContent' => suggestion.to_content, 'applied' => false }
+        )
+      end
     end
 
     context 'when both first and last are provided' do

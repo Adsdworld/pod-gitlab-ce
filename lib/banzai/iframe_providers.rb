@@ -81,6 +81,13 @@ module Banzai
         raise ConfigError, "#{PROVIDERS_PATH.basename}: #{e.message}"
       end
 
+      def load_admin_config!
+        config = Gitlab.config.gitlab.iframe_providers
+        raise ConfigError, 'gitlab.iframe_providers: expected a mapping of provider IDs' unless config.is_a?(Hash)
+
+        config.to_hash
+      end
+
       def load_providers
         load_providers!
       rescue ConfigError => e
@@ -96,7 +103,7 @@ module Banzai
         config = load_config!
         raise ConfigError, "#{PROVIDERS_PATH.basename}: expected a mapping of provider IDs" unless config.is_a?(Hash)
 
-        config.map { |id, entry| Provider.from_config(id, entry) }.freeze
+        config.merge(load_admin_config!).map { |id, entry| Provider.from_config(id, entry) }.freeze
       end
     end
   end

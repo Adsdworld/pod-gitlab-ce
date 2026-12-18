@@ -28,6 +28,30 @@ RSpec.describe PersonalSnippet do
     let(:expected_web_url_path) { "-/snippets/#{container.id}" }
   end
 
+  describe 'reference extraction context' do
+    let_it_be_with_reload(:snippet) { create(:personal_snippet, description: 'hello') }
+
+    it 'extracts references from a personal snippet in the context of its record' do
+      expect_next_instance_of(Gitlab::ReferenceExtractor) do |extractor|
+        allow(extractor).to receive(:analyze).and_call_original
+        expect(extractor).to receive(:analyze).with(snippet.description, hash_including(record: snippet))
+          .and_call_original
+      end
+
+      snippet.all_references(create(:user))
+    end
+
+    it 'extracts references from a note on a personal snippet in the context of the note' do
+      note = create(:note_on_personal_snippet, noteable: snippet, note: 'hello')
+
+      expect_next_instance_of(Gitlab::ReferenceExtractor) do |extractor|
+        expect(extractor).to receive(:analyze).with(note.note, hash_including(record: note)).and_call_original
+      end
+
+      note.all_references(create(:user))
+    end
+  end
+
   describe '#parent_user' do
     it 'returns the snippet author' do
       snippet = build(:personal_snippet)

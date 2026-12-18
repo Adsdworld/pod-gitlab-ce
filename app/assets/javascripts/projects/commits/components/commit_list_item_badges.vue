@@ -1,6 +1,5 @@
 <script>
 import { GlBadge, GlTooltipDirective, GlTruncate } from '@gitlab/ui';
-import AgentSessionBadge from 'ee_component/commit/components/agent_session_badge.vue';
 import SignatureBadge from '~/commit/components/signature_badge.vue';
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
 
@@ -9,7 +8,6 @@ export default {
   components: {
     GlBadge,
     GlTruncate,
-    AgentSessionBadge,
     SignatureBadge,
     CiIcon,
   },
@@ -60,7 +58,6 @@ export default {
         data-testid="signature-badge-mobile"
         class="gl-my-2 !gl-ml-0 gl-h-6"
       />
-      <agent-session-badge v-if="commit.hasAgentSession" :description="commit.description" />
       <button
         v-if="hasMultipleTags"
         v-gl-tooltip
@@ -69,7 +66,7 @@ export default {
         :title="commitTags.join(', ')"
       >
         <gl-badge icon="tag" class="gl-h-6 gl-max-w-15">
-          {{ n__('1 tag', '%d tags', commitTags.length) }}
+          {{ n__('%d tag', '%d tags', commitTags.length) }}
         </gl-badge>
       </button>
       <button
@@ -87,7 +84,6 @@ export default {
       class="gl-hidden gl-items-center gl-gap-3 @md/panel:gl-flex"
       data-testid="commit-badges-container"
     >
-      <agent-session-badge v-if="commit.hasAgentSession" :description="commit.description" />
       <button
         v-if="hasMultipleTags"
         v-gl-tooltip
@@ -96,7 +92,7 @@ export default {
         :title="commitTags.join(', ')"
       >
         <gl-badge icon="tag" class="gl-h-6">
-          {{ n__('1 tag', '%d tags', commitTags.length) }}
+          {{ n__('%d tag', '%d tags', commitTags.length) }}
         </gl-badge>
       </button>
       <button

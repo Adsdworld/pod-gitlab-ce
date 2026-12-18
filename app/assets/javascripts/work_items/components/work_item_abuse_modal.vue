@@ -1,17 +1,13 @@
 <script>
 import { GlForm, GlFormGroup, GlFormRadioGroup, GlModal } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
-import { s__, __ } from '~/locale';
+import { __ } from '~/locale';
 import csrf from '~/lib/utils/csrf';
 import { CATEGORY_OPTIONS } from '~/abuse_reports/components/constants';
 
 export default {
   name: 'WorkItemAbuseModal',
   csrf,
-  i18n: {
-    title: __('Report abuse to administrator'),
-    label: s__('ReportAbuse|Why are you reporting this user?'),
-  },
   modal: {
     id: uniqueId('work-item-abuse-modal-'),
     actionPrimary: {
@@ -75,7 +71,7 @@ export default {
     size="sm"
     :visible="showModal"
     :modal-id="$options.modal.id"
-    :title="$options.i18n.title"
+    :title="__('Report abuse to administrator')"
     :action-primary="$options.modal.actionPrimary"
     :action-secondary="$options.modal.actionSecondary"
     @primary="submitForm"
@@ -92,7 +88,7 @@ export default {
         data-testid="input-referer"
       />
 
-      <gl-form-group :label="$options.i18n.label">
+      <gl-form-group :label="s__('ReportAbuse|Why are you reporting this user?')">
         <gl-form-radio-group
           v-model="selectedOption"
           :options="$options.CATEGORY_OPTIONS"

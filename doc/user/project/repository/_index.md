@@ -110,7 +110,8 @@ To view all repository files and folders at a specific Git revision, such as a c
 branch name, or tag:
 
 1. In the top bar, select **Search or go to** and find your project.
-1. At the top, select to open the **Select Git revision** dropdown list.
+1. To open the {{< ui text="Select Git revision" >}} dropdown list, above the file list,
+   select the branch or tag name (for example, `main`).
 1. Select or search for a Git revision.
 
 You can also view and browse files at a specific Git revision from the [commits](commits/_index.md) page.
@@ -142,6 +143,22 @@ To change this behavior and include additional file types in the default setting
 
 This feature can use excessive CPU. If you experience an issue, see the
 [excessive CPU use](files/_index.md#repository-languages-excessive-cpu-use) troubleshooting section.
+
+## Repository license
+
+GitLab detects the license for a project from a file such as `LICENSE` or
+`COPYING` in the root of the default branch.
+When the root has more than one license file, GitLab prefers `LICENSE`, `COPYING`,
+and their `.md` or `.txt` versions over a variant such as `LICENSE-3RD-PARTY.md`.
+GitLab displays the detected license on the
+[project overview](../working_with_projects.md#project-overview) and when you view the license file.
+
+GitLab compares the license text against the SPDX License List.
+If the text does not match a license in that list, the project overview shows `LICENSE`,
+and the license file view shows `Other`.
+
+[License templates](web_editor.md#from-a-template), including custom instance and group templates,
+do not affect license detection.
 
 ## Repository contributor analytics
 

@@ -1,3 +1,4 @@
+import { getFirstComponentChild } from '~/lib/utils/vue3compat/get_first_component_child';
 import mountMirrorTable from '~/mirrors/mount_mirror_table';
 
 describe('mountMirrorTable', () => {
@@ -45,45 +46,59 @@ describe('mountMirrorTable', () => {
     document.body.innerHTML = '';
   });
 
-  it('returns null when #js-mirror-table is absent', () => {
-    expect(mountMirrorTable()).toBeNull();
+  describe('when #js-mirror-table is absent', () => {
+    it('returns null', () => {
+      expect(mountMirrorTable()).toBeNull();
+    });
   });
 
-  it('mounts a Vue instance when #js-mirror-table is present', () => {
-    setFixture();
+  describe('when #js-mirror-table is present', () => {
+    beforeEach(() => {
+      setFixture();
+    });
 
-    instance = mountMirrorTable();
+    it('mounts a Vue instance', () => {
+      instance = mountMirrorTable();
 
-    expect(instance).not.toBeNull();
+      expect(instance).not.toBeNull();
+    });
   });
 
   it('converts snake_case mirror dataset keys to camelCase props', () => {
     setFixture();
 
     instance = mountMirrorTable();
-    const table = instance.$children[0];
+    const table = getFirstComponentChild(instance);
 
     expect(table.initialMirrors[0].lastUpdateStartedAt).toBe('2024-01-01T00:00:00Z');
     expect(table.initialMirrors[0].updateStatus).toBe('finished');
     expect(table.initialMirrors[0].sshKeyAuth).toBe(false);
   });
 
-  it('sets initialPullMirror to null when pull_mirror is an empty string', () => {
-    setFixture({ pullMirror: '' });
+  describe('when pull_mirror is an empty string', () => {
+    beforeEach(() => {
+      setFixture({ pullMirror: '' });
+    });
 
-    instance = mountMirrorTable();
-    const table = instance.$children[0];
+    it('sets initialPullMirror to null', () => {
+      instance = mountMirrorTable();
+      const table = getFirstComponentChild(instance);
 
-    expect(table.initialPullMirror).toBeNull();
+      expect(table.initialPullMirror).toBeNull();
+    });
   });
 
-  it('converts pull mirror dataset keys to camelCase when present', () => {
-    setFixture({ pullMirror: pullMirrorJson });
+  describe('when pull_mirror is present', () => {
+    beforeEach(() => {
+      setFixture({ pullMirror: pullMirrorJson });
+    });
 
-    instance = mountMirrorTable();
-    const table = instance.$children[0];
+    it('converts pull mirror dataset keys to camelCase', () => {
+      instance = mountMirrorTable();
+      const table = getFirstComponentChild(instance);
 
-    expect(table.initialPullMirror.mirrorBranchesSetting).toBe('all');
-    expect(table.initialPullMirror.lastUpdateStartedAt).toBe('2024-01-01T00:00:00Z');
+      expect(table.initialPullMirror.mirrorBranchesSetting).toBe('all');
+      expect(table.initialPullMirror.lastUpdateStartedAt).toBe('2024-01-01T00:00:00Z');
+    });
   });
 });

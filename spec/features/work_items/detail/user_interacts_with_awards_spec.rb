@@ -3,11 +3,11 @@
 require 'spec_helper'
 
 # Most award/reaction interactions were migrated to the frontend integration spec at
-# spec/frontend/integration/work_items/awards/award_emoji_spec.js. What stays
+# ee/spec/frontend/integration/work_items/awards/award_emoji_spec.js. What stays
 # here needs the real backend or the real emoji picker:
 #   - Emoji picker selection: the picker renders its emoji list lazily via an
-#     intersection observer that does not fire under jsdom, so selecting an emoji
-#     from the picker cannot be exercised in the frontend integration spec.
+#     intersection observer that does not fire under jsdom. The integration spec
+#     stubs the observer for picker search; selection has not moved yet.
 #   - Comment/GFM parsing and the legacy invalid-emoji regression go through real
 #     server-side code paths.
 RSpec.describe 'User interacts with awards', :js, feature_category: :team_planning do
@@ -37,14 +37,6 @@ RSpec.describe 'User interacts with awards', :js, feature_category: :team_planni
       click_button '😀 1'
 
       expect(page).not_to have_button '😀'
-    end
-
-    it 'shows the list of award emoji categories',
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/5953' do
-      click_button 'Add reaction'
-      fill_in('Search for an emoji', with: 'hand')
-
-      expect(page).to have_button('✋')
     end
 
     it 'adds an award emoji by a comment' do

@@ -93,7 +93,6 @@ export default {
         await updateWorkItemField(this.$apollo, {
           id: this.item.id,
           input,
-          useWorkItemFeatures: true,
         });
         this.stopEditing();
         return true;

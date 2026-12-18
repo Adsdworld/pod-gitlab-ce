@@ -33,23 +33,20 @@ export default {
       return this.pipeline.source === TRIGGER_ORIGIN;
     },
     isForked() {
-      // REST returns `forked`, GraphQL returns `isForked`.
-      return this.pipeline?.project?.forked || this.pipeline?.project?.isForked;
+      return this.pipeline?.project?.isForked;
     },
     showMergedResultsBadge() {
       // A merge train pipeline is technically also a merged results pipeline,
       // but we want the badges to be mutually exclusive.
-      const isMergedResult =
-        this.pipeline?.flags?.merged_result_pipeline ||
-        this.pipeline?.mergeRequestEventType === 'MERGED_RESULT';
+      const isMergedResult = this.pipeline?.mergeRequestEventType === 'MERGED_RESULT';
 
       return isMergedResult && !this.isMergeTrainPipeline;
     },
     showBranchBadge() {
-      return this.pipeline?.flags?.type === 'branch' || this.pipeline?.type === 'branch';
+      return this.pipeline?.type === 'branch';
     },
     showTagBadge() {
-      return this.pipeline?.flags?.type === 'tag' || this.pipeline?.type === 'tag';
+      return this.pipeline?.type === 'tag';
     },
     autoDevopsTagId() {
       return `pipeline-url-autodevops-${this.pipeline.id}`;
@@ -61,34 +58,28 @@ export default {
       return this.pipeline.source === API_ORIGIN;
     },
     hasLatestFlag() {
-      return this.pipeline?.flags?.latest || this.pipeline?.latest;
+      return this.pipeline?.latest;
     },
     isMergeTrainPipeline() {
-      return (
-        this.pipeline?.flags?.merge_train_pipeline ||
-        this.pipeline?.mergeRequestEventType === 'MERGE_TRAIN'
-      );
+      return this.pipeline?.mergeRequestEventType === 'MERGE_TRAIN';
     },
     isDetached() {
-      return (
-        this.pipeline?.flags?.detached_merge_request_pipeline ||
-        this.pipeline?.mergeRequestEventType === 'DETACHED'
-      );
+      return this.pipeline?.mergeRequestEventType === 'DETACHED';
     },
     hasYamlErrors() {
-      return this.pipeline?.flags?.yaml_errors || this.pipeline?.yamlErrors;
+      return this.pipeline?.yamlErrors;
     },
     hasFailureReason() {
-      return this.pipeline?.flags?.failure_reason || Boolean(this.pipeline?.failureReason);
+      return Boolean(this.pipeline?.failureReason);
     },
     failureReason() {
-      return this.pipeline?.failure_reason || this.pipeline?.failureReason;
+      return this.pipeline?.failureReason;
     },
     autoDevopsSource() {
-      return this.pipeline?.flags?.auto_devops || this.pipeline?.configSource === 'AUTO_DEVOPS';
+      return this.pipeline?.configSource === 'AUTO_DEVOPS_SOURCE';
     },
     stuck() {
-      return this.pipeline?.flags?.stuck || this.pipeline?.stuck;
+      return this.pipeline?.stuck;
     },
     isAgentSession() {
       return this.pipeline?.source === AGENT_SESSION_ORIGIN;

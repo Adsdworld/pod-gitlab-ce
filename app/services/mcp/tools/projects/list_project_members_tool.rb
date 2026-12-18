@@ -11,20 +11,28 @@ module Mcp
         INHERITED_RELATIONS = %w[DIRECT INHERITED DESCENDANTS].freeze
 
         register_version VERSIONS[:v0_1_0], {
-          graphql_operation: load_graphql('projects/list_project_members.query.graphql'),
-          operation_name: 'project'
+          graphql_operation: load_graphql('projects/list_project_members.query.graphql')
         }
+
+        def governed_containers
+          [project]
+        end
 
         def build_variables
           {
-            fullPath: find_project!(params[:project_id]).full_path,
+            fullPath: project.full_path,
             search: params[:query],
             relations: relations,
+            accessLevels: params[:access_levels]&.map(&:upcase).presence,
             **resolve_pagination_direction
           }.compact
         end
 
         private
+
+        def project
+          find_project!(params[:project_id])
+        end
 
         def relations
           params[:include_inherited] ? INHERITED_RELATIONS : DIRECT_RELATIONS
@@ -59,6 +67,7 @@ module Mcp
               id: ::GlobalID.parse(user['id']).model_id.to_i,
               username: user['username'],
               name: user['name'],
+              state: user['state'],
               access_level: node.dig('accessLevel', 'integerValue'),
               access_level_name: node.dig('accessLevel', 'humanAccess'),
               expires_at: node['expiresAt']

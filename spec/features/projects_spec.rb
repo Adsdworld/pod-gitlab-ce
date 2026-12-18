@@ -78,11 +78,11 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       end
     end
 
-    context 'create with project template' do
+    context 'when creating with project template' do
       it_behaves_like 'creates from template', Gitlab::ProjectTemplate.find(:rails)
     end
 
-    context 'create with sample data template' do
+    context 'when creating with sample data template' do
       it_behaves_like 'creates from template', Gitlab::SampleDataTemplate.find(:sample)
     end
   end
@@ -98,7 +98,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
     it 'shows the command in a popover', :js do
       click_link 'Show command'
 
-      expect(page).to have_css('.popover #push-to-create-tip')
+      expect(page).to have_css('.gl-popover #push-to-create-tip')
       expect(page).to have_content 'Private projects can be created in your personal namespace with:'
     end
   end
@@ -135,7 +135,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       expect(page).to have_css('.home-panel-description a[rel]')
     end
 
-    context 'read more', :js do
+    context 'with read more', :js do
       it 'displays "read more" link', :js do
         project.update_attribute(:description, "This is **my** project\n\nA\n\nB\n\nC\n\nD\n\nE\n\nF\n\nG\n\nH\n\nI\n\nJ\nK\n\nL\n\nM\n\nN\n\nEnd test.")
         visit path
@@ -144,7 +144,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       end
     end
 
-    context 'page description' do
+    context 'for page description' do
       before do
         project.update_attribute(:description, '**Lorem** _ipsum_ dolor sit [amet](https://example.com)')
         visit path
@@ -197,7 +197,8 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       within_testid('code-dropdown') do
         click_button 'Code'
       end
-      expect(page).to have_button('Copy URL')
+      expect(page).to have_button('Copy SSH clone URL')
+      expect(page).to have_button('Copy HTTP clone URL')
     end
   end
 
@@ -237,7 +238,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       expect(page).to have_content('Forked from an inaccessible project')
     end
 
-    context 'a fork of a fork' do
+    context 'for a fork of a fork' do
       let(:fork_of_fork) { fork_project(forked_project, user, repository: true) }
 
       it 'links to the base project if the source project is removed', :sidekiq_might_not_need_inline do
@@ -419,7 +420,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
     end
   end
 
-  context 'content is not cached after signing out', :js do
+  context 'when content is not cached after signing out', :js do
     let(:user) { create(:user, project_view: 'activity') }
     let_it_be(:project) { create(:project, :repository) }
 
@@ -469,7 +470,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
     end
   end
 
-  context 'badges' do
+  context 'with badges' do
     shared_examples 'show badges' do
       it 'renders the all badges' do
         expect(page).to have_selector('.project-badges a')
@@ -483,7 +484,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
     let(:user) { create(:user) }
     let(:badges) { project.badges }
 
-    context 'has no badges' do
+    context 'without badges' do
       let_it_be(:project) { create(:project, :repository) }
 
       before do
@@ -497,7 +498,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       end
     end
 
-    context 'only has group badges' do
+    context 'with only group badges' do
       let_it_be(:group) { create(:group) }
       let_it_be(:project) { create(:project, :repository, namespace: group) }
 
@@ -512,7 +513,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       it_behaves_like 'show badges'
     end
 
-    context 'only has project badges' do
+    context 'with only project badges' do
       let_it_be(:project) { create(:project, :repository) }
 
       before do
@@ -526,7 +527,7 @@ RSpec.describe 'Project', feature_category: :source_code_management do
       it_behaves_like 'show badges'
     end
 
-    context 'has both group and project badges' do
+    context 'with both group and project badges' do
       let_it_be(:group) { create(:group) }
       let_it_be(:project) { create(:project, :repository, namespace: group) }
 

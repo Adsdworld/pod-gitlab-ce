@@ -97,12 +97,16 @@ describe('session expiry', () => {
       await expectBroadcast(expiresAtMs);
     });
 
-    it('does not broadcast when the response has no deadline', async () => {
-      mock.onGet('/foo').reply(200, {});
+    describe('when the response has no deadline', () => {
+      beforeEach(async () => {
+        mock.onGet('/foo').reply(200, {});
 
-      await axios.get('/foo');
+        await axios.get('/foo');
+      });
 
-      await expectNoBroadcast();
+      it('does not broadcast', async () => {
+        await expectNoBroadcast();
+      });
     });
   });
 
@@ -153,16 +157,24 @@ describe('session expiry', () => {
       await expectBroadcast(expiresAtMs);
     });
 
-    it('does not broadcast when the response has no deadline', async () => {
-      await createSubscription({ get: () => null });
+    describe('when the response has no deadline', () => {
+      beforeEach(async () => {
+        await createSubscription({ get: () => null });
+      });
 
-      await expectNoBroadcast();
+      it('does not broadcast', async () => {
+        await expectNoBroadcast();
+      });
     });
 
-    it('does not broadcast when there is no response on the context', async () => {
-      await createSubscription(null);
+    describe('when there is no response on the context', () => {
+      beforeEach(async () => {
+        await createSubscription(null);
+      });
 
-      await expectNoBroadcast();
+      it('does not broadcast', async () => {
+        await expectNoBroadcast();
+      });
     });
 
     it('does not modify the response', async () => {

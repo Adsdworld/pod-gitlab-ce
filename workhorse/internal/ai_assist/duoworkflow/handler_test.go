@@ -665,3 +665,109 @@ func TestHandler_CheckOriginByForwardedHost_IgnoresForwardedHostWhenNoTrustedHos
 	require.Error(t, err, "expected WebSocket upgrade to fail when trusted_forwarded_hosts is unset, regardless of X-Forwarded-Host")
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 }
+
+func TestHandler_StopsTheRunOnAnAbnormalCloseWithStopSignal(t *testing.T) {
+	testhelper.ConfigureSecret()
+
+	stopReasons := make(chan string, 1)
+	startReceived := make(chan bool, 1)
+
+	server := setupTestServer(t)
+	server.execWorkflowHandler = func(stream pb.DuoWorkflow_ExecuteWorkflowServer) error {
+		if _, err := recvStartRequest(stream); err != nil {
+			return err
+		}
+		startReceived <- true
+
+		event, err := stream.Recv()
+		if err != nil {
+			return err
+		}
+		stopReasons <- event.GetStopWorkflow().GetReason()
+
+		return nil
+	}
+
+	apiServer, apiClient := setupAPIServer(t, `{
+		"DuoWorkflow": {
+			"Service": {
+				"URI": "`+server.Addr+`",
+				"Headers": {},
+				"Secure": false
+			}
+		}
+	}`)
+	defer apiServer.Close()
+
+	rdb := initRdb(t)
+	httpServer := httptest.NewServer(NewHandler(apiClient, rdb, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}), "").Build())
+	defer httpServer.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(httpServer.URL, "http") + "/duo"
+	wsConn, resp, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	require.NoError(t, err)
+
+	require.NoError(t, wsConn.WriteMessage(websocket.BinaryMessage, []byte(`{"startRequest": {"workflowID": "`+testWorkflowID+`", "goal": "review"}}`)))
+	waitDone(t, startReceived)
+
+	setStopSignal(t, rdb)
+	require.NoError(t, wsConn.UnderlyingConn().Close())
+
+	select {
+	case reason := <-stopReasons:
+		require.Equal(t, reasonStopRequested, reason)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the abnormal close did not stop the workflow")
+	}
+}
+
+func TestHandler_WebSocketRunnerDoesNotPollTheStopSignal(t *testing.T) {
+	testhelper.ConfigureSecret()
+
+	server := setupTestServer(t)
+	server.execWorkflowHandler = func(stream pb.DuoWorkflow_ExecuteWorkflowServer) error {
+		<-stream.Context().Done() // keep the run registered while the test looks at it
+		return nil
+	}
+	apiServer, apiClient := setupAPIServer(t, `{
+		"DuoWorkflow": {
+			"Service": {
+				"URI": "`+server.Addr+`",
+				"Headers": {},
+				"Secure": false
+			}
+		}
+	}`)
+	defer apiServer.Close()
+
+	handler := NewHandler(apiClient, initRdb(t), http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}), "")
+	httpServer := httptest.NewServer(handler.Build())
+	defer httpServer.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(httpServer.URL, "http") + "/duo"
+	wsConn, resp, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	require.NoError(t, err)
+	defer wsConn.Close()
+
+	require.NoError(t, wsConn.WriteMessage(websocket.BinaryMessage, []byte(`{"startRequest": {"workflowID": "123", "goal": "create workflow"}}`)))
+
+	var wsRunner *runner
+	require.Eventually(t, func() bool {
+		handler.runners.Range(func(key, _ any) bool {
+			if r, ok := key.(*runner); ok {
+				wsRunner = r
+			}
+			return wsRunner == nil
+		})
+		return wsRunner != nil
+	}, 5*time.Second, 10*time.Millisecond)
+
+	require.NotNil(t, wsRunner.abnormalCloseStopSignal)
+	require.Nil(t, wsRunner.stopSignal, "a WebSocket run does not poll for the signal")
+}

@@ -16,7 +16,7 @@ RSpec.describe Packages::PackageFileUploader, feature_category: :package_registr
     cache_dir: %r{/packages/tmp/cache},
     work_dir: %r{/packages/tmp/work}
 
-  context 'object store is remote' do
+  context 'when object store is remote' do
     before do
       stub_package_file_object_storage
     end

@@ -83,13 +83,17 @@ describe('GroupRunnersToggle', () => {
     expect(wrapper.emitted('change')).toBeUndefined();
   });
 
-  it('handles error when fetching', async () => {
-    queryHandler.mockRejectedValueOnce(new Error('Error fetching'));
+  describe('when fetching fails', () => {
+    beforeEach(async () => {
+      queryHandler.mockRejectedValueOnce(new Error('Error fetching'));
 
-    await createComponent();
+      await createComponent();
+    });
 
-    expect(findToggle().props('isLoading')).toBe(false);
-    expect(wrapper.emitted('error')).toEqual([[new Error('Error fetching')]]);
+    it('stops loading and emits the error', () => {
+      expect(findToggle().props('isLoading')).toBe(false);
+      expect(wrapper.emitted('error')).toEqual([[new Error('Error fetching')]]);
+    });
   });
 
   it('updates setting', async () => {
@@ -109,32 +113,40 @@ describe('GroupRunnersToggle', () => {
     expect(wrapper.emitted('change')).toEqual([[false]]);
   });
 
-  it('handles error when updating settings', async () => {
-    mutationHandler.mockRejectedValueOnce(new Error('Error'));
+  describe('when updating settings fails', () => {
+    beforeEach(async () => {
+      mutationHandler.mockRejectedValueOnce(new Error('Error'));
 
-    await createComponent();
+      await createComponent();
 
-    findToggle().vm.$emit('change', false);
-    await waitForPromises();
-
-    expect(wrapper.emitted('error')).toEqual([[new Error('Error')]]);
-  });
-
-  it('handles api error when updating settings', async () => {
-    mutationHandler.mockResolvedValueOnce({
-      data: {
-        projectCiCdSettingsUpdate: {
-          ...groupRunnersEnabledMutationData.data.projectCiCdSettingsUpdate,
-          errors: ['API Error'],
-        },
-      },
+      findToggle().vm.$emit('change', false);
+      await waitForPromises();
     });
 
-    await createComponent();
+    it('emits the error', () => {
+      expect(wrapper.emitted('error')).toEqual([[new Error('Error')]]);
+    });
+  });
 
-    findToggle().vm.$emit('change', false);
-    await waitForPromises();
+  describe('when updating settings returns an API error', () => {
+    beforeEach(async () => {
+      mutationHandler.mockResolvedValueOnce({
+        data: {
+          projectCiCdSettingsUpdate: {
+            ...groupRunnersEnabledMutationData.data.projectCiCdSettingsUpdate,
+            errors: ['API Error'],
+          },
+        },
+      });
 
-    expect(wrapper.emitted('error')).toEqual([[new Error('API Error')]]);
+      await createComponent();
+
+      findToggle().vm.$emit('change', false);
+      await waitForPromises();
+    });
+
+    it('emits the error', () => {
+      expect(wrapper.emitted('error')).toEqual([[new Error('API Error')]]);
+    });
   });
 });

@@ -471,6 +471,30 @@ RSpec.describe Mcp::Tools::Jobs::GetJobService, feature_category: :mcp_server do
     end
   end
 
+  describe '#governed_containers' do
+    let_it_be(:job) { create(:ci_build, pipeline: pipeline) }
+
+    let(:service) { described_class.new(name: 'get_job', version: '0.1.0') }
+    let(:arguments) { { id: project.full_path, job_id: job.id }.with_indifferent_access }
+
+    before do
+      service.set_cred(current_user: user, access_token: build_stubbed(:personal_access_token, user: user))
+    end
+
+    it 'governs by the project named with id' do
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
+    end
+
+    it 'looks the project up once for governance and execution' do
+      expect(service).to receive(:find_project!).once.and_call_original
+
+      service.governed_containers(arguments)
+      result = service.execute(params: { name: 'get_job', arguments: arguments })
+
+      expect(result[:isError]).to be(false)
+    end
+  end
+
   describe 'granular token authorization' do
     let_it_be(:job) { create(:ci_build, pipeline: pipeline) }
 

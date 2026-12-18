@@ -23,7 +23,6 @@ describe('ArtifactRow component', () => {
       propsData: {
         artifact,
         isSelected: false,
-        isLoading: false,
         isLastRow: false,
         isSelectedArtifactsLimitReached: false,
         ...props,
@@ -76,37 +75,64 @@ describe('ArtifactRow component', () => {
   });
 
   describe('delete button', () => {
-    it('does not show when user does not have permission', () => {
-      createComponent({ canDestroyArtifacts: false });
+    describe('when user does not have permission', () => {
+      beforeEach(() => {
+        createComponent({ canDestroyArtifacts: false });
+      });
 
-      expect(findDeleteButton().exists()).toBe(false);
+      it('does not show the delete button', () => {
+        expect(findDeleteButton().exists()).toBe(false);
+      });
     });
 
-    it('shows when user has permission', () => {
-      createComponent();
+    describe('when user has permission', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findDeleteButton().exists()).toBe(true);
+      it('shows the delete button', () => {
+        expect(findDeleteButton().exists()).toBe(true);
+      });
     });
 
-    it('emits the delete event when clicked', async () => {
+    it('does not emit the delete event before the button is clicked', () => {
       createComponent();
 
       expect(wrapper.emitted('delete')).toBeUndefined();
+    });
 
-      findDeleteButton().vm.$emit('click');
-      await waitForPromises();
+    describe('when the delete button is clicked', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      expect(wrapper.emitted('delete')).toBeDefined();
+        findDeleteButton().vm.$emit('click');
+        await waitForPromises();
+      });
+
+      it('emits the delete event', () => {
+        expect(wrapper.emitted('delete')).toBeDefined();
+      });
     });
   });
 
   describe('bulk delete checkbox', () => {
-    it('emits select-artifact when toggled', () => {
-      createComponent();
+    it('includes the artifact name in the checkbox label', () => {
+      const name = 'build & test.log';
+      createComponent({ props: { artifact: { ...artifact, name } } });
 
-      findCheckbox().vm.$emit('input', true);
+      expect(findCheckbox().props('ariaLabel')).toBe(`Select ${name}`);
+    });
 
-      expect(wrapper.emitted('select-artifact')).toStrictEqual([[artifact, true]]);
+    describe('when the checkbox is toggled', () => {
+      beforeEach(() => {
+        createComponent();
+
+        findCheckbox().vm.$emit('input', true);
+      });
+
+      it('emits select-artifact', () => {
+        expect(wrapper.emitted('select-artifact')).toStrictEqual([[artifact, true]]);
+      });
     });
 
     describe('when the selected artifacts limit is reached', () => {

@@ -2,6 +2,7 @@ import Vue from 'vue';
 import { GlAlert, GlLoadingIcon, GlSprintf } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import VueApollo from 'vue-apollo';
+import { createMockSubscription } from 'mock-apollo-client';
 
 import mockCiLintMutationResponse from 'test_fixtures/graphql/ci/pipeline_editor/graphql/mutations/ci_lint.mutation.graphql.json';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -32,6 +33,7 @@ import getTemplate from '~/ci/pipeline_editor/graphql/queries/get_starter_templa
 import getLatestCommitShaQuery from '~/ci/pipeline_editor/graphql/queries/latest_commit_sha.query.graphql';
 import getCurrentBranch from '~/ci/pipeline_editor/graphql/queries/client/current_branch.query.graphql';
 import getAppStatus from '~/ci/pipeline_editor/graphql/queries/client/app_status.query.graphql';
+import pipelineStatusesUpdatedSubscription from '~/ci/pipeline_editor/graphql/subscriptions/pipeline_editor_pipeline_statuses_updated.subscription.graphql';
 
 import PipelineEditorApp from '~/ci/pipeline_editor/pipeline_editor_app.vue';
 import PipelineEditorHome from '~/ci/pipeline_editor/pipeline_editor_home.vue';
@@ -105,6 +107,7 @@ describe('Pipeline editor app component', () => {
       [ciLintMutation, mockCiLintData],
       [getTemplate, mockGetTemplate],
       [getLatestCommitShaQuery, mockLatestCommitShaQuery],
+      [pipelineStatusesUpdatedSubscription, () => createMockSubscription()],
     ];
 
     mockApollo = createMockApollo(handlers, resolvers);
@@ -254,7 +257,7 @@ describe('Pipeline editor app component', () => {
         expect(findEditorHome().exists()).toBe(true);
       });
 
-      it('no error is shown when data is set', () => {
+      it('shows no error', () => {
         expect(findAlert().exists()).toBe(false);
       });
 
@@ -300,29 +303,37 @@ describe('Pipeline editor app component', () => {
     });
 
     describe('confirm unsaved changes dialog', () => {
-      it('renders the dialog with has-unsaved-changes false when content matches the last commit', async () => {
-        await createComponentWithApollo({
-          data: {
-            currentBranch: mockDefaultBranch,
-            lastCommittedContent: 'foo',
-            currentCiFileContent: 'foo',
-          },
+      describe('when content matches the last commit', () => {
+        beforeEach(async () => {
+          await createComponentWithApollo({
+            data: {
+              currentBranch: mockDefaultBranch,
+              lastCommittedContent: 'foo',
+              currentCiFileContent: 'foo',
+            },
+          });
         });
 
-        expect(findConfirmUnsavedChangesDialog().exists()).toBe(true);
-        expect(findConfirmUnsavedChangesDialog().props('hasUnsavedChanges')).toBe(false);
+        it('renders the dialog with has-unsaved-changes false', () => {
+          expect(findConfirmUnsavedChangesDialog().exists()).toBe(true);
+          expect(findConfirmUnsavedChangesDialog().props('hasUnsavedChanges')).toBe(false);
+        });
       });
 
-      it('binds has-unsaved-changes to true when current content diverges from the last commit', async () => {
-        await createComponentWithApollo({
-          data: {
-            currentBranch: mockDefaultBranch,
-            lastCommittedContent: 'foo',
-            currentCiFileContent: 'foo123',
-          },
+      describe('when current content diverges from the last commit', () => {
+        beforeEach(async () => {
+          await createComponentWithApollo({
+            data: {
+              currentBranch: mockDefaultBranch,
+              lastCommittedContent: 'foo',
+              currentCiFileContent: 'foo123',
+            },
+          });
         });
 
-        expect(findConfirmUnsavedChangesDialog().props('hasUnsavedChanges')).toBe(true);
+        it('binds has-unsaved-changes to true', () => {
+          expect(findConfirmUnsavedChangesDialog().props('hasUnsavedChanges')).toBe(true);
+        });
       });
     });
 
@@ -416,21 +427,29 @@ describe('Pipeline editor app component', () => {
           expect(mockLatestCommitShaQuery).toHaveBeenCalledTimes(2);
         });
 
-        it('stops polling for commit sha when pipeline data is available for newly committed branch', async () => {
-          mockLatestCommitShaQuery.mockResolvedValue(mockCommitShaResults);
-          await waitForPromises();
+        describe('when pipeline data is available for newly committed branch', () => {
+          beforeEach(async () => {
+            mockLatestCommitShaQuery.mockResolvedValue(mockCommitShaResults);
+            await waitForPromises();
 
-          await findEditorHome().vm.$emit('update-commit-sha');
+            await findEditorHome().vm.$emit('update-commit-sha');
+          });
 
-          expect(mockLatestCommitShaQuery).toHaveBeenCalledTimes(2);
+          it('stops polling for commit sha', () => {
+            expect(mockLatestCommitShaQuery).toHaveBeenCalledTimes(2);
+          });
         });
 
-        it('stops polling for commit sha when pipeline data is available for current branch', async () => {
-          mockLatestCommitShaQuery.mockResolvedValue(mockNewCommitShaResults);
-          findEditorHome().vm.$emit('update-commit-sha');
-          await waitForPromises();
+        describe('when pipeline data is available for current branch', () => {
+          beforeEach(async () => {
+            mockLatestCommitShaQuery.mockResolvedValue(mockNewCommitShaResults);
+            findEditorHome().vm.$emit('update-commit-sha');
+            await waitForPromises();
+          });
 
-          expect(mockLatestCommitShaQuery).toHaveBeenCalledTimes(2);
+          it('stops polling for commit sha', () => {
+            expect(mockLatestCommitShaQuery).toHaveBeenCalledTimes(2);
+          });
         });
       });
 

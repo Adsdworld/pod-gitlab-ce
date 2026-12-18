@@ -25,7 +25,7 @@ module ClusterCleanupMethods
       logger = Gitlab::Kubernetes::Logger.build
 
       logger.error({
-        exception: error,
+        Labkit::Fields::ERROR_TYPE => error&.class&.name,
         cluster_id: cluster_id,
         class_name: msg['class'],
         event: :sidekiq_retries_exhausted,
@@ -57,7 +57,7 @@ module ClusterCleanupMethods
 
   def log_exceeded_execution_limit_error(cluster)
     logger.error({
-      exception: ExceededExecutionLimitError.name,
+      Labkit::Fields::ERROR_TYPE => ExceededExecutionLimitError.name,
       cluster_id: cluster.id,
       class_name: self.class.name,
       cleanup_status: cluster.cleanup_status_name,

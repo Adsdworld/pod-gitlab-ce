@@ -12,7 +12,7 @@ RSpec.describe Mcp::Tools::WorkItems::ListSavedViewsTool, feature_category: :mcp
   describe 'versioning' do
     it 'registers version 0.1.0 with the listSavedViews query', :aggregate_failures do
       expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
-      expect(tool.operation_name).to eq('namespace')
+      expect(tool.operation_name).to be_nil
       expect(tool.graphql_operation).to include('query listSavedViews')
     end
   end

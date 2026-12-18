@@ -27,7 +27,7 @@ RSpec.describe 'Database::WithoutCheckConstraint' do
 
     context 'with invalid table' do
       subject do
-        without_check_constraint('no_such_table', constraint_name, connection: connection) {}
+        without_check_constraint('no_such_table', constraint_name, connection: connection) { nil }
       end
 
       it 'raises exception' do
@@ -38,7 +38,7 @@ RSpec.describe 'Database::WithoutCheckConstraint' do
 
     context 'with invalid constraint name' do
       subject do
-        without_check_constraint(table_name, 'no_such_constraint', connection: connection) {}
+        without_check_constraint(table_name, 'no_such_constraint', connection: connection) { nil }
       end
 
       it 'raises exception' do
@@ -60,6 +60,7 @@ RSpec.describe 'Database::WithoutCheckConstraint' do
         saved_constraints = subject
 
         without_check_constraint(table_name, constraint_name, connection: connection) do
+          nil
         end
 
         expect(subject).to eq(saved_constraints)

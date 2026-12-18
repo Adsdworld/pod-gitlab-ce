@@ -1,5 +1,6 @@
 <script>
 import { GlLoadingIcon } from '@gitlab/ui';
+import { parseDocument } from 'yaml';
 import { captureException } from '~/sentry/sentry_browser_wrapper';
 import PipelineWizard from '~/pipeline_wizard/pipeline_wizard.vue';
 import PagesWizardTemplate from '~/pipeline_wizard/templates/pages.yml?raw';
@@ -12,10 +13,51 @@ export const i18n = {
   loadingMessage: s__('GitLabPages|Updating your Pages configuration…'),
 };
 
+// gettext cannot read the YAML template, so its user-facing text is translated here.
+// Each entry is the path of a text in the template and its translation.
+export const templateTranslations = [
+  [['title'], s__('GitLabPages|Get started with GitLab Pages')],
+  [
+    ['description'],
+    s__(
+      'GitLabPages|Use GitLab Pages to deploy your static website. Follow these steps to create the configuration file, .gitlab-ci.yml, and start a pipeline to deploy the site.',
+    ),
+  ],
+  [['steps', 0, 'inputs', 0, 'label'], s__('GitLabPages|Build image')],
+  [
+    ['steps', 0, 'inputs', 0, 'description'],
+    s__('GitLabPages|A Docker image, used to create an instance where your job runs.'),
+  ],
+  [['steps', 0, 'inputs', 0, 'invalid-feedback'], s__('GitLabPages|Enter a valid Docker image')],
+  [['steps', 0, 'inputs', 1, 'label'], s__('GitLabPages|Choose a directory to publish')],
+  [
+    ['steps', 0, 'inputs', 1, 'description'],
+    s__('GitLabPages|Enter a project directory to publish. The default is "public".'),
+  ],
+  [['steps', 1, 'inputs', 0, 'label'], s__('GitLabPages|Installation steps')],
+  [
+    ['steps', 1, 'inputs', 0, 'description'],
+    s__(
+      'GitLabPages|Enter steps to set up a local build environment, like installing dependencies.',
+    ),
+  ],
+  [['steps', 2, 'inputs', 0, 'label'], s__('GitLabPages|Build steps')],
+  [
+    ['steps', 2, 'inputs', 0, 'description'],
+    s__('GitLabPages|Enter steps to build a production version of your application.'),
+  ],
+];
+
+export const translateTemplate = (template, translations) => {
+  const doc = parseDocument(template);
+  translations.forEach(([path, text]) => doc.setIn(path, text));
+  return doc.toString();
+};
+
 export default {
   name: 'PagesPipelineWizard',
   i18n,
-  PagesWizardTemplate,
+  PagesWizardTemplate: translateTemplate(PagesWizardTemplate, templateTranslations),
   components: {
     PipelineWizard,
     GlLoadingIcon,

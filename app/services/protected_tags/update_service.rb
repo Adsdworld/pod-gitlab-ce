@@ -3,7 +3,7 @@
 module ProtectedTags
   class UpdateService < ::BaseService
     def execute(protected_tag)
-      raise Gitlab::Access::AccessDeniedError unless can?(current_user, :admin_project, project)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :update_protected_tag, project)
 
       protected_tag.update(params)
       protected_tag

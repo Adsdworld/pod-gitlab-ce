@@ -1,5 +1,4 @@
 <script>
-import { s__ } from '~/locale';
 import PersistedRadioGroup from '~/vue_shared/components/registry/persisted_radio_group.vue';
 
 export default {
@@ -23,9 +22,6 @@ export default {
       return `package_${this.packageType}_installation_instructions`;
     },
   },
-  i18n: {
-    label: s__('PackageRegistry|Installation Method'),
-  },
 };
 </script>
 
@@ -34,7 +30,7 @@ export default {
     <persisted-radio-group
       :storage-key="storageKey"
       :options="options"
-      :label="$options.i18n.label"
+      :label="s__('PackageRegistry|Installation Method')"
       @change="$emit('change', $event)"
     />
   </div>

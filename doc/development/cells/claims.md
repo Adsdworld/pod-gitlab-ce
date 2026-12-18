@@ -1,5 +1,5 @@
 ---
-stage: Runtime
+stage: Tenant Scale
 group: Cells Infrastructure
 info: Any user with at least the Maintainer role can merge updates to this content. For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
 title: Claiming an attribute for a cell
@@ -159,6 +159,71 @@ judgment when the sharding key doesn't apply.
 > Changes to associations are also claimed automatically in the same
 > transaction when saving.
 
+#### Sending `organization_id` with a claim
+
+Every claimable model can supply `organization_id` alongside its claim.
+In most cases, you do not need to configure anything. `Cells::Claimable` derives
+the `organization_id` from the table's `sharding_key` in its `db/docs/` file:
+
+- If the sharding key references `organizations`, the sharding key column is
+  read directly. For example, `keys` has `organization_id: organizations`.
+- If the sharding key references another table that is sharded by
+  `organization_id`, the organization is read through the matching
+  `belongs_to` association. For example, `gpg_keys` has `user_id: users`, so
+  the organization is `user.organization_id`. `cells_claims_scope` also
+  preloads that association to avoid an N+1 in bulk and verification scans.
+
+To override the derived value, or when no value can be derived, set the
+`organization_key:` keyword on `cells_claims_metadata` (parallel to
+`subject_key:`). Like `subject_key`, `organization_key` accepts either a `Symbol`
+(a column read with `read_attribute`) or a `Proc` (`instance_exec`'d on the
+record). Set `organization_key:` explicitly when:
+
+- The table has more than one sharding key column.
+- No `belongs_to` association matches the sharding key column.
+- The parent table is not sharded by `organization_id`.
+
+An explicit `organization_key` disables the derived preload, so add any
+preload the `Proc` needs to `cells_claims_scope` yourself:
+
+```ruby
+class Snippet < ApplicationRecord
+  include Cells::Claimable
+
+  # The table has two sharding keys (organization_id and project_id), so
+  # nothing is derived.
+  cells_claims_scope { includes(:project) }
+
+  cells_claims_metadata subject_type: CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+    subject_key: -> { organization_id || project&.organization_id },
+    organization_key: -> { organization_id || project&.organization_id }
+end
+```
+
+If no `organization_key` is derived or set, the model sends no
+`organization_id`. That legacy behavior remains fully backward-compatible.
+
+Each create record carries its own `organization_id`, so one `BeginUpdate`
+call can hold claims from many organizations.
+Destroy records carry no `organization_id`, because the Topology Service
+ignores it on destroys.
+The verification service compares `organization_id` with the Topology Service
+and fixes claims that are missing it or have a different value.
+
+The whole `organization_id` plumbing is additionally gated by the
+`cells_claims_organization_id_in_begin_update` feature flag (disabled by
+default). When the flag is disabled, `organization_id` resolution returns
+`nil` for every model, and claim records carry no `organization_id`.
+The verification service does not treat a `nil` local `organization_id` as
+drift, so disabling the flag does not recreate existing claims.
+
+##### Models that set `organization_key` explicitly
+
+| Model | Reason |
+| ----- | ------ |
+| `RedirectRoute` | No `belongs_to :namespace` association exists on this model, and `namespace_id` must be re-read from the database because a trigger sets it. One memoized query returns both `namespace_id` (the subject) and `organization_id`. |
+| `Snippet` | The table has two sharding keys. The subject is the organization, so `organization_key` reuses the `subject_key` `Proc`. |
+
 #### Adding a new claimable model
 
 When adding claims to a new model:
@@ -187,6 +252,7 @@ When adding claims to a new model:
      cells_claims_attribute :id, type: CLAIMS_CLAIM_TYPE::CLAIM_TYPE_YOUR_MODEL_ID, feature_flag: :cells_claims_your_model
      cells_claims_attribute :unique_attr, type: CLAIMS_CLAIM_TYPE::CLAIM_TYPE_YOUR_MODEL_ATTR, feature_flag: :cells_claims_your_model
 
+     # organization_key is derived from the sharding key. See #sending-organization_id-with-a-claim.
      cells_claims_metadata subject_type: CLAIMS_SUBJECT_TYPE::YOUR_MODEL, subject_key: :id
    end
    ```
@@ -239,11 +305,15 @@ class Route < ApplicationRecord
   include Cells::Claimable
 
   cells_claims_attribute :path, type: CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ROUTE,
-    if: ->(record) { record.path.exclude?('/') }
+    value: ->(path) { Gitlab::Routing::OrganizationsHelper.unprefixed_route_path(path) },
+    if: ->(record) { Gitlab::Routing::OrganizationsHelper.unprefixed_route_path(record.path).exclude?('/') }
 end
 ```
 
-In this example, only routes without a `/` in the path are claimed.
+In this example, only top-level routes are claimed.
+A top-level group in an organization that scopes its paths is stored as `o/<organization>/<group>`,
+so both options test the path with that prefix removed.
+For the `value:` option, see [Claim a value derived from a column](#claim-a-value-derived-from-a-column).
 
 ##### Behavior with `if:`
 
@@ -267,13 +337,19 @@ class Route < ApplicationRecord
   include Cells::Claimable
 
   cells_claims_scope do
-    where("strpos(path, '/') = 0")
+    where("path ~ '^(o/[^/]+/)?[^/]+$'")
   end
 
   cells_claims_attribute :path, type: CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ROUTE,
-    if: ->(record) { record.path.exclude?('/') }
+    value: ->(path) { Gitlab::Routing::OrganizationsHelper.unprefixed_route_path(path) },
+    if: ->(record) { Gitlab::Routing::OrganizationsHelper.unprefixed_route_path(record.path).exclude?('/') }
 end
 ```
+
+The scope must select the same rows that `if:` claims, because the verification
+service does not call `if:` when it decides which records to scan.
+A row that holds a claim but falls outside the scope looks deleted to the
+verification service, which then releases its claim.
 
 The block must return an `ActiveRecord::Relation`. When no block is
 provided, the default scope is `all`. Define a block only when you need
@@ -296,6 +372,65 @@ class ServiceDeskSetting < ApplicationRecord
     if: ->(record) { record.custom_email.present? }
 end
 ```
+
+#### Claim a value derived from a column
+
+Some models must claim a value that the column does not hold directly.
+For example, `Route` stores a top-level group in an organization that scopes its
+paths as `o/<organization>/<group>`, but the claimed value is the path without
+that prefix.
+
+Use the `value:` option on `cells_claims_attribute` to transform the column value
+into the value that is claimed.
+The option accepts a lambda.
+
+```ruby
+cells_claims_attribute :path, type: CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ROUTE,
+  value: ->(path) { Gitlab::Routing::OrganizationsHelper.unprefixed_route_path(path) }
+```
+
+The lambda receives the column value, not the record.
+A previous column value from dirty tracking passes through the same lambda, so
+the claim that is released on a rename is the transformed previous value.
+A lambda that received the record could not reach that value.
+The `if:` option still receives the record.
+
+The lambda is never called with `nil`.
+A `nil` column value, such as the previous value when a record is created, stays
+`nil`, so the lambda does not have to handle `nil`.
+
+The transform applies everywhere a column value becomes a claim, so no path claims
+an untransformed value:
+
+| Method | Path |
+|--------|------|
+| `cells_claims_save_changes` | Claims and releases on save |
+| `cells_claims_destroy_changes` | Releases on destroy |
+| `cells_claims_metadata` | Verification |
+| `cells_claims_metadata_for_attribute` | Verification |
+| `build_destroy_metadata_for_worker` | `Cells::BulkClaimsWorker` |
+
+On update, `cells_claims_save_changes` compares the previous and current values
+after the transform.
+When a column changes but the claimed value does not, the record neither releases
+nor re-claims the value.
+Topology Service rejects a release and a claim of one value in the same lease as a
+conflict with the pending claim of the cell, and the existing claim is still correct.
+Without a `value:` transform the two values always differ, because the column
+itself changed.
+
+On save and destroy, the current value is read through the attribute reader, so a
+model that overrides that reader claims what the reader returns.
+`GpgKey` overrides `fingerprint` to return an upper-case value, for example.
+Verification and `Cells::BulkClaimsWorker` read the raw column, so a reader override
+does not apply there.
+
+Two options remain untransformed:
+
+- `if:` tests the record, so test the transformed value inside the lambda when the
+  condition depends on it.
+- `cells_claims_scope` queries the database, so express the transform in SQL. For
+  an example, see [Scope filtering with `cells_claims_scope`](#scope-filtering-with-cells_claims_scope).
 
 #### Bulk claiming for ActiveRecord-bypassing code paths
 
@@ -364,10 +499,15 @@ it_behaves_like 'cells claimable model',
   subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::USER,
   subject_key: :id,
   source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_USERS,
-  claiming_attributes: [:id, :username]
+  claiming_attributes: [:id, :username],
+  organization_key: :organization_id
 ```
 
 We can see `source_type` is inferred to `Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_USERS`.
+`organization_key:` defaults to `nil`. Omit it only if the model has no
+`organization_key`, either derived or declared. When `organization_key` is a `Proc`, pass the constant `Proc`
+itself as the shared example's argument value (a sentinel indicating the key
+is proc-based), following the same convention used for `subject_key:`.
 
 Next we add a new test file in `spec/cells/claims/user_spec.rb`:
 

@@ -27,6 +27,10 @@
     "duo_workflow_file_attachments_enabled": {
       "type": "string",
       "format": "date-time"
+    },
+    "external_agent_audit_event_content_enabled": {
+      "type": "string",
+      "format": "date-time"
     }
   }
 }

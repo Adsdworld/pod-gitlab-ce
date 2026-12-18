@@ -1,6 +1,6 @@
 <script>
 import { defineAsyncComponent } from 'vue';
-import { GlDisclosureDropdown, GlDisclosureDropdownItem } from '@gitlab/ui';
+import { GlButtonGroup, GlDisclosureDropdown, GlDisclosureDropdownItem } from '@gitlab/ui';
 import { __ } from '~/locale';
 import DiscussionReplyPlaceholder from './discussion_reply_placeholder.vue';
 import ResolveDiscussionButton from './resolve_discussion_button.vue';
@@ -12,6 +12,7 @@ export default {
     DiscussionReplyPlaceholder,
     ResolveDiscussionButton,
     ResolveWithIssueButton,
+    GlButtonGroup,
     GlDisclosureDropdown,
     GlDisclosureDropdownItem,
     ResolveWithDuoDropdownItem: defineAsyncComponent(
@@ -92,7 +93,7 @@ export default {
       @focus="$emit('show-reply-form')"
     />
 
-    <div v-if="userCanResolveDiscussion" class="btn-group gl-min-w-0" role="group">
+    <gl-button-group v-if="userCanResolveDiscussion" class="gl-min-w-0">
       <resolve-discussion-button
         v-if="discussion.resolvable"
         data-testid="resolve-discussion-button"
@@ -124,6 +125,6 @@ export default {
         :url="resolveWithIssuePath"
         class="!gl-w-auto"
       />
-    </div>
+    </gl-button-group>
   </div>
 </template>

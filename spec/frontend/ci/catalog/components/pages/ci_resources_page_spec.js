@@ -183,36 +183,40 @@ describe('CiResourcesPage', () => {
   });
 
   describe('pagination', () => {
-    it.each`
+    describe.each`
       eventName
       ${'on-prev-page'}
       ${'on-next-page'}
-    `('refetch query with new params when receiving $eventName', async ({ eventName }) => {
-      const { pageInfo } = catalogResponseBody.data.ciCatalogResources;
+    `('when receiving $eventName', ({ eventName }) => {
+      beforeEach(async () => {
+        catalogResourcesResponse.mockResolvedValue(catalogResponseBody);
+        await createComponent();
+      });
 
-      catalogResourcesResponse.mockResolvedValue(catalogResponseBody);
-      await createComponent();
+      it('refetches the query with new params', async () => {
+        const { pageInfo } = catalogResponseBody.data.ciCatalogResources;
 
-      expect(catalogResourcesResponse).toHaveBeenCalledTimes(1);
+        expect(catalogResourcesResponse).toHaveBeenCalledTimes(1);
 
-      await findCiResourcesList().vm.$emit(eventName);
+        await findCiResourcesList().vm.$emit(eventName);
 
-      expect(catalogResourcesResponse).toHaveBeenCalledTimes(2);
+        expect(catalogResourcesResponse).toHaveBeenCalledTimes(2);
 
-      if (eventName === 'on-next-page') {
-        expect(catalogResourcesResponse.mock.calls[1][0]).toEqual({
-          ...defaultQueryVariables,
-          after: pageInfo.endCursor,
-        });
-      } else {
-        expect(catalogResourcesResponse.mock.calls[1][0]).toEqual({
-          ...defaultQueryVariables,
-          before: pageInfo.startCursor,
-          last: 20,
-          first: null,
-          scope: SCOPE.all,
-        });
-      }
+        if (eventName === 'on-next-page') {
+          expect(catalogResourcesResponse.mock.calls[1][0]).toEqual({
+            ...defaultQueryVariables,
+            after: pageInfo.endCursor,
+          });
+        } else {
+          expect(catalogResourcesResponse.mock.calls[1][0]).toEqual({
+            ...defaultQueryVariables,
+            before: pageInfo.startCursor,
+            last: 20,
+            first: null,
+            scope: SCOPE.all,
+          });
+        }
+      });
     });
   });
 
@@ -231,14 +235,18 @@ describe('CiResourcesPage', () => {
         });
       });
 
-      it('calls the query with search when present in URL', async () => {
-        setWindowLocation('?search=Hello');
-        await createComponent();
+      describe('when search is present in the URL', () => {
+        beforeEach(async () => {
+          setWindowLocation('?search=Hello');
+          await createComponent();
+        });
 
-        expect(catalogResourcesResponse).toHaveBeenCalledTimes(1);
-        expect(catalogResourcesResponse.mock.calls[0][0]).toEqual({
-          ...defaultQueryVariables,
-          searchTerm: 'Hello',
+        it('calls the query with search', () => {
+          expect(catalogResourcesResponse).toHaveBeenCalledTimes(1);
+          expect(catalogResourcesResponse.mock.calls[0][0]).toEqual({
+            ...defaultQueryVariables,
+            searchTerm: 'Hello',
+          });
         });
       });
     });

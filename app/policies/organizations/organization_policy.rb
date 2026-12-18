@@ -2,7 +2,7 @@
 
 module Organizations
   class OrganizationPolicy < BasePolicy
-    condition(:organization_user) { @subject.user?(@user) }
+    condition(:organization_user) { Organizations::OrganizationUser.member?(@subject, @user) }
 
     desc "User owns the organization"
     condition(:organization_owner) { user_is_organization_admin?(@subject) }
@@ -12,6 +12,10 @@ module Organizations
 
     desc "Organization is the default"
     condition(:default_organization, scope: :subject, score: 0) { @subject.default? }
+
+    condition(:members_read_users_enabled, scope: :subject) do
+      Feature.enabled?(:organization_members_read_users, @subject)
+    end
 
     rule { public_organization }.policy do
       enable :read_organization
@@ -36,6 +40,8 @@ module Organizations
     rule { organization_user }.policy do
       enable(*Authz::Role.get(:organization_user).permissions(:organization))
     end
+
+    rule { ~members_read_users_enabled & ~organization_owner & ~admin }.prevent :read_organization_user
   end
 end
 

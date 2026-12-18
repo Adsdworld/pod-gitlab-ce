@@ -67,7 +67,7 @@ RSpec.describe Tasks::Ci::BackfillCatalogBundlesTask, feature_category: :pipelin
     let(:responses) { { first_version.id => StandardError.new('object storage is unavailable') } }
 
     it 'reports the error, collects the other versions, then aborts' do
-      expect { execute }.to raise_error(SystemExit).and output(
+      expect { execute }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }.and output(
         "#{first_version.project.full_path}@1.0.0: StandardError: object storage is unavailable\n" \
           "1 succeeded, 0 rejected, 1 errored\n"
       ).to_stdout
@@ -106,7 +106,7 @@ RSpec.describe Tasks::Ci::BackfillCatalogBundlesTask, feature_category: :pipelin
       end
 
       it 'reports the component, then aborts' do
-        expect { execute }.to raise_error(SystemExit).and output(
+        expect { execute }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }.and output(
           "component #{component.id}: StandardError: object storage is unavailable\n" \
             "2 succeeded, 0 rejected, 1 errored\n"
         ).to_stdout

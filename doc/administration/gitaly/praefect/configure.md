@@ -374,7 +374,7 @@ praefect['configuration'] = {
       session_pooled: {
          # ...
          host: POSTGRESQL_HOST,
-         port: 5432
+         port: 5432,
 
          # Use the following to override parameters of direct database connection.
          # Comment out where the parameters are the same for both connections.
@@ -1352,6 +1352,8 @@ TCP load balancers pass ALPN directly without additional configuration:
 
 ```mermaid
 sequenceDiagram
+    accTitle: TLS session with ALPN through a TCP load balancer
+    accDescr: A TCP load balancer passes the TLS session with the ALPN extension from the client to Praefect, then relays encrypted packets and responses between them.
     autonumber
     participant Client as Client
     participant LB as TCP Load Balancer
@@ -1374,6 +1376,8 @@ does not work when the `proxy_ssl` configuration option is enabled:
 
 ```mermaid
 sequenceDiagram
+    accTitle: Failed TLS session through an NGINX stream proxy
+    accDescr: NGINX accepts a TLS session with ALPN from the client, but its new TLS session with Praefect fails because the ALPN property is missing.
     autonumber
     participant Client as Client
     participant NGINX as NGINX Stream Proxy
@@ -1535,8 +1539,11 @@ Particular attention should be shown to:
 1. Verify on each Gitaly node the Git Hooks can reach GitLab. On each Gitaly node run:
 
    ```shell
-   sudo -u git -- /opt/gitlab/embedded/bin/gitaly check /var/opt/gitlab/gitaly/config.toml
+   sudo /opt/gitlab/embedded/bin/chpst -e /opt/gitlab/etc/gitaly/env -u git:git /opt/gitlab/embedded/bin/gitaly check /var/opt/gitlab/gitaly/config.toml
    ```
+
+   The `chpst -e` option runs the check with the environment variables of the Gitaly service, such as `SSL_CERT_DIR`.
+   The check then trusts the same certificates as the service.
 
 1. Verify that GitLab can reach Praefect:
 
@@ -1748,45 +1755,19 @@ For more information, see [Mixed Configuration](../configure_gitaly.md#mixed-con
 
 ### Grafana
 
-Grafana is included with GitLab, and can be used to monitor your Praefect
-cluster. See [Grafana Dashboard Service](../../monitoring/performance/grafana_configuration.md)
-for detailed documentation.
+You can monitor your Gitaly Cluster (Praefect) with Grafana.
 
-To get started quickly:
+Prerequisites:
 
-1. SSH into the GitLab node (or whichever node has Grafana enabled) and login as root:
+- A Grafana instance that you manage.
 
-   ```shell
-   sudo -i
-   ```
+To view Praefect metrics in Grafana:
 
-1. Enable the Grafana login form by editing `/etc/gitlab/gitlab.rb`.
-
-   ```ruby
-   grafana['disable_login_form'] = false
-   ```
-
-1. Save the changes to `/etc/gitlab/gitlab.rb` and
-   [reconfigure GitLab](../../restart_gitlab.md#reconfigure-a-linux-package-installation):
-
-   ```shell
-   gitlab-ctl reconfigure
-   ```
-
-1. Set the Grafana administrator password. This command prompts you to enter a new
-   password:
-
-   ```shell
-   gitlab-ctl set-grafana-password
-   ```
-
-1. In your web browser, open `/-/grafana` (such as
-   `https://gitlab.example.com/-/grafana`) on your GitLab server.
-
-   Login using the password you set, and the username `admin`.
-
-1. Go to **Explore** and query `gitlab_build_info` to verify that you are
+1. [Configure Prometheus as a Grafana data source](../../monitoring/prometheus/_index.md#prometheus-as-a-grafana-data-source).
+1. In Grafana, go to {{< external-ui text="Explore" >}} and query `gitlab_build_info` to verify that you are
    getting metrics from all your machines.
+
+For more information, see [Grafana configuration](../../monitoring/performance/grafana_configuration.md).
 
 Congratulations! You've configured an observable fault-tolerant Praefect
 cluster.

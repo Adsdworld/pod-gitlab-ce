@@ -118,26 +118,35 @@ describe('EmailCode', () => {
       expect(findVerifyButton().classes()).toContain('js-no-auto-disable');
     });
 
-    it('shows a generic alert when auto-send fails with no server message', async () => {
-      axiosMock.onPost(sendEmailOtpPath).reply(HTTP_STATUS_UNPROCESSABLE_ENTITY);
-      createComponent();
-      await waitForPromises();
+    describe('when auto-send fails with no server message', () => {
+      beforeEach(async () => {
+        axiosMock.onPost(sendEmailOtpPath).reply(HTTP_STATUS_UNPROCESSABLE_ENTITY);
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(createAlert).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'Something went wrong. Please try again.' }),
-      );
+      it('shows a generic alert', () => {
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({ message: 'Something went wrong. Please try again.' }),
+        );
+      });
     });
 
-    it("shows the server's message when auto-send fails with one", async () => {
+    describe('when auto-send fails with a server message', () => {
       const serverMessage =
         'Email verification is no longer available for this sign-in attempt. Log in again.';
-      axiosMock
-        .onPost(sendEmailOtpPath)
-        .reply(HTTP_STATUS_UNPROCESSABLE_ENTITY, { success: false, message: serverMessage });
-      createComponent();
-      await waitForPromises();
 
-      expect(createAlert).toHaveBeenCalledWith({ message: serverMessage });
+      beforeEach(async () => {
+        axiosMock
+          .onPost(sendEmailOtpPath)
+          .reply(HTTP_STATUS_UNPROCESSABLE_ENTITY, { success: false, message: serverMessage });
+        createComponent();
+        await waitForPromises();
+      });
+
+      it("shows the server's message", () => {
+        expect(createAlert).toHaveBeenCalledWith({ message: serverMessage });
+      });
     });
   });
 
@@ -171,17 +180,21 @@ describe('EmailCode', () => {
       expect(visitUrl).toHaveBeenCalledWith('/welcome');
     });
 
-    it('shows the server error message when verification fails', async () => {
-      axiosMock
-        .onPost(verifyPath)
-        .reply(HTTP_STATUS_UNPROCESSABLE_ENTITY, { message: 'Invalid code.' });
+    describe('when verification fails', () => {
+      beforeEach(async () => {
+        axiosMock
+          .onPost(verifyPath)
+          .reply(HTTP_STATUS_UNPROCESSABLE_ENTITY, { message: 'Invalid code.' });
 
-      await enterCode('123456');
-      await submitCodeForm();
-      await waitForPromises();
+        await enterCode('123456');
+        await submitCodeForm();
+        await waitForPromises();
+      });
 
-      expect(visitUrl).not.toHaveBeenCalled();
-      expect(wrapper.text()).toContain('Invalid code.');
+      it('shows the server error message', () => {
+        expect(visitUrl).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Invalid code.');
+      });
     });
 
     describe('when a deep-link fragment is in the address bar', () => {
@@ -221,13 +234,17 @@ describe('EmailCode', () => {
   });
 
   describe('resend cooldown', () => {
-    it('shows the resend link and no countdown when there is no active cooldown', async () => {
-      // Default auto-send returns show_resend_after: null, which the component normalizes to 0.
-      createComponent();
-      await waitForPromises();
+    describe('when there is no active cooldown', () => {
+      beforeEach(async () => {
+        // Default auto-send returns show_resend_after: null, which the component normalizes to 0.
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findResendButton().exists()).toBe(true);
-      expect(findCountdown().exists()).toBe(false);
+      it('shows the resend link and no countdown', () => {
+        expect(findResendButton().exists()).toBe(true);
+        expect(findCountdown().exists()).toBe(false);
+      });
     });
 
     it('shows the countdown and hides the resend link while a cooldown is active', async () => {
@@ -243,29 +260,33 @@ describe('EmailCode', () => {
       expect(findResendButton().exists()).toBe(false);
     });
 
-    it('drops the stale countdown immediately when submitting another email', async () => {
-      // Auto-send returns a future cooldown, so the countdown is showing on mount.
-      axiosMock.reset();
-      axiosMock
-        .onPost(sendEmailOtpPath)
-        .reply(HTTP_STATUS_OK, { show_resend_after: Date.now() + 60000 });
-      axiosMock.onPost(resendPath).reply(HTTP_STATUS_OK, { status: 'success' });
-      createComponent();
-      await waitForPromises();
+    describe('when submitting another email', () => {
+      beforeEach(async () => {
+        // Auto-send returns a future cooldown, so the countdown is showing on mount.
+        axiosMock.reset();
+        axiosMock
+          .onPost(sendEmailOtpPath)
+          .reply(HTTP_STATUS_OK, { show_resend_after: Date.now() + 60000 });
+        axiosMock.onPost(resendPath).reply(HTTP_STATUS_OK, { status: 'success' });
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findCountdown().exists()).toBe(true);
+      it('drops the stale countdown immediately', async () => {
+        expect(findCountdown().exists()).toBe(true);
 
-      await findUseAnotherEmailButton().trigger('click');
-      await findEmailForm().vm.$emit('submit-email', 'other@example.com');
-      await nextTick();
+        await findUseAnotherEmailButton().trigger('click');
+        await findEmailForm().vm.$emit('submit-email', 'other@example.com');
+        await nextTick();
 
-      // Before the resend response resolves: no stale countdown, and the resend button shows
-      // the in-flight (loading, disabled) state rather than an actionable "Resend code".
-      expect(findCountdown().exists()).toBe(false);
-      expect(findResendButton().props('loading')).toBe(true);
-      expect(findResendButton().props('disabled')).toBe(true);
+        // Before the resend response resolves: no stale countdown, and the resend button shows
+        // the in-flight (loading, disabled) state rather than an actionable "Resend code".
+        expect(findCountdown().exists()).toBe(false);
+        expect(findResendButton().props('loading')).toBe(true);
+        expect(findResendButton().props('disabled')).toBe(true);
 
-      await waitForPromises();
+        await waitForPromises();
+      });
     });
   });
 
@@ -275,11 +296,15 @@ describe('EmailCode', () => {
       await waitForPromises();
     });
 
-    it('switches to the email form when "Use another email" is clicked', async () => {
-      await findUseAnotherEmailButton().trigger('click');
+    describe('when "Use another email" is clicked', () => {
+      beforeEach(async () => {
+        await findUseAnotherEmailButton().trigger('click');
+      });
 
-      expect(findEmailForm().exists()).toBe(true);
-      expect(findVerifyCodeForm().exists()).toBe(false);
+      it('switches to the email form', () => {
+        expect(findEmailForm().exists()).toBe(true);
+        expect(findVerifyCodeForm().exists()).toBe(false);
+      });
     });
 
     it('resends to the entered address and returns to the code form', async () => {
@@ -349,48 +374,60 @@ describe('EmailCode', () => {
       axiosMock.onPost(sendEmailOtpPath).reply(HTTP_STATUS_UNPROCESSABLE_ENTITY);
     });
 
-    it('dismisses the standing alert when a new one replaces it', async () => {
-      axiosMock
-        .onPost(resendPath)
-        .reply(HTTP_STATUS_TOO_MANY_REQUESTS, { status: 'failure', message: 'Slow down.' });
+    describe('with a resend that fails', () => {
+      beforeEach(async () => {
+        axiosMock
+          .onPost(resendPath)
+          .reply(HTTP_STATUS_TOO_MANY_REQUESTS, { status: 'failure', message: 'Slow down.' });
 
-      createComponent();
-      await waitForPromises();
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(mockAlertDismiss).not.toHaveBeenCalled();
+      it('dismisses the standing alert before showing the new one', async () => {
+        expect(mockAlertDismiss).not.toHaveBeenCalled();
 
-      await findResendButton().trigger('click');
-      await waitForPromises();
+        await findResendButton().trigger('click');
+        await waitForPromises();
 
-      expect(createAlert).toHaveBeenLastCalledWith({ message: 'Slow down.' });
-      expect(mockAlertDismiss).toHaveBeenCalledTimes(1);
+        expect(createAlert).toHaveBeenLastCalledWith({ message: 'Slow down.' });
+        expect(mockAlertDismiss).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('dismisses the alert when switching to the email form', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('with a standing alert on the code form', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(createAlert).toHaveBeenCalled();
-      expect(mockAlertDismiss).not.toHaveBeenCalled();
+      it('dismisses the alert on switching to the email form', async () => {
+        expect(createAlert).toHaveBeenCalled();
+        expect(mockAlertDismiss).not.toHaveBeenCalled();
 
-      await findUseAnotherEmailButton().trigger('click');
+        await findUseAnotherEmailButton().trigger('click');
 
-      expect(mockAlertDismiss).toHaveBeenCalledTimes(1);
+        expect(mockAlertDismiss).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('dismisses an alert that arrives while the email form is showing when cancelling', async () => {
-      createComponent();
+    describe('with an alert that arrived on the email form', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      // Switch before the in-flight auto-send settles, so its alert lands on the email form.
-      await findUseAnotherEmailButton().trigger('click');
-      await waitForPromises();
+        // Switch before the in-flight auto-send settles, so its alert lands on the email form.
+        await findUseAnotherEmailButton().trigger('click');
+        await waitForPromises();
+      });
 
-      expect(createAlert).toHaveBeenCalled();
-      expect(mockAlertDismiss).not.toHaveBeenCalled();
+      it('dismisses the alert on cancel', async () => {
+        expect(createAlert).toHaveBeenCalled();
+        expect(mockAlertDismiss).not.toHaveBeenCalled();
 
-      await findEmailForm().vm.$emit('cancel');
+        await findEmailForm().vm.$emit('cancel');
 
-      expect(mockAlertDismiss).toHaveBeenCalledTimes(1);
+        expect(mockAlertDismiss).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('does not dismiss the success alert raised by sending to another email', async () => {

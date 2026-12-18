@@ -41,9 +41,6 @@ export default {
   },
   i18n: {
     toggleText: __('More actions'),
-    compare: s__('Branches|Compare'),
-    deleteBranch: s__('Branches|Delete branch'),
-    deleteProtectedBranch: s__('Branches|Delete protected branch'),
   },
   data() {
     return {
@@ -53,13 +50,13 @@ export default {
   computed: {
     deleteBranchText() {
       return this.isProtectedBranch
-        ? this.$options.i18n.deleteProtectedBranch
-        : this.$options.i18n.deleteBranch;
+        ? s__('Branches|Delete protected branch')
+        : s__('Branches|Delete branch');
     },
     dropdownItems() {
       const items = [
         {
-          text: this.$options.i18n.compare,
+          text: s__('Branches|Compare'),
           href: this.comparePath,
           extraAttrs: {
             class: 'js-onboarding-compare-branches',
@@ -112,7 +109,7 @@ export default {
 
 <template>
   <gl-disclosure-dropdown
-    v-gl-tooltip.top.viewport="moreActionsTooltip"
+    v-gl-tooltip.top="moreActionsTooltip"
     :items="dropdownItems"
     :toggle-text="$options.i18n.toggleText"
     icon="ellipsis_v"

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::Organizations, feature_category: :organization do
+RSpec.describe API::Organizations, :clean_gitlab_redis_rate_limiting, feature_category: :organization do
   include WorkhorseHelpers
 
   let_it_be(:user) { create(:user) }
@@ -121,6 +121,27 @@ RSpec.describe API::Organizations, feature_category: :organization do
         end
       end
 
+      # The REST endpoint was already limited, so the flag only gates the GraphQL and web paths.
+      context 'when the organization_rate_limit feature flag is disabled, the REST limit still applies' do
+        before do
+          stub_feature_flags(organization_rate_limit: false)
+        end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :create_organization_api do
+          let_it_be(:user2) { create(:user) }
+
+          let(:current_user) { user }
+
+          def request
+            post api("/organizations", user), params: params
+          end
+
+          def request_with_second_scope
+            post api("/organizations", user2), params: params
+          end
+        end
+      end
+
       shared_examples 'returns bad request' do
         specify do
           post api("/organizations", user), params: params
@@ -223,6 +244,51 @@ RSpec.describe API::Organizations, feature_category: :organization do
       end
     end
 
+    context 'when rate limiting the endpoint' do
+      before do
+        create(:organization_user, :owner, organization: organization, user: user)
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_delete do
+        let_it_be(:user2) { create(:user) }
+
+        # The limit is checked after `authorize!`, so the second user needs to own the organization too.
+        before do
+          create(:organization_user, :owner, organization: organization, user: user2)
+        end
+
+        let(:current_user) { user }
+
+        def request
+          delete api("/organizations/#{organization.id}", user)
+        end
+
+        def request_with_second_scope
+          delete api("/organizations/#{organization.id}", user2)
+        end
+      end
+
+      context 'when the organization_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(organization_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          delete api("/organizations/#{organization.id}", user)
+
+          expect(rate_limit_state)
+            .to include('applimiter_organization_delete:limit_organization_deletes_by_user_log:allow')
+        end
+      end
+    end
+
     context 'when user is not authenticated' do
       it 'returns unauthorized' do
         delete api("/organizations/#{organization.id}")
@@ -237,6 +303,22 @@ RSpec.describe API::Organizations, feature_category: :organization do
 
         expect(response).to have_gitlab_http_status(:forbidden)
         expect(json_response['message']).to eq('Insufficient permissions')
+      end
+
+      context 'when user can read the organization but cannot delete it' do
+        before do
+          create(:organization_user, organization: organization, user: user)
+        end
+
+        it 'returns forbidden without counting the request against the limit' do
+          expect(Gitlab::ApplicationRateLimiter).not_to receive(:throttled_request?)
+            .with(anything, anything, :organization_delete, anything)
+
+          delete api("/organizations/#{organization.id}", user)
+
+          expect(response).to have_gitlab_http_status(:forbidden)
+          expect(json_response['message']).to eq('Insufficient permissions')
+        end
       end
     end
 
@@ -304,6 +386,46 @@ RSpec.describe API::Organizations, feature_category: :organization do
 
       before do
         organization.soft_delete(transition_user: admin)
+      end
+    end
+
+    context 'when rate limiting the endpoint' do
+      before do
+        organization.soft_delete(transition_user: admin)
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_restore do
+        let_it_be(:admin2) { create(:admin) }
+
+        let(:current_user) { admin }
+
+        def request
+          post api(path, admin, admin_mode: true)
+        end
+
+        def request_with_second_scope
+          post api(path, admin2, admin_mode: true)
+        end
+      end
+
+      context 'when the organization_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(organization_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          post api(path, admin, admin_mode: true)
+
+          expect(rate_limit_state)
+            .to include('applimiter_organization_restore:limit_organization_restores_by_user_log:allow')
+        end
       end
     end
 
@@ -534,6 +656,20 @@ RSpec.describe API::Organizations, feature_category: :organization do
         end
       end
 
+      context 'when a user is an import placeholder user' do
+        let_it_be(:placeholder) { create(:user, :placeholder, organization: source_organization) }
+
+        let(:params) { { user_ids: [user_1.id, placeholder.id] } }
+
+        it 'enqueues the transfer', :aggregate_failures do
+          expect(Organizations::TransferUsersWorker).to receive(:perform_async)
+
+          request
+
+          expect(response).to have_gitlab_http_status(:accepted)
+        end
+      end
+
       context 'when user_ids is missing' do
         let(:params) { {} }
 
@@ -607,20 +743,80 @@ RSpec.describe API::Organizations, feature_category: :organization do
         get api(path, owner)
 
         expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response.pluck('id')).to contain_exactly(owner.id, other_user.id, third_user.id)
-        expect(json_response.find { |u| u['id'] == owner.id }).to include('access_level' => 'owner', 'bot' => false)
+        expect(json_response.pluck('user_id')).to contain_exactly(owner.id, other_user.id, third_user.id)
+        expect(json_response.find do |u|
+          u['user_id'] == owner.id
+        end).to include('access_level' => 'owner', 'bot' => false)
       end
 
-      it 'orders by id ascending by default' do
+      it 'lists organization users without access levels for a member', :aggregate_failures do
+        get api(path, other_user)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.pluck('user_id')).to contain_exactly(owner.id, other_user.id, third_user.id)
+        expect(json_response).to all(exclude('access_level'))
+      end
+
+      context 'when the organization_members_read_users feature flag is disabled' do
+        before do
+          stub_feature_flags(organization_members_read_users: false)
+        end
+
+        it 'returns forbidden for a member' do
+          get api(path, other_user)
+
+          expect(response).to have_gitlab_http_status(:forbidden)
+        end
+
+        it 'returns the organization users for an owner' do
+          get api(path, owner)
+
+          expect(response).to have_gitlab_http_status(:ok)
+        end
+      end
+
+      it 'hides blocked and banned users from a member but not from an owner', :aggregate_failures do
+        blocked_user = create(:user, :blocked, organizations: [organization])
+        banned_user = create(:user, :banned, organizations: [organization])
+
+        get api(path, other_user)
+
+        expect(json_response.pluck('user_id')).not_to include(blocked_user.id, banned_user.id)
+
         get api(path, owner)
 
-        expect(json_response.pluck('id')).to eq(organization.organization_users.order(:id).pluck(:user_id))
+        expect(json_response.pluck('user_id')).to include(blocked_user.id, banned_user.id)
+      end
+
+      it 'lists organization users with access levels for an administrator', :aggregate_failures do
+        get api(path, admin, admin_mode: true)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.find { |u| u['user_id'] == owner.id }).to include('access_level' => 'owner')
+      end
+
+      it 'orders by user ID ascending by default' do
+        get api(path, owner)
+
+        expect(json_response.pluck('user_id')).to eq([owner.id, other_user.id, third_user.id].sort)
       end
 
       it 'supports descending order' do
         get api(path, owner), params: { sort: 'desc' }
 
-        expect(json_response.pluck('id')).to eq(organization.organization_users.order(id: :desc).pluck(:user_id))
+        expect(json_response.pluck('user_id')).to eq([owner.id, other_user.id, third_user.id].sort.reverse)
+      end
+
+      it 'orders by user ID, not by organization user ID' do
+        other_organization = create(:organization)
+        lower_user = create(:user, organization: other_organization)
+        higher_user = create(:user, organization: other_organization)
+        create(:organization_user, organization: organization, user: higher_user)
+        create(:organization_user, organization: organization, user: lower_user)
+
+        get api(path, owner)
+
+        expect(json_response.pluck('user_id').last(2)).to eq([lower_user.id, higher_user.id])
       end
 
       it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_user_list do
@@ -643,12 +839,22 @@ RSpec.describe API::Organizations, feature_category: :organization do
           expect(json_response.size).to eq(2)
           expect(response.headers['Link']).to include('cursor=')
 
-          first_page_ids = json_response.pluck('id')
+          first_page_ids = json_response.pluck('user_id')
 
           get api(path, owner), params: { per_page: 2, cursor: next_cursor }
 
           expect(json_response.size).to eq(1)
-          expect(json_response.pluck('id') & first_page_ids).to be_empty
+          expect(json_response.pluck('user_id') & first_page_ids).to be_empty
+        end
+
+        it 'paginates in descending order', :aggregate_failures do
+          get api(path, owner), params: { per_page: 2, sort: 'desc' }
+
+          expect(json_response.pluck('user_id')).to eq([owner.id, other_user.id, third_user.id].sort.last(2).reverse)
+
+          get api(path, owner), params: { per_page: 2, sort: 'desc', cursor: next_cursor }
+
+          expect(json_response.pluck('user_id')).to eq([[owner.id, other_user.id, third_user.id].min])
         end
 
         it 'rejects offset pagination' do
@@ -712,7 +918,7 @@ RSpec.describe API::Organizations, feature_category: :organization do
           .to change { organization.organization_users.owners.count }.by(1)
 
         expect(response).to have_gitlab_http_status(:created)
-        expect(json_response).to include('id' => new_user.id, 'access_level' => 'owner')
+        expect(json_response).to include('user_id' => new_user.id, 'access_level' => 'owner')
       end
 
       it 'adds the user with the default access level', :aggregate_failures do
@@ -722,8 +928,33 @@ RSpec.describe API::Organizations, feature_category: :organization do
         expect(json_response['access_level']).to eq('default')
       end
 
+      it 'adds the user by user ID', :aggregate_failures do
+        post api(path, owner), params: { user_id: new_user.id }
+
+        expect(response).to have_gitlab_http_status(:created)
+        expect(json_response).to include('user_id' => new_user.id, 'access_level' => 'default')
+      end
+
       it 'returns bad request when the user does not exist' do
         post api(path, owner), params: { username: 'does-not-exist' }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
+      it 'returns bad request when the user ID does not exist' do
+        post api(path, owner), params: { user_id: non_existing_record_id }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
+      it 'returns bad request when neither user_id nor username is provided' do
+        post api(path, owner)
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
+      it 'returns bad request when both user_id and username are provided' do
+        post api(path, owner), params: { user_id: new_user.id, username: new_user.username }
 
         expect(response).to have_gitlab_http_status(:bad_request)
       end
@@ -738,6 +969,99 @@ RSpec.describe API::Organizations, feature_category: :organization do
         post api(path, owner), params: { username: new_user.username, access_level: 'admin' }
 
         expect(response).to have_gitlab_http_status(:bad_request)
+      end
+    end
+
+    describe 'GET /organizations/:id/users/:user_id' do
+      let(:show_path) { "#{path}/#{other_user.id}" }
+
+      it_behaves_like 'authorizing granular token permissions', :read_organization_user do
+        let(:boundary_object) { :instance }
+        let(:user) { admin }
+        let(:request) { get api(show_path, personal_access_token: pat) }
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_user_list do
+        let(:current_user) { owner }
+
+        def request
+          get api(show_path, owner)
+        end
+
+        def request_with_second_scope
+          get api(show_path, other_user)
+        end
+      end
+
+      it 'returns unauthorized when not authenticated' do
+        get api(show_path)
+
+        expect(response).to have_gitlab_http_status(:unauthorized)
+      end
+
+      it 'returns forbidden when the user is not a member' do
+        get api(show_path, user)
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+
+      it 'returns the organization user by user ID', :aggregate_failures do
+        get api(show_path, owner)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response).to include('user_id' => other_user.id, 'username' => other_user.username,
+          'access_level' => 'default')
+      end
+
+      it 'returns the organization user by username' do
+        get api("#{path}/#{other_user.username}", owner)
+
+        expect(json_response['user_id']).to eq(other_user.id)
+      end
+
+      it 'returns the organization user for an administrator', :aggregate_failures do
+        get api(show_path, admin, admin_mode: true)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response).to include('access_level' => 'default')
+      end
+
+      it 'returns not found to a member for a blocked user, but not to an owner', :aggregate_failures do
+        blocked_user = create(:user, :blocked, organizations: [organization])
+
+        get api("#{path}/#{blocked_user.id}", other_user)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+
+        get api("#{path}/#{blocked_user.id}", owner)
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
+      it 'returns the organization user without the access level for a member', :aggregate_failures do
+        get api("#{path}/#{owner.id}", third_user)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response).to include('user_id' => owner.id)
+        expect(json_response).not_to have_key('access_level')
+      end
+
+      it 'returns the same forbidden response to a non-member whether or not the target is a member' do
+        get api("#{path}/#{non_existing_record_id}", user)
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+
+      it 'returns not found when the user is not in the organization' do
+        get api("#{path}/#{user.id}", owner)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+
+      it 'returns not found when the user does not exist' do
+        get api("#{path}/does-not-exist", owner)
+
+        expect(response).to have_gitlab_http_status(:not_found)
       end
     end
 
@@ -774,7 +1098,14 @@ RSpec.describe API::Organizations, feature_category: :organization do
           .from('default').to('owner')
 
         expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response).to include('id' => other_user.id, 'access_level' => 'owner')
+        expect(json_response).to include('user_id' => other_user.id, 'access_level' => 'owner')
+      end
+
+      it 'promotes a member to owner by username', :aggregate_failures do
+        put api("#{path}/#{other_user.username}", owner), params: { access_level: 'owner' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response).to include('user_id' => other_user.id, 'access_level' => 'owner')
       end
 
       it 'promotes a member to owner for an administrator', :aggregate_failures do
@@ -871,6 +1202,13 @@ RSpec.describe API::Organizations, feature_category: :organization do
         expect(response).to have_gitlab_http_status(:no_content)
       end
 
+      it 'removes the user from the organization by username' do
+        expect { delete api("#{path}/#{member.username}", owner) }
+          .to change { organization.organization_users.where(user: member).count }.from(1).to(0)
+
+        expect(response).to have_gitlab_http_status(:no_content)
+      end
+
       it 'returns bad request when removing the user from their home organization', :aggregate_failures do
         expect { delete api("#{path}/#{other_user.id}", owner) }
           .not_to change { organization.organization_users.count }
@@ -892,8 +1230,37 @@ RSpec.describe API::Organizations, feature_category: :organization do
       end
 
       context 'when removing yourself' do
+        it 'returns not found for a non-member of a public organization' do
+          public_organization = create(:organization, :public)
+          non_member = create(:user)
+
+          delete api("/organizations/#{public_organization.id}/users/#{non_member.id}", non_member)
+
+          expect(response).to have_gitlab_http_status(:not_found)
+        end
+
         it 'lets a non-owner member leave an organization that is not their home organization' do
           expect { delete api(delete_path, member) }
+            .to change { organization.organization_users.where(user: member).count }.from(1).to(0)
+
+          expect(response).to have_gitlab_http_status(:no_content)
+        end
+
+        context 'when the organization_members_read_users feature flag is disabled' do
+          before do
+            stub_feature_flags(organization_members_read_users: false)
+          end
+
+          it 'lets a non-owner member leave' do
+            expect { delete api(delete_path, member) }
+              .to change { organization.organization_users.where(user: member).count }.from(1).to(0)
+
+            expect(response).to have_gitlab_http_status(:no_content)
+          end
+        end
+
+        it 'lets a non-owner member leave by username' do
+          expect { delete api("#{path}/#{member.username}", member) }
             .to change { organization.organization_users.where(user: member).count }.from(1).to(0)
 
           expect(response).to have_gitlab_http_status(:no_content)

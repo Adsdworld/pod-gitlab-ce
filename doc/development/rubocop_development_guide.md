@@ -41,7 +41,8 @@ the same line where the rule is disabled.
 
 More context can go into code comments above this inline disable comment. To
 reduce verbose code comments link a resource (issue, epic, ...) to provide
-detailed context.
+detailed context. When the inline disable is directly above a method, put the
+context in a `@note` tag, because only YARD tags can go above a method.
 
 For temporary inline disables use `rubocop:todo` and link the follow-up issue
 or epic.
@@ -102,7 +103,10 @@ it should be added to [GitLab](https://gitlab.com/gitlab-org/gitlab) instead.
 
 A cop is in a _grace period_ if it is enabled and has `Details: grace period` defined in its TODO YAML configuration.
 
-On the default branch, offenses from cops in the [grace period](rake_tasks.md#run-rubocop-in-graceful-mode) do not fail the RuboCop CI job. Instead, the job notifies the `#f_rubocop` Slack channel. However, on other branches, the RuboCop job fails.
+On the default branch, offenses from cops in the [grace period](rake_tasks.md#run-rubocop-in-graceful-mode) do not fail the RuboCop CI job. Instead, the job notifies the `#f_rubocop` Slack channel.
+In merge request pipelines, these offenses fail the RuboCop job in the files the merge request changes,
+and in related files, such as files that use a feature flag the merge request changes.
+Offenses in other files don't fail it, so offenses already on the default branch don't block unrelated merge requests.
 
 A grace period can safely be lifted as soon as there are no warnings for 1 week in the `#f_rubocop` channel on Slack.
 
@@ -134,10 +138,9 @@ a structured way of communicating the consequences of the new rule.
 When offenses are silenced for cops in the [grace period](#cop-grace-period),
 the `#f_rubocop` Slack channel receives a notification message every 2 hours.
 
-To fix this issue:
-
-1. Find cops with silenced offenses in the linked CI job.
-1. [Generate TODOs](rake_tasks.md#generate-initial-rubocop-todo-list) for these cops.
+To fix this issue, run the `[Weekly] Housekeeper GenerateRubocopTodos`
+[pipeline schedule](https://gitlab.com/gitlab-org/gitlab/-/pipeline_schedules).
+It [regenerates the TODO files](#periodically-generating-rubocop-todo-files) and opens or updates the merge request.
 
 ### RuboCop node pattern
 
@@ -175,11 +178,37 @@ Due to code changes, some RuboCop offenses get automatically fixed over time. To
 we periodically regenerate the `.rubocop_todo` files.
 
 We use the [housekeeper gem](https://gitlab.com/gitlab-org/gitlab/-/tree/master/gems/gitlab-housekeeper) for this purpose.
-It regenerates the `.rubocop_todo` files and creates a merge request.
-A reviewer is randomly assigned to review the generated merge request.
+Every week, it regenerates the `.rubocop_todo` files and, if they changed, pushes them to the
+`generate-rubocop-todos` branch, replacing any other commits.
+Each week, a random backend maintainer becomes both the assignee and the reviewer.
+If the merge request has conflicts, run the `[Weekly] Housekeeper GenerateRubocopTodos`
+[pipeline schedule](https://gitlab.com/gitlab-org/gitlab/-/pipeline_schedules) again instead of resolving them manually.
+If the merge request is closed, the next weekly run opens a new one.
 
 To run the keep locally follow [these steps](https://gitlab.com/gitlab-org/gitlab/-/tree/master/gems/gitlab-housekeeper#running-for-real)
 and run `bundle exec gitlab-housekeeper -k Keeps::GenerateRubocopTodos`.
+
+## Automatically fixing RuboCop offenses
+
+Every week, the housekeeper `Keeps::RubocopFixer` keep opens merge requests that automatically fix
+offenses listed in `.rubocop_todo/`, one merge request for each cop.
+
+The reviewers are the fewest available code owners who can approve the merge request.
+To pick someone else, change the reviewers.
+The keep doesn't change them back.
+Bots such as `gitlab-bot` can stay as reviewers, but they can't merge, so the keep ignores them.
+If only bots review the merge request, the next weekly run adds code owners again.
+
+Each merge request fixes up to 50 files.
+Files RuboCop can't fix completely stay in `.rubocop_todo/`.
+If RuboCop can't fix any of those 50 files, the keep tries the next 50.
+If it can't fix any file listed for the cop, the merge request adds the cop to
+`keeps/rubocop_fixer_skipped_cops.yml`, and the keep stops opening merge requests for it.
+Autocorrect stays on for the cop, so new code still gets it.
+
+If a merge request is closed, the next weekly run opens a new one.
+To stop the merge requests for a cop, add the cop to `keeps/rubocop_fixer_skipped_cops.yml`.
+To let the keep pick a cop again, remove it from that file.
 
 ## Reveal existing RuboCop exceptions
 

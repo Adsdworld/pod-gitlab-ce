@@ -20,9 +20,7 @@ module AuthorizedProjectUpdate
       ::Gitlab::Database::LoadBalancing::SessionMap.use_replica_if_available do
         user = User.find_by_id(user_id)
 
-        if user && project_authorizations_needs_refresh?(user)
-          enqueue_project_authorizations_refresh(user)
-        end
+        enqueue_project_authorizations_refresh(user) if user && project_authorizations_needs_refresh?(user)
       end
     end
 

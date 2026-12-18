@@ -19,7 +19,7 @@ describe('SubmitReviewButton', () => {
 
   const createComponent = () => {
     wrapper = shallowMountExtended(SubmitReviewButton, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

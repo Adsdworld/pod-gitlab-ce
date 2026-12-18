@@ -28,6 +28,10 @@ RSpec.describe BuildTraceEntity do
     expect(subject[:complete]).to eq(build.complete?)
   end
 
+  it 'includes whether the trace is archived' do
+    expect(subject[:archived]).to be(false)
+  end
+
   it 'includes trace metadata' do
     expect(subject).to include(:state)
     expect(subject).to include(:append)

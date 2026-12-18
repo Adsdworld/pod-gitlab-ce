@@ -57,7 +57,7 @@ module QA
 
           def text_area
             within_element 'source-editor-preview-container' do
-              find('textarea', visible: false)
+              find('textarea', visible: false, wait: Support::WaitForRequests::DEFAULT_MAX_WAIT_TIME)
             end
           end
         end

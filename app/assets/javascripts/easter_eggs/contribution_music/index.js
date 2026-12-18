@@ -3,7 +3,6 @@ import { noop } from 'lodash-es';
 import { getParameterValues } from '~/lib/utils/url_utility';
 import { userCalendarPath } from '~/lib/utils/path_helpers/user';
 import { listenForTrigger } from './trigger';
-import { initInPlacePlayer } from './in_place';
 import { initVueInPlacePlayer } from './vue_in_place';
 
 const PARAM = 'play';
@@ -55,25 +54,14 @@ export const initContributionMusic = () => {
     return;
   }
 
-  const calendar =
-    document.getElementById('js-vue-activity-calendar') ?? document.querySelector('.user-calendar');
+  const calendar = document.getElementById('js-vue-activity-calendar');
+  const username = calendar?.dataset.username;
 
-  if (!calendar) {
+  if (!username) {
     return;
   }
 
-  const { username, calendarPath } = calendar.dataset;
-  const path = calendarPath ?? (username && userCalendarPath({ username, format: 'json' }));
-
-  if (!path) {
-    return;
-  }
-
-  const profileUsername = username ?? calendarPath.match(/\/users\/([^/]+)\/calendar/)?.[1];
-
-  if (!profileUsername) {
-    return;
-  }
+  const path = userCalendarPath({ username, format: 'json' });
 
   const utcOffset = Number(calendar.dataset.utcOffset ?? 0);
   const firstDayOfWeek = gon.first_day_of_week ?? 0;
@@ -81,7 +69,7 @@ export const initContributionMusic = () => {
     calendarPath: path,
     utcOffset,
     firstDayOfWeek,
-    username: profileUsername,
+    username,
     name:
       document.querySelector('.user-profile-header [itemprop="name"]')?.textContent.trim() || null,
     currentUsername: gon.current_username ?? null,
@@ -96,15 +84,13 @@ export const initContributionMusic = () => {
 
   const onOpen = () => openPlayer({ hasPlayed: true });
 
-  stopInPlace = calendar.classList.contains('user-calendar')
-    ? initInPlacePlayer({ calendar, firstDayOfWeek, onOpen })
-    : initVueInPlacePlayer({
-        container: calendar.parentElement,
-        calendarPath: path,
-        utcOffset,
-        firstDayOfWeek,
-        onOpen,
-      });
+  stopInPlace = initVueInPlacePlayer({
+    container: calendar.parentElement,
+    calendarPath: path,
+    utcOffset,
+    firstDayOfWeek,
+    onOpen,
+  });
 
   listenForTrigger({
     calendarPath: path,

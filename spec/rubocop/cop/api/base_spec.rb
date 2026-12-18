@@ -15,7 +15,7 @@ RSpec.describe RuboCop::Cop::API::Base, feature_category: :api do
     it "adds an offense when inheriting from #{offense}" do
       expect_offense(<<~RUBY)
         class SomeAPI < #{offense}
-                        #{'^' * offense.length} #{described_class::MSG}
+                        #{'^' * offense.length} Inherit from ::API::Base instead of Grape::API::Instance or Grape::API. For more details check https://gitlab.com/gitlab-org/gitlab/-/issues/215230.
         end
       RUBY
 

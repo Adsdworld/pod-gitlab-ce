@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Todos::PushNotificationWorker, feature_category: :notifications do
+RSpec.describe Todos::PushNotificationWorker, feature_category: :mobile do
   let_it_be(:todo) { create(:todo) }
 
   subject(:worker) { described_class.new }

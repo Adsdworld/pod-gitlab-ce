@@ -55,6 +55,10 @@ export default {
   },
   components: {
     NewLabel,
+    ImproveScanCoverageButton: defineAsyncComponent(
+      () =>
+        import('ee_component/security_configuration/components/improve_scan_coverage_button.vue'),
+    ),
     ProjectSecurityAttributesList: defineAsyncComponent(
       () =>
         import('ee_component/security_configuration/security_attributes/components/project_attributes_list.vue'),
@@ -117,6 +121,7 @@ export default {
     maxTrackedRefs: { default: 0 },
     securityScanProfilesLicensed: { default: false },
     triageAndRemediationAvailable: { default: false },
+    canImproveScanCoverageWithAgent: { default: false },
   },
   props: {
     augmentedSecurityFeatures: {
@@ -215,6 +220,15 @@ export default {
       );
     },
   },
+  async mounted() {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+
+    if (tab === this.$options.TRIAGE_AND_REMEDIATION_TAB_QUERY_VALUE) {
+      // GlTabs renders the tab titles after mount, so the label ref is not there yet.
+      await this.$nextTick();
+      this.onTriageAndRemediationTabView();
+    }
+  },
   methods: {
     dismissAutoDevopsEnabledAlert() {
       const dismissedProjects = new Set(this.autoDevopsEnabledAlertDismissedProjects);
@@ -227,12 +241,13 @@ export default {
     dismissAlert() {
       this.errorMessage = '';
     },
-    tabChange(value) {
-      if (this.shouldShowTriageAndRemediation && value === TAB_VULNERABILITY_MANAGEMENT_INDEX) {
-        this.$refs.triageNewLabel?.dismiss();
-        this.trackEvent('view_triage_and_remediation_tab', { label: 'project' });
-      }
+    onTriageAndRemediationTabView() {
+      if (!this.shouldShowTriageAndRemediation) return;
 
+      this.$refs.triageNewLabel?.dismiss();
+      this.trackEvent('view_triage_and_remediation_tab', { label: 'project' });
+    },
+    tabChange(value) {
       if (value === this.vulnerabilityManagementTabIndex) {
         Api.trackRedisHllUserEvent(SERVICE_PING_SECURITY_CONFIGURATION_THREAT_MANAGEMENT_VISIT);
       }
@@ -268,7 +283,11 @@ export default {
       </template>
     </user-callout-dismisser>
 
-    <page-heading :heading="$options.i18n.securityConfiguration" />
+    <page-heading :heading="$options.i18n.securityConfiguration">
+      <template v-if="canImproveScanCoverageWithAgent" #actions>
+        <improve-scan-coverage-button :full-path="projectFullPath" is-project />
+      </template>
+    </page-heading>
 
     <gl-tabs
       content-class="gl-pt-0"
@@ -368,6 +387,7 @@ export default {
         v-if="shouldShowTriageAndRemediation"
         data-testid="triage-and-remediation-tab"
         :query-param-value="$options.TRIAGE_AND_REMEDIATION_TAB_QUERY_VALUE"
+        @click="onTriageAndRemediationTabView"
       >
         <template #title>
           {{ $options.i18n.triageAndRemediation }}

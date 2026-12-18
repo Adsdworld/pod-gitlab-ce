@@ -1,7 +1,6 @@
 <script>
 import AccessorUtilities from '~/lib/utils/accessor';
 import { PanelBreakpointInstance } from '~/panel_breakpoint_instance';
-import { __ } from '~/locale';
 import AccessiblePanelResizer from '~/vue_shared/components/accessible_panel_resizer.vue';
 import {
   BLAME_COLUMN_DEFAULT_WIDTH,
@@ -22,9 +21,6 @@ export default {
   name: 'BlameColumnResizer',
   components: {
     AccessiblePanelResizer,
-  },
-  i18n: {
-    resizeLabel: __('Resize blame column'),
   },
   widths: {
     default: BLAME_COLUMN_DEFAULT_WIDTH,
@@ -49,7 +45,7 @@ export default {
     PanelBreakpointInstance.addResizeListener(this.handlePanelResize);
     this.restoreWidth();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     PanelBreakpointInstance.removeResizeListener(this.handlePanelResize);
   },
   methods: {
@@ -86,7 +82,7 @@ export default {
     v-if="isDesktop"
     side="right"
     custom-class="gl-pointer-events-auto"
-    :aria-label="$options.i18n.resizeLabel"
+    :aria-label="__('Resize blame column')"
     :value="value"
     :default-size="$options.widths.default"
     :min-size="$options.widths.min"

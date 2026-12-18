@@ -51,5 +51,6 @@ module Types
           description: 'Current sha scope.'
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

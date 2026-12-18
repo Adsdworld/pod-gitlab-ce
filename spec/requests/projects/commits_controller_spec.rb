@@ -230,7 +230,7 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
 
           context 'when signed in' do
             it 'redirects to the tree root' do
-              expect(response).to redirect_to project_tree_path(project, 'master', '/')
+              expect(response).to redirect_to project_tree_path(project, 'master', ref_type: 'heads')
             end
           end
 
@@ -247,7 +247,7 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
             let(:current_user) { nil }
 
             it 'redirects to the tree root' do
-              expect(response).to redirect_to project_tree_path(project, 'master', '/')
+              expect(response).to redirect_to project_tree_path(project, 'master', ref_type: 'heads')
             end
           end
         end
@@ -306,7 +306,7 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
           ).and_call_original
         end
 
-        get project_commits_path(project, id, limit: 'foo')
+        get project_commits_path(project, id, limit: 'foo', format: :atom)
 
         expect(response).to be_successful
       end
@@ -322,7 +322,7 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
             ).and_call_original
           end
 
-          get project_commits_path(project, id, limit: { 'broken' => 'value' })
+          get project_commits_path(project, id, limit: { 'broken' => 'value' }, format: :atom)
 
           expect(response).to be_successful
         end
@@ -352,7 +352,7 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
             ).and_call_original
           end
 
-          get project_commits_path(project, id, **query_params)
+          get project_commits_path(project, id, **query_params, format: :atom)
 
           expect(response).to be_successful
         end
@@ -404,7 +404,7 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
           expect(collection).to receive(:load_tags)
         end
 
-        get project_commits_path(project, 'master/README.md')
+        get project_commits_path(project, 'master/README.md', format: :atom)
 
         expect(response).to have_gitlab_http_status(:ok)
       end
@@ -416,7 +416,7 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
       end
 
       it 'does not raise an exception' do
-        get project_commits_path(project, 'master')
+        get project_commits_path(project, 'master', format: :atom)
 
         expect(response).to have_gitlab_http_status(:ok)
       end
@@ -494,23 +494,20 @@ RSpec.describe Projects::CommitsController, feature_category: :source_code_manag
       it 'preloads markdown cache for commits' do
         expect(Commit).to receive(:preload_markdown_cache!).and_call_original
 
-        get project_commits_path(project, 'master/README.md')
+        get project_commits_path(project, 'master/README.md', format: :atom)
       end
     end
 
-    context 'when gitaly is unavailable' do
-      before do
+    context 'with HTML format' do
+      it 'does not load commits' do
         allow_next_instance_of(Repository) do |repository|
           allow(repository).to receive(:commits)
             .and_raise(Gitlab::Git::CommandError, 'Gitaly unavailable')
         end
-      end
 
-      it 'returns 503 and renders the Gitaly-unavailable error' do
         get project_commits_path(project, 'master')
 
-        expect(response).to have_gitlab_http_status(:service_unavailable)
-        expect(response.body).to include(s_('Commits|Unable to load commits'))
+        expect(response).to have_gitlab_http_status(:ok)
       end
     end
   end

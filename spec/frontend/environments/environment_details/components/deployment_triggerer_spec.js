@@ -5,7 +5,7 @@ import DeploymentTriggerer from '~/environments/environment_details/components/d
 describe('app/assets/javascripts/environments/environment_details/components/deployment_triggerer.vue', () => {
   const triggererData = {
     id: 'gid://gitlab/User/1',
-    webUrl: 'http://gdk.test:3000/root',
+    webPath: '/root',
     name: 'Administrator',
     avatarUrl: 'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon',
   };
@@ -27,7 +27,7 @@ describe('app/assets/javascripts/environments/environment_details/components/dep
     it('should render an avatar link with a correct href', () => {
       const triggererAvatarLink = wrapper.findComponent(GlAvatarLink);
       expect(triggererAvatarLink.exists()).toBe(true);
-      expect(triggererAvatarLink.attributes().href).toBe(triggererData.webUrl);
+      expect(triggererAvatarLink.attributes().href).toBe(triggererData.webPath);
     });
 
     it('should render an avatar', () => {

@@ -50,7 +50,6 @@ RSpec.describe 'Home - Todos', :js, feature_category: :notifications do
 
         visit home_dashboard_path
 
-        expect(page).to have_css('[data-gitlab-vue3-app="SuperTopbarRoot"]')
         within_testid('todos-shortcut-button') do
           expect(page).to have_text('2')
         end

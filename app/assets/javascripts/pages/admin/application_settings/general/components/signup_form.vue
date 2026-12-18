@@ -174,53 +174,7 @@ export default {
     },
   },
   i18n: {
-    buttonText: s__('ApplicationSettings|Save changes'),
-    signupEnabledLabel: s__('ApplicationSettings|Allow new user accounts'),
-    requireAdminApprovalLabel: s__(
-      'ApplicationSettings|Require admin approval for new user accounts',
-    ),
-    emailConfirmationSettingsLabel: s__('ApplicationSettings|Email confirmation settings'),
-    emailConfirmationSettingsOffLabel: s__('ApplicationSettings|Off'),
-    emailConfirmationSettingsOffHelpText: s__(
-      'ApplicationSettings|New users can create an account without confirming their email address.',
-    ),
-    emailConfirmationSettingsSoftLabel: s__('ApplicationSettings|Soft'),
-    emailConfirmationSettingsSoftHelpText: s__(
-      'ApplicationSettings|Send a confirmation email when a user creates an account. New users can sign in immediately, but must confirm their email address within three days.',
-    ),
-    emailConfirmationSettingsHardLabel: s__('ApplicationSettings|Hard'),
-    emailConfirmationSettingsHardHelpText: s__(
-      'ApplicationSettings|Send a confirmation email when a user creates an account. New users must confirm their email address before they can sign in.',
-    ),
-    minimumPasswordLengthLabel: s__(
-      'ApplicationSettings|Minimum password length (number of characters)',
-    ),
-    domainAllowListLabel: s__('ApplicationSettings|Domains allowed for new users'),
-    domainAllowListDescription: s__(
-      'ApplicationSettings|Only users with email addresses that match these domains can create accounts. Wildcards allowed. Enter multiple entries on separate lines. Example: domain.com, *.domain.com',
-    ),
-    domainDenyListGroupLabel: s__('ApplicationSettings|Domain denylist'),
-    domainDenyListLabel: s__('ApplicationSettings|Enable domain denylist for new users'),
-    domainDenyListTypeFileLabel: s__('ApplicationSettings|Upload denylist file'),
-    domainDenyListTypeRawLabel: s__('ApplicationSettings|Enter denylist manually'),
-    domainDenyListFileLabel: s__('ApplicationSettings|Denylist file'),
-    domainDenyListFileDescription: s__(
-      'ApplicationSettings|Users with email addresses that match these domains cannot create accounts. Wildcards allowed. Use separate lines or commas for multiple entries.',
-    ),
-    domainDenyListListLabel: s__('ApplicationSettings|Domains denied to new users'),
-    domainDenyListListDescription: s__(
-      'ApplicationSettings|Users with email addresses that match these domains cannot create accounts. Wildcards allowed. Enter multiple entries on separate lines. Example: domain.com, *.domain.com',
-    ),
     domainPlaceholder: s__('ApplicationSettings|domain.com'),
-    emailRestrictionsEnabledGroupLabel: s__('ApplicationSettings|Email restrictions'),
-    emailRestrictionsEnabledLabel: s__(
-      'ApplicationSettings|Enable email restrictions for new users',
-    ),
-    emailRestrictionsGroupLabel: s__('ApplicationSettings|Email restrictions for new users'),
-    afterSignUpTextGroupLabel: s__('ApplicationSettings|Text shown to new users'),
-    afterSignUpTextGroupDescription: s__(
-      'ApplicationSettings|Text shown to a new user. Markdown enabled.',
-    ),
   },
 };
 </script>
@@ -244,7 +198,7 @@ export default {
         class="gl-mb-5"
         name="application_setting[signup_enabled]"
         :help-text="signupEnabledHelpText"
-        :label="$options.i18n.signupEnabledLabel"
+        :label="s__('ApplicationSettings|Allow new user accounts')"
         data-testid="signup-enabled-checkbox"
       />
 
@@ -253,29 +207,47 @@ export default {
         class="gl-mb-5"
         name="application_setting[require_admin_approval_after_user_signup]"
         :help-text="requireAdminApprovalHelpText"
-        :label="$options.i18n.requireAdminApprovalLabel"
+        :label="s__('ApplicationSettings|Require admin approval for new user accounts')"
         data-testid="require-admin-approval-checkbox"
       />
 
-      <gl-form-group :label="$options.i18n.emailConfirmationSettingsLabel">
+      <gl-form-group :label="s__('ApplicationSettings|Email confirmation settings')">
         <gl-form-radio-group
           v-model="form.emailConfirmationSetting"
           name="application_setting[email_confirmation_setting]"
         >
           <gl-form-radio value="off">
-            {{ $options.i18n.emailConfirmationSettingsOffLabel }}
-            <template #help> {{ $options.i18n.emailConfirmationSettingsOffHelpText }} </template>
+            {{ s__('ApplicationSettings|Off') }}
+            <template #help>
+              {{
+                s__(
+                  'ApplicationSettings|New users can create an account without confirming their email address.',
+                )
+              }}
+            </template>
           </gl-form-radio>
 
           <gl-form-radio value="soft">
-            {{ $options.i18n.emailConfirmationSettingsSoftLabel }}
+            {{ s__('ApplicationSettings|Soft') }}
 
-            <template #help> {{ $options.i18n.emailConfirmationSettingsSoftHelpText }} </template>
+            <template #help>
+              {{
+                s__(
+                  'ApplicationSettings|Send a confirmation email when a user creates an account. New users can sign in immediately, but must confirm their email address within three days.',
+                )
+              }}
+            </template>
           </gl-form-radio>
 
           <gl-form-radio value="hard">
-            {{ $options.i18n.emailConfirmationSettingsHardLabel }}
-            <template #help> {{ $options.i18n.emailConfirmationSettingsHardHelpText }} </template>
+            {{ s__('ApplicationSettings|Hard') }}
+            <template #help>
+              {{
+                s__(
+                  'ApplicationSettings|Send a confirmation email when a user creates an account. New users must confirm their email address before they can sign in.',
+                )
+              }}
+            </template>
           </gl-form-radio>
         </gl-form-radio-group>
       </gl-form-group>
@@ -292,7 +264,7 @@ export default {
       />
 
       <gl-form-group
-        :label="$options.i18n.minimumPasswordLengthLabel"
+        :label="s__('ApplicationSettings|Minimum password length (number of characters)')"
         label-for="minimum_password_length"
       >
         <gl-form-input
@@ -324,8 +296,12 @@ export default {
         @set-password-complexity="setFormValue"
       />
       <gl-form-group
-        :description="$options.i18n.domainAllowListDescription"
-        :label="$options.i18n.domainAllowListLabel"
+        :description="
+          s__(
+            'ApplicationSettings|Only users with email addresses that match these domains can create accounts. Wildcards allowed. Enter multiple entries on separate lines. Example: domain.com, *.domain.com',
+          )
+        "
+        :label="s__('ApplicationSettings|Domains allowed for new users')"
       >
         <textarea
           v-model="form.domainAllowlistRaw"
@@ -337,30 +313,34 @@ export default {
       </gl-form-group>
 
       <gl-form-group
-        :label="$options.i18n.domainDenyListGroupLabel"
+        :label="s__('ApplicationSettings|Domain denylist')"
         label-for="domain_denylist_enabled"
       >
         <signup-checkbox
           id="domain_denylist_enabled"
           v-model="form.domainDenylistEnabled"
           name="application_setting[domain_denylist_enabled]"
-          :label="$options.i18n.domainDenyListLabel"
+          :label="s__('ApplicationSettings|Enable domain denylist for new users')"
         />
       </gl-form-group>
 
       <gl-form-radio-group v-model="form.denylistType" name="denylist_type" class="gl-mb-5">
         <gl-form-radio :value="$options.DENYLIST_TYPE_FILE">{{
-          $options.i18n.domainDenyListTypeFileLabel
+          s__('ApplicationSettings|Upload denylist file')
         }}</gl-form-radio>
         <gl-form-radio :value="$options.DENYLIST_TYPE_RAW">{{
-          $options.i18n.domainDenyListTypeRawLabel
+          s__('ApplicationSettings|Enter denylist manually')
         }}</gl-form-radio>
       </gl-form-radio-group>
 
       <gl-form-group
         v-if="form.denylistType === $options.DENYLIST_TYPE_FILE"
-        :description="$options.i18n.domainDenyListFileDescription"
-        :label="$options.i18n.domainDenyListFileLabel"
+        :description="
+          s__(
+            'ApplicationSettings|Users with email addresses that match these domains cannot create accounts. Wildcards allowed. Use separate lines or commas for multiple entries.',
+          )
+        "
+        :label="s__('ApplicationSettings|Denylist file')"
         label-for="domain-denylist-file-input"
         data-testid="domain-denylist-file-input-group"
       >
@@ -375,8 +355,12 @@ export default {
 
       <gl-form-group
         v-if="form.denylistType !== $options.DENYLIST_TYPE_FILE"
-        :description="$options.i18n.domainDenyListListDescription"
-        :label="$options.i18n.domainDenyListListLabel"
+        :description="
+          s__(
+            'ApplicationSettings|Users with email addresses that match these domains cannot create accounts. Wildcards allowed. Enter multiple entries on separate lines. Example: domain.com, *.domain.com',
+          )
+        "
+        :label="s__('ApplicationSettings|Domains denied to new users')"
         data-testid="domain-denylist-raw-input-group"
       >
         <textarea
@@ -389,19 +373,19 @@ export default {
       </gl-form-group>
 
       <gl-form-group
-        :label="$options.i18n.emailRestrictionsEnabledGroupLabel"
+        :label="s__('ApplicationSettings|Email restrictions')"
         label-for="email_restrictions_enabled"
       >
         <signup-checkbox
           id="email_restrictions_enabled"
           v-model="form.emailRestrictionsEnabled"
           name="application_setting[email_restrictions_enabled]"
-          :label="$options.i18n.emailRestrictionsEnabledLabel"
+          :label="s__('ApplicationSettings|Enable email restrictions for new users')"
         />
       </gl-form-group>
 
       <gl-form-group
-        :label="$options.i18n.emailRestrictionsGroupLabel"
+        :label="s__('ApplicationSettings|Email restrictions for new users')"
         label-for="email_restrictions"
       >
         <textarea
@@ -428,9 +412,9 @@ export default {
       </gl-form-group>
 
       <gl-form-group
-        :label="$options.i18n.afterSignUpTextGroupLabel"
+        :label="s__('ApplicationSettings|Text shown to new users')"
         label-for="after_sign_up_text"
-        :description="$options.i18n.afterSignUpTextGroupDescription"
+        :description="s__('ApplicationSettings|Text shown to a new user. Markdown enabled.')"
       >
         <textarea
           id="after_sign_up_text"
@@ -446,7 +430,7 @@ export default {
       data-testid="save-changes-button"
       variant="confirm"
       @click.prevent="handleFormSubmit"
-      >{{ $options.i18n.buttonText }}</gl-button
+      >{{ s__('ApplicationSettings|Save changes') }}</gl-button
     >
 
     <before-submit-approve-users-modal

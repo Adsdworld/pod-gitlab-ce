@@ -19,6 +19,7 @@ import {
 } from '~/lib/utils/http_status';
 import ActiveSessionHistoryApp from '~/admin/database_diagnostics/components/active_session_history_app.vue';
 import ActiveSessionHistoryChart from '~/admin/database_diagnostics/components/active_session_history_chart.vue';
+import ActiveSessionHistoryDrawer from '~/admin/database_diagnostics/components/active_session_history_drawer.vue';
 import ChartSkeletonLoader from '~/vue_shared/components/resizable_chart/skeleton_loader.vue';
 import DatetimeRangePicker from '~/observability/components/datetime_range_picker.vue';
 import {
@@ -60,15 +61,20 @@ describe('ActiveSessionHistoryApp component', () => {
         name,
         data.find(([start]) => new Date(start).getTime() === at(time))[1],
       ]);
+  const findDrawer = () => wrapper.findComponent(ActiveSessionHistoryDrawer);
+  const findSelection = () => findDrawer().props('selection');
   const findWaitEventTypeRows = () =>
     wrapper.findAll('[data-testid="wait-event-types-table"] tbody tr');
+  const findViewQueries = (waitEventType) =>
+    wrapper.findByRole('button', { name: `View queries for ${waitEventType}` });
+  const findSelectHint = () => wrapper.findByTestId('select-wait-event-type-hint');
   const findTopQueries = () => wrapper.findComponentByTestId('top-queries');
   const findDateRangeListbox = () => wrapper.findComponent(GlCollapsibleListbox);
   const findDatetimeRangePicker = () => wrapper.findComponent(DatetimeRangePicker);
   const findTimeRangeGroup = () => wrapper.findComponent(GlFormGroup);
   const dateRangeLimits = 'A time range can be up to 24 hours long, and start up to 30 days ago.';
   const loadPerMinuteHelp =
-    'Average active sessions per minute, stacked by wait event type. An average of 1 means one session was running or waiting for the whole minute, or two sessions for half of it.';
+    'Average active sessions per minute, stacked by wait event type. An average of 1 means one session was running or waiting for the whole minute, or two sessions for half of it. Select a point in the chart to see the queries behind that wait event type at that time.';
 
   const selectDateRange = async (value) => {
     findDateRangeListbox().vm.$emit('select', value);
@@ -82,6 +88,15 @@ describe('ActiveSessionHistoryApp component', () => {
     });
     await waitForPromises();
   };
+  const selectChartPoint = async (
+    time,
+    waitEventType,
+    visibleWaitEventTypes = ['Lock', 'CPU*'],
+  ) => {
+    findChart().vm.$emit('select', { time: at(time), waitEventType, visibleWaitEventTypes });
+    await nextTick();
+  };
+
   const mockTimelines = (timelines = activeSessionHistoryTimelines) => {
     mockAxios.onGet(timelineUrl).reply(({ params }) => [
       HTTP_STATUS_OK,
@@ -98,7 +113,7 @@ describe('ActiveSessionHistoryApp component', () => {
   const createComponent = async ({ summary = activeSessionHistorySummary } = {}) => {
     mockAxios.onGet(summaryUrl).replyOnce(HTTP_STATUS_OK, summary);
     wrapper = mountExtended(ActiveSessionHistoryApp, {
-      stubs: { ActiveSessionHistoryChart: true },
+      stubs: { ActiveSessionHistoryChart: true, ActiveSessionHistoryDrawer: true },
     });
     await waitForPromises();
   };
@@ -119,6 +134,17 @@ describe('ActiveSessionHistoryApp component', () => {
       await nextTick();
 
       expect(findSkeletonLoader().exists()).toBe(true);
+    });
+
+    it('links to the docs from the intro', async () => {
+      await createComponent();
+
+      expect(
+        wrapper.findByRole('link', { name: 'What is active session history?' }).attributes(),
+      ).toMatchObject({
+        href: '/help/administration/monitoring/performance/_index.md#active-session-history',
+        target: '_blank',
+      });
     });
 
     it('reads the last hour', async () => {
@@ -220,7 +246,7 @@ describe('ActiveSessionHistoryApp component', () => {
       await createComponent();
     });
 
-    it('explains the load per minute', () => {
+    it('explains the load per minute, and how to see the queries behind it', () => {
       expect(normalized(findPanel().text())).toContain(loadPerMinuteHelp);
     });
 
@@ -255,6 +281,18 @@ describe('ActiveSessionHistoryApp component', () => {
       expect(wrapper.findByRole('table', { name: 'Top queries' }).exists()).toBe(true);
     });
 
+    it('invites selecting a wait event type', () => {
+      expect(findSelectHint().text()).toBe(
+        'Select a wait event type to see the queries behind it.',
+      );
+      expect(findSelectHint().classes()).not.toContain('gl-invisible');
+    });
+
+    it('names each wait event type as a way to its queries', () => {
+      expect(findViewQueries('Lock').exists()).toBe(true);
+      expect(findViewQueries('CPU*').exists()).toBe(true);
+    });
+
     it('does not warn about sampling or missing query text', () => {
       expect(wrapper.findByTestId('sampling-off-alert').exists()).toBe(false);
       expect(wrapper.findByTestId('query-text-help').exists()).toBe(false);
@@ -285,6 +323,11 @@ describe('ActiveSessionHistoryApp component', () => {
         ['CPU*', 0.5],
       ]);
     });
+
+    it('selects no minutes yet', () => {
+      expect(findChart().props('selection')).toBeNull();
+      expect(findSelection()).toBeNull();
+    });
   });
 
   describe('while the timelines load', () => {
@@ -297,6 +340,16 @@ describe('ActiveSessionHistoryApp component', () => {
       expect(normalized(findPanel().text())).toContain('Oct 15, 2026, 8:58 – 9:59 AM GMT');
       expect(findPanel().findComponent(ChartSkeletonLoader).exists()).toBe(true);
       expect(findChart().exists()).toBe(false);
+    });
+
+    it('cannot open queries yet', async () => {
+      await findViewQueries('Lock').trigger('click');
+
+      expect(findSelection()).toBeNull();
+    });
+
+    it('keeps room for the hint to select a wait event type, without showing it yet', () => {
+      expect(findSelectHint().classes()).toContain('gl-invisible');
     });
 
     it('explains the load per minute', () => {
@@ -342,6 +395,127 @@ describe('ActiveSessionHistoryApp component', () => {
     });
   });
 
+  describe('when a wait event type is selected', () => {
+    beforeEach(async () => {
+      await createComponent();
+      await findViewQueries('Lock').trigger('click');
+    });
+
+    it('shows its queries from its busiest 5 minutes, and marks them on the chart', () => {
+      const selection = {
+        waitEventType: 'Lock',
+        from: at('09:10'),
+        to: at('09:15'),
+        isBusiest: true,
+      };
+
+      expect(findSelection()).toEqual(selection);
+      expect(findChart().props('selection')).toEqual(selection);
+    });
+
+    it('lets the queries move by 5 minutes, inside the time range', async () => {
+      expect(findDrawer().props()).toMatchObject({ hasPrevious: true, hasNext: true });
+
+      findDrawer().vm.$emit('move', -1);
+      await nextTick();
+
+      expect(findSelection()).toEqual({
+        waitEventType: 'Lock',
+        from: at('09:05'),
+        to: at('09:10'),
+        isBusiest: false,
+      });
+
+      findDrawer().vm.$emit('move', -1);
+      findDrawer().vm.$emit('move', -1);
+      await nextTick();
+
+      expect(findSelection().from).toBe(at('08:58'));
+      expect(findDrawer().props('hasPrevious')).toBe(false);
+    });
+
+    it('stops at the end of the time range', async () => {
+      for (let move = 0; move < 9; move += 1) findDrawer().vm.$emit('move', 1);
+      await nextTick();
+
+      expect(findSelection()).toMatchObject({ from: at('09:54'), to: at('09:59') });
+      expect(findDrawer().props('hasNext')).toBe(false);
+    });
+
+    it('clears the selection when the queries are closed', async () => {
+      findDrawer().vm.$emit('close');
+      await nextTick();
+
+      expect(findSelection()).toBeNull();
+      expect(findChart().props('selection')).toBeNull();
+    });
+
+    it('clears the selection when another time range loads', async () => {
+      mockAxios.onGet(summaryUrl).replyOnce(HTTP_STATUS_OK, activeSessionHistorySummary);
+      await selectDateRange('4h');
+
+      expect(findSelection()).toBeNull();
+    });
+  });
+
+  describe('when a point in the chart is selected', () => {
+    beforeEach(async () => {
+      await createComponent();
+    });
+
+    it.each`
+      description                               | time       | waitEventType | expected
+      ${'the clicked wait event type'}          | ${'09:20'} | ${'CPU*'}     | ${{ waitEventType: 'CPU*', from: at('09:18'), to: at('09:23') }}
+      ${'the busiest one above the stack'}      | ${'09:12'} | ${null}       | ${{ waitEventType: 'Lock', from: at('09:10'), to: at('09:15') }}
+      ${'minutes kept inside the window start'} | ${'08:59'} | ${'Lock'}     | ${{ waitEventType: 'Lock', from: at('08:58'), to: at('09:03') }}
+      ${'minutes kept inside the window end'}   | ${'09:58'} | ${'Lock'}     | ${{ waitEventType: 'Lock', from: at('09:54'), to: at('09:59') }}
+    `('shows the queries of $description', async ({ time, waitEventType, expected }) => {
+      await selectChartPoint(time, waitEventType);
+
+      expect(findSelection()).toEqual({ ...expected, isBusiest: false });
+    });
+
+    it('picks the busiest visible wait event type above the stack', async () => {
+      await selectChartPoint('09:12', null, ['CPU*']);
+
+      expect(findSelection().waitEventType).toBe('CPU*');
+    });
+  });
+
+  describe('when a point is selected above the stack, and Lock is busier only outside its 5 minutes', () => {
+    beforeEach(async () => {
+      mockTimelines({
+        ...activeSessionHistoryTimelines,
+        Lock: activeSessionHistoryTimelines.Lock.map((bucket, minute) => ({
+          ...bucket,
+          avg_aas: minute < 2 || minute >= 32 ? 10 : 0,
+        })),
+      });
+      await createComponent();
+      await selectChartPoint('09:12', null);
+    });
+
+    it('picks the wait event type that is busiest inside them', () => {
+      expect(findSelection().waitEventType).toBe('CPU*');
+    });
+  });
+
+  describe('when a point without load in its 5 minutes is selected above the stack', () => {
+    beforeEach(async () => {
+      const empty = activeSessionHistoryTimelines.Lock.map((bucket) => ({
+        ...bucket,
+        avg_aas: null,
+      }));
+      mockTimelines({ Lock: empty, 'CPU*': empty });
+      await createComponent();
+      await selectChartPoint('09:20', null);
+    });
+
+    it('selects nothing', () => {
+      expect(findSelection()).toBeNull();
+    });
+  });
+
   describe('when pg_ash reads hourly summaries for the time range', () => {
     beforeEach(async () => {
       // The current hour has no summary yet.
@@ -349,15 +523,29 @@ describe('ActiveSessionHistoryApp component', () => {
       await createComponent();
     });
 
-    it('charts the hours', () => {
+    it('charts the hours, and says why queries cannot be shown', () => {
       expect(findChart().props('hourly')).toBe(true);
       expect(findChart().props('series')[0].data).toHaveLength(3);
+      expect(normalized(wrapper.findByTestId('hourly-note').text())).toBe(
+        'This time range starts before the oldest minute summary in pg_ash, so the chart shows hours and cannot show queries. Choose a time range that starts later, or wait until pg_ash has more than an hour of minute summaries.',
+      );
     });
 
-    it('explains the load per hour', () => {
+    it('cannot open queries', async () => {
+      await findViewQueries('Lock').trigger('click');
+
+      expect(findSelection()).toBeNull();
+    });
+
+    it('does not invite selecting a wait event type', () => {
+      expect(findSelectHint().exists()).toBe(false);
+    });
+
+    it('explains the load per hour, with no points to select', () => {
       expect(normalized(findPanel().text())).toContain(
         'Average active sessions per hour, stacked by wait event type. An average of 1 means one session was running or waiting for the whole hour, or two sessions for half of it.',
       );
+      expect(findPanel().text()).not.toContain('Select a point');
     });
 
     it('leaves an hour without samples empty, and charts no load for a wait event type missing from a sampled hour', () => {
@@ -661,7 +849,7 @@ describe('ActiveSessionHistoryApp component', () => {
     it('counts the 30 days back from when Custom is chosen', async () => {
       mockAxios.onGet(summaryUrl).reply(HTTP_STATUS_OK, activeSessionHistorySummary);
       wrapper = mountExtended(ActiveSessionHistoryApp, {
-        stubs: { ActiveSessionHistoryChart: true },
+        stubs: { ActiveSessionHistoryChart: true, ActiveSessionHistoryDrawer: true },
       });
 
       jest.setSystemTime(new Date('2026-10-16T09:00:00Z'));
@@ -678,7 +866,7 @@ describe('ActiveSessionHistoryApp component', () => {
     it('checks a picked range against the time it is picked', async () => {
       mockAxios.onGet(summaryUrl).reply(HTTP_STATUS_OK, activeSessionHistorySummary);
       wrapper = mountExtended(ActiveSessionHistoryApp, {
-        stubs: { ActiveSessionHistoryChart: true },
+        stubs: { ActiveSessionHistoryChart: true, ActiveSessionHistoryDrawer: true },
       });
       findDateRangeListbox().vm.$emit('select', 'custom');
       await nextTick();
@@ -708,7 +896,7 @@ describe('ActiveSessionHistoryApp component', () => {
           }),
       );
       wrapper = mountExtended(ActiveSessionHistoryApp, {
-        stubs: { ActiveSessionHistoryChart: true },
+        stubs: { ActiveSessionHistoryChart: true, ActiveSessionHistoryDrawer: true },
       });
       await nextTick();
     });

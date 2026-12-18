@@ -13,9 +13,7 @@ module Clusters
       if validate_params(cluster)
         token = params.dig(:platform_kubernetes_attributes, :token)
 
-        if token.blank?
-          params[:platform_kubernetes_attributes]&.delete(:token)
-        end
+        params[:platform_kubernetes_attributes]&.delete(:token) if token.blank?
 
         cluster.update(params)
       else

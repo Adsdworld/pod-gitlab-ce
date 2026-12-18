@@ -14,7 +14,7 @@ module Gitlab
           end
 
           def has_details?
-            can?(user, :read_build, subject)
+            Ability.allowed?(user, :read_build, subject)
           end
 
           def details_path

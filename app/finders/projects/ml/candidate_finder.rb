@@ -3,6 +3,8 @@
 module Projects
   module Ml
     class CandidateFinder
+      include Gitlab::Utils::StrongMemoize
+
       VALID_ORDER_BY_TYPES = %w[column metric].freeze
       VALID_ORDER_BY_COLUMNS = %w[name created_at id].freeze
       VALID_SORT = %w[asc desc].freeze
@@ -14,7 +16,7 @@ module Projects
       end
 
       def execute
-        candidates = @experiment.candidates.including_relationships
+        candidates = @experiment.candidates.including_relationships(stored_latest_metrics: stored_latest_metrics?)
 
         candidates = by_name(candidates)
         order(candidates)
@@ -36,7 +38,11 @@ module Projects
       end
 
       def order(candidates)
-        return candidates.order_by_metric(metric_order_by, sort, lateral: lateral_metric_order?) if order_by_metric?
+        if order_by_metric?
+          return candidates.order_by_stored_metric(metric_order_by, sort) if stored_latest_metrics?
+
+          return candidates.order_by_metric(metric_order_by, sort, lateral: lateral_metric_order?)
+        end
 
         candidates.order_by("#{column_order_by}_#{sort}").with_order_id_desc
       end
@@ -44,6 +50,11 @@ module Projects
       def order_by_metric?
         order_by_type == 'metric'
       end
+
+      def stored_latest_metrics?
+        ::Ml::CandidateLatestMetric.read_for_project?(@experiment.project_id)
+      end
+      strong_memoize_attr :stored_latest_metrics?
 
       # The lateral join looks up every candidate before the sort, so huge experiments keep the table-wide subquery.
       def lateral_metric_order?

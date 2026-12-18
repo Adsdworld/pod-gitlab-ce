@@ -1,7 +1,8 @@
 import { merge } from 'lodash-es';
+import { PiniaVuePlugin } from 'pinia';
 import { createTestingPinia } from '@pinia/testing';
 import { GlButton, GlSprintf, GlLink, GlFormCheckbox } from '@gitlab/ui';
-import { nextTick } from 'vue';
+import Vue, { nextTick } from 'vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import NoteForm from '~/rapid_diffs/app/discussions/note_form.vue';
@@ -14,10 +15,16 @@ import { HTTP_STATUS_UNPROCESSABLE_ENTITY } from '~/lib/utils/http_status';
 import { COMMENT_FORM } from '~/notes/i18n';
 import { clearDraft } from '~/lib/utils/autosave';
 import { CODE_SUGGESTIONS_OFF } from '~/rapid_diffs/utils/code_suggestions';
+import CommentFieldLayout from '~/notes/components/comment_field_layout.vue';
+import { useNotes } from '~/notes/store/legacy_notes';
+import { useLegacyDiffs } from '~/diffs/stores/legacy_diffs';
+import { globalAccessorPlugin } from '~/pinia/plugins';
 
 jest.mock('~/vue_shared/components/markdown/tracking');
 jest.mock('~/lib/utils/autosave');
 jest.mock('~/alert');
+
+Vue.use(PiniaVuePlugin);
 
 describe('NoteForm', () => {
   let pinia;
@@ -34,7 +41,7 @@ describe('NoteForm', () => {
 
   const createComponent = (props = {}, provide = {}, stubs = {}) => {
     wrapper = shallowMountExtended(NoteForm, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         ...defaultProps,
         ...props,
@@ -56,7 +63,8 @@ describe('NoteForm', () => {
     defaultProps = {
       saveNote: jest.fn().mockResolvedValue(),
     };
-    pinia = createTestingPinia();
+    pinia = createTestingPinia({ plugins: [globalAccessorPlugin] });
+    useLegacyDiffs();
     window.gl = {
       GfmAutoComplete: {
         dataSources: {},
@@ -103,6 +111,18 @@ describe('NoteForm', () => {
     createComponent();
 
     expect(findEditor().attributes('data-exclude-commands')).toBe('internal_note');
+  });
+
+  it('passes the live notes store lock state to the comment field layout', async () => {
+    createComponent();
+    const findLayout = () => wrapper.findComponent(CommentFieldLayout);
+
+    expect(findLayout().props('noteableData')).toEqual({ discussion_locked: false });
+
+    useNotes().noteableData.discussion_locked = true;
+    await nextTick();
+
+    expect(findLayout().props('noteableData')).toEqual({ discussion_locked: true });
   });
 
   describe('renderMarkdownPath', () => {

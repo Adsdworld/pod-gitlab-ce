@@ -8,7 +8,11 @@ module Ci
       def find_by_id(id)
         return unless id
 
-        partition_id = Ci::Partition.current&.id
+        partition_id = if Feature.enabled?(:ci_partition_current_cache, :instance)
+                         Ci::Partition.cached_current_id
+                       else
+                         Ci::Partition.current&.id
+                       end
 
         record = find_by(id: id, partition_id: partition_id)
         return record if record

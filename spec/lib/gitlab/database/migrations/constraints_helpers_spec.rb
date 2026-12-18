@@ -394,7 +394,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
         model.copy_check_constraints(:test_table, :old_column, :new_column)
       end
 
-      it 'raises an error when the orginating column does not exist' do
+      it 'raises an error when the originating column does not exist' do
         allow(model).to receive(:column_exists?).with(:test_table, :old_column).and_return(false)
 
         error_message = /Column old_column does not exist on test_table/
@@ -418,7 +418,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#add_text_limit' do
     context 'when it is called with the default options' do
-      it 'calls add_check_constraint with an infered constraint name and validate: true' do
+      it 'calls add_check_constraint with an inferred constraint name and validate: true' do
         constraint_name = model.check_constraint_name(:test_table, :name, 'max_length')
         check = "char_length(name) <= 255"
 
@@ -452,7 +452,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#validate_text_limit' do
     context 'when constraint_name is not provided' do
-      it 'calls validate_check_constraint with an infered constraint name' do
+      it 'calls validate_check_constraint with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, :name, 'max_length')
 
         expect(model).to receive(:check_constraint_name).and_call_original
@@ -478,7 +478,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#remove_text_limit' do
     context 'when constraint_name is not provided' do
-      it 'calls remove_check_constraint with an infered constraint name' do
+      it 'calls remove_check_constraint with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, :name, 'max_length')
 
         expect(model).to receive(:check_constraint_name).and_call_original
@@ -504,7 +504,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#check_text_limit_exists?' do
     context 'when constraint_name is not provided' do
-      it 'calls check_constraint_exists? with an infered constraint name' do
+      it 'calls check_constraint_exists? with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, :name, 'max_length')
 
         expect(model).to receive(:check_constraint_name).and_call_original
@@ -575,7 +575,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#validate_not_null_constraint' do
     context 'when constraint_name is not provided' do
-      it 'calls validate_check_constraint with an infered constraint name' do
+      it 'calls validate_check_constraint with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, :name, 'not_null')
 
         expect(model).to receive(:check_constraint_name).and_call_original
@@ -601,7 +601,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#remove_not_null_constraint' do
     context 'when constraint_name is not provided' do
-      it 'calls remove_check_constraint with an infered constraint name' do
+      it 'calls remove_check_constraint with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, :name, 'not_null')
 
         expect(model).to receive(:check_constraint_name).and_call_original
@@ -627,7 +627,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#check_not_null_constraint_exists?' do
     context 'when constraint_name is not provided' do
-      it 'calls check_constraint_exists? with an infered constraint name' do
+      it 'calls check_constraint_exists? with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, :name, 'not_null')
 
         expect(model).to receive(:check_constraint_name).and_call_original
@@ -653,7 +653,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#add_multi_column_not_null_constraint' do
     context 'when it is called with the default options' do
-      it 'calls add_check_constraint with an infered constraint name and validate: true' do
+      it 'calls add_check_constraint with an inferred constraint name and validate: true' do
         constraint_name = model.check_constraint_name(:test_table, 'email_name', 'num_nonnulls')
         check = 'num_nonnulls(email, name) = 1'
 
@@ -696,7 +696,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#validate_multi_column_not_null_constraint' do
     context 'when constraint_name is not provided' do
-      it 'calls validate_check_constraint with an infered constraint name' do
+      it 'calls validate_check_constraint with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, 'email_name', 'num_nonnulls')
 
         expect(model).to receive(:check_constraint_name).and_call_original
@@ -722,7 +722,7 @@ RSpec.describe Gitlab::Database::Migrations::ConstraintsHelpers, feature_categor
 
   describe '#remove_multi_column_not_null_constraint' do
     context 'when constraint_name is not provided' do
-      it 'calls remove_check_constraint with an infered constraint name' do
+      it 'calls remove_check_constraint with an inferred constraint name' do
         constraint_name = model.check_constraint_name(:test_table, 'email_name', 'num_nonnulls')
 
         expect(model).to receive(:check_constraint_name).and_call_original

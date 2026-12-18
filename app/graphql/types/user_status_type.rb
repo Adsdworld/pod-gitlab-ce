@@ -18,6 +18,7 @@ module Types
     field :message, GraphQL::Types::String, null: true,
       description: 'User status message.'
   end
+  # rubocop: enable Graphql/AuthorizeTypes
 end
 
 Types::UserStatusType.prepend_mod_with('Types::UserStatusType')

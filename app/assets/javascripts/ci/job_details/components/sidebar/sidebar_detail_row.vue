@@ -47,7 +47,7 @@ export default {
 };
 </script>
 <template>
-  <p class="build-sidebar-item gl-flex gl-flex-col gl-gap-3 gl-leading-normal">
+  <p class="gl-detail-layout-sidebar-item gl-flex gl-flex-col gl-gap-3 gl-leading-normal">
     <component
       :is="headingTag"
       v-if="hasTitle"

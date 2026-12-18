@@ -41,13 +41,19 @@ describe('merge_e2e_frontend_test_mapping', () => {
   });
 
   describe('loadE2EMappings', () => {
-    it('returns empty object when no E2E mapping files found', () => {
-      glob.sync.mockReturnValue([]);
+    describe('when no E2E mapping files are found', () => {
+      let result;
 
-      const result = loadE2EMappings();
+      beforeEach(() => {
+        glob.sync.mockReturnValue([]);
 
-      expect(result).toEqual({});
-      expect(console.log).toHaveBeenCalledWith('No E2E mapping files found');
+        result = loadE2EMappings();
+      });
+
+      it('returns an empty object', () => {
+        expect(result).toEqual({});
+        expect(console.log).toHaveBeenCalledWith('No E2E mapping files found');
+      });
     });
 
     it('loads and merges E2E mapping files', () => {
@@ -205,28 +211,40 @@ describe('merge_e2e_frontend_test_mapping', () => {
   });
 
   describe('loadJestMapping', () => {
-    it('returns null when Jest mapping file does not exist', () => {
-      fs.existsSync.mockReturnValue(false);
+    describe('when the Jest mapping file does not exist', () => {
+      let result;
 
-      const result = loadJestMapping();
+      beforeEach(() => {
+        fs.existsSync.mockReturnValue(false);
 
-      expect(result).toBeNull();
-      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Jest mapping not found'));
+        result = loadJestMapping();
+      });
+
+      it('returns null', () => {
+        expect(result).toBeNull();
+        expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Jest mapping not found'));
+      });
     });
 
-    it('loads Jest mapping when file exists', () => {
+    describe('when the Jest mapping file exists', () => {
       const jestData = {
         'app/assets/javascripts/a.js': {
           spec: { frontend: { 'a_spec.js': 1 } },
         },
       };
-      fs.existsSync.mockReturnValue(true);
-      fs.readFileSync.mockReturnValue(JSON.stringify(jestData));
+      let result;
 
-      const result = loadJestMapping();
+      beforeEach(() => {
+        fs.existsSync.mockReturnValue(true);
+        fs.readFileSync.mockReturnValue(JSON.stringify(jestData));
 
-      expect(result).toEqual(jestData);
-      expect(console.log).toHaveBeenCalledWith('Loaded Jest mapping: 1 source files');
+        result = loadJestMapping();
+      });
+
+      it('loads the Jest mapping', () => {
+        expect(result).toEqual(jestData);
+        expect(console.log).toHaveBeenCalledWith('Loaded Jest mapping: 1 source files');
+      });
     });
 
     it('returns null on JSON parse error', () => {
@@ -399,90 +417,105 @@ describe('merge_e2e_frontend_test_mapping', () => {
       mockExit.mockRestore();
     });
 
-    it('fails when both E2E and Jest mappings are missing', () => {
-      glob.sync.mockReturnValue([]);
-      fs.existsSync.mockReturnValue(false);
-      mockExit.mockImplementation(() => {
-        throw new Error('process.exit called');
+    describe('when both E2E and Jest mappings are missing', () => {
+      beforeEach(() => {
+        glob.sync.mockReturnValue([]);
+        fs.existsSync.mockReturnValue(false);
+        mockExit.mockImplementation(() => {
+          throw new Error('process.exit called');
+        });
       });
 
-      expect(() => main()).toThrow('process.exit called');
+      it('exits with an error', () => {
+        expect(() => main()).toThrow('process.exit called');
 
-      expect(console.error).toHaveBeenCalledWith(
-        'ERROR: Both E2E and Jest mappings are missing, cannot produce merged mapping',
-      );
-      expect(process.exit).toHaveBeenCalledWith(1);
+        expect(console.error).toHaveBeenCalledWith(
+          'ERROR: Both E2E and Jest mappings are missing, cannot produce merged mapping',
+        );
+        expect(process.exit).toHaveBeenCalledWith(1);
+      });
     });
 
-    it('saves Jest mapping only when no E2E mappings exist but Jest exists', () => {
-      glob.sync.mockReturnValue([]);
+    describe('when no E2E mappings exist but a Jest mapping does', () => {
+      beforeEach(() => {
+        glob.sync.mockReturnValue([]);
 
-      const jestData = {
-        'app/assets/javascripts/a.js': {
-          spec: { frontend: { 'a_spec.js': 1 } },
-        },
-      };
+        const jestData = {
+          'app/assets/javascripts/a.js': {
+            spec: { frontend: { 'a_spec.js': 1 } },
+          },
+        };
 
-      fs.existsSync.mockImplementation((path) => {
-        return path === 'jest-test-mapping/jest-source-to-test.json';
+        fs.existsSync.mockImplementation((path) => {
+          return path === 'jest-test-mapping/jest-source-to-test.json';
+        });
+        fs.readFileSync.mockReturnValue(JSON.stringify(jestData));
+
+        main();
       });
-      fs.readFileSync.mockReturnValue(JSON.stringify(jestData));
 
-      main();
-
-      expect(console.log).toHaveBeenCalledWith('No E2E mappings found, saving Jest mapping only');
-      expect(fs.writeFileSync).toHaveBeenCalled();
+      it('saves the Jest mapping only', () => {
+        expect(console.log).toHaveBeenCalledWith('No E2E mappings found, saving Jest mapping only');
+        expect(fs.writeFileSync).toHaveBeenCalled();
+      });
     });
 
-    it('saves E2E mapping only when no Jest mapping exists', () => {
-      glob.sync.mockReturnValue(['coverage-e2e-frontend/js-coverage-by-example-test.json']);
-      fs.readFileSync.mockReturnValue(
-        JSON.stringify({
-          'qa/specs/test_spec.rb:1': ['app/assets/javascripts/a.js'],
-        }),
-      );
-      fs.existsSync.mockReturnValue(false);
+    describe('when E2E mappings exist but no Jest mapping does', () => {
+      beforeEach(() => {
+        glob.sync.mockReturnValue(['coverage-e2e-frontend/js-coverage-by-example-test.json']);
+        fs.readFileSync.mockReturnValue(
+          JSON.stringify({
+            'qa/specs/test_spec.rb:1': ['app/assets/javascripts/a.js'],
+          }),
+        );
+        fs.existsSync.mockReturnValue(false);
 
-      main();
+        main();
+      });
 
-      expect(console.log).toHaveBeenCalledWith('No Jest mapping found, saving E2E mapping only');
-      expect(fs.writeFileSync).toHaveBeenCalled();
+      it('saves the E2E mapping only', () => {
+        expect(console.log).toHaveBeenCalledWith('No Jest mapping found, saving E2E mapping only');
+        expect(fs.writeFileSync).toHaveBeenCalled();
+      });
     });
 
-    it('merges E2E and Jest mappings when both exist', () => {
-      glob.sync.mockReturnValue(['coverage-e2e-frontend/js-coverage-by-example-test.json']);
+    describe('when both mappings exist', () => {
+      beforeEach(() => {
+        glob.sync.mockReturnValue(['coverage-e2e-frontend/js-coverage-by-example-test.json']);
 
-      const e2eData = {
-        'qa/specs/test_spec.rb:1': ['app/assets/javascripts/shared.js'],
-      };
-      const jestData = {
-        'app/assets/javascripts/shared.js': {
-          spec: { frontend: { 'shared_spec.js': 1 } },
-        },
-      };
+        const e2eData = {
+          'qa/specs/test_spec.rb:1': ['app/assets/javascripts/shared.js'],
+        };
+        const jestData = {
+          'app/assets/javascripts/shared.js': {
+            spec: { frontend: { 'shared_spec.js': 1 } },
+          },
+        };
 
-      fs.existsSync.mockImplementation((path) => {
-        return path === 'jest-test-mapping/jest-source-to-test.json';
+        fs.existsSync.mockImplementation((path) => {
+          return path === 'jest-test-mapping/jest-source-to-test.json';
+        });
+
+        fs.readFileSync.mockImplementation((path) => {
+          if (path.includes('js-coverage-by-example')) {
+            return JSON.stringify(e2eData);
+          }
+          return JSON.stringify(jestData);
+        });
+
+        main();
       });
 
-      fs.readFileSync.mockImplementation((path) => {
-        if (path.includes('js-coverage-by-example')) {
-          return JSON.stringify(e2eData);
-        }
-        return JSON.stringify(jestData);
+      it('merges E2E and Jest mappings', () => {
+        expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Merged mapping:'));
+        expect(fs.writeFileSync).toHaveBeenCalled();
+
+        const writeCall = fs.writeFileSync.mock.calls[0];
+        const writtenData = JSON.parse(writeCall[1]);
+
+        expect(writtenData['app/assets/javascripts/shared.js'].spec).toBeDefined();
+        expect(writtenData['app/assets/javascripts/shared.js'].qa).toBeDefined();
       });
-
-      main();
-
-      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Merged mapping:'));
-      expect(fs.writeFileSync).toHaveBeenCalled();
-
-      // Verify merged content
-      const writeCall = fs.writeFileSync.mock.calls[0];
-      const writtenData = JSON.parse(writeCall[1]);
-
-      expect(writtenData['app/assets/javascripts/shared.js'].spec).toBeDefined();
-      expect(writtenData['app/assets/javascripts/shared.js'].qa).toBeDefined();
     });
   });
 });

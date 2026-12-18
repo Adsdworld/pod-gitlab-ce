@@ -36,9 +36,9 @@
   - !reference [.clickhouse-setup, script]
   - bundle exec rake gitlab:clickhouse:schema:load
   - section_end "setup-clickhouse"
-  # One rake invocation so Rails boots once rather than twice. Metrics run before the coverage
-  # report, which aborts the job when a new table has no rows.
-  - section_start "seeding-db" "Seeding DB and reporting fixture coverage"; bundle exec rake db:seed_fu "gitlab:seed:value_class_metrics" "gitlab:seed:coverage_report"; section_end "seeding-db";
+  # One rake invocation so Rails boots once rather than three times. Metrics run before the
+  # baseline check and the coverage report, which aborts the job when a new table has no rows.
+  - section_start "seeding-db" "Seeding DB and reporting fixture coverage"; bundle exec rake db:seed_fu "gitlab:seed:value_class_metrics" "gitlab:seed:value_class_baseline_check" "gitlab:seed:coverage_report"; section_end "seeding-db";
 run-dev-fixtures:
   extends:
     - .run-dev-fixtures
@@ -47,6 +47,7 @@ run-dev-fixtures:
     - *run-dev-fixtures-script
 
 run-dev-fixtures-ee:
+  description: "Catches broken development seeders and new tables that lack development fixtures"
   extends:
     - .run-dev-fixtures
     - .dev-fixtures:rules:ee-only

@@ -40,10 +40,10 @@ RSpec.describe ::Gitlab::Housekeeper::Substitutor do
   end
 
   describe '#perform' do
-    subject { described_class.perform(change) }
+    subject(:perform) { described_class.perform(change) }
 
     it 'replaces the placeholder text with the MR web URL' do
-      subject
+      perform
 
       expect(File.read(file_with_no_substitutions)).to eq('Content of file 1')
       expect(File.read(file_with_substitutions)).to eq('Content of file 2 gitlab.example.com')
@@ -54,8 +54,8 @@ RSpec.describe ::Gitlab::Housekeeper::Substitutor do
         change.mr_web_url = nil
       end
 
-      it do
-        expect { subject }.not_to raise_error
+      it 'does not raise an error' do
+        expect { perform }.not_to raise_error
       end
     end
 
@@ -64,8 +64,8 @@ RSpec.describe ::Gitlab::Housekeeper::Substitutor do
         change.changed_files = ['removed_file.txt']
       end
 
-      it do
-        expect { subject }.not_to raise_error
+      it 'does not raise an error' do
+        expect { perform }.not_to raise_error
       end
     end
   end

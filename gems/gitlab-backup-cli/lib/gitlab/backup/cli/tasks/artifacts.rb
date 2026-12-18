@@ -5,11 +5,17 @@ module Gitlab
     module Cli
       module Tasks
         class Artifacts < Task
-          def self.id = 'artifacts'
+          def self.id
+            'artifacts'
+          end
 
-          def human_name = 'Artifacts'
+          def human_name
+            'Artifacts'
+          end
 
-          def destination_path = 'artifacts.tar.gz'
+          def destination_path
+            'artifacts.tar.gz'
+          end
 
           private
 
@@ -17,7 +23,9 @@ module Gitlab
             Gitlab::Backup::Cli::Targets::Files.new(context, storage_path, excludes: ['tmp'])
           end
 
-          def storage_path = context.ci_job_artifacts_path
+          def storage_path
+            context.ci_job_artifacts_path
+          end
         end
       end
     end

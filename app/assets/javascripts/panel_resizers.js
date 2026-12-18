@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { __ } from '~/locale';
 import PanelWidthResizer from '~/vue_shared/components/panel_width_resizer.vue';
 
@@ -6,12 +6,11 @@ const mountResizer = (targetEl, props) => {
   const mountEl = document.createElement('div');
   targetEl.appendChild(mountEl);
 
-  return new Vue({
+  return initVueApp({
     el: mountEl,
     name: 'PanelWidthResizerRoot',
-    render(h) {
-      return h(PanelWidthResizer, { props: { targetEl, ...props } });
-    },
+    component: PanelWidthResizer,
+    props: { targetEl, ...props },
   });
 };
 

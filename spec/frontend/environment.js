@@ -10,25 +10,6 @@ const { TEST_HOST } = require('./__helpers__/test_constants');
 const { createGon } = require('./__helpers__/gon_helper');
 const { setupConsoleWatcher } = require('./__helpers__/console_watcher');
 
-// When an assertion fails, Jest reads these properties off each value it compares or prints:
-// `equals` reads `asymmetricMatch`, and pretty-format reads the React, DOM and Immutable markers.
-// A Vue 2 instance of an SFC reaches its render proxy, which warns on each of these reads that the
-// property is "referenced during render", although nothing renders. Without this ignore, the
-// console watcher reports that warning instead of the assertion's diff. Passing tests never
-// trigger it, so CI logs show no matches. vue_render_warnings_spec.js fails without it.
-// Vue 3 warns about enumeration instead (see below).
-// https://gitlab.com/gitlab-org/gitlab/-/merge_requests/246331
-const VUE2_JEST_PROBED_PROPERTIES = [
-  '\\$\\$typeof',
-  '@@__IMMUTABLE_ITERABLE__@@',
-  '@@__IMMUTABLE_RECORD__@@',
-  'asymmetricMatch',
-  'hasAttribute',
-  'nodeType',
-  'tagName',
-  'toJSON',
-].join('|');
-
 class CustomEnvironment extends TestEnvironment {
   constructor({ globalConfig, projectConfig }, context) {
     // Setup testURL so that window.location is setup properly
@@ -45,11 +26,8 @@ class CustomEnvironment extends TestEnvironment {
         // https://gitlab.com/gitlab-org/gitlab/-/issues/396779#note_1788506238
         /^\[Vue warn\]: Invalid prop/,
 
-        new RegExp(
-          `^\\[Vue warn\\]: Property or method "(${VUE2_JEST_PROBED_PROPERTIES})" is not defined on the instance but referenced during render`,
-        ),
-        // Vue 3 warns from its `ownKeys` trap when Jest enumerates an instance instead. It names
-        // no property, so it cannot be narrowed like the one above.
+        // When an assertion fails, Jest enumerates each value it compares or prints. Vue warns from
+        // its `ownKeys` trap when that value is a component instance, which would hide the diff.
         /^\[Vue warn\]: Avoid app logic that relies on enumerating keys on a component instance/,
 
         // Pinia's Vue 2 plugin overwrites `pinia._a` with the current component instance on every

@@ -8,6 +8,8 @@ module Types
       graphql_name 'CodeQualityReportSummary'
       description 'Code Quality report for a pipeline'
 
+      authorize_granular_token parent_authorizes: :read_pipeline
+
       field :count, GraphQL::Types::Int, null: true,
         description: 'Total number of Code Quality reports.'
       ::Gitlab::Ci::Reports::CodequalityReports::SEVERITY_PRIORITIES.each_key do |status|

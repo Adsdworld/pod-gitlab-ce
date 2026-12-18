@@ -32,6 +32,31 @@ RSpec.describe NavHelper, feature_category: :navigation do
     end
   end
 
+  describe '#page_gutter_class' do
+    using RSpec::Parameterized::TableSyntax
+
+    let(:issue) { build_stubbed(:issue, issue_trait) }
+
+    subject { helper.page_gutter_class }
+
+    before do
+      allow(helper).to receive(:current_path?).and_return(false)
+      allow(helper).to receive(:current_path?).with('incidents#show').and_return(true)
+      allow(helper).to receive(:current_controller?).and_call_original
+      allow(helper).to receive(:current_controller?).with('issues', 'incidents').and_return(true)
+      assign(:issue, issue)
+    end
+
+    where(:issue_trait, :expected) do
+      :incident | ['page-gutter', '']
+      :ticket   | %w[page-gutter right-sidebar-expanded]
+    end
+
+    with_them do
+      it { is_expected.to eq(expected) }
+    end
+  end
+
   describe '#super_sidebar_loading_state_class' do
     context 'when super_sidebar_collapsed cookie is true' do
       before do
