@@ -3,7 +3,7 @@
 # they bring the system packages, Ruby and the gems. The build context is the root of the repository.
 #
 # Targets: webservice, sidekiq, toolbox, workhorse
-ARG GITLAB_VERSION=v19.6.4
+ARG GITLAB_VERSION=v19.7.0
 ARG CNG=registry.gitlab.com/gitlab-org/build/cng
 ARG NODE_VERSION=22.23.1
 ARG GO_VERSION=1.25.10

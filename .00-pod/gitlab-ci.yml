@@ -18,7 +18,7 @@ stages:
 
 variables:
   GIT_DEPTH: "50"
-  GITLAB_VERSION: v19.6.4
+  GITLAB_VERSION: v19.7.0
   CNG: registry.gitlab.com/gitlab-org/build/cng
   IMAGE_PREFIX: pod-gitlab
 
@@ -37,7 +37,7 @@ ruby-syntax:
     entrypoint: [""]
   script:
     # the files we changed compared with the release
-    - git fetch --depth 1 origin upstream/19.6
+    - git fetch --depth 1 origin upstream/19.7
     - git diff --name-only --diff-filter=AM FETCH_HEAD HEAD -- '*.rb' | xargs -r -n1 ruby -wc
 
 compose:
