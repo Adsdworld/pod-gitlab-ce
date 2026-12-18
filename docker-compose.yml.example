@@ -370,6 +370,7 @@ services:
       LOCAL_CERTS: ${LOCAL_CERTS-1}
       DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN-}
       FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
+      TUNNEL_PROXY_FROM: ${TUNNEL_PROXY_FROM-}
     command: [/bin/sh, /caddy.sh]
     # HTTPS only: the port 80 of Caddy is not published
     ports: ["${CADDY_HTTPS_PORT:-443}:443"]
@@ -383,7 +384,52 @@ services:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.5
         aliases: ["gitlab.${DOMAIN}", "registry.${DOMAIN}"]
 
+  # Optional (docker compose --profile tunnel up -d): a server with a public address, the entry, sends the
+  # traffic of HTTPS to this stack through WireGuard. The tunnel is opened from here, so a stack behind a box
+  # without port forwarding, or behind CGNAT, can be reached. The interface lives in the network of Caddy, which
+  # then answers on the address of the tunnel; only the address of the entry goes through it (split tunnel).
+  tunnel:
+    profiles: [tunnel]
+    image: ${TUNNEL_IMAGE:-alpine:3}
+    restart: always
+    network_mode: service:caddy
+    cap_add: [NET_ADMIN]
+    environment:
+      WG_PRIVATE_KEY: ${WG_PRIVATE_KEY-}
+      WG_ADDRESS: ${WG_ADDRESS:-10.99.0.2/24}
+      WG_PEER_PUBLIC_KEY: ${WG_PEER_PUBLIC_KEY-}
+      WG_ENDPOINT: ${WG_ENDPOINT-}
+      WG_ALLOWED_IPS: ${WG_ALLOWED_IPS:-10.99.0.1/32}
+      WG_KEEPALIVE: ${WG_KEEPALIVE:-25}
+      WG_MTU: ${WG_MTU:-1380}
+    command: [/bin/sh, /tunnel.sh]
+    configs:
+      - source: tunnel
+        target: /tunnel.sh
+    depends_on: [caddy]
+
 configs:
+  tunnel:
+    content: |
+      #!/bin/sh
+      # WireGuard in the network of Caddy. Only WG_ALLOWED_IPS goes through it, the rest keeps its route
+      set -eu
+      : "$${WG_PRIVATE_KEY:?set WG_PRIVATE_KEY}" "$${WG_PEER_PUBLIC_KEY:?set WG_PEER_PUBLIC_KEY}" "$${WG_ENDPOINT:?set WG_ENDPOINT}"
+      apk add --no-cache wireguard-tools > /dev/null
+      up() {
+        ip link del wg0 2> /dev/null || true
+        ip link add wg0 type wireguard
+        ( umask 077; printf '%s\n' "$$WG_PRIVATE_KEY" > /tmp/wg.key )
+        wg set wg0 private-key /tmp/wg.key peer "$$WG_PEER_PUBLIC_KEY" endpoint "$$WG_ENDPOINT" \
+          allowed-ips "$$WG_ALLOWED_IPS" persistent-keepalive "$$WG_KEEPALIVE"
+        rm -f /tmp/wg.key
+        ip address add "$$WG_ADDRESS" dev wg0
+        ip link set wg0 mtu "$$WG_MTU" up
+        for r in $$(printf '%s' "$$WG_ALLOWED_IPS" | tr ',' ' '); do ip route replace "$$r" dev wg0; done
+      }
+      up
+      # the interface is gone when Caddy is recreated
+      while sleep 10; do ip link show wg0 > /dev/null 2>&1 || up; done
   tenant:
     content: |
       set -eu
@@ -936,12 +982,26 @@ configs:
       groups() {
         tr 'A-Z' 'a-z' < /apphosts/groups 2> /dev/null | grep -E '^[a-z0-9-]+$$' | sort -u || true
       }
+      # behind the tunnel, the entry sends the PROXY protocol, so that GitLab sees the address of the visitor
+      # and not the one of the entry. Only the addresses of TUNNEL_PROXY_FROM may send it
+      servers=
+      if [ -n "$${TUNNEL_PROXY_FROM-}" ]; then
+        servers=" servers :443 {
+        listener_wrappers {
+         proxy_protocol {
+          allow $$TUNNEL_PROXY_FROM
+         }
+         tls
+        }
+       }"
+      fi
       write() {
       if [ -n "$$DUCKDNS_API_TOKEN" ]; then
         LOCAL_CERTS=
         cat > $$f <<EOF
       {
        acme_dns duckdns {env.DUCKDNS_API_TOKEN}
+      $$servers
       }
       *.$$DOMAIN {
        @gitlab host gitlab.$$DOMAIN
@@ -968,7 +1028,7 @@ configs:
       local_certs=
       [ -z "$$LOCAL_CERTS" ] || local_certs=local_certs
       # a certificate for each application at its first visit, only under <owner>.apps.k3s.DOMAIN
-      printf '{\n %s\n on_demand_tls {\n  ask http://localhost:9123\n }\n}\n' "$$local_certs" > $$f
+      printf '{\n %s\n%s\n on_demand_tls {\n  ask http://localhost:9123\n }\n}\n' "$$local_certs" "$$servers" > $$f
       re=$$(printf '%s' "$$DOMAIN" | sed 's/\./[.]/g')
       printf 'http://localhost:9123 {\n @ok vars_regexp {query.domain} ^[a-z0-9-]+[.][a-z0-9-]+[.]apps[.]k3s[.]%s$$\n respond @ok 200\n respond 403\n}\n' "$$re" >> $$f
       site "https://" "tls {
