@@ -14,6 +14,12 @@ module Ci
 
       private
 
+      # @note Scheduled pipelines run as the owner, `user`. On a composite token request, that's the scoped
+      #   human alone, without the service account.
+      def allowed_to_save?
+        super && !::Gitlab::Auth::Identity.scoped_by_composite_token?(user)
+      end
+
       def authorize_message
         _('The current user is not authorized to create the pipeline schedule')
       end

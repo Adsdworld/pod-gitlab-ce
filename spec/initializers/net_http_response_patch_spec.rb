@@ -75,6 +75,19 @@ RSpec.describe 'Net::HTTPResponse patch header read timeout', feature_category: 
             /Request timed out after reading headers for 0\.[0-9]+ seconds/)
         end
       end
+
+      context 'when the headers pass the total size limit' do
+        let(:server_response) { "#{"Header: #{'a' * 100}\n" * 20}\nHello World\n" }
+
+        before do
+          stub_const('Gitlab::HTTP_V2::BufferedIo::MAX_HEADERS_BYTES', 1024)
+        end
+
+        it 'raises an error' do
+          expect { each_response_header }.to raise_error(Gitlab::HTTP::ResponseHeadersTooLarge,
+            'Response headers are larger than 1024 bytes')
+        end
+      end
     end
   end
 end

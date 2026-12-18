@@ -23,6 +23,10 @@ module Gitlab
 
     class BufferedIo < parent_class
       HEADER_READ_TIMEOUT = 20
+      MAX_HEADER_LINE_BYTES = 100 * 1024
+      MAX_HEADERS_BYTES = 300 * 1024
+      MAX_HEADERS_COUNT = 1000
+      CHUNK_FRAMING_BYTES = 16
 
       # rubocop: disable Style/RedundantReturn
       # rubocop: disable Cop/LineBreakAfterGuardClauses
@@ -40,14 +44,16 @@ module Gitlab
                   "Request timed out after reading headers for #{elapsed} seconds"
               end
 
+              check_line_size!(@rbuf.bytesize - @rbuf_offset)
+
               offset = @rbuf.bytesize
               rbuf_fill
             end
 
-            return rbuf_consume(idx + terminator.bytesize - @rbuf_offset)
+            return count_line(rbuf_consume(idx + terminator.bytesize - @rbuf_offset))
           rescue EOFError
             raise unless ignore_eof
-            return rbuf_consume(@rbuf.size)
+            return count_line(rbuf_consume(@rbuf.size))
           end
         else
           begin
@@ -57,19 +63,59 @@ module Gitlab
                   "Request timed out after reading headers for #{elapsed} seconds"
               end
 
+              check_line_size!(@rbuf.bytesize)
+
               rbuf_fill
             end
 
-            return rbuf_consume(idx + terminator.size)
+            return count_line(rbuf_consume(idx + terminator.size))
           rescue EOFError
             raise unless ignore_eof
-            return rbuf_consume(@rbuf.size)
+            return count_line(rbuf_consume(@rbuf.size))
           end
         end
       end
       # rubocop: enable Style/RedundantReturn
       # rubocop: enable Cop/LineBreakAfterGuardClauses
       # rubocop: enable Layout/EmptyLineAfterGuardClause
+
+      # A body read gives back what it read, so the chunk-size lines of a long chunked body
+      # do not use up MAX_HEADERS_BYTES. Interim responses and trailers have no body, so they do.
+      def read(len, *)
+        result = super
+        @line_bytes = [line_bytes - len - CHUNK_FRAMING_BYTES, 0].max
+        result
+      end
+
+      def write(*)
+        @line_bytes = 0
+        super
+      end
+
+      private
+
+      def line_bytes
+        @line_bytes || 0
+      end
+
+      def count_line(line)
+        return line unless line
+
+        check_line_size!(line.bytesize)
+
+        @line_bytes = line_bytes + line.bytesize
+        return line unless @line_bytes > MAX_HEADERS_BYTES
+
+        raise Gitlab::HTTP_V2::ResponseHeadersTooLarge,
+          "Response headers are larger than #{MAX_HEADERS_BYTES} bytes"
+      end
+
+      def check_line_size!(bytes)
+        return unless bytes > MAX_HEADER_LINE_BYTES
+
+        raise Gitlab::HTTP_V2::ResponseHeadersTooLarge,
+          "Response header line is larger than #{MAX_HEADER_LINE_BYTES} bytes"
+      end
     end
   end
 end

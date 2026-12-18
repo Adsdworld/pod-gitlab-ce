@@ -67,6 +67,39 @@ RSpec.describe Ci::PipelineSchedules::CreateService, feature_category: :continuo
         expect(result.success?).to be(true)
       end
 
+      context 'when the user acts through a composite identity token', :request_store do
+        let(:human) { create(:user, maintainer_of: project) }
+        let(:service_account) do
+          create(:user, :service_account, composite_identity_enforced: true, maintainer_of: project)
+        end
+
+        subject(:service) { described_class.new(project, human, params) }
+
+        before do
+          # Mirrors Gitlab::Auth::AuthFinders, which links the service account and hands the
+          # scoped human to the request as current_user.
+          ::Gitlab::Auth::Identity.new(service_account).link!(human)
+          human.composite_identity_enforced!
+        end
+
+        it 'does not create the schedule', :aggregate_failures do
+          result = nil
+
+          expect { result = service.execute }.not_to change { Ci::PipelineSchedule.count }
+          expect(result.error?).to be(true)
+          expect(result.message)
+            .to match_array([_('The current user is not authorized to create the pipeline schedule')])
+        end
+
+        context 'when the human is loaded without the request override, as in a background job' do
+          subject(:service) { described_class.new(project, User.find(human.id), params) }
+
+          it 'creates the schedule' do
+            expect(service.execute.success?).to be(true)
+          end
+        end
+      end
+
       context 'when the ref is ambiguous' do
         let(:ref) { 'ambiguous' }
 

@@ -7,10 +7,10 @@ module Gitlab
 
     def self.highlight(
       blob_name, blob_content, language: nil, plain: false, context: {}, used_on: :blob,
-      suppress_line_ids: nil)
+      suppress_line_ids: nil, refuse_on_timeout: false)
       new(blob_name, blob_content, language: language)
         .highlight(blob_content, continue: false, plain: plain, context: context, used_on: used_on,
-          suppress_line_ids: suppress_line_ids)
+          suppress_line_ids: suppress_line_ids, refuse_on_timeout: refuse_on_timeout)
     end
 
     def self.too_large?(size)
@@ -30,14 +30,19 @@ module Gitlab
       )
     end
 
-    def highlight(text, continue: false, plain: false, context: {}, used_on: :blob, suppress_line_ids: nil)
+    def highlight(
+      text, continue: false, plain: false, context: {}, used_on: :blob, suppress_line_ids: nil,
+      refuse_on_timeout: false)
       @context = context
+      @refuse_on_timeout = refuse_on_timeout
+      @refused = false
 
       plain ||= self.class.too_large?(text.length)
 
       highlighted_text = highlight_text(text, continue: continue, plain: plain, used_on: used_on,
         suppress_line_ids: suppress_line_ids)
-      highlighted_text = link_dependencies(text, highlighted_text, used_on: used_on) if blob_name
+      # A refusal carries no file content, so there are no dependencies in it to link.
+      highlighted_text = link_dependencies(text, highlighted_text, used_on: used_on) if blob_name && !@refused
       highlighted_text
     end
 
@@ -76,6 +81,17 @@ module Gitlab
     end
 
     def highlight_plain(text, suppress_line_ids: false)
+      highlighted = with_render_timeout(text, message: 'Plain highlighting timeout.') do
+        format_plain(text, suppress_line_ids: suppress_line_ids)
+      end
+      return highlighted if highlighted
+
+      @refused = true
+
+      refusal_line_span(suppress_line_ids: suppress_line_ids)
+    end
+
+    def format_plain(text, suppress_line_ids: false)
       @formatter.format(Rouge::Lexers::PlainText.lex(text), **context, suppress_line_ids:).html_safe
     end
 
@@ -114,10 +130,40 @@ module Gitlab
       result
     end
 
+    def refusal_line_span(suppress_line_ids: false)
+      format_plain(
+        _('This file could not be displayed because it took too long to render.'),
+        suppress_line_ids: suppress_line_ids
+      )
+    end
+
     def link_dependencies(text, highlighted_text, used_on: :blob)
       return highlighted_text unless dependency_linker
 
-      Gitlab::DependencyLinker.link(blob_name, text, highlighted_text, used_on: used_on, linker: dependency_linker)
+      # Dropping the links still leaves the highlighted file complete, so this is not a refusal.
+      with_render_timeout(text, message: 'Dependency linking timeout.', linker: dependency_linker.name) do
+        Gitlab::DependencyLinker.link(blob_name, text, highlighted_text, used_on: used_on, linker: dependency_linker)
+      end || highlighted_text
+    end
+
+    # Returns nil on timeout, so only callers that opted in are bounded.
+    def with_render_timeout(text, **log_payload)
+      return yield unless @refuse_on_timeout
+
+      begin
+        Gitlab::RenderTimeout.timeout { yield }
+      rescue Timeout::Error => e
+        ErrorTracking.log_exception(
+          e,
+          **log_payload,
+          text_length: text.length,
+          # Cost tracks line count rather than byte size, so this is the field that
+          # predicts the failure.
+          line_count: text.count("\n")
+        )
+
+        nil
+      end
     end
 
     def dependency_linker

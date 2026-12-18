@@ -382,6 +382,24 @@ RSpec.describe Notes::UpdateService, feature_category: :team_planning do
       end
     end
 
+    context 'when a diff note has a base_sha that does not resolve to a commit' do
+      let_it_be(:project) { create(:project, :public, :repository, group: group) }
+      let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+
+      let(:diff_note) do
+        create(:diff_note_on_merge_request, project: project, noteable: merge_request, author: user).tap do |note|
+          broken_position = Gitlab::Diff::Position.new(note.position.to_h.merge(base_sha: 'origin/main'))
+          note.update_columns(original_position: broken_position, position: broken_position)
+        end
+      end
+
+      it 'updates the note' do
+        updated_note = described_class.new(project, user, note: 'updated text').execute(DiffNote.find(diff_note.id))
+
+        expect(updated_note.reload.note).to eq('updated text')
+      end
+    end
+
     context 'todos' do
       shared_examples 'does not update todos' do
         it 'keep todos' do

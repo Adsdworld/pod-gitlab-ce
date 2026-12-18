@@ -16,15 +16,21 @@ module Net
     # - Pass along the `start_time` to `Gitlab::HTTP_V2::BufferedIo`, so we can raise a timeout
     #   if reading the headers takes too long.
     # - Limit the regexes to avoid ReDoS attacks.
+    # - Limit the number of header lines read through `Gitlab::HTTP_V2::BufferedIo`.
     def self.each_response_header(sock)
       start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       key = value = nil
+      line_count = 0
       while true
         uses_buffered_io = sock.is_a?(Gitlab::HTTP_V2::BufferedIo)
 
         line = uses_buffered_io ? sock.readuntil("\n", true, start_time) : sock.readuntil("\n", true)
         line = line.sub(/\s{0,10}\z/, '')
         break if line.empty?
+        if uses_buffered_io && (line_count += 1) > Gitlab::HTTP_V2::BufferedIo::MAX_HEADERS_COUNT
+          raise Gitlab::HTTP_V2::ResponseHeadersTooLarge,
+            "Response has more than #{Gitlab::HTTP_V2::BufferedIo::MAX_HEADERS_COUNT} header lines"
+        end
         if line[0] == ?\s or line[0] == ?\t and value
           # rubocop:disable Gitlab/NoCodeCoverageComment
           # simplecov:disable

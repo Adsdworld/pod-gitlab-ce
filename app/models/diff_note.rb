@@ -16,12 +16,13 @@ class DiffNote < Note
 
   validates :original_position, presence: true
   validates :position, presence: true
-  validates :line_code, presence: true, line_code: true, if: :on_text?
+  validates :line_code, presence: true, line_code: true, if: :on_text?, unless: :unresolvable_position_shas_on_create?
   # We need to evaluate the `noteable` types when running the validation since
   # EE might have added a type when the module was prepended
   validates :noteable_type, inclusion: { in: ->(_note) { noteable_types } }
   validate :positions_complete
   validate :verify_supported, unless: :importing?
+  validate :position_shas_resolvable, on: :create
 
   validate :validate_diff_file_and_line, on: :create, if: :requires_diff_file_validation_during_import?
 
@@ -92,6 +93,10 @@ class DiffNote < Note
       next if for_design?
 
       position&.diff_file(repository)
+    # Same failure as fetch_diff_file for notes saved before SHA validation.
+    rescue GRPC::FailedPrecondition => e
+      Gitlab::ErrorTracking.track_exception(e, note_id: id)
+      nil
     end
   end
 
@@ -146,7 +151,7 @@ class DiffNote < Note
   end
 
   def latest_diff_file_path
-    latest_diff_file.file_path
+    latest_diff_file&.file_path
   end
 
   def raw_truncated_diff_lines
@@ -192,6 +197,12 @@ class DiffNote < Note
     file&.unfold_diff_lines(position)
 
     file
+  # Gitaly fails the diff when base_sha does not resolve to a commit. Render the
+  # discussion without its diff instead of failing the whole discussions request.
+  # This handles notes created before SHA validation.
+  rescue GRPC::FailedPrecondition => e
+    Gitlab::ErrorTracking.track_exception(e, note_id: id)
+    nil
   end
 
   def supported?
@@ -200,6 +211,7 @@ class DiffNote < Note
 
   def set_line_code
     return if line_code.present?
+    return if unresolvable_position_shas_on_create?
 
     current_position = position
     return unless current_position
@@ -217,5 +229,51 @@ class DiffNote < Note
     return if original_position&.complete? && position&.complete?
 
     errors.add(:position, "is incomplete")
+  end
+
+  # Tracing a position, or computing its line code, raises when its SHAs do not
+  # resolve, so both are skipped and position_shas_resolvable rejects the note.
+  def update_position
+    return if unresolvable_position_shas.any?
+
+    super
+  end
+
+  # Unresolvable SHAs are saved and then fail in create_diff_file or on render.
+  def position_shas_resolvable
+    return unless unresolvable_position_shas_on_create?
+
+    unresolvable_position_shas.each do |attribute|
+      errors.add(:position, "#{attribute} must be a commit SHA that exists in the repository")
+    end
+  end
+
+  # position_shas_resolvable reports these, so line_code is neither set nor validated. Replies copy
+  # the position of their discussion's first note, so they cannot introduce new SHAs.
+  def unresolvable_position_shas_on_create?
+    return false unless new_record? && !importing? && !for_design?
+
+    unresolvable_position_shas.any? && discussion_first_note == self
+  end
+
+  # A blank base_sha (orphaned branch) and a blank-ref base_sha or start_sha (initial commit) are valid.
+  def unresolvable_position_shas
+    return [] unless original_position
+
+    shas = original_position.to_h.slice(:base_sha, :start_sha, :head_sha)
+
+    strong_memoize_with(:unresolvable_position_shas, shas) do
+      current_refs = noteable&.diff_refs
+      next [] if current_refs && shas == {
+        base_sha: current_refs.base_sha, start_sha: current_refs.start_sha, head_sha: current_refs.head_sha
+      }
+
+      shas.filter_map do |attribute, sha|
+        next if sha.blank? || (attribute != :head_sha && Gitlab::Git.blank_ref?(sha))
+        next if Commit.valid_hash?(sha) && repository.commit(sha)
+
+        attribute
+      end
+    end
   end
 end

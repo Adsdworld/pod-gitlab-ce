@@ -18,6 +18,9 @@ GitLab Premium and GitLab Ultimate support more granular protections for pushing
 Administrators can grant permission to modify and push to protected branches only to deploy keys,
 instead of specific users.
 
+In push, merge, and unprotect access levels, `group_id` and `deploy_key_id` are `null` if you cannot
+view the group or deploy key. In that case, `access_level_description` is `Group` or `Deploy key`.
+
 ## Rate limits
 
 {{< history >}}

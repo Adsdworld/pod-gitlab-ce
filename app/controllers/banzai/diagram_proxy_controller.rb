@@ -9,6 +9,12 @@ module Banzai
   # * Banzai::Filter::PlantumlFilter           (cached)
   # * Banzai::Filter::DiagramProxyPostFilter   (run during post-process, on every request)
   class DiagramProxyController < ApplicationController
+    RESPONSE_HEADERS = {
+      'Content-Disposition' => 'attachment',
+      'Content-Security-Policy' => "sandbox; default-src 'none'"
+    }.freeze
+    FORWARDED_RESPONSE_HEADERS = %w[Content-Type Content-Length].freeze
+
     skip_before_action :authenticate_user!
     skip_before_action :enforce_terms!
     skip_before_action :check_two_factor_requirement
@@ -36,8 +42,10 @@ module Banzai
         allow_redirects: true,
         ssrf_filter: true,
         # rubocop:disable Naming/InclusiveLanguage -- existing setting
-        allowed_endpoints: Gitlab::CurrentSettings.outbound_local_requests_whitelist
+        allowed_endpoints: Gitlab::CurrentSettings.outbound_local_requests_whitelist,
         # rubocop:enable Naming/InclusiveLanguage
+        response_headers: RESPONSE_HEADERS,
+        restrict_forwarded_response_headers: { enabled: true, allow_list: FORWARDED_RESPONSE_HEADERS }
       ))
       head :ok
     end

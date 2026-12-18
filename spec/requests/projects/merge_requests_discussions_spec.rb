@@ -44,6 +44,27 @@ RSpec.describe 'merge requests discussions', feature_category: :source_code_mana
       expect(response).to have_gitlab_http_status(:ok)
     end
 
+    context 'when a diff note has a base_sha that does not resolve to a commit' do
+      let!(:note) { create(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+      let!(:broken_diff_note) do
+        create(:diff_note_on_merge_request, noteable: merge_request, project: project).tap do |diff_note|
+          diff_note.note_diff_file&.destroy!
+          diff_note.update_column(
+            :original_position,
+            Gitlab::Diff::Position.new(diff_note.original_position.to_h.merge(base_sha: 'origin/main'))
+          )
+        end
+      end
+
+      it 'still renders the other discussions', :aggregate_failures do
+        send_request
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.flat_map { |discussion| discussion['notes'].pluck('id') })
+          .to include(note.id.to_s, broken_diff_note.id.to_s)
+      end
+    end
+
     it 'limits Gitaly queries', :request_store do
       Gitlab::GitalyClient.allow_n_plus_1_calls do
         create_list(:diff_note_on_merge_request, 7, noteable: merge_request, project: merge_request.project)

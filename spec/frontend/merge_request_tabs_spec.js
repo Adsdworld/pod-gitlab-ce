@@ -699,6 +699,18 @@ describe('MergeRequestTabs', () => {
         });
         expect(testContext.class.mergeRequestPipelinesTable).toBe(initVueApp.mock.results[0].value);
       });
+
+      it('provides the mounted merge request URL to the pipelines table', () => {
+        window.gon.gitlab_url = 'https://gitlab.example.com/git';
+        gl.mrWidgetData = { merge_request_path: '/git/group/project/-/merge_requests/5' };
+
+        testContext.class.mountPipelinesView();
+
+        const [[options]] = initVueApp.mock.calls;
+        expect(options.provide.mergeRequestPath).toBe(
+          'https://gitlab.example.com/git/group/project/-/merge_requests/5',
+        );
+      });
     });
   });
 

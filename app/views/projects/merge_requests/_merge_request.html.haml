@@ -28,7 +28,7 @@
           %span.issuable-authored.gl-inline-block{ class: '!gl-text-subtle' }
             &middot;
             #{s_('IssueList|created %{timeAgoString} by %{user}').html_safe % { timeAgoString: time_ago_with_tooltip(merge_request.created_at, placement: 'bottom'), user: link_to_member(merge_request.author, avatar: false, extra_class: '!gl-text-subtle') }}
-          - if merge_request.milestone
+          - if merge_request.milestone && can?(current_user, :read_milestone, merge_request.milestone)
             %span.issuable-milestone.gl-inline-block
               &nbsp;
               = link_to project_merge_requests_path(merge_request.project, milestone_title: merge_request.milestone.title), class: '!gl-text-subtle', data: { html: 'true', toggle: 'tooltip', title: milestone_tooltip_due_date(merge_request.milestone) } do

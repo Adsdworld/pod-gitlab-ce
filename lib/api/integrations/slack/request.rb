@@ -15,7 +15,7 @@ module API
         # with a signature value that we compute according to the steps in:
         # https://api.slack.com/authentication/verifying-requests-from-slack.
         def self.verify!(request)
-          return false unless Gitlab::CurrentSettings.slack_app_signing_secret
+          return false if Gitlab::CurrentSettings.slack_app_signing_secret.blank?
 
           headers = request.headers
           timestamp = headers[VERIFICATION_TIMESTAMP_HEADER]

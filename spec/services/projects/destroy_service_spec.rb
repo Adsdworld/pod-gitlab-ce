@@ -919,11 +919,26 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
       # 3. Design repository
 
       it 'Repositories::DestroyService is called for existing repos' do
+        project.find_or_create_design_management_repository
+
         expect_next_instances_of(::Repositories::DestroyService, 3) do |instance|
           expect(instance).to receive(:execute).and_return(status: :success)
         end
 
         trash_project_repositories!
+      end
+
+      context 'when design_management_repository does not exist' do
+        it 'skips design repository removal and does not create a record', :aggregate_failures do
+          expect(project.design_management_repository).to be_nil
+
+          expect_next_instances_of(::Repositories::DestroyService, 2) do |instance|
+            expect(instance).to receive(:execute).and_return(status: :success)
+          end
+
+          expect { trash_project_repositories! }.not_to change { DesignManagement::Repository.count }
+          expect(project.reload.design_management_repository).to be_nil
+        end
       end
 
       context 'when the removal has errors' do
@@ -967,6 +982,13 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
       project.design_repository.create_if_not_exists
 
       expect { destroy_project(project, user, {}) }.to change { project.design_repository.exists? }.from(true).to(false)
+    end
+
+    it 'does not create a design repository record when none exists' do
+      expect(project.design_management_repository).to be_nil
+      expect(project).not_to receive(:create_design_management_repository)
+
+      destroy_project(project, user, {})
     end
   end
 

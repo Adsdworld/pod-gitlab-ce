@@ -1170,6 +1170,37 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
         pipeline = Ci::Pipeline.find(json_response['id'])
         expect(pipeline.user_id).to eq(service_account.id)
       end
+
+      context 'when the ref is protected from the service account', :clean_gitlab_redis_cache do
+        before do
+          create(:protected_branch, project: project, name: project.default_branch)
+        end
+
+        it 'does not create a pipeline' do
+          expect do
+            post api("/projects/#{project.id}/pipeline", user, oauth_access_token: token),
+              params: { ref: project.default_branch }
+          end.not_to change { Ci::Pipeline.count }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']['base'].first)
+            .to include("You do not have sufficient permission to run a pipeline on '#{project.default_branch}'")
+        end
+
+        context 'when the service account is allowed on the ref' do
+          before do
+            project.add_maintainer(service_account)
+          end
+
+          it 'creates the pipeline as the service account' do
+            post api("/projects/#{project.id}/pipeline", user, oauth_access_token: token),
+              params: { ref: project.default_branch }
+
+            expect(response).to have_gitlab_http_status(:created)
+            expect(Ci::Pipeline.find(json_response['id']).user_id).to eq(service_account.id)
+          end
+        end
+      end
     end
   end
 

@@ -64,6 +64,10 @@ module WorkItems
               true
             end
 
+            def supports_move_action?
+              true
+            end
+
             def configurable?
               false
             end

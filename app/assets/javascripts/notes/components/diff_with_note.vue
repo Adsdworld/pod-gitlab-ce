@@ -225,7 +225,7 @@ export default {
     </div>
     <div v-else class="diff-content">
       <diff-viewer
-        v-if="!isFileDiscussion"
+        v-if="!isFileDiscussion && discussion.diff_file"
         :diff-file="discussion.diff_file"
         :diff-mode="diffMode"
         :diff-viewer-mode="diffViewerMode"

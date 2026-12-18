@@ -14,11 +14,6 @@ module Gitlab
       globally_enabled_for_analytics?
     end
 
-    # contributions_new is fed by Siphon from events, so it is empty unless events replicate.
-    def self.enabled_for_contributions?(group = nil)
-      enabled_for_analytics?(group) && siphon_enabled?('events')
-    end
-
     def self.globally_enabled_for_analytics?
       configured? && ::Gitlab::CurrentSettings.current_application_settings.use_clickhouse_for_analytics?
     end
@@ -32,6 +27,8 @@ module Gitlab
     #
     # @param table_name [String, Symbol, nil] PostgreSQL table name, as in db/siphon/tables/<table>.yml
     # @return [Boolean]
+    # @raise [ClickHouse::Client::Error, *Gitlab::HTTP::HTTP_ERRORS] when the probe fails, so each caller
+    #   decides what an unknown state means for it
     def self.siphon_enabled?(table_name = nil)
       return false unless configured?
       return true if siphon_cache.read(siphon_cache_key(table_name))
@@ -48,9 +45,6 @@ module Gitlab
       # rubocop: enable CodeReuse/ActiveRecord
 
       ::ClickHouse::Client.select(query.limit(1), :main).any?
-    rescue ::ClickHouse::Client::Error, *Gitlab::HTTP::HTTP_ERRORS => e
-      ::Gitlab::ErrorTracking.log_exception(e)
-      false
     end
     private_class_method :siphon_replicating?
 

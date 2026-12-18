@@ -8,6 +8,7 @@ module Gitlab
     RedirectionTooDeep = Class.new(StandardError)
     ReadTotalTimeout = Class.new(Net::ReadTimeout)
     HeaderReadTimeout = Class.new(Net::ReadTimeout)
+    ResponseHeadersTooLarge = Class.new(Net::HTTPBadResponse)
     SilentModeBlockedError = Class.new(StandardError)
     ResponseSizeTooLarge = Class.new(StandardError)
     MaxDecompressionSizeError = Class.new(StandardError)

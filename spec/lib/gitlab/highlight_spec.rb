@@ -20,6 +20,7 @@ RSpec.describe Gitlab::Highlight do
   end
 
   describe '#highlight' do
+    let(:refusal) { _('This file could not be displayed because it took too long to render.') }
     let(:plain_text_file_name) { "test.txt" }
     let(:plain_text_content) { "plain text contents" }
     let(:file_name) { 'test.lisp' }
@@ -149,11 +150,11 @@ RSpec.describe Gitlab::Highlight do
 
       expect(Gitlab::DependencyLinker).to receive(:link)
         .with(
-          'file.name', 'Contents', anything,
+          'Gemfile', 'Contents', anything,
           used_on: :blob, linker: Gitlab::DependencyLinker::GemfileLinker
         ).and_call_original
 
-      described_class.highlight('file.name', 'Contents')
+      described_class.highlight('Gemfile', 'Contents')
     end
 
     context 'when reusing a highlighter' do
@@ -241,6 +242,148 @@ RSpec.describe Gitlab::Highlight do
         )
 
         highlight
+      end
+
+      it 'leaves the plain fallback unbounded unless the caller opts in' do
+        expect(highlight).to include('id="LC1"').and exclude(refusal)
+      end
+
+      context 'when the caller opts in and the plain fallback also times out' do
+        subject(:highlight) do
+          described_class.new('file.rb', 'begin', language: 'ruby').highlight('Content', refuse_on_timeout: true)
+        end
+
+        it 'refuses to render rather than raising' do
+          expect(highlight).to eq(%(<span id="LC1" class="line" data-lang="plaintext">#{refusal}</span>))
+        end
+      end
+    end
+
+    context 'plain highlighting', feature_category: :source_code_management do
+      let(:text) { "<b>aaaa</b>\n" * 10 }
+      let(:highlighter) { described_class.new('file.txt', text) }
+
+      subject(:highlight) { highlighter.highlight(text, plain: true, refuse_on_timeout: true) }
+
+      it 'bounds the formatting pass with a render timeout' do
+        expect(Gitlab::RenderTimeout).to receive(:timeout).and_call_original
+
+        highlight
+      end
+
+      # The budget was measured against blobs, so callers that have not been measured
+      # against it keep the unbounded behaviour rather than inheriting a refusal.
+      it 'does not bound the pass for callers that do not opt in' do
+        expect(Gitlab::RenderTimeout).not_to receive(:timeout)
+
+        highlighter.highlight(text, plain: true)
+      end
+
+      context 'on timeout' do
+        before do
+          allow(Gitlab::RenderTimeout).to receive(:timeout).and_raise(Timeout::Error)
+          allow(Gitlab::ErrorTracking).to receive(:log_exception)
+        end
+
+        it 'logs a warning with timeout message' do
+          expect(Gitlab::ErrorTracking).to receive(:log_exception).with(
+            instance_of(Timeout::Error),
+            {
+              message: 'Plain highlighting timeout.',
+              text_length: text.length,
+              line_count: 10
+            }
+          )
+
+          highlight
+        end
+
+        # Re-emitting the blob would repeat the escaping and unicode passes that make up
+        # most of the cost of the pass that just timed out. The wrapper is kept because
+        # bare text renders as a collapsed, zero-height run.
+        it 'refuses to render rather than re-emitting the content', :aggregate_failures do
+          expect(highlight).to eq(%(<span id="LC1" class="line" data-lang="plaintext">#{refusal}</span>))
+          expect(highlight).to be_html_safe
+        end
+
+        it 'omits the line ID when suppress_line_ids is true' do
+          highlighted = highlighter.highlight(text, plain: true, suppress_line_ids: true, refuse_on_timeout: true)
+
+          expect(highlighted).to eq(%(<span class="line" data-lang="plaintext">#{refusal}</span>))
+        end
+
+        it 'uses the line number supplied in the context' do
+          highlighted = highlighter.highlight(text, plain: true, context: { line_number: 7 }, refuse_on_timeout: true)
+
+          expect(highlighted).to include('id="LC7"')
+        end
+
+        # The linker maps ranges from the source text onto the highlighted markup, so
+        # running it over a refusal would splice tags at meaningless offsets.
+        it 'does not link dependencies into the refusal', :aggregate_failures do
+          expect(Gitlab::DependencyLinker).not_to receive(:link)
+          expect(Gitlab::RenderTimeout).to receive(:timeout).once.and_raise(Timeout::Error)
+          expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
+            .with(anything, hash_including(message: 'Dependency linking timeout.'))
+
+          described_class.new('Gemfile', text).highlight(text, plain: true, refuse_on_timeout: true)
+        end
+      end
+    end
+
+    context 'dependency linking', feature_category: :source_code_management do
+      let(:text) { "gem 'rails'\n" }
+      let(:highlighter) { described_class.new('Gemfile', text) }
+
+      subject(:highlight) { highlighter.highlight(text, plain: true, refuse_on_timeout: true) }
+
+      # Linking is superlinear in line count and far more expensive than the formatting
+      # pass it follows, so it needs a budget of its own.
+      it 'bounds the linking pass with a render timeout', :aggregate_failures do
+        # One budget for the formatting pass, one for the linking pass.
+        expect(Gitlab::RenderTimeout).to receive(:timeout).twice.and_call_original
+
+        expect(highlight).to include('<a')
+      end
+
+      it 'does not bound the pass for callers that do not opt in', :aggregate_failures do
+        expect(Gitlab::RenderTimeout).not_to receive(:timeout)
+
+        expect(highlighter.highlight(text, plain: true)).to include('<a')
+      end
+
+      it 'skips the pass entirely for a file with no linker' do
+        expect(Gitlab::DependencyLinker).not_to receive(:link)
+
+        described_class.new('file.txt', text).highlight(text, plain: true, refuse_on_timeout: true)
+      end
+
+      context 'on timeout' do
+        before do
+          allow(Gitlab::DependencyLinker).to receive(:link).and_raise(Timeout::Error)
+          allow(Gitlab::ErrorTracking).to receive(:log_exception)
+        end
+
+        it 'logs a warning naming the linker that timed out' do
+          expect(Gitlab::ErrorTracking).to receive(:log_exception).with(
+            instance_of(Timeout::Error),
+            {
+              message: 'Dependency linking timeout.',
+              linker: 'Gitlab::DependencyLinker::GemfileLinker',
+              text_length: text.length,
+              line_count: 1
+            }
+          )
+
+          highlight
+        end
+
+        # Links are additive, so dropping them still leaves the highlighted file complete.
+        # This is why linking degrades instead of refusing the way the formatting pass does.
+        it 'returns the highlighted content without links', :aggregate_failures do
+          expect(highlight).to include('id="LC1"', 'rails')
+          expect(highlight).to exclude('<a', refusal)
+        end
       end
     end
 

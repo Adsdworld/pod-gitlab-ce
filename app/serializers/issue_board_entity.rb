@@ -22,7 +22,7 @@ class IssueBoardEntity < Grape::Entity
     API::Entities::Project.represent issue.project, only: [:id, :path, :path_with_namespace]
   end
 
-  expose :milestone, if: ->(issue) { issue.milestone } do |issue|
+  expose :milestone, if: ->(issue) { can?(request.current_user, :read_milestone, issue.milestone) } do |issue|
     API::Entities::Milestone.represent issue.milestone, only: [:id, :title]
   end
 

@@ -104,6 +104,36 @@ describe('app/assets/javascripts/blob/csv/csv_viewer.vue', () => {
     });
   });
 
+  describe('when the CSV has more cells than the render limit', () => {
+    beforeEach(async () => {
+      const wideRows = Array.from({ length: 1000 }, () => Array(100).fill('1'));
+      jest.spyOn(Papa, 'parse').mockReturnValue({ data: wideRows, errors: [] });
+      createComponent();
+      await nextTick();
+    });
+
+    it('renders only the rows that fit in the cell limit', () => {
+      expect(findCsvTable().props('items')).toHaveLength(400);
+    });
+
+    it('renders large csv text', () => {
+      expect(findLargeCsvText().exists()).toBe(true);
+    });
+  });
+
+  describe('when the first row alone has more cells than the render limit', () => {
+    beforeEach(async () => {
+      jest.spyOn(Papa, 'parse').mockReturnValue({ data: [Array(40001).fill('1')], errors: [] });
+      createComponent({ mountFunction: mountExtended });
+      await nextTick();
+    });
+
+    it('renders the large csv text instead of the empty table text', () => {
+      expect(wrapper.text()).not.toContain('No CSV data to display.');
+      expect(findLargeCsvText().exists()).toBe(true);
+    });
+  });
+
   describe('when csv prop is path and indicates a remote file', () => {
     it('should render call parse with download flag true', async () => {
       const path = 'path/to/remote/file.csv';

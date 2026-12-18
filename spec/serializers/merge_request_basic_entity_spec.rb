@@ -45,4 +45,14 @@ RSpec.describe MergeRequestBasicEntity, feature_category: :code_review_workflow 
       )
     end
   end
+
+  describe 'milestone' do
+    let(:represent) do
+      ->(merge_request, user) {
+        described_class.new(merge_request, request: EntityRequest.new(current_user: user)).as_json
+      }
+    end
+
+    it_behaves_like 'exposes the issuable milestone only when readable #security', :merge_request, :source_project
+  end
 end

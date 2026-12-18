@@ -1402,6 +1402,31 @@ RSpec.describe TodoService, feature_category: :notifications do
         end
       end
 
+      context 'when a recipient cannot read the merge request' do
+        let(:mr_by_non_member) { create(:merge_request, source_project: project, author: non_member, assignees: [john_doe]) }
+
+        it 'creates a pending todo only for the recipients who can read it' do
+          service.new_review(mr_by_non_member, member)
+
+          should_create_todo(user: john_doe, author: member, target: mr_by_non_member, action: Todo::REVIEW_SUBMITTED)
+          should_not_create_todo(user: non_member, author: member, target: mr_by_non_member, action: Todo::REVIEW_SUBMITTED)
+        end
+
+        context 'when no recipient can read it' do
+          let(:mr_by_non_member) { create(:merge_request, source_project: project, author: non_member, assignees: []) }
+
+          it 'raises nothing and leaves the review to-do items of other users pending' do
+            review = create(:review, merge_request: mr_by_non_member, project: project, author: member)
+            other = create(:todo, :pending, :review_submitted, user: john_doe, project: project,
+              target: mr_by_non_member, author: member, created_at: 11.minutes.ago)
+
+            should_not_create_any_todo { service.new_review(mr_by_non_member, member, review: review) }
+
+            expect(other.reload).to be_pending
+          end
+        end
+      end
+
       context 'when merge request assignee is the review author' do
         it 'does not create a pending todo for reviewed merge request author' do
           service.new_review(assigned_mr, john_doe)
@@ -1868,7 +1893,7 @@ RSpec.describe TodoService, feature_category: :notifications do
 
   describe '#create_request_review_todo' do
     let(:target) { create(:merge_request, author: author, source_project: project) }
-    let(:reviewer) { create(:user) }
+    let(:reviewer) { member }
 
     it 'creates a todo for reviewer' do
       service.create_request_review_todo(target, author, reviewer)
@@ -1878,6 +1903,10 @@ RSpec.describe TodoService, feature_category: :notifications do
 
     it 'does not create a todo if reviewer is the current user' do
       should_not_create_any_todo { service.create_request_review_todo(target, reviewer, reviewer) }
+    end
+
+    it 'does not create a todo if the reviewer cannot read the merge request' do
+      should_not_create_any_todo { service.create_request_review_todo(target, author, non_member) }
     end
   end
 

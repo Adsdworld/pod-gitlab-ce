@@ -11,6 +11,30 @@ RSpec.describe Banzai::DiagramProxyController, feature_category: :markdown do
     [command, params]
   end
 
+  shared_examples 'serves the diagram as an inert attachment' do
+    it 'forces download and sandboxes the response' do
+      request
+
+      _command, params = decode_send_data(response)
+
+      expect(params['ResponseHeaders']).to eq(
+        'Content-Disposition' => ['attachment'],
+        'Content-Security-Policy' => ["sandbox; default-src 'none'"]
+      )
+    end
+
+    it 'forwards only content headers from the diagram service' do
+      request
+
+      _command, params = decode_send_data(response)
+
+      expect(params['RestrictForwardedResponseHeaders']).to eq(
+        'Enabled' => true,
+        'AllowList' => %w[Content-Type Content-Length]
+      )
+    end
+  end
+
   let_it_be(:user) { create(:user) }
 
   let(:diagram_type) { 'plantuml' }
@@ -48,6 +72,8 @@ RSpec.describe Banzai::DiagramProxyController, feature_category: :markdown do
         expect(params['SSRFFilter']).to be(true)
         expect(params['AllowedEndpoints']).to eq([])
       end
+
+      it_behaves_like 'serves the diagram as an inert attachment'
     end
 
     context 'with a valid kroki key and matching user' do
@@ -70,6 +96,8 @@ RSpec.describe Banzai::DiagramProxyController, feature_category: :markdown do
         expect(params['SSRFFilter']).to be(true)
         expect(params['AllowedEndpoints']).to eq([])
       end
+
+      it_behaves_like 'serves the diagram as an inert attachment'
     end
 
     context 'when no key parameter is provided' do
@@ -164,6 +192,8 @@ RSpec.describe Banzai::DiagramProxyController, feature_category: :markdown do
 
         expect(command).to eq('send-url')
       end
+
+      it_behaves_like 'serves the diagram as an inert attachment'
     end
 
     context 'when outbound local requests allowlist is configured' do

@@ -349,7 +349,7 @@ module Ci
       added, _, versions_count = with_redis do |redis|
         redis.multi do |transaction|
           transaction.sadd?(key, Digest::SHA256.hexdigest(new_version))
-          transaction.expire(key, RUNNER_VERSIONS_WINDOW.to_i, nx: true)
+          Gitlab::Redis::Compat.nx(transaction, key, RUNNER_VERSIONS_WINDOW.to_i)
           transaction.scard(key)
         end
       end

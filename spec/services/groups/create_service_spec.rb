@@ -549,4 +549,23 @@ RSpec.describe Groups::CreateService, '#execute', feature_category: :groups_and_
       end
     end
   end
+
+  context 'with crm_source_group_id' do
+    let_it_be(:source_group) { create(:group, :private) }
+    let(:extra_params) { { crm_source_group_id: source_group.id } }
+
+    it 'does not set a contact source the user cannot read contacts in' do
+      expect(created_group.crm_settings&.source_group_id).to be_nil
+    end
+
+    context 'when the user can read contacts in the source group' do
+      before_all do
+        source_group.add_reporter(user)
+      end
+
+      it 'sets the contact source' do
+        expect(created_group.crm_settings.source_group_id).to eq(source_group.id)
+      end
+    end
+  end
 end

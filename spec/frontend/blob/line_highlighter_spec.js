@@ -68,6 +68,17 @@ describe('LineHighlighter', () => {
       }
     });
 
+    it.each`
+      hash                                     | lookups
+      ${'#L20-100'}                            | ${6}
+      ${'#L9007199254740992-9007199254740993'} | ${0}
+    `('stops a range from $hash at the last line on the page', ({ hash, lookups }) => {
+      const lineElementsSpy = jest.spyOn(LineHighlighter.prototype, 'lineElements');
+      new LineHighlighter({ hash });
+
+      expect(lineElementsSpy).toHaveBeenCalledTimes(lookups);
+    });
+
     it('adds top/bottom border classes only to the range boundaries', () => {
       new LineHighlighter({ hash: '#L5-25' });
 

@@ -51,6 +51,53 @@ RSpec.describe Issues::DuplicateService, feature_category: :team_planning do
       end
     end
 
+    context 'when the user can comment on but cannot update the canonical issue' do
+      let_it_be(:user) { create(:user) }
+      let_it_be(:canonical_project) { create(:project, :public) }
+
+      before do
+        duplicate_project.add_reporter(user)
+      end
+
+      shared_examples 'marks only the duplicate issue' do
+        it 'closes and marks the duplicate issue without the duplicate note on the canonical issue #security' do
+          expect(SystemNoteService).to receive(:mark_duplicate_issue).and_call_original
+          expect(SystemNoteService).not_to receive(:mark_canonical_issue_of_duplicate)
+
+          subject.execute(duplicate_issue, canonical_issue)
+
+          expect(duplicate_issue.reload).to be_closed
+          expect(duplicate_issue.duplicated_to).to eq(canonical_issue)
+        end
+      end
+
+      it_behaves_like 'marks only the duplicate issue'
+
+      context 'when the user is a guest of the canonical project' do
+        before_all do
+          canonical_project.add_guest(user)
+        end
+
+        it_behaves_like 'marks only the duplicate issue'
+      end
+    end
+
+    context 'when the user authored the canonical issue but is not a member of its project' do
+      let_it_be(:canonical_project) { create(:project, :public) }
+      let(:canonical_issue) { create(:issue, project: canonical_project, author: user) }
+
+      before do
+        duplicate_project.add_reporter(user)
+      end
+
+      it 'adds a system note to the canonical issue' do
+        expect(SystemNoteService)
+          .to receive(:mark_canonical_issue_of_duplicate).with(canonical_issue, canonical_project, user, duplicate_issue)
+
+        subject.execute(duplicate_issue, canonical_issue)
+      end
+    end
+
     context 'when the user can mark the issue as a duplicate' do
       before do
         canonical_project.add_reporter(user)

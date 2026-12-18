@@ -44,7 +44,8 @@ module API
             .execute
             .preload(:push_access_levels, :merge_access_levels)
 
-        present paginate(protected_branches), with: Entities::ProtectedBranch, project: user_project
+        present paginate(protected_branches), with: Entities::ProtectedBranch, project: user_project,
+          current_user: current_user
       end
       # rubocop: enable CodeReuse/ActiveRecord
 
@@ -67,7 +68,7 @@ module API
 
         protected_branch = user_project.protected_branches.find_by!(name: params[:name])
 
-        present protected_branch, with: Entities::ProtectedBranch, project: user_project
+        present protected_branch, with: Entities::ProtectedBranch, project: user_project, current_user: current_user
       end
       # rubocop: enable CodeReuse/ActiveRecord
 
@@ -120,7 +121,7 @@ module API
         protected_branch = api_service.create
 
         if protected_branch.persisted?
-          present protected_branch, with: Entities::ProtectedBranch, project: user_project
+          present protected_branch, with: Entities::ProtectedBranch, project: user_project, current_user: current_user
         else
           render_api_error!(protected_branch.errors.full_messages, 422)
         end
@@ -165,7 +166,7 @@ module API
         protected_branch = api_service.update(protected_branch)
 
         if protected_branch.valid?
-          present protected_branch, with: Entities::ProtectedBranch, project: user_project
+          present protected_branch, with: Entities::ProtectedBranch, project: user_project, current_user: current_user
         else
           render_api_error!(protected_branch.errors.full_messages, 422)
         end

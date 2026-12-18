@@ -13,7 +13,9 @@ class LinkedIssueEntity < Grape::Entity
 
   expose :state
 
-  expose :milestone, using: API::Entities::Milestone
+  expose :milestone, using: API::Entities::Milestone do |link|
+    link.milestone if can?(current_user, :read_milestone, link.milestone)
+  end
 
   expose :weight
 

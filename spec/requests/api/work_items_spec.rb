@@ -609,6 +609,23 @@ RSpec.describe API::WorkItems, feature_category: :portfolio_management do
       end
     end
 
+    context 'when an item references a milestone from an unrelated private group #security' do
+      let_it_be(:public_project) { create(:project, :public) }
+      let_it_be(:private_milestone) { create(:milestone, group: create(:group, :private)) }
+      let_it_be(:stale_work_item, freeze: false) { create(:work_item, project: public_project) }
+
+      before do
+        stale_work_item.update_column(:milestone_id, private_milestone.id)
+      end
+
+      it 'does not expose the milestone to an anonymous caller', :aggregate_failures do
+        get api("/projects/#{public_project.id}/-/work_items"), params: { fields: 'features', features: 'milestone' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(features_json_for(stale_work_item)).to include('milestone' => nil)
+      end
+    end
+
     it 'supports unescaped project full paths' do
       get api("/projects/#{project.full_path}/-/work_items", user)
 

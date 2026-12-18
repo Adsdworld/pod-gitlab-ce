@@ -42,11 +42,10 @@ module Gitlab
       private
 
       def valid_token?
-        ActiveSupport::SecurityUtils.secure_compare(
-          Gitlab::CurrentSettings.current_application_settings
-            .slack_app_verification_token,
-          params[:token]
-        )
+        verification_token = Gitlab::CurrentSettings.current_application_settings.slack_app_verification_token
+        return false if verification_token.blank?
+
+        ActiveSupport::SecurityUtils.secure_compare(verification_token, params[:token].to_s)
       end
 
       def help_command?

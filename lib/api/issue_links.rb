@@ -72,7 +72,7 @@ module API
                    .execute
 
         if result[:status] == :success
-          present result[:created_references].first, with: Entities::IssueLink
+          present result[:created_references].first, with: Entities::IssueLink, current_user: current_user
         else
           render_api_error!(result[:message], result[:http_status])
         end
@@ -97,7 +97,7 @@ module API
         linked_issue = issue_link.source == issue ? issue_link.target : issue_link.source
         find_project_issue(linked_issue.iid.to_s, linked_issue.project_id.to_s)
 
-        present issue_link, with: Entities::IssueLink
+        present issue_link, with: Entities::IssueLink, current_user: current_user
       end
 
       desc 'Delete an issue link' do
@@ -126,7 +126,7 @@ module API
           .execute
 
         if result[:status] == :success
-          present issue_link, with: Entities::IssueLink
+          present issue_link, with: Entities::IssueLink, current_user: current_user
         else
           render_api_error!(result[:message], result[:http_status])
         end
