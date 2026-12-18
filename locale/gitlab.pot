@@ -5133,6 +5133,9 @@ msgstr ""
 msgid "AccessTokens|Not eligible to rotate tokens with permissions not held by the user"
 msgstr ""
 
+msgid "AccessTokens|Not permitted to rotate"
+msgstr ""
+
 msgid "AccessTokens|Only my personal projects"
 msgstr ""
 
@@ -8949,10 +8952,22 @@ msgstr ""
 msgid "AiCommitMessage|An unexpected error has occurred. Please try again."
 msgstr ""
 
+msgid "AiFlowSchedules|Credits are shared across %{namespace}, so other projects in it might be affected too."
+msgstr ""
+
+msgid "AiFlowSchedules|Credits are shared across this GitLab instance, so other projects might be affected too."
+msgstr ""
+
 msgid "AiFlowSchedules|Error: %{error}"
 msgstr ""
 
+msgid "AiFlowSchedules|Experiment and beta features are turned off for the instance or group."
+msgstr ""
+
 msgid "AiFlowSchedules|Failure count: %{count} of %{max}. The schedule will be deactivated after %{max} consecutive failures."
+msgstr ""
+
+msgid "AiFlowSchedules|Flow execution is turned off for this project."
 msgstr ""
 
 msgid "AiFlowSchedules|Flow schedule deactivated: %{description}"
@@ -8961,7 +8976,28 @@ msgstr ""
 msgid "AiFlowSchedules|Flow schedule failed: %{description}"
 msgstr ""
 
+msgid "AiFlowSchedules|GitLab is skipping scheduled runs in project %{project} because no GitLab Credits remain for this billing period."
+msgstr ""
+
 msgid "AiFlowSchedules|Last error: %{error}"
+msgstr ""
+
+msgid "AiFlowSchedules|No GitLab Credits remain for this billing period."
+msgstr ""
+
+msgid "AiFlowSchedules|Review the affected automations in %{link_start}%{menu_path}%{link_end}."
+msgstr ""
+
+msgid "AiFlowSchedules|Review the affected automations in %{menu_path}: %{url}"
+msgstr ""
+
+msgid "AiFlowSchedules|Scheduled automations are not running in %{project}"
+msgstr ""
+
+msgid "AiFlowSchedules|Scheduled automations are turned off for this project."
+msgstr ""
+
+msgid "AiFlowSchedules|Scheduled runs start again when credits are available. GitLab doesn't email you for each skipped run."
 msgstr ""
 
 msgid "AiFlowSchedules|The flow schedule \"%{description}\" in project %{project} failed to execute."
@@ -34515,6 +34551,12 @@ msgstr ""
 msgid "DuoAgentPlatform|Takes a few seconds..."
 msgstr ""
 
+msgid "DuoAgentPlatform|The \"%{title}\" feature is not set up for the instance. To set up this feature, contact your GitLab administrator."
+msgstr ""
+
+msgid "DuoAgentPlatform|The \"%{title}\" feature is not turned on for the instance. To turn on this feature, contact your GitLab administrator."
+msgstr ""
+
 msgid "DuoAgentPlatform|The repository is empty. Push a first commit, then return here to generate a config file."
 msgstr ""
 
@@ -35989,6 +36031,9 @@ msgid "DuoAgentsPlatform|Sessions"
 msgstr ""
 
 msgid "DuoAgentsPlatform|Set work item status"
+msgstr ""
+
+msgid "DuoAgentsPlatform|Skipped %{timeAgo}"
 msgstr ""
 
 msgid "DuoAgentsPlatform|Software Factory"
@@ -46452,6 +46497,9 @@ msgid "GroupSettings|When selected, built-in templates appear in the template se
 msgstr ""
 
 msgid "GroupSettings|When you turn on this setting, the GitLab Duo Agent Platform and external applications can access your data through MCP clients."
+msgstr ""
+
+msgid "GroupSettings|You don't have permission to use this group as the contact source, or customer relations is turned off in that group."
 msgstr ""
 
 msgid "GroupSettings|You must have the Owner role in the target group"
@@ -92110,6 +92158,9 @@ msgid "This field is required"
 msgstr ""
 
 msgid "This field is required."
+msgstr ""
+
+msgid "This file could not be displayed because it took too long to render."
 msgstr ""
 
 msgid "This file was linked in the page URL and will appear as the first one in the list"

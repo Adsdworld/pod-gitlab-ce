@@ -1,3 +1,4 @@
+import { print } from 'graphql';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -130,6 +131,10 @@ describe('Source Viewer component', () => {
 
   describe('rendering', () => {
     describe('Blame information', () => {
+      it('does not request commit title HTML, which blame never renders', () => {
+        expect(print(blameDataQuery)).not.toContain('titleHtml');
+      });
+
       it('passes the blame groups covering a chunk to that chunk', async () => {
         await triggerChunkAppear();
 

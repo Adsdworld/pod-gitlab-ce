@@ -15,7 +15,9 @@ class IssuableSidebarBasicEntity < Grape::Entity
     issuable.to_reference(issuable.project, full: true)
   end
 
-  expose :milestone, using: ::API::Entities::Milestone
+  expose :milestone, using: ::API::Entities::Milestone do |issuable|
+    issuable.milestone if can?(current_user, :read_milestone, issuable.milestone)
+  end
   expose :labels, using: LabelEntity
 
   expose :current_user, if: ->(_issuable) { current_user } do

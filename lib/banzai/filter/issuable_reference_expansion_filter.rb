@@ -59,7 +59,7 @@ module Banzai
         summary = []
 
         summary << assignees_text(issuable) if issuable.supports_assignee?
-        summary << milestone_text(issuable.milestone) if issuable.supports_milestone?
+        summary << milestone_text(issuable.milestone) if issuable.supports_milestone? && can_read_milestone?(issuable)
         summary << health_status_text(issuable.health_status) if issuable.supports_health_status?
 
         node.content = [node.content, *summary].compact_blank.join(' • ')
@@ -82,6 +82,10 @@ module Banzai
 
       def milestone_text(milestone)
         milestone&.title
+      end
+
+      def can_read_milestone?(issuable)
+        Ability.allowed?(current_user, :read_milestone, issuable.milestone)
       end
 
       def health_status_text(health_status)

@@ -41,27 +41,6 @@ RSpec.describe Gitlab::ClickHouse, feature_category: :database do
     end
   end
 
-  describe '.enabled_for_contributions?' do
-    using RSpec::Parameterized::TableSyntax
-
-    subject { described_class.enabled_for_contributions? }
-
-    where(:analytics_enabled, :siphon_enabled, :expected) do
-      true  | true  | true
-      true  | false | false
-      false | true  | false
-    end
-
-    with_them do
-      before do
-        allow(described_class).to receive(:enabled_for_analytics?).and_return(analytics_enabled)
-        allow(described_class).to receive(:siphon_enabled?).with('events').and_return(siphon_enabled)
-      end
-
-      it { is_expected.to eq(expected) }
-    end
-  end
-
   describe '.siphon_enabled?' do
     let(:table_name) { 'duo_workflows_workflows' }
 
@@ -126,11 +105,13 @@ RSpec.describe Gitlab::ClickHouse, feature_category: :database do
               allow(::ClickHouse::Client).to receive(:select).and_raise(error)
             end
 
-            it 'logs the exception and returns false without caching' do
-              expect(Gitlab::ErrorTracking).to receive(:log_exception).with(error).twice
+            it 'raises without logging or caching' do
+              expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
 
-              expect(described_class.siphon_enabled?(table_name)).to be(false)
-              expect(described_class.siphon_enabled?(table_name)).to be(false)
+              2.times do
+                expect { described_class.siphon_enabled?(table_name) }
+                  .to raise_error(error_class, 'boom')
+              end
             end
           end
         end

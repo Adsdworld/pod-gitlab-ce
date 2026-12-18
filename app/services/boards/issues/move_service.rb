@@ -32,7 +32,7 @@ module Boards
       private
 
       def present_issue_entity(issue)
-        ::API::Entities::Issue.represent(issue)
+        ::API::Entities::Issue.represent(issue, current_user: current_user)
       end
 
       def execute_multiple_empty_result

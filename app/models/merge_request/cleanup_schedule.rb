@@ -29,6 +29,10 @@ class MergeRequest::CleanupSchedule < ApplicationRecord
       transition running: :unstarted
     end
 
+    event :retry_later do
+      transition running: :unstarted
+    end
+
     event :complete do
       transition running: :completed
     end
@@ -39,6 +43,11 @@ class MergeRequest::CleanupSchedule < ApplicationRecord
 
     before_transition to: [:completed] do |cleanup_schedule, _transition|
       cleanup_schedule.completed_at = Time.current
+    end
+
+    # Must run before the failed_count increment below, so the delay is based on the failures so far.
+    before_transition on: :retry_later do |cleanup_schedule, _transition|
+      cleanup_schedule.scheduled_at = cleanup_schedule.failed_count.hours.from_now
     end
 
     before_transition from: :running, to: [:unstarted, :failed] do |cleanup_schedule, _transition|

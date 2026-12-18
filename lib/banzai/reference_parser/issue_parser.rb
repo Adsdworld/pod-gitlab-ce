@@ -37,7 +37,10 @@ module Banzai
             project: [:namespace, :project_feature, :route]
           }
         ]
-        includes << :milestone if context.options[:extended_preload]
+        # The milestone's parent is loaded for the read_milestone check in IssuableReferenceExpansionFilter
+        if context.options[:extended_preload]
+          includes << { milestone: [:group, { project: [:namespace, :project_feature] }] }
+        end
 
         includes
       end

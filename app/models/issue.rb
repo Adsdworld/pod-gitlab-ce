@@ -247,7 +247,8 @@ class Issue < ApplicationRecord
   scope :with_alert_management_alerts, -> { joins(:alert_management_alert) }
   scope :with_api_entity_associations, -> {
     preload(:timelogs, :closed_by, :assignees, :author, :issuable_severity,
-      :labels, namespace: [{ parent: :route }, :route], milestone: { project: [:route, { namespace: :route }] },
+      :labels, namespace: [{ parent: :route }, :route],
+      milestone: [:group, { project: [:route, { namespace: :route }] }],
       project: [:project_namespace, :project_feature, :route, { group: :route }, { namespace: :route }],
       duplicated_to: { project: [:project_feature] }
     )

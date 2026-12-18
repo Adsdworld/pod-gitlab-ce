@@ -32,6 +32,43 @@ RSpec.describe API::Todos, feature_category: :source_code_management do
   let_it_be(:award_emoji_2) { create(:award_emoji, awardable: pending_1.target, user: author_1, name: AwardEmoji::THUMBS_UP) }
   let_it_be(:award_emoji_3) { create(:award_emoji, awardable: pending_2.target, user: author_2, name: AwardEmoji::THUMBS_DOWN) }
 
+  describe 'GET /todos target milestone #security' do
+    it 'exposes private project milestones to the todo owner' do
+      issue_milestone = create(:milestone, project: project_2)
+      mr_milestone = create(:milestone, project: project_1)
+      Issue.find(pending_2.target_id).update!(milestone: issue_milestone)
+      MergeRequest.find(merge_request.id).update!(milestone: mr_milestone)
+
+      get api('/todos', john_doe)
+
+      targets = json_response.index_by { |todo| todo['id'] }.transform_values { |todo| todo['target'] }
+      expect(targets[pending_2.id]['milestone']).to include('id' => issue_milestone.id)
+      expect(targets[merge_request_todo.id]['milestone']).to include('id' => mr_milestone.id)
+    end
+
+    it 'hides a milestone from a group the todo owner cannot read' do
+      stale_milestone = create(:milestone, group: create(:group, :private))
+      Issue.find(pending_2.target_id).update_column(:milestone_id, stale_milestone.id)
+      MergeRequest.find(merge_request.id).update_column(:milestone_id, stale_milestone.id)
+
+      get api('/todos', john_doe)
+
+      targets = json_response.index_by { |todo| todo['id'] }.transform_values { |todo| todo['target'] }
+      expect(targets[pending_2.id]['milestone']).to be_nil
+      expect(targets[merge_request_todo.id]['milestone']).to be_nil
+    end
+
+    it 'does not compute can_merge for merge request targets' do
+      project_1.add_maintainer(john_doe)
+      expect(merge_request.can_be_merged_by?(john_doe)).to be(true)
+
+      get api('/todos', john_doe)
+
+      target = json_response.find { |todo| todo['id'] == merge_request_todo.id }['target']
+      expect(target['user']).to eq('can_merge' => false)
+    end
+  end
+
   describe 'GET /todos' do
     context 'when unauthenticated' do
       it 'returns authentication error' do
@@ -466,10 +503,65 @@ RSpec.describe API::Todos, feature_category: :source_code_management do
           .to change { john_doe.todos_pending_count }.by(-1)
       end
 
-      it 'returns 404 if the todo does not belong to the current user' do
-        post api("/todos/#{pending_1.id}/mark_as_done", author_1)
+      shared_examples 'a to-do that cannot be marked as done' do
+        it 'returns 404 and keeps the to-do pending' do
+          post api("/todos/#{todo.id}/mark_as_done", user)
 
-        expect(response).to have_gitlab_http_status(:not_found)
+          expect(response).to have_gitlab_http_status(:not_found)
+          expect(json_response['message']).to eq('404 Todo Not Found')
+          expect(todo.reload).to be_pending
+        end
+      end
+
+      context 'when the todo does not exist' do
+        it 'returns 404' do
+          post api("/todos/#{non_existing_record_id}/mark_as_done", john_doe)
+
+          expect(response).to have_gitlab_http_status(:not_found)
+          expect(json_response['message']).to eq('404 Todo Not Found')
+        end
+      end
+
+      context 'when the todo does not belong to the current user' do
+        let(:todo) { pending_1 }
+        let(:user) { author_1 }
+
+        it_behaves_like 'a to-do that cannot be marked as done'
+      end
+
+      context 'when the current user cannot read the target of the todo' do
+        let_it_be(:guest) { create(:user, guest_of: project_1) }
+        let(:user) { guest }
+
+        context 'when the target is in a project the user is not a member of' do
+          let_it_be(:private_project) { create(:project, :private, group: group_2) }
+          let_it_be(:private_merge_request) { create(:merge_request, source_project: private_project) }
+          let_it_be(:todo) do
+            create(:todo, project: private_project, author: author_1, user: guest, target: private_merge_request)
+          end
+
+          it_behaves_like 'a to-do that cannot be marked as done'
+        end
+
+        context 'when the target is a confidential issue' do
+          let_it_be(:confidential_issue) { create(:issue, :confidential, project: project_1) }
+          let_it_be(:todo) do
+            create(:todo, :mentioned, project: project_1, author: author_1, user: guest, target: confidential_issue)
+          end
+
+          it_behaves_like 'a to-do that cannot be marked as done'
+        end
+
+        context 'when the todo was raised by an internal note' do
+          let_it_be(:public_issue) { create(:issue, project: project_1) }
+          let_it_be(:internal_note) { create(:note, :confidential, noteable: public_issue, project: project_1) }
+          let_it_be(:todo) do
+            create(:todo, :mentioned, project: project_1, author: author_1, user: guest, target: public_issue,
+              note: internal_note)
+          end
+
+          it_behaves_like 'a to-do that cannot be marked as done'
+        end
       end
     end
   end

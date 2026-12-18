@@ -2160,8 +2160,9 @@ module Ci
       # Refer to this discussion for more details: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/188008#note_2517290181
       return false unless access.can_update_branch?(merge_request.target_branch)
 
-      project.protected_for?(merge_request.source_branch) &&
-        project.protected_for?(merge_request.target_branch)
+      # Qualify as branch refs, otherwise a missing branch's bare name resolves to a same-named tag.
+      project.protected_for?(Gitlab::Git::BRANCH_REF_PREFIX + merge_request.source_branch) &&
+        project.protected_for?(Gitlab::Git::BRANCH_REF_PREFIX + merge_request.target_branch)
 
     rescue Repository::AmbiguousRefError
       false

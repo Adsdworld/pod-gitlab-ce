@@ -7,6 +7,12 @@ module WorkItems
 
     NotAvailableError = StandardError.new('This feature is currently behind a feature flag and it is not available.')
 
+    def initialize(relation, resource_parent = nil, fields = [], user = nil)
+      super(relation, resource_parent, fields)
+
+      @user = user
+    end
+
     def email(mail_to_user)
       Notify.export_work_items_csv_email(mail_to_user, resource_parent, csv_data, csv_builder.status).deliver_now
     end
@@ -47,7 +53,10 @@ module WorkItems
         'State' => ->(work_item) { work_item.closed? ? 'Closed' : 'Open' },
         'Confidential' => ->(work_item) { work_item.confidential? ? 'Yes' : 'No' },
         'Locked' => ->(work_item) { widget_value_for(work_item, :notes, :discussion_locked?) ? 'Yes' : 'No' },
-        'Milestone' => ->(work_item) { widget_value_for(work_item, :milestone)&.title },
+        'Milestone' => ->(work_item) do
+          milestone = widget_value_for(work_item, :milestone)
+          milestone.title if Ability.allowed?(@user, :read_milestone, milestone)
+        end,
         'Labels' => ->(work_item) { widget_value_for(work_item, :labels)&.map(&:title)&.join(', ') }
       }
     end

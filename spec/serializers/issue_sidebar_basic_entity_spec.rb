@@ -206,4 +206,10 @@ RSpec.describe IssueSidebarBasicEntity, feature_category: :team_planning do
       end
     end
   end
+
+  describe 'milestone' do
+    let(:represent) { ->(issue, user) { IssueSerializer.new(current_user: user, project: issue.project).represent(issue, serializer: 'sidebar') } }
+
+    it_behaves_like 'exposes the issuable milestone only when readable #security', :issue, :project
+  end
 end

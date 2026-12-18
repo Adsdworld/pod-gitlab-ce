@@ -44,7 +44,8 @@ class BlobPresenter < Gitlab::View::Presenter::Delegated
       blob_data(nil),
       language: blob_language,
       plain: false,
-      used_on: :blob
+      used_on: :blob,
+      refuse_on_timeout: true
     )
   end
 

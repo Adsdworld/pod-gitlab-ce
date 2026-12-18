@@ -316,7 +316,7 @@ class TodoService
 
   def create_request_review_todo(target, author, reviewers)
     project = target.project
-    reviewers = reject_acting_user(Array(reviewers), author)
+    reviewers = filter_todo_users(reject_acting_user(Array(reviewers), author), project, target)
     attributes = attributes_for_todo(project, target, author, Todo::REVIEW_REQUESTED)
     create_todos(reviewers, attributes, project.namespace, project)
   end
@@ -340,8 +340,13 @@ class TodoService
   end
 
   def create_review_submitted_todo(target, review_author, review: nil, review_state: nil)
-    users = (target.assignees | [target.author]).reject { |u| u.id == review_author.id }
     project = target.project
+    users = (target.assignees | [target.author]).reject { |u| u.id == review_author.id }
+    users = filter_todo_users(users, project, target)
+    # Without recipients the supersede lookup would drop its user filter and
+    # resolve the reviewer's to-dos of everyone else on the merge request.
+    return if users.empty?
+
     attributes = attributes_for_todo(project, target, review_author, review_action(project, review_state))
 
     # The reviewer's next review supersedes the to-do their previous one raised:

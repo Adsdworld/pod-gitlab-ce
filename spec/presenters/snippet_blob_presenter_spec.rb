@@ -78,6 +78,19 @@ RSpec.describe SnippetBlobPresenter do
           expect(subject).to be_nil
         end
       end
+
+      context 'when the blob is over the rich viewer size limit' do
+        let(:file) { 'README.md' }
+        let(:blob) { blob_at(file) }
+
+        before do
+          allow(blob).to receive(:raw_size).and_return(blob.rich_viewer.size_limit + 1)
+        end
+
+        it 'returns no rich content' do
+          expect(subject).to be_nil
+        end
+      end
     end
   end
 
@@ -336,6 +349,153 @@ RSpec.describe SnippetBlobPresenter do
             expect(subject).to eq("http://test.host/-/snippets/#{personal_snippet.id}/raw")
           end
         end
+      end
+    end
+  end
+
+  describe 'display data size limit' do
+    let(:limit) { 8 }
+
+    before do
+      stub_const('Gitlab::Git::Blob::MAX_DATA_DISPLAY_SIZE', limit)
+    end
+
+    context 'with a DB-backed SnippetBlob whose content exceeds the limit' do
+      # A snippet with no repository resolves its blob from the DB (snippet.content),
+      # which is bounded only by snippet_size_limit and bypasses the Gitaly cap.
+      let(:content) { "aaaa\nbbbb\ncccc\n" }
+      let(:snippet) { create(:personal_snippet, file_name: 'test.txt', content: content) }
+      let(:blob) { snippet.blob }
+      let(:presenter) { described_class.new(blob, current_user: nil) }
+
+      it 'uses a SnippetBlob (no repository)' do
+        expect(snippet.empty_repo?).to be(true)
+      end
+
+      it 'truncates raw_plain_data to the limit while #size reports the full size', :aggregate_failures do
+        expect(presenter.raw_plain_data.bytesize).to eq(limit)
+        expect(blob.size).to eq(content.bytesize)
+      end
+
+      it 'highlights only the truncated data' do
+        expect(Gitlab::Highlight).to receive(:highlight) do |_path, data, **_opts|
+          expect(data.bytesize).to eq(limit)
+          ''
+        end
+
+        presenter.plain_data
+      end
+
+      it 'highlights only the requested lines of the truncated data' do
+        expect(Gitlab::Highlight).to receive(:highlight) do |_path, data, **_opts|
+          expect(data).to eq("aaaa\n")
+          ''
+        end
+
+        presenter.highlight(to: 1)
+      end
+
+      it 'trims lines of the truncated data' do
+        expect(Gitlab::Highlight).to receive(:highlight) do |_path, data, **_opts|
+          expect(data).to eq("aa\nbb\n")
+          ''
+        end
+
+        presenter.highlight_and_trim(ellipsis_svg: '', trim_length: 2)
+      end
+    end
+
+    context 'with a blob already within the limit' do
+      let(:snippet) { create(:personal_snippet, file_name: 'test.txt', content: 'abc') }
+      let(:blob) { snippet.blob }
+      let(:presenter) { described_class.new(blob, current_user: nil) }
+
+      it 'returns the data untouched' do
+        expect(presenter.raw_plain_data).to eq('abc')
+      end
+    end
+  end
+
+  describe 'request-scoped data field caching', feature_category: :source_code_management do
+    let(:blob) { blob_at('README.md') }
+
+    # Two snippets can hold the same file, so blob.id alone collides across them.
+    it 'scopes the cache key to the snippet' do
+      presenter = described_class.new(blob, current_user: nil)
+
+      expect(presenter.send(:plain_data_cache_key, [])).to include(snippet.id.to_s)
+    end
+
+    # GraphQL builds a new presenter per field resolution, so aliasing the same
+    # field repeatedly must not re-render it once per alias.
+    def present_repeatedly(field, count: 3, blob: self.blob)
+      Array.new(count) { described_class.new(blob, current_user: nil).public_send(field) }
+    end
+
+    context 'with an active request store', :request_store do
+      %i[plain_data raw_plain_data rich_data].each do |field|
+        it "returns the same #{field} object across presenter instances", :aggregate_failures do
+          results = present_repeatedly(field)
+
+          expect(results.first).to be_present
+          expect(results.map(&:object_id).uniq.size).to eq(1)
+        end
+      end
+
+      it 'highlights plain_data once across presenter instances' do
+        expect(Gitlab::Highlight).to receive(:highlight).once.and_call_original
+
+        present_repeatedly(:plain_data)
+      end
+
+      it "does not serve one blob's data for another blob", :aggregate_failures do
+        changelog = described_class.new(blob_at('CHANGELOG'), current_user: nil)
+        readme = described_class.new(blob_at('README.md'), current_user: nil)
+
+        expect(changelog.raw_plain_data).not_to eq(readme.raw_plain_data)
+        expect(changelog.plain_data).not_to eq(readme.plain_data)
+      end
+
+      it 'caches each data field separately' do
+        presenter = described_class.new(blob, current_user: nil)
+
+        expect(presenter.plain_data).not_to eq(presenter.raw_plain_data)
+      end
+
+      it 'does not require a current_user for the user-independent fields', :aggregate_failures do
+        presenter = described_class.new(blob)
+
+        expect(presenter.plain_data).to be_present
+        expect(presenter.raw_plain_data).to be_present
+      end
+
+      # Both snippets are seeded from the same bundle, so the same file has the same
+      # blob ID in each. rich_data embeds snippet-scoped raw URLs, so a key built from
+      # the blob alone would serve one snippet's markup for the other.
+      context 'with a second snippet holding the same file' do
+        let_it_be(:other_snippet) { create(:personal_snippet, :repository) }
+
+        let(:file) { 'files/images/logo-black.png' }
+        let(:blob) { blob_at(file) }
+        let(:other_blob) { other_snippet.repository.blob_at(other_snippet.default_branch, file) }
+
+        it 'keys rich_data per snippet', :aggregate_failures do
+          expect(other_blob.id).to eq(blob.id)
+
+          expect(described_class.new(blob, current_user: nil).rich_data)
+            .to include("/-/snippets/#{snippet.id}/raw/")
+          expect(described_class.new(other_blob, current_user: nil).rich_data)
+            .to include("/-/snippets/#{other_snippet.id}/raw/")
+        end
+      end
+    end
+
+    context 'when the request store is inactive' do
+      it 'still returns data, recomputing each time', :aggregate_failures do
+        expect(Gitlab::SafeRequestStore).not_to be_active
+        expect(Gitlab::Highlight).to receive(:highlight).twice.and_call_original
+
+        expect(present_repeatedly(:plain_data, count: 2).uniq.size).to eq(1)
       end
     end
   end

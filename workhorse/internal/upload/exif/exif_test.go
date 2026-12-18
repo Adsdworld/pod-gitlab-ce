@@ -83,6 +83,28 @@ func TestNewCleanerWithValidFile(t *testing.T) {
 	require.Equal(t, sizeAfterStrip, size, "Different size of converted image")
 }
 
+func TestNewCleanerRestrictsAPIOptionsWhenCopyingTags(t *testing.T) {
+	input, err := os.Open("testdata/sample_exif.jpg")
+	require.NoError(t, err)
+	defer input.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	rc, err := NewCleaner(ctx, input)
+	require.NoError(t, err, "Expected no error when creating cleaner command")
+	defer rc.Close()
+
+	c, ok := rc.(*cleaner)
+	require.True(t, ok)
+
+	require.Contains(t, c.cmd.Args, "-tagsFromFile")
+	require.Equal(t, []string{"-api", "struct=0"}, c.cmd.Args[1:3])
+
+	_, err = io.Copy(io.Discard, rc)
+	require.NoError(t, err, "Expected no error when reading output")
+}
+
 func TestNewCleanerWithInvalidFile(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

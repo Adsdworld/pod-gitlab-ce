@@ -10,7 +10,12 @@ import { getCookie, isMetaClick } from '~/lib/utils/common_utils';
 import { scrollTo, scrollToElement } from '~/lib/utils/scroll_utils';
 import { NO_SCROLL_TO_HASH_CLASS } from '~/lib/utils/constants';
 import { getScrollingElement } from '~/lib/utils/panels';
-import { parseUrlPathname, setUrlParams, visitUrl } from '~/lib/utils/url_utility';
+import {
+  parseUrlPathname,
+  relativePathToAbsolute,
+  setUrlParams,
+  visitUrl,
+} from '~/lib/utils/url_utility';
 import { pinia } from '~/pinia/instance';
 import { useMergeRequestVersions } from '~/merge_request/stores/merge_request_versions';
 import { useDiffsList } from '~/rapid_diffs/stores/diffs_list';
@@ -123,7 +128,7 @@ function mountPipelines() {
       graphqlPath: pipelineTableViewEl.dataset.graphqlPath,
       useFailedJobsWidget: true,
       mergeRequestPath: mrWidgetData?.merge_request_path
-        ? `${gon.gitlab_url}${mrWidgetData.merge_request_path}`
+        ? relativePathToAbsolute(mrWidgetData.merge_request_path, gon.gitlab_url)
         : null,
     },
     props: {

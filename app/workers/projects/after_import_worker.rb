@@ -18,7 +18,7 @@ module Projects
 
       service.execute do
         import_failure_service.with_retry(action: 'delete_all_refs') do
-          repository.delete_all_refs_except(RESERVED_REF_PREFIXES)
+          repository.delete_all_refs_except(reserved_ref_prefixes)
         end
       end
 
@@ -37,6 +37,10 @@ module Projects
 
     private
 
+    def reserved_ref_prefixes
+      RESERVED_REF_PREFIXES
+    end
+
     def import_failure_service
       Gitlab::ImportExport::ImportFailureService.new(@project)
     end
@@ -46,3 +50,5 @@ module Projects
     end
   end
 end
+
+Projects::AfterImportWorker.prepend_mod

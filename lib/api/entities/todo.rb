@@ -11,7 +11,10 @@ module API
       expose :target_type, documentation: { type: 'String', example: 'Issue' }
 
       expose :target, documentation: { type: 'Hash' } do |todo, options|
+        # current_user is only for the target's read_milestone check. Todos never rechecked
+        # mergeability or computed can_merge, which costs queries per target project.
         todo_options = options.fetch(todo.target_type, {})
+          .merge(current_user: options[:current_user], skip_merge_status_recheck: true, skip_can_merge: true)
         todo_target_class(todo.target_type).represent(todo.target, todo_options)
       end
 

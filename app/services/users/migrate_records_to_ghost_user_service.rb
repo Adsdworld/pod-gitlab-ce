@@ -127,7 +127,10 @@ module Users
 
     def migrate_pipelines
       batched_migrate(Ci::Pipeline, :user_id)
-      batched_migrate(Ci::Build, :user_id)
+      # Without ORDER BY, the planner can seq-scan a stale-estimated p_ci_builds partition on every batch.
+      # rubocop:disable CodeReuse/ActiveRecord -- ordering must match the (user_id, created_at) index
+      batched_migrate(Ci::Build.order(:user_id, :created_at), :user_id)
+      # rubocop:enable CodeReuse/ActiveRecord
     end
 
     # rubocop:disable CodeReuse/ActiveRecord

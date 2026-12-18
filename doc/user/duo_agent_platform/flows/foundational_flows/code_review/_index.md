@@ -18,7 +18,8 @@ title: Code Review Flow
 - LLM for GitLab 19.0 or earlier: [Default LLM](../../../../gitlab_duo/model_selection.md#default-models) for GitLab Duo Code Review, the non-agentic version.
 - On GitLab.com, [select a different model](../../../model_selection.md#select-a-model-for-a-feature) using the **Agentic Code Review** setting.
 - On GitLab Self-Managed and GitLab Dedicated, [select a different model](../../../../../administration/gitlab_duo/model_selection.md#select-a-model-for-code-review-flow) using the setting appropriate for your GitLab version.
-- Available on [GitLab Duo with self-hosted models](../../../../../administration/gitlab_duo_self_hosted/_index.md)
+- Available on [GitLab Duo with self-hosted models](../../../../../administration/gitlab_duo_self_hosted/_index.md).
+  You can select [model families that GitLab does not test with Code Review Flow](../../../../../administration/gitlab_duo_self_hosted/supported_models_and_hardware_requirements.md#code-review-flow).
 
 {{< /collapsible >}}
 
@@ -30,6 +31,7 @@ title: Code Review Flow
 - LLM [updated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/5555) to Claude Sonnet 4.6 Vertex on May 20, 2026.
 - LLM [updated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/6422) to Claude Sonnet 5 Vertex on August 6, 2026.
 - LLM [updated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/7238) to Claude Sonnet 5.5 Gemini Enterprise Agent Platform on October 5, 2026.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273964) in GitLab 19.5.10, 19.6.3, and 19.7 to check the **Agentic Code Review** setting for self-hosted models instead of **Agents & flows**. Code Review Flow now runs with every model family that setting accepts, not just General, GPT, Claude, or Qwen.
 
 {{< /history >}}
 
@@ -173,7 +175,8 @@ GitLab Duo can approve or request changes on a merge request based on its review
 
 Provide feedback on this feature in [issue 634068](https://gitlab.com/gitlab-org/gitlab/-/work_items/634068).
 
-You can turn on this setting for a project, a group, or an instance.
+When experiment and beta features are turned on, GitLab Duo approvals and requests for changes are on by default.
+You can turn them off for a project or a group.
 
 {{< tabs >}}
 
@@ -184,11 +187,11 @@ Prerequisites:
 - The Maintainer or Owner role for the project.
 - [Experiment and beta features](../../../turn_on_off.md#turn-on-beta-and-experimental-features) turned on.
 
-To turn on GitLab Duo approvals and requests for changes for a project:
+To change this setting for a project:
 
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **Settings** > **Merge requests**.
-1. In the **GitLab Duo Code Review** section, select **GitLab Duo can approve and request changes**.
+1. In the **GitLab Duo Code Review** section, select or clear **GitLab Duo can approve and request changes**.
 1. Select **Save changes**.
 
 {{< /tab >}}
@@ -200,33 +203,15 @@ Prerequisites:
 - The Owner role for the group.
 - [Experiment and beta features](../../../turn_on_off.md#turn-on-beta-and-experimental-features) turned on.
 
-To turn on GitLab Duo approvals and requests for changes for a group:
+To change this setting for a group:
 
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **General**.
 1. Expand the **Merge requests** section.
-1. In the **GitLab Duo Code Review** section, select **GitLab Duo can approve and request changes**.
+1. In the **GitLab Duo Code Review** section, select or clear **GitLab Duo can approve and request changes**.
 1. Select **Save changes**.
 
 Settings cascade from group to project. More specific settings override broader ones.
-
-{{< /tab >}}
-
-{{< tab title="Instance" >}}
-
-Prerequisites:
-
-- Administrator access
-- [Experiment and beta features](../../../turn_on_off.md#turn-on-beta-and-experimental-features) turned on.
-
-To turn on GitLab Duo approvals and requests for changes for an instance:
-
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **General**.
-1. In the **GitLab Duo Code Review** section, select **GitLab Duo can approve and request changes**.
-1. Select **Save changes**.
-
-Settings cascade from instance to group to project. More specific settings override broader ones.
 
 {{< /tab >}}
 

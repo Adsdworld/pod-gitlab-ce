@@ -83,7 +83,7 @@ RSpec.describe Gitlab::Sanitizers::Exif do
 
           [args, 0]
         end
-        expect(Gitlab::Popen).to receive(:popen).with(["exiftool", "-all=", "-tagsFromFile", "@", *Gitlab::Sanitizers::Exif::EXCLUDE_PARAMS, kind_of(String)]) do |args|
+        expect(Gitlab::Popen).to receive(:popen).with(["exiftool", "-api", "struct=0", "-all=", "-tagsFromFile", "@", *Gitlab::Sanitizers::Exif::EXCLUDE_PARAMS, kind_of(String)]) do |args|
           File.write("#{args.last}_original", "foo") if args.last.start_with?(Dir.tmpdir)
 
           [args, 0]
@@ -144,7 +144,7 @@ RSpec.describe Gitlab::Sanitizers::Exif do
           [args, 0]
         end
 
-        expect(Gitlab::Popen).to receive(:popen).with(["exiftool", "-all=", "-tagsFromFile", "@", *Gitlab::Sanitizers::Exif::EXCLUDE_PARAMS, kind_of(String)]) do |args|
+        expect(Gitlab::Popen).to receive(:popen).with(["exiftool", "-api", "struct=0", "-all=", "-tagsFromFile", "@", *Gitlab::Sanitizers::Exif::EXCLUDE_PARAMS, kind_of(String)]) do |args|
           File.write("#{args.last}_original", "foo") if args.last.start_with?(Dir.tmpdir)
 
           [args, 0]

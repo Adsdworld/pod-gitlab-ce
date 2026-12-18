@@ -28,7 +28,8 @@ class IssuableExportCsvWorker # rubocop:disable Scalability/IdempotentWorker
       issuable_classes[:service].new(issuables, project, user)
     else
       fields = params.with_indifferent_access.delete(:selected_fields) || []
-      issuable_classes[:service].new(issuables, project, fields)
+      extra_args = type.to_sym == :work_item ? [user] : []
+      issuable_classes[:service].new(issuables, project, fields, *extra_args)
     end
   end
 

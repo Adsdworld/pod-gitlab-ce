@@ -18,7 +18,9 @@ module API
         end
       end
 
-      expose :milestone, using: Entities::Milestone
+      expose :milestone, using: Entities::Milestone do |issue, options|
+        issue.milestone if Ability.allowed?(options[:current_user], :read_milestone, issue.milestone)
+      end
       expose :assignees, using: Entities::UserBasic, documentation: { is_array: true }
       expose :author, using: Entities::UserBasic
       expose :issue_type,

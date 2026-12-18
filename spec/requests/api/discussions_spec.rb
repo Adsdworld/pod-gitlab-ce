@@ -296,6 +296,33 @@ RSpec.describe API::Discussions, feature_category: :team_planning do
       end
     end
 
+    context "when a position SHA does not resolve to a commit" do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:attribute, :sha) do
+        :base_sha  | 'origin/main'
+        :start_sha | "#{'0' * 39}1"
+        :head_sha  | "#{'0' * 39}2"
+      end
+
+      with_them do
+        it "returns 400 and does not create a note", :aggregate_failures do
+          position = diff_note.position.to_h
+            .merge(attribute => sha)
+            .except(:old_line, :old_path, :ignore_whitespace_change)
+
+          expect do
+            post api("/projects/#{project.id}/merge_requests/#{noteable['iid']}/discussions", user),
+              params: { body: 'hi!', position: position }
+          end.not_to change { DiffNote.count }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']).to include("#{attribute} must be a commit SHA that exists in the repository")
+          expect(json_response['message']).not_to include('line_code')
+        end
+      end
+    end
+
     context "when a commit parameter is given" do
       it "creates the discussion on that commit within the merge request" do
         # SHAs of "feature" and its parent in spec/support/gitlab-git-test.git

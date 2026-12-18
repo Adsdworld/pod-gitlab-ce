@@ -53,6 +53,8 @@ methods:
   app/models/concerns/organizations/isolatable.rb:
     - not_isolated?: Will be used in follow up MR
     - mark_as_isolated!: Will be used when setting Isolation Status
+  app/models/concerns/protected_ref_deploy_key_access.rb:
+    - humanize_deploy_key_for_audit: Called dynamically from ProtectedRefAccess#humanize_for_audit with send(:"humanize_#{type}_for_audit") based on the access level type
   app/models/concerns/transactions.rb:
     - reset_open_transactions_baseline: Used in spec_helper.rb to configure transaction behavior
   app/models/event.rb:
@@ -107,6 +109,8 @@ methods:
     - declarative_policy_class: Called by the declarative_policy gem via respond_to? when resolving the policy class for a subject
   ee/app/models/concerns/ee/issuable_link.rb:
     - blocked_issuables_for_collection: Dynamically accessed by Gitlab::Graphql::Aggregations::Issuables::LazyLinksAggregate#load_queued_records
+  ee/app/models/concerns/ee/protected_ref_access.rb:
+    - humanize_group_for_audit: Called dynamically from ProtectedRefAccess#humanize_for_audit with send(:"humanize_#{type}_for_audit") based on the access level type
   ee/app/models/concerns/geo/blob_replicator_strategy.rb:
     - blob_location_records: Called by the Geo blob location backfill in the follow-up MR for https://gitlab.com/gitlab-org/gitlab/-/work_items/281430
     - consume_event_deleted: Called by Gitlab::Geo::Replicator#consume

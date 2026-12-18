@@ -113,4 +113,10 @@ RSpec.describe ::API::Entities::MergeRequestBasic, feature_category: :code_revie
 
     it { is_expected.to be(false) }
   end
+
+  describe 'milestone' do
+    let(:represent) { ->(merge_request, user) { described_class.new(merge_request, current_user: user).as_json } }
+
+    it_behaves_like 'exposes the issuable milestone only when readable #security', :merge_request, :source_project
+  end
 end

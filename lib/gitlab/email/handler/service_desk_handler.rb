@@ -289,11 +289,21 @@ module Gitlab
         end
 
         def add_email_participants
-          # Migrate this to ::IssueEmailParticipants::CreateService
-          # See https://gitlab.com/gitlab-org/gitlab/-/merge_requests/137147#note_1652104416
-          @work_item.issue_email_participants.create(email: from_address)
+          add_sender_participant
 
           add_external_participants_from_cc
+        end
+
+        # @note Senders email in themselves, so like ticket authors they skip the daily
+        #   external participant limit, but not the maximum number of participants.
+        def add_sender_participant
+          return if max_participants_reached?
+
+          @work_item.issue_email_participants.create(email: from_address)
+        end
+
+        def max_participants_reached?
+          @work_item.issue_email_participants.count >= ::IssueEmailParticipants::CreateService::MAX_NUMBER_OF_RECORDS
         end
 
         def add_external_participants_from_cc

@@ -1809,6 +1809,41 @@ RSpec.describe Projects::IssuesController, :request_store, feature_category: :te
         end
       end
     end
+
+    context 'with a milestone event from a group the user cannot read #security' do
+      let_it_be(:public_project) { create(:project, :public) }
+      let_it_be(:public_issue) { create(:issue, project: public_project) }
+      let_it_be(:private_group) { create(:group, :private) }
+      let_it_be(:private_milestone) { create(:milestone, group: private_group, title: 'secret milestone') }
+
+      before_all do
+        # Simulates an event left behind by an earlier group transfer
+        create(:resource_milestone_event, issue: public_issue, milestone: private_milestone, action: :add)
+      end
+
+      def milestone_notes
+        get :discussions, params: { namespace_id: public_project.namespace, project_id: public_project, id: public_issue.iid }
+
+        json_response.flat_map { |discussion| discussion['notes'] }.select { |note| note['note'].include?('milestone') }
+      end
+
+      it 'hides the event from anonymous users' do
+        expect(milestone_notes).to be_empty
+      end
+
+      it 'hides the event from signed-in non-members' do
+        sign_in(user)
+
+        expect(milestone_notes).to be_empty
+      end
+
+      it 'shows the event to members of the milestone group' do
+        private_group.add_guest(user)
+        sign_in(user)
+
+        expect(milestone_notes.map { |note| note['note'] }).to contain_exactly(a_string_including(private_group.full_path))
+      end
+    end
   end
 
   describe 'GET #designs' do

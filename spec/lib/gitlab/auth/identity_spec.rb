@@ -317,9 +317,10 @@ RSpec.describe Gitlab::Auth::Identity, :request_store, feature_category: :system
 
   describe '#valid?' do
     context 'when a composite identity is linked to another composite identity' do
+      let_it_be(:scoped_user) { create(:user, :service_account, composite_identity_enforced: true) }
+
       before do
         primary_user.update!(composite_identity_enforced: true)
-        scoped_user.composite_identity_enforced!
       end
 
       it 'is not valid' do
@@ -327,6 +328,20 @@ RSpec.describe Gitlab::Auth::Identity, :request_store, feature_category: :system
         identity.link!(scoped_user)
 
         expect(identity).not_to be_valid
+      end
+    end
+
+    context 'when the scoped user only has the request override' do
+      before do
+        primary_user.update!(composite_identity_enforced: true)
+      end
+
+      it 'is valid' do
+        identity = described_class.fabricate(primary_user)
+        identity.link!(scoped_user)
+        scoped_user.composite_identity_enforced!
+
+        expect(identity).to be_valid
       end
     end
   end
@@ -515,6 +530,30 @@ RSpec.describe Gitlab::Auth::Identity, :request_store, feature_category: :system
       it 'returns the current user' do
         expect(result).to eq(current_user)
       end
+    end
+  end
+
+  describe '.scoped_by_composite_token?' do
+    it 'is true for a user with the request override' do
+      scoped_user.composite_identity_enforced!
+
+      expect(described_class.scoped_by_composite_token?(scoped_user)).to be(true)
+    end
+
+    it 'is false for the same user loaded without the override' do
+      scoped_user.composite_identity_enforced!
+
+      expect(described_class.scoped_by_composite_token?(User.find(scoped_user.id))).to be(false)
+    end
+
+    it 'is false for a service account with the stored flag' do
+      primary_user.update!(composite_identity_enforced: true)
+
+      expect(described_class.scoped_by_composite_token?(primary_user)).to be(false)
+    end
+
+    it 'is false without a user' do
+      expect(described_class.scoped_by_composite_token?(nil)).to be(false)
     end
   end
 

@@ -1143,7 +1143,7 @@ RSpec.describe WorkItems::TypesFramework::SystemDefined::Type, feature_category:
       issue: true,
       task: false,
       incident: false,
-      ticket: false
+      ticket: true
     }
 
     it_behaves_like 'work item type configuration', :can_promote_to_objective?, {

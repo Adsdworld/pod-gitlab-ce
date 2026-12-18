@@ -20,6 +20,8 @@ module Milestones
 
       Milestone.transaction do
         milestones_to_transfer.find_each do |milestone|
+          # Without create_milestone (for example, in archived projects) no copy is created, so this is nil.
+          # Clearing is required: a milestone outside the new hierarchy fails Milestoneable validation on every save.
           new_milestone = find_or_create_milestone(milestone)
 
           update_issues_milestone(milestone, new_milestone)
